@@ -237,13 +237,20 @@ function asAmountOrNull(value: unknown): number | null | undefined {
  * 값을 숨기면 승인자는 무엇 위에 덮어쓰는지 모른다. `null` 은 「비어 있음」으로 적는다
  * (0원과 다르다 — 물품대금의 0 은 다른 캠페인 계산서에 합산됐다는 표시다).
  */
-function UpdateSettlementAmountPreview({ args }: { args: Record<string, unknown> }) {
+function readSettlementAmountArgs(args: Record<string, unknown>) {
   const field = args.field;
   const expected = asAmountOrNull(args.expectedCurrentKrw);
   const next = asAmountOrNull(args.newAmountKrw);
   if (!isSettlementAmountField(field) || expected === undefined || next === undefined || next === null) {
     return null;
   }
+  return { field, expected, next };
+}
+
+function UpdateSettlementAmountPreview({ args }: { args: Record<string, unknown> }) {
+  const read = readSettlementAmountArgs(args);
+  if (!read) return null;
+  const { field, expected, next } = read;
   return (
     <Rows
       rows={[
@@ -273,13 +280,7 @@ function isRecordScalar(value: unknown): boolean {
  * 대상 칸은 종류(「캠페인」)가 아니라 서버가 푼 그 대상의 이름을 보인다 — 종류만으로는 어느 캠페인인지
  * 판단할 수 없다. 이름을 못 풀었으면 칸을 뺀다(값 없는 칸은 빼는 이 컴포넌트의 규칙).
  */
-function UpdateRecordPreview({
-  args,
-  targetEntityName,
-}: {
-  args: Record<string, unknown>;
-  targetEntityName: string | null | undefined;
-}) {
+function readRecordArgs(args: Record<string, unknown>) {
   const entityType = args.entityType;
   const changes = asRecord(args.changes);
   const expected = asRecord(args.expected);
@@ -291,6 +292,30 @@ function UpdateRecordPreview({
   ) {
     return null;
   }
+  return { entityType, changes, expected, fields };
+}
+
+/**
+ * 이 기안의 미리보기가 「지금 값 → 바꿀 값」을 그리는가. 그릴 때만 카드 제목이 같은 값을 다시 적지 않는다
+ * (`approval-cards.tsx` 의 제목 정리) — 미리보기가 모양이 깨져 안 그려지면 제목의 값이 유일한 표시라 남긴다.
+ */
+export function previewShowsChangeValues(action: string | undefined, args: Record<string, unknown> | undefined): boolean {
+  if (!args) return false;
+  if (action === "update_settlement_amount") return readSettlementAmountArgs(args) !== null;
+  if (action === "update_record") return readRecordArgs(args) !== null;
+  return false;
+}
+
+function UpdateRecordPreview({
+  args,
+  targetEntityName,
+}: {
+  args: Record<string, unknown>;
+  targetEntityName: string | null | undefined;
+}) {
+  const read = readRecordArgs(args);
+  if (!read) return null;
+  const { entityType, changes, expected, fields } = read;
   return (
     <>
       <Rows

@@ -1,6 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { serializeJsonFields } from "@/repositories/actionProposalRepository";
 import { getRequestTypeForAction } from "@/lib/agent/approval-policy";
+import { nameCampaignInTitle } from "@/lib/agent/proposal-title";
+import { campaignDisplayLabel } from "@/lib/agent/resolve-entity-label";
 import type { WriteIntent } from "@/lib/agent/tools/types";
 import {
   normalizeMappingOptionName,
@@ -106,21 +108,42 @@ export function proposalSourceRef(
 }
 
 /**
+ * 제목에 넣을 캠페인 이름 — 결재함 카드와 같은 규칙(`campaignDisplayLabel`: 이름 칸, 없으면 「딜 - 셀러」).
+ * 요약에 그 캠페인 id 가 없으면 읽지 않는다. 캠페인이 없으면 null — 제목은 id 없이 「캠페인」만 남는다.
+ */
+async function campaignNameForTitle(tx: ProposalTx, intent: WriteIntent): Promise<string | null> {
+  if (intent.targetEntityType !== "CAMPAIGN" || !intent.targetEntityId) return null;
+  if (!intent.summary.includes(`캠페인(${intent.targetEntityId})`)) return null;
+  const campaign = await tx.salesCampaign.findUnique({
+    where: { id: intent.targetEntityId },
+    include: { deal: true, seller: true },
+  });
+  return campaign ? campaignDisplayLabel(campaign) : null;
+}
+
+/**
  * 봇이 올린 기안 1건을 PENDING_APPROVAL 로 넣고 첫 이벤트(DRAFT → PENDING_APPROVAL)를 남긴다. 만든 기안 id 를
- * 돌려준다. 승인은 이 함수가 하지 않는다 — 사람(결재함) 또는 오너가 정한 전용 경로가 따로 한다.
+ * 돌려준다(저장한 요약 — 「캠페인(id)」를 이름으로 바꾼 것 — 도 함께: 봇 작업 기록도 같은 제목을 쓴다). 승인은 이 함수가 하지 않는다 — 사람(결재함) 또는 오너가 정한 전용 경로가 따로 한다.
  */
 export async function insertAgentWorkerProposal(
   tx: ProposalTx,
   input: { intent: WriteIntent; storedArgs: unknown; slack: AgentJobSlackOrigin | undefined; note: string },
-): Promise<string> {
+): Promise<{ proposalId: string; summary: string }> {
   const { intent, storedArgs, slack, note } = input;
+  // 도구 요약의 「캠페인(내부 id)」를 이름으로 — 제목이 결재함 카드·텔레그램 알림에 그대로 나간다(`proposal-title.ts`).
+  const summary = nameCampaignInTitle(
+    intent.summary,
+    intent.targetEntityType,
+    intent.targetEntityId,
+    await campaignNameForTitle(tx, intent),
+  );
   const created = await tx.actionProposal.create({
     data: serializeJsonFields({
       requestType: getRequestTypeForAction(intent.action),
       kind: "WRITE",
       status: "PENDING_APPROVAL",
-      title: intent.summary.slice(0, 200),
-      resultSummary: intent.summary,
+      title: summary.slice(0, 200),
+      resultSummary: summary,
       payload: { action: intent.action, args: storedArgs as Prisma.InputJsonValue },
       targetEntityType: intent.targetEntityType,
       targetEntityId: intent.targetEntityId,
@@ -139,5 +162,5 @@ export async function insertAgentWorkerProposal(
       note,
     },
   });
-  return created.id;
+  return { proposalId: created.id, summary };
 }

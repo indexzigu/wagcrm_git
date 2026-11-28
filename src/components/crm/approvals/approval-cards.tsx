@@ -10,7 +10,7 @@ import { ENTITY_TYPE_LABELS, actionHasNoTargetYet } from "./entity-type-labels";
 import { RejectConfirmButton } from "./reject-confirm-button";
 import { CloseFailedButton } from "./close-failed-button";
 import { AlreadyAppliedBadge } from "./already-applied-badge";
-import { ProposalPayloadPreview } from "./proposal-payload-preview";
+import { ProposalPayloadPreview, previewShowsChangeValues } from "./proposal-payload-preview";
 import { SourceBadge } from "./source-badge";
 import { formatShortDateTime } from "./format-time";
 import { PartnerInvoiceEnrichment } from "./partner-invoice-enrichment";
@@ -78,9 +78,43 @@ function DetailLink({
   );
 }
 
-function PayloadSummary({ item }: { item: ApprovalInboxItem }) {
+function memoContent(item: ApprovalInboxItem): string | null {
   const content = item.payload?.args?.content;
-  if (typeof content === "string" && content.length > 0) {
+  return typeof content === "string" && content.length > 0 ? content : null;
+}
+
+/**
+ * 카드 제목의 화면 모양(결재함 정돈 — 오너 선택 「카드 정리안」 2026-11-29).
+ *
+ * - 캠페인 기안의 제목이 「캠페인 「이름」 …」으로 시작하면 이름을 굵은 머리로 떼고 나머지(작업 — `task`; 코드값 칸 이름 `action` 은 문구 계약이 날값으로 잡는다)를 뒤에 붙인다.
+ *   그때는 「캠페인: 이름」 배지가 같은 이름을 다시 적으므로 배지를 뺀다(`EntityBadge`).
+ * - 미리보기가 「지금 값 → 바꿀 값」을 그리는 기안(정산 금액 수정·기록 수정)은 제목의 「:」 뒤 값을 화면에서만
+ *   뺀다 — 같은 값이 바로 아래 표에 있다. 저장된 제목(텔레그램 알림이 읽는다)은 그대로다.
+ */
+export function cardHeading(item: ApprovalInboxItem): { name: string | null; task: string } {
+  let name: string | null = null;
+  let task = item.title;
+  const entityName = item.targetEntityName?.trim();
+  if (item.targetEntityType === "CAMPAIGN" && entityName) {
+    const prefix = `캠페인 「${entityName}」 `;
+    if (task.startsWith(prefix)) {
+      name = entityName;
+      task = task.slice(prefix.length);
+    }
+  }
+  if (previewShowsChangeValues(item.payload?.action, item.payload?.args)) {
+    // 두 도구의 요약은 「[대상 「이름」 ]작업 이름: 값…」 꼴이다. 이름을 머리로 못 뗀 제목은 이름 안의 「: 」에서 잘리지
+    // 않도록 첫 닫는 괄호 뒤에서 경계를 찾는다(이름 괄호가 없으면 처음부터).
+    const nameEnd = task.indexOf("」");
+    const colon = task.indexOf(": ", nameEnd === -1 ? 0 : nameEnd + 1);
+    if (colon > 0) task = task.slice(0, colon);
+  }
+  return { name, task };
+}
+
+function PayloadSummary({ item }: { item: ApprovalInboxItem }) {
+  const content = memoContent(item);
+  if (content !== null) {
     // 메모 본문 자체를 링크로 만들면 읽는 글에 밑줄이 깔린다 — 끈은 뒤에 짧게 단다.
     return (
       <p className="text-sm text-foreground">
@@ -95,10 +129,22 @@ function PayloadSummary({ item }: { item: ApprovalInboxItem }) {
   }
   // 생성 기안은 제목만으로 판단할 수 없다(가격·옵션이 제목에 없다). 승인 버튼이 이
   // 카드에 붙어 있으므로 저장될 값도 같은 카드에서 보여야 한다.
+  const heading = cardHeading(item);
   return (
     <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">
-        <DetailLink id={item.id}>{item.title}</DetailLink>
+      {/* 판단할 내용이 카드에서 가장 진한 줄이어야 한다 — 배지·시각보다 위계가 아래였던 것을 바로잡는다(섹션 제목 단 `text-sm font-semibold`). */}
+      <p className="text-sm text-foreground">
+        <DetailLink id={item.id}>
+          {heading.name ? (
+            <>
+              <span className="font-semibold">{heading.name}</span>
+              <span className="text-muted-foreground"> · </span>
+              {heading.task}
+            </>
+          ) : (
+            <span className="font-semibold">{heading.task}</span>
+          )}
+        </DetailLink>
       </p>
       <ProposalPayloadPreview
         action={item.payload?.action}
@@ -114,8 +160,12 @@ function PayloadSummary({ item }: { item: ApprovalInboxItem }) {
 function EntityBadge({ item }: { item: ApprovalInboxItem }) {
   // [캘린더수집] 새 회차 생성은 기안 시점에 대상 캠페인이 아직 없다 — 이름 없는 「캠페인」 배지를 달지 않는다.
   if (actionHasNoTargetYet(item.payload?.action)) return null;
+  // 제목 머리가 이미 그 캠페인 이름을 굵게 적었으면 같은 이름을 배지로 다시 적지 않는다(`cardHeading`).
+  if (memoContent(item) === null && cardHeading(item).name !== null) return null;
   const entityLabel = item.targetEntityType ? displayLabel(ENTITY_TYPE_LABELS, item.targetEntityType, "") || null : null;
   if (!entityLabel) return null;
+  // 이름을 못 푼 대상인데 제목이 이미 그 종류(「캠페인 …」)로 시작하면 이름 없는 배지는 같은 낱말의 반복이다.
+  if (!item.targetEntityName && memoContent(item) === null && item.title.startsWith(`${entityLabel} `)) return null;
   return (
     <Badge variant="outline">
       {entityLabel}
@@ -123,6 +173,9 @@ function EntityBadge({ item }: { item: ApprovalInboxItem }) {
     </Badge>
   );
 }
+
+/** 실패 카드의 사유 줄 — 저장된 사유와 재시도 직후 오류가 같은 모양이어야 한 카드에 상자·줄이 섞이지 않는다. */
+const FAILURE_LINE_CLASS = "border-l-2 border-destructive pl-2.5 text-xs text-status-urgent-text";
 
 // 카드 루트 공통 클래스 — P8: 그림자는 토큰화된 shadow-soft-* 만 쓴다(raw Tailwind
 // shadow-sm/md 금지).
@@ -400,7 +453,7 @@ export function FailedCard({
     <li className={CARD_ROOT_CLASS}>
       <div className="flex flex-wrap items-center gap-2">
         <EntityBadge item={item} />
-        <Badge variant="destructive">실패</Badge>
+        {/* 「실패」 배지는 두지 않는다 — 이 카드는 실패 탭에만 나오고, 탭 이름과 아래 오류 줄이 이미 말한다. */}
         {applied && <AlreadyAppliedBadge />}
         <SourceBadge createdBy={item.createdBy} />
         <span className="text-xs tabular-nums text-muted-foreground">
@@ -409,22 +462,16 @@ export function FailedCard({
       </div>
       <PayloadSummary item={item} />
 
-      {item.errorMessage && (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1 text-xs text-status-urgent-text"
-        >
-          {item.errorMessage}
-        </p>
-      )}
+      {/* 저장된 실패 사유 — 빨간 상자 대신 왼쪽 줄 하나로 가볍게(정돈 2026-11-29). 실패 표시는 이 줄과 탭이 맡는다. */}
+      {/* 사유가 비어 있어도 줄은 남긴다 — 「실패」 배지를 뺐으므로 이 줄이 카드 안의 유일한 실패 단서다. */}
+      <p role="alert" className={FAILURE_LINE_CLASS}>
+        {item.errorMessage || "실패 사유가 기록되지 않았습니다."}
+      </p>
 
       {/* 버튼을 누른 **뒤에** 나타나는 글이라 초점이 옮겨 가지 않는다 — 말해 주지
           않으면 화면낭독기 사용자는 아무 일도 없었다고 읽는다(WCAG 4.1.3). */}
       {error && (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1 text-xs text-status-urgent-text"
-        >
+        <p role="alert" className={FAILURE_LINE_CLASS}>
           {error}
         </p>
       )}

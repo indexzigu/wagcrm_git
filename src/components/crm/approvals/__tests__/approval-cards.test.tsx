@@ -28,6 +28,7 @@ import {
   ExecutedCard,
   FailedCard,
   RejectedCard,
+  cardHeading,
 } from "../approval-cards";
 import type { ApprovalInboxItem } from "../approval-cards";
 import { SourceBadge } from "../source-badge";
@@ -557,3 +558,105 @@ describe("실패 기안 종결", () => {
     expect(screen.getByText("반려됨")).toBeTruthy();
   });
 });
+
+describe("카드 정리안 — 제목 위계·겹침 제거 (2026-11-29)", () => {
+  const amountItem = makeItem({
+    title: "캠페인 「콜라겐 2차」 정산 금액 수정: 기타 조정 비용 0원 → 120,000원",
+    targetEntityType: "CAMPAIGN",
+    targetEntityId: "camp-1",
+    targetEntityName: "콜라겐 2차",
+    payload: {
+      action: "update_settlement_amount",
+      args: { campaignId: "camp-1", field: "miscExpense", expectedCurrentKrw: 0, newAmountKrw: 120000 },
+    },
+  });
+
+  it("캠페인 이름을 머리로 떼고, 표에 나오는 값은 제목에서 뺀다", () => {
+    expect(cardHeading(amountItem)).toEqual({ name: "콜라겐 2차", task: "정산 금액 수정" });
+  });
+
+  it("미리보기가 값을 못 그리면(모양이 깨진 기안) 제목의 값을 남긴다", () => {
+    const broken = makeItem({ ...amountItem, payload: { action: "update_settlement_amount", args: { field: "nope" } } });
+    expect(cardHeading(broken).task).toBe("정산 금액 수정: 기타 조정 비용 0원 → 120,000원");
+  });
+
+  it("이름을 모르는 캠페인·다른 대상은 제목을 그대로 둔다", () => {
+    expect(cardHeading(makeItem({ title: "캠페인 정산 지급완료 처리", targetEntityType: "CAMPAIGN", targetEntityName: null, payload: null }))).toEqual({
+      name: null,
+      task: "캠페인 정산 지급완료 처리",
+    });
+    expect(cardHeading(makeItem({ title: "거래처 등록", targetEntityType: "PARTNER", targetEntityName: "가공상사", payload: null }))).toEqual({
+      name: null,
+      task: "거래처 등록",
+    });
+  });
+
+  it("머리에 이름이 있으면 「캠페인: 이름」 배지를 다시 달지 않는다", () => {
+    render(<PendingCard item={amountItem} onApprove={vi.fn()} onReject={vi.fn()} />);
+    expect(screen.queryByText("캠페인: 콜라겐 2차")).toBeNull();
+    expect(screen.getByText("콜라겐 2차")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /콜라겐 2차\s*·\s*정산 금액 수정/ })).toBeInTheDocument();
+  });
+
+  it("실패 카드는 「실패」 배지 없이 오류 줄로 알린다", () => {
+    render(
+      <FailedCard
+        item={makeItem({ ...amountItem, status: "FAILED", errorMessage: "공급사 지급 완료가 먼저 있어야 합니다." })}
+        onApprove={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText("실패", { exact: true })).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("공급사 지급 완료가 먼저 있어야 합니다.");
+  });
+
+  it("실패 사유가 비어 있어도 실패 줄을 남긴다", () => {
+    render(<FailedCard item={makeItem({ status: "FAILED", errorMessage: null })} onApprove={vi.fn()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("실패 사유가 기록되지 않았습니다.");
+  });
+
+  it("이름을 못 푼 캠페인 제목이 「캠페인 …」이면 이름 없는 「캠페인」 배지를 달지 않는다", () => {
+    render(
+      <FailedCard
+        item={makeItem({
+          title: "캠페인 정산 지급완료 처리",
+          status: "FAILED",
+          targetEntityType: "CAMPAIGN",
+          targetEntityName: null,
+          payload: { action: "confirm_settlement", args: { campaignId: "camp-x" } },
+          errorMessage: "사유",
+        })}
+        onApprove={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText("캠페인", { exact: true })).toBeNull();
+    expect(screen.getByText("캠페인 정산 지급완료 처리")).toBeInTheDocument();
+  });
+
+  it("이름을 머리로 못 뗀 기록 수정 제목은 이름 안의 「: 」가 아니라 이름 뒤 「: 」에서 자른다", () => {
+    const item = makeItem({
+      title: "거래처 「가공: 상사」 수정: 대표자 비어 있음 → 가공인",
+      targetEntityType: "PARTNER",
+      targetEntityName: "가공: 상사",
+      payload: {
+        action: "update_record",
+        args: { entityType: "PARTNER", entityId: "p-1", changes: { ceoName: "가공인" }, expected: { ceoName: null } },
+      },
+    });
+    expect(cardHeading(item)).toEqual({ name: null, task: "거래처 「가공: 상사」 수정" });
+  });
+
+  it("완료·반려 카드도 같은 머리를 쓴다", () => {
+    const item = makeItem({
+      title: "캠페인 「콜라겐 2차」 정산 지급완료 처리",
+      targetEntityType: "CAMPAIGN",
+      targetEntityName: "콜라겐 2차",
+      payload: { action: "confirm_settlement", args: { campaignId: "camp-1" } },
+    });
+    const { unmount } = render(<ExecutedCard item={{ ...item, status: "EXECUTED" }} />);
+    expect(screen.getByRole("link", { name: /콜라겐 2차\s*·\s*정산 지급완료 처리/ })).toBeInTheDocument();
+    unmount();
+    render(<RejectedCard item={{ ...item, status: "REJECTED" }} />);
+    expect(screen.getByRole("link", { name: /콜라겐 2차\s*·\s*정산 지급완료 처리/ })).toBeInTheDocument();
+  });
+});
+

@@ -218,15 +218,39 @@ const SIDEBAR_LABEL_CLASS =
 export function ApprovalBadge() {
   const { count } = useApprovalInbox("PENDING_APPROVAL");
   if (count <= 0) return null;
+  // 접힘 모드(폭 3rem)에서는 숫자 칩이 행 밖으로 밀려 잘린다 — 숨기고 아이콘 모서리 점(`ApprovalDot`)이 대신 말한다.
   return (
-    <Badge variant="status-pending" className="ml-auto">
+    <Badge variant="status-pending" className="ml-auto group-data-[collapsible=icon]:hidden">
       {count}
     </Badge>
   );
 }
 
+/**
+ * 접힌 사이드바의 「확인할 기안이 있다」 표시 — 결재함 아이콘 오른쪽 위의 작은 점.
+ *
+ * 숫자 칩은 접힘 폭에 들어가지 않는다. 건수는 아이콘 설명창(툴팁 「승인대기 N건」)과 화면 읽기용 글자가 맡고,
+ * 점은 「있다」만 알린다. 색만으로 알리지 않도록 점에는 화면 읽기용 글자를 함께 둔다.
+ * 승인대기 주황(--status-pending)은 밝은 사이드바 위 대비가 2.0 이라 점에는 진한 테두리(--status-pending-text)를
+ * 함께 두른다(P8 §5 — 「남은 대금」 점과 같은 처방).
+ */
+export function ApprovalDot() {
+  const { count } = useApprovalInbox("PENDING_APPROVAL");
+  if (count <= 0) return null;
+  return (
+    <span
+      data-testid="approval-dot"
+      className="pointer-events-none absolute -right-1 -top-1 hidden size-2 rounded-full border border-status-pending-text bg-status-pending group-data-[collapsible=icon]:block"
+    >
+      <span className="sr-only">승인대기 {count}건</span>
+    </span>
+  );
+}
+
 export function CrmSidebar() {
   const pathname = usePathname();
+  // 접힌 사이드바에서 결재함 아이콘 설명창이 건수를 말한다 — 배지와 같은 쿼리키라 추가 요청이 없다.
+  const { count: pendingApprovalCount } = useApprovalInbox("PENDING_APPROVAL");
   // operator(카톡 업로드 전담 직원)는 내비게이션을 갖지 않는다 — 유일한 화면인
   // 업로드 페이지에 이미 와 있고, 나머지 경로는 미들웨어가 되돌린다. 남기는 것은
   // 브랜드 헤더와 로그아웃뿐이다(로그아웃까지 지우면 세션을 끝낼 방법이 없어진다).
@@ -374,7 +398,12 @@ export function CrmSidebar() {
                       <SidebarMenuButton
                         asChild
                         isActive={active}
-                        tooltip={`${item.label}: ${item.description}`}
+                        tooltip={
+                          item.href === "/approvals" && pendingApprovalCount > 0
+                            ? // 건수를 이름 바로 뒤에 둔다 — 끝에 두면 설명창 줄바꿈이 「승인대 / 기 3건」처럼 건수 문구를 가른다(한글은 글자 사이에서도 줄이 바뀐다).
+                            `${item.label} · 승인대기 ${pendingApprovalCount}건: ${item.description}`
+                            : `${item.label}: ${item.description}`
+                        }
                         className={cn(SIDEBAR_ROW_CLASS, active && SIDEBAR_ROW_ACTIVE_CLASS)}
                       >
                         <Link
@@ -383,7 +412,14 @@ export function CrmSidebar() {
                           // 하위 목록이 펼쳐져 있으면 「현재 화면」은 하위 행이 말한다 — 부모는 현재 위치의 묶음("true")만.
                           aria-current={active ? (expanded && childActive ? "true" : "page") : undefined}
                         >
-                          <Icon />
+                          {item.href === "/approvals" ? (
+                            <span className="relative inline-flex shrink-0">
+                              <Icon />
+                              <ApprovalDot />
+                            </span>
+                          ) : (
+                            <Icon />
+                          )}
                           <span className={SIDEBAR_LABEL_CLASS}>
                             {item.label}
                           </span>

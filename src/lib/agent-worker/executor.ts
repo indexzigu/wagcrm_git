@@ -1429,7 +1429,7 @@ function assertNotAborted(signal: AbortSignal): void {
 
 /** 기안 트랜잭션의 결과 — 만든 기안 id, 또는 만들지 않은 이유. */
 type ProposalTxOutcome =
-  | { kind: "CREATED"; proposalId: string; intent: WriteIntent }
+  | { kind: "CREATED"; proposalId: string; summary: string }
   | { kind: "NOT_FOUND" }
   | { kind: "NAME_MISMATCH" }
   // 지금 값을 채울 수 없는 줄(같은 옵션 여러 줄 · 범위 밖 지금 값) — 기안을 만들지 않고 이유를 돌려준다.
@@ -1641,13 +1641,13 @@ async function createActionProposal(
       if (!(await targetResolves(intent, tx))) return { kind: "NOT_FOUND" };
     }
     assertNotAborted(signal);
-    const proposalId = await insertAgentWorkerProposal(tx, {
+    const { proposalId, summary } = await insertAgentWorkerProposal(tx, {
       intent,
       storedArgs,
       slack: origin.slack,
       note: "agent worker 기안 상신, 관리자 승인 대기",
     });
-    return { kind: "CREATED", proposalId, intent };
+    return { kind: "CREATED", proposalId, summary };
   });
   switch (outcome.kind) {
     case "NOT_FOUND":
@@ -1663,11 +1663,11 @@ async function createActionProposal(
     case "CREATED":
       break;
   }
-  const { proposalId, intent } = outcome;
+  const { proposalId, summary } = outcome;
 
   return {
     status: "NEEDS_APPROVAL",
-    summary: boundSummary(`create_action_proposal: ${intent.summary} (proposal ${proposalId}, PENDING_APPROVAL)`),
+    summary: boundSummary(`create_action_proposal: ${summary} (proposal ${proposalId}, PENDING_APPROVAL)`),
     evidenceRefs: boundEvidence([proposalId]),
     actionProposalId: proposalId,
   };

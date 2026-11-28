@@ -15,6 +15,22 @@ function isResolvableEntityType(value: unknown): value is ResolvableEntityType {
   return value === "PARTNER" || value === "SELLER" || value === "DEAL" || value === "CAMPAIGN";
 }
 
+/**
+ * 캠페인을 사람이 부르는 이름 — 캠페인 이름이 있으면 그것, 없으면 「딜 - 셀러」. 결재함 카드(이 파일)와
+ * 기안 저장 시 제목(`agent-worker-proposal.ts`)이 같은 규칙을 써야 이름 칸이 빈 캠페인에서도 두 곳이 같은 이름을 낸다.
+ */
+export function campaignDisplayLabel(campaign: {
+  campaignName: string | null;
+  deal: { dealName: string } | null;
+  seller: Parameters<typeof sellerDisplayName>[0] | null;
+}): string | null {
+  if (campaign.campaignName) return campaign.campaignName;
+  const dealName = campaign.deal?.dealName ?? "";
+  const sellerName = campaign.seller ? sellerDisplayName(campaign.seller) : "";
+  const combined = [dealName, sellerName].filter(Boolean).join(" - ");
+  return combined || null;
+}
+
 export async function resolveEntityLabel(
   entityType: string | null | undefined,
   entityId: string | null | undefined
@@ -42,12 +58,7 @@ export async function resolveEntityLabel(
         where: { id: entityId },
         include: { deal: true, seller: true },
       });
-      if (!campaign) return null;
-      if (campaign.campaignName) return campaign.campaignName;
-      const dealName = campaign.deal?.dealName ?? "";
-      const sellerName = campaign.seller ? sellerDisplayName(campaign.seller) : "";
-      const combined = [dealName, sellerName].filter(Boolean).join(" - ");
-      return combined || null;
+      return campaign ? campaignDisplayLabel(campaign) : null;
     }
     default:
       return null;

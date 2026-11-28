@@ -246,6 +246,34 @@ describe("kind·before·count (결재함 §3-B)", () => {
   });
 });
 
+describe("기안 제목의 내부 캠페인 id", () => {
+  beforeEach(() => {
+    requireAuthMock.mockResolvedValue({ authenticated: true, context: { userId: "u1", role: "admin" } });
+    resolveArgLabelsMock.mockResolvedValue(null);
+    countMock.mockResolvedValue(1);
+    findFailedClosedIdsMock.mockReset().mockResolvedValue(new Set());
+    detectAlreadyAppliedMock.mockReset().mockResolvedValue(false);
+  });
+
+  it("옛 기안 제목의 「캠페인(id)」를 대상 캠페인 이름으로 바꿔 내려준다", async () => {
+    resolveEntityLabelMock.mockResolvedValue("콜라겐 - 셀러A 2차");
+    findManyMock.mockResolvedValue([
+      {
+        id: "p1",
+        title: "캠페인(cmfaketestcampaign000001) 정산 지급완료 처리",
+        targetEntityType: "CAMPAIGN",
+        targetEntityId: "cmfaketestcampaign000001",
+        payload: { action: "confirm_settlement", args: {} },
+        sourceRef: null,
+        createdAt: new Date("2026-11-27T06:20:00Z"),
+      },
+    ]);
+    const res = await GET(makeRequest("?status=FAILED"));
+    const body = await res.json();
+    expect(body.items[0].title).toBe("캠페인 「콜라겐 - 셀러A 2차」 정산 지급완료 처리");
+  });
+});
+
 describe("실패 기안 종결 표시", () => {
   beforeEach(() => {
     requireAuthMock.mockResolvedValue({ authenticated: true, context: { userId: "u1", role: "admin" } });
