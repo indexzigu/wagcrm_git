@@ -10,7 +10,7 @@ import { ENTITY_TYPE_LABELS, actionHasNoTargetYet } from "./entity-type-labels";
 import { RejectConfirmButton } from "./reject-confirm-button";
 import { CloseFailedButton } from "./close-failed-button";
 import { AlreadyAppliedBadge } from "./already-applied-badge";
-import { ProposalPayloadPreview } from "./proposal-payload-preview";
+import { ProposalPayloadPreview, previewShowsChangeValues } from "./proposal-payload-preview";
 import { SourceBadge } from "./source-badge";
 import { formatShortDateTime } from "./format-time";
 import { PartnerInvoiceEnrichment } from "./partner-invoice-enrichment";
@@ -78,9 +78,40 @@ function DetailLink({
   );
 }
 
-function PayloadSummary({ item }: { item: ApprovalInboxItem }) {
+function memoContent(item: ApprovalInboxItem): string | null {
   const content = item.payload?.args?.content;
-  if (typeof content === "string" && content.length > 0) {
+  return typeof content === "string" && content.length > 0 ? content : null;
+}
+
+/**
+ * 카드 제목의 화면 모양(결재함 정돈 — 오너 선택 「카드 정리안」 2026-11-29).
+ *
+ * - 캠페인 기안의 제목이 「캠페인 「이름」 …」으로 시작하면 이름을 굵은 머리로 떼고 나머지(작업)를 뒤에 붙인다.
+ *   그때는 「캠페인: 이름」 배지가 같은 이름을 다시 적으므로 배지를 뺀다(`EntityBadge`).
+ * - 미리보기가 「지금 값 → 바꿀 값」을 그리는 기안(정산 금액 수정·기록 수정)은 제목의 「:」 뒤 값을 화면에서만
+ *   뺀다 — 같은 값이 바로 아래 표에 있다. 저장된 제목(텔레그램 알림이 읽는다)은 그대로다.
+ */
+export function cardHeading(item: ApprovalInboxItem): { name: string | null; action: string } {
+  let name: string | null = null;
+  let action = item.title;
+  const entityName = item.targetEntityName?.trim();
+  if (item.targetEntityType === "CAMPAIGN" && entityName) {
+    const prefix = `캠페인 「${entityName}」 `;
+    if (action.startsWith(prefix)) {
+      name = entityName;
+      action = action.slice(prefix.length);
+    }
+  }
+  if (previewShowsChangeValues(item.payload?.action, item.payload?.args)) {
+    const colon = action.indexOf(": ");
+    if (colon > 0) action = action.slice(0, colon);
+  }
+  return { name, action };
+}
+
+function PayloadSummary({ item }: { item: ApprovalInboxItem }) {
+  const content = memoContent(item);
+  if (content !== null) {
     // 메모 본문 자체를 링크로 만들면 읽는 글에 밑줄이 깔린다 — 끈은 뒤에 짧게 단다.
     return (
       <p className="text-sm text-foreground">
@@ -95,10 +126,22 @@ function PayloadSummary({ item }: { item: ApprovalInboxItem }) {
   }
   // 생성 기안은 제목만으로 판단할 수 없다(가격·옵션이 제목에 없다). 승인 버튼이 이
   // 카드에 붙어 있으므로 저장될 값도 같은 카드에서 보여야 한다.
+  const heading = cardHeading(item);
   return (
     <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">
-        <DetailLink id={item.id}>{item.title}</DetailLink>
+      {/* 판단할 내용이 카드에서 가장 진한 줄이어야 한다 — 배지·시각보다 위계가 아래였던 것을 바로잡는다(섹션 제목 단 `text-sm font-semibold`). */}
+      <p className="text-sm text-foreground">
+        <DetailLink id={item.id}>
+          {heading.name ? (
+            <>
+              <span className="font-semibold">{heading.name}</span>
+              <span className="text-muted-foreground"> · </span>
+              {heading.action}
+            </>
+          ) : (
+            <span className="font-semibold">{heading.action}</span>
+          )}
+        </DetailLink>
       </p>
       <ProposalPayloadPreview
         action={item.payload?.action}
@@ -114,6 +157,8 @@ function PayloadSummary({ item }: { item: ApprovalInboxItem }) {
 function EntityBadge({ item }: { item: ApprovalInboxItem }) {
   // [캘린더수집] 새 회차 생성은 기안 시점에 대상 캠페인이 아직 없다 — 이름 없는 「캠페인」 배지를 달지 않는다.
   if (actionHasNoTargetYet(item.payload?.action)) return null;
+  // 제목 머리가 이미 그 캠페인 이름을 굵게 적었으면 같은 이름을 배지로 다시 적지 않는다(`cardHeading`).
+  if (memoContent(item) === null && cardHeading(item).name !== null) return null;
   const entityLabel = item.targetEntityType ? displayLabel(ENTITY_TYPE_LABELS, item.targetEntityType, "") || null : null;
   if (!entityLabel) return null;
   return (
@@ -400,7 +445,7 @@ export function FailedCard({
     <li className={CARD_ROOT_CLASS}>
       <div className="flex flex-wrap items-center gap-2">
         <EntityBadge item={item} />
-        <Badge variant="destructive">실패</Badge>
+        {/* 「실패」 배지는 두지 않는다 — 이 카드는 실패 탭에만 나오고, 탭 이름과 아래 오류 줄이 이미 말한다. */}
         {applied && <AlreadyAppliedBadge />}
         <SourceBadge createdBy={item.createdBy} />
         <span className="text-xs tabular-nums text-muted-foreground">
@@ -409,11 +454,9 @@ export function FailedCard({
       </div>
       <PayloadSummary item={item} />
 
+      {/* 저장된 실패 사유 — 빨간 상자 대신 왼쪽 줄 하나로 가볍게(정돈 2026-11-29). 실패 표시는 이 줄과 탭이 맡는다. */}
       {item.errorMessage && (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1 text-xs text-status-urgent-text"
-        >
+        <p role="alert" className="border-l-2 border-destructive pl-2.5 text-xs text-status-urgent-text">
           {item.errorMessage}
         </p>
       )}
