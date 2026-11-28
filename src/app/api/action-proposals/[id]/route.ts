@@ -6,6 +6,7 @@ import {
   isFailedCloseEvent,
 } from "@/repositories/actionProposalRepository";
 import { resolveEntityLabel, resolveProposalArgLabels } from "@/lib/agent/resolve-entity-label";
+import { nameCampaignInTitle } from "@/lib/agent/proposal-title";
 import { detectAlreadyApplied } from "@/lib/agent/already-applied";
 import { getPrisma } from "@/lib/prisma";
 
@@ -46,6 +47,12 @@ export async function GET(_request: Request, context: Context) {
 
   return NextResponse.json({
     ...proposal,
+    // 옛 기안 제목의 「캠페인(내부 id)」를 이름으로 — 화면에 id 를 내지 않는다(`proposal-title.ts`).
+    title: nameCampaignInTitle(proposal.title, proposal.targetEntityType, proposal.targetEntityId, targetEntityName),
+    // 상세 머리의 요약문도 옛 기안이면 같은 id 를 담고 있다 — 제목과 같은 규칙으로 바꾼다.
+    resultSummary: proposal.resultSummary
+      ? nameCampaignInTitle(proposal.resultSummary, proposal.targetEntityType, proposal.targetEntityId, targetEntityName)
+      : proposal.resultSummary,
     payload,
     // 캘린더 출신 카드의 「원본 일정」 — sqlite 문자열 저장 대응(위와 같은 이유).
     sourceRef: deserializeJsonField(proposal.sourceRef),

@@ -167,3 +167,18 @@ describe("resolveProposalArgLabels — 판매캠페인 품목 추가(T-271)의 �
     expect(dealFindManyMock).not.toHaveBeenCalled();
   });
 });
+
+describe("campaignDisplayLabel — 결재함 카드와 기안 저장 제목이 같이 쓰는 캠페인 이름 규칙", () => {
+  it("캠페인 이름이 있으면 그것을 쓴다", async () => {
+    const { campaignDisplayLabel } = await import("../resolve-entity-label");
+    expect(campaignDisplayLabel({ campaignName: "콜라겐 2차", deal: { dealName: "콜라겐" }, seller: null })).toBe("콜라겐 2차");
+  });
+
+  it("이름 칸이 비면 「딜 - 셀러」, 둘 다 없으면 null", async () => {
+    const { campaignDisplayLabel } = await import("../resolve-entity-label");
+    expect(
+      campaignDisplayLabel({ campaignName: null, deal: { dealName: "콜라겐" }, seller: { name: "셀러A" } as never }),
+    ).toMatch(/^콜라겐 - /);
+    expect(campaignDisplayLabel({ campaignName: null, deal: null, seller: null })).toBeNull();
+  });
+});

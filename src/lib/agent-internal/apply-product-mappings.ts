@@ -159,7 +159,7 @@ async function applyInQueue(request: ApplyProductMappingsRequest, deps: ApplyDep
 
     const built = await upsertProductMappingsTool.execute(storedArgs);
     if (!built.ok) return { kind: "UNUSABLE", failure: agentInternalFailure("INVALID_INPUT", built.error.message) };
-    const proposalId = await insertAgentWorkerProposal(tx, {
+    const { proposalId } = await insertAgentWorkerProposal(tx, {
       intent: built.data.writeIntent,
       storedArgs,
       slack: request.slack,

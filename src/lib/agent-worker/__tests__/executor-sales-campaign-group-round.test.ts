@@ -91,7 +91,7 @@ const draft = {
 beforeEach(() => {
   callMock.mockReset();
   insertMock.mockReset();
-  insertMock.mockResolvedValue("prop-1");
+  insertMock.mockImplementation(async (_tx: unknown, input: { intent: { summary: string } }) => ({ proposalId: "prop-1", summary: input.intent.summary }));
 });
 
 describe("create_action_proposal — create_sales_campaign_group_round", () => {

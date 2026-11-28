@@ -7,6 +7,7 @@ import {
 } from "@/repositories/actionProposalRepository";
 import type { ActionProposalKind, ActionProposalStatus } from "@/repositories/actionProposalRepository";
 import { resolveEntityLabel, resolveProposalArgLabels } from "@/lib/agent/resolve-entity-label";
+import { nameCampaignInTitle } from "@/lib/agent/proposal-title";
 import { detectAlreadyApplied } from "@/lib/agent/already-applied";
 import { getPrisma } from "@/lib/prisma";
 
@@ -103,6 +104,8 @@ export async function GET(request: Request) {
             : {};
       return {
         ...proposal,
+        // 옛 기안 제목의 「캠페인(내부 id)」를 이름으로 — 화면에 id 를 내지 않는다(`proposal-title.ts`).
+        title: nameCampaignInTitle(proposal.title, proposal.targetEntityType, proposal.targetEntityId, targetEntityName),
         payload,
         sourceRef: deserializeJsonField(proposal.sourceRef),
         targetEntityName,

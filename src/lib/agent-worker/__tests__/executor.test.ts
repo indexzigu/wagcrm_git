@@ -956,7 +956,8 @@ describe("create_action_proposal", () => {
     const outcome = await executeAgentJob(job("create_action_proposal", input), deps(accepted("python")));
 
     expect(campaignFindUniqueMock).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "camp-1" } }));
-    const title = "캠페인(camp-1) 정산 금액 수정: 물품대금 비어 있음 → 1,350,000원";
+    // 내부 id 는 제목에 남지 않는다 — 이 가짜 캠페인은 이름이 없어 「캠페인」만 남는다(`proposal-title.ts`).
+    const title = "캠페인 정산 금액 수정: 물품대금 비어 있음 → 1,350,000원";
     expect(proposalCreateMock).toHaveBeenCalledWith({
       data: expect.objectContaining({
         requestType: "settlement_amount_update",
@@ -1020,7 +1021,8 @@ describe("create_action_proposal", () => {
     } as const;
     const outcome = await executeAgentJob(job("create_action_proposal", input), deps(accepted("python")));
 
-    const title = "캠페인(camp-1) 기록 수정: 판매 채널 미지정 → 브랜드몰 · 공급사 계산서일 비어 있음 → 2026-04-23";
+    // 내부 id 는 제목에 남지 않는다(`proposal-title.ts`).
+    const title = "캠페인 기록 수정: 판매 채널 미지정 → 브랜드몰 · 공급사 계산서일 비어 있음 → 2026-04-23";
     expect(proposalCreateMock).toHaveBeenCalledWith({
       data: expect.objectContaining({
         requestType: "record_update",

@@ -115,6 +115,27 @@ describe("GET /api/action-proposals/[id]", () => {
     expect(body.payload.action).toBe("confirm_settlement");
   });
 
+  it("옛 기안 제목·요약문의 「캠페인(내부 id)」를 캠페인 이름으로 바꿔 돌려준다", async () => {
+    requireAuthMock.mockResolvedValue({ authenticated: true, context: { userId: "u1", role: "admin" } });
+    findByIdMock.mockResolvedValue({
+      id: "proposal-3",
+      title: "캠페인(camp-3) 정산 지급완료 처리",
+      resultSummary: "캠페인(camp-3) 정산 지급완료 처리",
+      status: "FAILED",
+      targetEntityType: "CAMPAIGN",
+      targetEntityId: "camp-3",
+      payload: { action: "confirm_settlement", args: { campaignId: "camp-3", target: "payout" } },
+      executionResult: null,
+      events: [],
+    });
+    resolveEntityLabelMock.mockResolvedValue("정산 캠페인");
+
+    const body = await (await GET(makeRequest("proposal-3"), makeParams("proposal-3"))).json();
+
+    expect(body.title).toBe("캠페인 「정산 캠페인」 정산 지급완료 처리");
+    expect(body.resultSummary).toBe("캠페인 「정산 캠페인」 정산 지급완료 처리");
+  });
+
   it("structuredResult·dataSources·evidence 를 역직렬화해 돌려준다(sqlite 문자열 저장 대응)", async () => {
     findByIdMock.mockResolvedValue({
       id: "read-1",
