@@ -174,14 +174,14 @@ function EntityBadge({ item }: { item: ApprovalInboxItem }) {
   );
 }
 
+/** 실패 카드의 사유 줄 — 저장된 사유와 재시도 직후 오류가 같은 모양이어야 한 카드에 상자·줄이 섞이지 않는다. */
+const FAILURE_LINE_CLASS = "border-l-2 border-destructive pl-2.5 text-xs text-status-urgent-text";
+
 // 카드 루트 공통 클래스 — P8: 그림자는 토큰화된 shadow-soft-* 만 쓴다(raw Tailwind
 // shadow-sm/md 금지).
 // ⛔ hover 그림자를 되돌리지 말 것 — 이 `<li>` 는 링크가 아니라 **버튼을 담은 상자**다.
 // 카드 전체가 떠오르면 카드를 누를 수 있다는 뜻이 되는데, 실제로 누를 수 있는 것은
 // 안의 제목 링크와 버튼뿐이다(조회 결과 카드는 카드 전체가 링크라 hover 를 유지한다).
-/** 실패 카드의 사유 줄 — 저장된 사유와 재시도 직후 오류가 같은 모양이어야 한 카드에 상자·줄이 섞이지 않는다. */
-const FAILURE_LINE_CLASS = "border-l-2 border-destructive pl-2.5 text-xs text-status-urgent-text";
-
 const CARD_ROOT_CLASS =
   "flex flex-col gap-2 rounded-lg border border-border p-4 shadow-soft-sm";
 
