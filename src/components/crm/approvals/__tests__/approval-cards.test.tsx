@@ -572,22 +572,22 @@ describe("카드 정리안 — 제목 위계·겹침 제거 (2026-11-29)", () =>
   });
 
   it("캠페인 이름을 머리로 떼고, 표에 나오는 값은 제목에서 뺀다", () => {
-    expect(cardHeading(amountItem)).toEqual({ name: "콜라겐 2차", action: "정산 금액 수정" });
+    expect(cardHeading(amountItem)).toEqual({ name: "콜라겐 2차", task: "정산 금액 수정" });
   });
 
   it("미리보기가 값을 못 그리면(모양이 깨진 기안) 제목의 값을 남긴다", () => {
     const broken = makeItem({ ...amountItem, payload: { action: "update_settlement_amount", args: { field: "nope" } } });
-    expect(cardHeading(broken).action).toBe("정산 금액 수정: 기타 조정 비용 0원 → 120,000원");
+    expect(cardHeading(broken).task).toBe("정산 금액 수정: 기타 조정 비용 0원 → 120,000원");
   });
 
   it("이름을 모르는 캠페인·다른 대상은 제목을 그대로 둔다", () => {
     expect(cardHeading(makeItem({ title: "캠페인 정산 지급완료 처리", targetEntityType: "CAMPAIGN", targetEntityName: null, payload: null }))).toEqual({
       name: null,
-      action: "캠페인 정산 지급완료 처리",
+      task: "캠페인 정산 지급완료 처리",
     });
     expect(cardHeading(makeItem({ title: "거래처 등록", targetEntityType: "PARTNER", targetEntityName: "가공상사", payload: null }))).toEqual({
       name: null,
-      action: "거래처 등록",
+      task: "거래처 등록",
     });
   });
 
@@ -642,7 +642,7 @@ describe("카드 정리안 — 제목 위계·겹침 제거 (2026-11-29)", () =>
         args: { entityType: "PARTNER", entityId: "p-1", changes: { ceoName: "가공인" }, expected: { ceoName: null } },
       },
     });
-    expect(cardHeading(item)).toEqual({ name: null, action: "거래처 「가공: 상사」 수정" });
+    expect(cardHeading(item)).toEqual({ name: null, task: "거래처 「가공: 상사」 수정" });
   });
 
   it("완료·반려 카드도 같은 머리를 쓴다", () => {

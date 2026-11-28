@@ -86,30 +86,30 @@ function memoContent(item: ApprovalInboxItem): string | null {
 /**
  * 카드 제목의 화면 모양(결재함 정돈 — 오너 선택 「카드 정리안」 2026-11-29).
  *
- * - 캠페인 기안의 제목이 「캠페인 「이름」 …」으로 시작하면 이름을 굵은 머리로 떼고 나머지(작업)를 뒤에 붙인다.
+ * - 캠페인 기안의 제목이 「캠페인 「이름」 …」으로 시작하면 이름을 굵은 머리로 떼고 나머지(작업 — `task`; 코드값 칸 이름 `action` 은 문구 계약이 날값으로 잡는다)를 뒤에 붙인다.
  *   그때는 「캠페인: 이름」 배지가 같은 이름을 다시 적으므로 배지를 뺀다(`EntityBadge`).
  * - 미리보기가 「지금 값 → 바꿀 값」을 그리는 기안(정산 금액 수정·기록 수정)은 제목의 「:」 뒤 값을 화면에서만
  *   뺀다 — 같은 값이 바로 아래 표에 있다. 저장된 제목(텔레그램 알림이 읽는다)은 그대로다.
  */
-export function cardHeading(item: ApprovalInboxItem): { name: string | null; action: string } {
+export function cardHeading(item: ApprovalInboxItem): { name: string | null; task: string } {
   let name: string | null = null;
-  let action = item.title;
+  let task = item.title;
   const entityName = item.targetEntityName?.trim();
   if (item.targetEntityType === "CAMPAIGN" && entityName) {
     const prefix = `캠페인 「${entityName}」 `;
-    if (action.startsWith(prefix)) {
+    if (task.startsWith(prefix)) {
       name = entityName;
-      action = action.slice(prefix.length);
+      task = task.slice(prefix.length);
     }
   }
   if (previewShowsChangeValues(item.payload?.action, item.payload?.args)) {
     // 두 도구의 요약은 「[대상 「이름」 ]작업 이름: 값…」 꼴이다. 이름을 머리로 못 뗀 제목은 이름 안의 「: 」에서 잘리지
     // 않도록 첫 닫는 괄호 뒤에서 경계를 찾는다(이름 괄호가 없으면 처음부터).
-    const nameEnd = action.indexOf("」");
-    const colon = action.indexOf(": ", nameEnd === -1 ? 0 : nameEnd + 1);
-    if (colon > 0) action = action.slice(0, colon);
+    const nameEnd = task.indexOf("」");
+    const colon = task.indexOf(": ", nameEnd === -1 ? 0 : nameEnd + 1);
+    if (colon > 0) task = task.slice(0, colon);
   }
-  return { name, action };
+  return { name, task };
 }
 
 function PayloadSummary({ item }: { item: ApprovalInboxItem }) {
@@ -139,10 +139,10 @@ function PayloadSummary({ item }: { item: ApprovalInboxItem }) {
             <>
               <span className="font-semibold">{heading.name}</span>
               <span className="text-muted-foreground"> · </span>
-              {heading.action}
+              {heading.task}
             </>
           ) : (
-            <span className="font-semibold">{heading.action}</span>
+            <span className="font-semibold">{heading.task}</span>
           )}
         </DetailLink>
       </p>
