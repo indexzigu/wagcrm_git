@@ -400,8 +400,8 @@ export function CrmSidebar() {
                         isActive={active}
                         tooltip={
                           item.href === "/approvals" && pendingApprovalCount > 0
-                            ? // 「승인대기 N건」이 설명창 줄바꿈에서 「N / 건」으로 갈라지지 않게 붙인다(NBSP + 단어 결합자).
-                            `${item.label}: ${item.description} · 승인대기\u00a0${pendingApprovalCount}\u2060건`
+                            ? // 건수를 이름 바로 뒤에 둔다 — 끝에 두면 설명창 줄바꿈이 「승인대 / 기 3건」처럼 건수 문구를 가른다(한글은 글자 사이에서도 줄이 바뀐다).
+                            `${item.label} · 승인대기 ${pendingApprovalCount}건: ${item.description}`
                             : `${item.label}: ${item.description}`
                         }
                         className={cn(SIDEBAR_ROW_CLASS, active && SIDEBAR_ROW_ACTIVE_CLASS)}
