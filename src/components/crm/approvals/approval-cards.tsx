@@ -103,7 +103,10 @@ export function cardHeading(item: ApprovalInboxItem): { name: string | null; act
     }
   }
   if (previewShowsChangeValues(item.payload?.action, item.payload?.args)) {
-    const colon = action.indexOf(": ");
+    // 두 도구의 요약은 「[대상 「이름」 ]작업 이름: 값…」 꼴이다. 이름을 머리로 못 뗀 제목은 이름 안의 「: 」에서 잘리지
+    // 않도록 첫 닫는 괄호 뒤에서 경계를 찾는다(이름 괄호가 없으면 처음부터).
+    const nameEnd = action.indexOf("」");
+    const colon = action.indexOf(": ", nameEnd === -1 ? 0 : nameEnd + 1);
     if (colon > 0) action = action.slice(0, colon);
   }
   return { name, action };
@@ -161,6 +164,8 @@ function EntityBadge({ item }: { item: ApprovalInboxItem }) {
   if (memoContent(item) === null && cardHeading(item).name !== null) return null;
   const entityLabel = item.targetEntityType ? displayLabel(ENTITY_TYPE_LABELS, item.targetEntityType, "") || null : null;
   if (!entityLabel) return null;
+  // 이름을 못 푼 대상인데 제목이 이미 그 종류(「캠페인 …」)로 시작하면 이름 없는 배지는 같은 낱말의 반복이다.
+  if (!item.targetEntityName && memoContent(item) === null && item.title.startsWith(`${entityLabel} `)) return null;
   return (
     <Badge variant="outline">
       {entityLabel}
@@ -174,6 +179,9 @@ function EntityBadge({ item }: { item: ApprovalInboxItem }) {
 // ⛔ hover 그림자를 되돌리지 말 것 — 이 `<li>` 는 링크가 아니라 **버튼을 담은 상자**다.
 // 카드 전체가 떠오르면 카드를 누를 수 있다는 뜻이 되는데, 실제로 누를 수 있는 것은
 // 안의 제목 링크와 버튼뿐이다(조회 결과 카드는 카드 전체가 링크라 hover 를 유지한다).
+/** 실패 카드의 사유 줄 — 저장된 사유와 재시도 직후 오류가 같은 모양이어야 한 카드에 상자·줄이 섞이지 않는다. */
+const FAILURE_LINE_CLASS = "border-l-2 border-destructive pl-2.5 text-xs text-status-urgent-text";
+
 const CARD_ROOT_CLASS =
   "flex flex-col gap-2 rounded-lg border border-border p-4 shadow-soft-sm";
 
@@ -455,19 +463,15 @@ export function FailedCard({
       <PayloadSummary item={item} />
 
       {/* 저장된 실패 사유 — 빨간 상자 대신 왼쪽 줄 하나로 가볍게(정돈 2026-11-29). 실패 표시는 이 줄과 탭이 맡는다. */}
-      {item.errorMessage && (
-        <p role="alert" className="border-l-2 border-destructive pl-2.5 text-xs text-status-urgent-text">
-          {item.errorMessage}
-        </p>
-      )}
+      {/* 사유가 비어 있어도 줄은 남긴다 — 「실패」 배지를 뺐으므로 이 줄이 카드 안의 유일한 실패 단서다. */}
+      <p role="alert" className={FAILURE_LINE_CLASS}>
+        {item.errorMessage || "실패 사유가 기록되지 않았습니다."}
+      </p>
 
       {/* 버튼을 누른 **뒤에** 나타나는 글이라 초점이 옮겨 가지 않는다 — 말해 주지
           않으면 화면낭독기 사용자는 아무 일도 없었다고 읽는다(WCAG 4.1.3). */}
       {error && (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1 text-xs text-status-urgent-text"
-        >
+        <p role="alert" className={FAILURE_LINE_CLASS}>
           {error}
         </p>
       )}
