@@ -926,7 +926,7 @@ describe("create_action_proposal", () => {
 
   it("checks add_entity_memo targets by entity type and confirm_settlement by campaign", async () => {
     partnerFindUniqueMock.mockResolvedValue({ id: "partner-1" });
-    campaignFindUniqueMock.mockResolvedValue({ id: "camp-1" });
+    campaignFindUniqueMock.mockResolvedValue({ id: "camp-1", salesChannel: "BRAND_MALL", groupId: null, group: null, isDepositReceived: false, isPayoutCompleted: false, isSupplierPayoutCompleted: false });
     proposalCreateMock.mockResolvedValue({ id: "proposal-2" });
     proposalEventCreateMock.mockResolvedValue({ id: "event-2" });
 
@@ -937,6 +937,53 @@ describe("create_action_proposal", () => {
     expect(campaignFindUniqueMock).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "camp-1" } }));
     expect(proposalCreateMock).toHaveBeenLastCalledWith({
       data: expect.objectContaining({ requestType: "settlement_confirm", campaignId: "camp-1", targetEntityType: "CAMPAIGN" }),
+    });
+  });
+
+  describe("confirm_settlement 기안 시점 사전 점검 — 어차피 적용될 수 없는 요청은 기안하지 않는다", () => {
+    const ownMall = (overrides: Record<string, unknown> = {}) => ({
+      id: "camp-om",
+      salesChannel: "OWN_MALL_NAVER",
+      groupId: null,
+      group: null,
+      isDepositReceived: false,
+      isPayoutCompleted: false,
+      isSupplierPayoutCompleted: false,
+      ...overrides,
+    });
+    const payoutRequest = { action: "confirm_settlement", campaignId: "camp-om", target: "payout" } as const;
+
+    it("자사몰에서 공급사 지급 전 셀러 지급 요청은 기안 0건이고 상태기계 사유와 화면 안내를 돌려준다", async () => {
+      campaignFindUniqueMock.mockResolvedValue(ownMall());
+      const outcome = await executeAgentJob(job("create_action_proposal", payoutRequest), deps(accepted("python")));
+      expect(outcome).toMatchObject({
+        kind: "terminal",
+        toStatus: "FAILED_FINAL",
+        errorClass: "TARGET_NOT_FOUND",
+        result: { resultSummary: expect.stringContaining("공급사 지급 완료가 선행되어야 처리할 수 있습니다.") },
+      });
+      expect(outcome).toMatchObject({ result: { resultSummary: expect.stringContaining("CRM 화면에서") } });
+      expect(proposalCreateMock).not.toHaveBeenCalled();
+      expect(proposalEventCreateMock).not.toHaveBeenCalled();
+    });
+
+    it("공급사 지급이 끝났으면 기안 1건을 만든다", async () => {
+      campaignFindUniqueMock.mockResolvedValue(ownMall({ isSupplierPayoutCompleted: true }));
+      proposalCreateMock.mockResolvedValue({ id: "proposal-om" });
+      proposalEventCreateMock.mockResolvedValue({ id: "event-om" });
+      await executeAgentJob(job("create_action_proposal", payoutRequest), deps(accepted("python")));
+      expect(proposalCreateMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("이미 지급 완료된 정산은 기안 0건이다", async () => {
+      campaignFindUniqueMock.mockResolvedValue(ownMall({ isSupplierPayoutCompleted: true, isPayoutCompleted: true }));
+      const outcome = await executeAgentJob(job("create_action_proposal", payoutRequest), deps(accepted("python")));
+      expect(outcome).toMatchObject({
+        kind: "terminal",
+        errorClass: "TARGET_NOT_FOUND",
+        result: { resultSummary: expect.stringContaining("이미 지급 완료된 정산입니다.") },
+      });
+      expect(proposalCreateMock).not.toHaveBeenCalled();
     });
   });
 

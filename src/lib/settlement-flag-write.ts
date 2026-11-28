@@ -33,6 +33,7 @@
  */
 import type { CampaignGroup, Prisma, SalesCampaign } from "@prisma/client";
 import { computeAutoStatus, type SettlementCompletionFlags } from "./settlement-status";
+import { resolveSettlementFlagSnapshot } from "./settlement-flag-snapshot";
 import { lockCampaignGroup, propagateGroupStatus } from "@/services/campaignGroupService";
 
 /**
@@ -42,23 +43,8 @@ import { lockCampaignGroup, propagateGroupStatus } from "@/services/campaignGrou
 export type SettlementScalarUpdates = Prisma.CampaignGroupUpdateManyMutationInput &
   Prisma.SalesCampaignUpdateManyMutationInput;
 
-/**
- * 지금 이 캠페인의 정산 플래그 **정본 값**을 고른다 — 그룹이 있으면 그룹 스칼라, 없으면 멤버 행.
- *
- * ⛔ 호출부에서 `group?.isDepositReceived ?? campaign.isDepositReceived` 를 세 번 쓰지 말 것:
- * 세 플래그 중 하나만 빠뜨리면 그 레그의 전진 검증·상태 라벨이 낡은 멤버 값을 본다.
- */
-export function resolveSettlementFlagSnapshot(
-  campaign: SettlementCompletionFlags,
-  group: SettlementCompletionFlags | null,
-): SettlementCompletionFlags {
-  const owner = group ?? campaign;
-  return {
-    isDepositReceived: owner.isDepositReceived,
-    isPayoutCompleted: owner.isPayoutCompleted,
-    isSupplierPayoutCompleted: owner.isSupplierPayoutCompleted,
-  };
-}
+// 정본 플래그 읽기는 읽기 전용 모듈로 옮겼다(봇 기안 경로가 쓰기 모듈을 들이지 않도록). 같은 함수를 재노출한다.
+export { resolveSettlementFlagSnapshot };
 
 export type SettlementFlagWriteParams = {
   /** 대상 캠페인(사전 조회분). 그룹 소속이어도 status 는 이 행에 쓴다. */

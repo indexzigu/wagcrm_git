@@ -3,7 +3,7 @@ import { z } from "zod";
 import { updateRecordArgsSchema, updateSettlementAmountArgsSchema } from "@/lib/agent-worker/contracts";
 import { SETTLEMENT_TARGETS, settlementTargetFlag } from "@/lib/settlement-status";
 import { resolveSettlementCompletionFlags } from "@/lib/tax-filing-board";
-import { resolveSettlementFlagSnapshot } from "@/lib/settlement-flag-write";
+import { resolveSettlementFlagSnapshot } from "@/lib/settlement-flag-snapshot";
 import {
   currentValueOf,
   isActionOnlyField,
