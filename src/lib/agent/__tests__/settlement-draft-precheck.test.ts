@@ -79,6 +79,24 @@ describe("precheckSettlementDraft", () => {
     expect(result.detail).toContain("이미 지급 완료된 정산입니다.");
   });
 
+  it("자사몰에는 입금 확정 칸이 없어 deposit 요청은 거절한다", async () => {
+    const tx = txFor(() => row());
+    const result = await precheckSettlementDraft(tx, { campaignId: "camp-1", target: "deposit" });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.detail).toContain("이 판매채널에는 입금 확정 절차가 없습니다.");
+  });
+
+  it("공급사 지급(supplierPayout)은 미완료면 통과하고 이미 완료면 거절한다", async () => {
+    const open = txFor(() => row());
+    await expect(precheckSettlementDraft(open, { campaignId: "camp-1", target: "supplierPayout" })).resolves.toEqual({ ok: true });
+    const done = txFor(() => row({ isSupplierPayoutCompleted: true }));
+    const result = await precheckSettlementDraft(done, { campaignId: "camp-1", target: "supplierPayout" });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.detail).toContain("이미 공급사 지급 완료된 정산입니다.");
+  });
+
   it("캠페인이 없으면 거절한다", async () => {
     const tx = txFor(() => null);
     const result = await precheckSettlementDraft(tx, { campaignId: "camp-none", target: "payout" });

@@ -93,7 +93,20 @@ describe("settlement-draft-precheck 소스 계약", () => {
     expect(snapshot.importSpecifiers.some((s) => s.includes("settlement-flag-write"))).toBe(false);
     const write = readReal("src/lib/settlement-flag-write.ts");
     expect(write).not.toMatch(/export function resolveSettlementFlagSnapshot/);
-    expect(write).toMatch(/resolveSettlementFlagSnapshot/);
+    // 재노출은 `export { … }` 선언 노드로 확인한다 — import 줄만으로도 이름이 등장하므로 문자열 매치는 삭제를 못 잡는다.
+    const sf = ts.createSourceFile("settlement-flag-write.ts", write, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    const reexported = sf.statements.flatMap((statement) =>
+      ts.isExportDeclaration(statement) && !statement.moduleSpecifier && statement.exportClause && ts.isNamedExports(statement.exportClause)
+        ? statement.exportClause.elements.map((element) => element.name.text)
+        : [],
+    );
+    expect(reexported).toContain("resolveSettlementFlagSnapshot");
+  });
+
+  it("봇 작업 실행기(executor.ts)가 쓰기 모듈·쓰기 함수를 직접 import 하지 않는다", () => {
+    const executor = scanSource("executor.ts", readReal("src/lib/agent-worker/executor.ts"));
+    expect(executor.importSpecifiers.filter((s) => s.includes("settlement-flag-write"))).toEqual([]);
+    expect(executor.importedNames.filter((n) => FORBIDDEN_NAMES.has(n))).toEqual([]);
   });
 
   // 양성·음성 대조군 — 스캐너가 죽으면 위 단언은 조용히 초록이 된다.
