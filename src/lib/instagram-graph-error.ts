@@ -19,6 +19,7 @@
  * ⚠️ HTTP 상태만 보고 판정하지 말 것. Graph 는 토큰 만료도 계정 에러도 대부분
  * **HTTP 400** 으로 내려보내고 구분은 본문 `error.code` 에만 있다.
  */
+import { isGraphAuthCode, isGraphRateLimitCode } from "@/lib/instagram-graph-codes";
 import { getPrisma } from "@/lib/prisma";
 import { truncateReason } from "@/lib/seller-analysis/apify-comment-usage";
 
@@ -44,23 +45,6 @@ export type GraphBdFailure = {
   /** 사람이 읽는 사유 — 본문 message 우선, 없으면 HTTP 상태 */
   message: string;
 };
-
-/**
- * 자격증명·권한 실패 코드. 전부 **토큰을 고쳐야** 풀리는 것들이라 폴백 대상이 아니다.
- *  3=앱이 이 기능 권한 없음 · 10=권한 없음 · 102=세션 만료 · 190=OAuth 토큰 무효/만료 ·
- *  200=권한 오류 · 2500=유효한 액세스 토큰 필요
- */
-const AUTH_CODES = new Set([3, 10, 102, 190, 200, 2500]);
-
-/** 호출 한도 코드. 4=앱 한도 · 17=사용자 한도 · 32=페이지 한도 · 613=API 한도 */
-const RATE_LIMIT_CODES = new Set([4, 17, 32, 613]);
-
-/**
- * Instagram 플랫폼 전용 한도는 80000 번대에 몰려 있다(80001 이후로 계속 추가됨).
- * 개별 열거는 새 코드가 나올 때마다 조용히 폴백으로 새므로 **구간**으로 막는다.
- */
-const IG_RATE_LIMIT_MIN = 80000;
-const IG_RATE_LIMIT_MAX = 80999;
 
 function pickInt(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -99,9 +83,8 @@ export function classifyGraphBdFailure(input: { httpStatus: number; body: unknow
 function resolveKind(httpStatus: number, code: number | null): GraphBdFailureKind {
   // 본문 코드가 최우선 — Graph 는 토큰 만료도 한도 초과도 HTTP 400 으로 내려보낸다.
   if (code != null) {
-    if (AUTH_CODES.has(code)) return "auth";
-    if (RATE_LIMIT_CODES.has(code)) return "rate_limit";
-    if (code >= IG_RATE_LIMIT_MIN && code <= IG_RATE_LIMIT_MAX) return "rate_limit";
+    if (isGraphAuthCode(code)) return "auth";
+    if (isGraphRateLimitCode(code)) return "rate_limit";
   }
   // 코드가 없거나 미지일 때의 HTTP 보정. 401/403 은 자격증명, 429 는 한도, 5xx 는 일시 장애 —
   // 셋 다 전역이라 폴백하지 않는 쪽이 안전하다.
