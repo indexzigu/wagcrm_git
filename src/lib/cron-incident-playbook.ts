@@ -88,13 +88,8 @@ const IG_TOKEN = fixed(
   "인스타그램 접근 토큰이 만료됐습니다. Meta 개발자 화면에서 토큰을 다시 발급해 운영 서버 설정에 넣어 주세요.",
 );
 // 조회 대상(셀러) 계정 문제 — 문구에 셀러 핸들이 섞여 있어도 고정 문장만 쓴다(핸들·셀러명은 끼워 넣지 않는다).
-const IG_ACCOUNT = fixed(
-  "ig-account",
-  "셀러 인스타그램 계정 조회 불가",
-  "확정",
-  "셀러 인스타 계정의 핸들이 바뀌었거나 비즈니스·크리에이터 계정이 아니게 됐을 수 있습니다. 셀러 화면에서 인스타 핸들을 확인해 주세요.",
-);
-// 코드 100(잘못된 요청 값)은 요청 쪽 결함에서도 난다 — 계정 문제는 가능성일 뿐이라 「후보」다.
+// 코드 110 은 공식 문서에 없어 의미를 확인하지 못했고, 100(잘못된 요청 값)은 요청 쪽 결함에서도 난다 —
+// 계정 문제는 가능성일 뿐이라 둘 다 「후보」다.
 const IG_ACCOUNT_CANDIDATE = fixed(
   "ig-account",
   "셀러 인스타그램 계정 조회 불가 가능성",
@@ -165,7 +160,6 @@ export function matchPlaybook(input: PlaybookInput): PlaybookMatch | null {
   // graphScraper 의 BD 실패 문구에만 건다 — 토큰 교환(`토큰 교환 실패: … (code 100)`)도 같은 코드 모양을 쓰지만
   // 계정 문제가 아니다. 접두는 describeFailureCause 가 걷어내지 않는다(식별자만 지운다).
   const igAccount = GRAPH_BD_FAILED.test(msg) ? graphAccountErrorConfidence(msg) : null;
-  if (igAccount === "confirmed") return IG_ACCOUNT;
   if (igAccount === "candidate") return IG_ACCOUNT_CANDIDATE;
   if (GEMINI_STRONG.test(msg) || (STATUS_429.test(msg) && GEMINI_CAP_WORDS.test(msg))) return GEMINI_CAP;
   if (RESPONSE_FORMAT_SIGNAL.test(msg)) return RESPONSE_FORMAT;

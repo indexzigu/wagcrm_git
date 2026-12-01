@@ -27,14 +27,13 @@ export const GRAPH_RATE_LIMIT_CODES: ReadonlySet<number> = new Set([4, 17, 32, 6
 export const GRAPH_IG_RATE_LIMIT_MIN = 80000;
 export const GRAPH_IG_RATE_LIMIT_MAX = 80999;
 
-/** 조회 대상 계정 문제로 **확정**되는 코드. 110 = 잘못된 사용자 ID(핸들 변경·삭제·비즈니스 아님) */
-export const GRAPH_ACCOUNT_CONFIRMED_CODES: ReadonlySet<number> = new Set([110]);
-
 /**
  * 조회 대상 계정 문제**일 수도** 있는 코드 — 후보일 뿐 확정하지 않는다.
+ * 110 은 운영에서 한 셀러의 계정 조회 실패로 두 번 났지만 Meta 공식 오류 코드 문서(Instagram Graph API)에
+ * 등재돼 있지 않아 의미를 확인하지 못했다 — 공식 의미를 확인하기 전에는 확정으로 올리지 않는다.
  * 100 = Invalid parameter 는 요청 쪽 결함에서도 난다.
  */
-export const GRAPH_ACCOUNT_CANDIDATE_CODES: ReadonlySet<number> = new Set([100]);
+export const GRAPH_ACCOUNT_CANDIDATE_CODES: ReadonlySet<number> = new Set([110, 100]);
 
 /**
  * 크론이 남기는 Graph 오류 문구 — `<메시지> (code N)` 또는 `(code N/하위코드)`(graphScraper·BD 분류기 표기).
@@ -64,8 +63,6 @@ export function isGraphRateLimitCode(code: number): boolean {
 }
 
 /** 코드 → 계정 문제 확신도. 명시 목록에 없으면 null(여기서 「그 밖은 계정」으로 접지 않는다). */
-export function graphAccountCodeConfidence(code: number): "confirmed" | "candidate" | null {
-  if (GRAPH_ACCOUNT_CONFIRMED_CODES.has(code)) return "confirmed";
-  if (GRAPH_ACCOUNT_CANDIDATE_CODES.has(code)) return "candidate";
-  return null;
+export function graphAccountCodeConfidence(code: number): "candidate" | null {
+  return GRAPH_ACCOUNT_CANDIDATE_CODES.has(code) ? "candidate" : null;
 }

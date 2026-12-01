@@ -47,9 +47,9 @@ function classifyGraphCode(text: string): CronErrorKind | null {
  * 조회 대상 계정 문제 여부 — errorKind 를 늘리지 않고 플레이북이 이 함수로 고른다.
  * 새 errorKind 를 만들면 열린 사고의 시그니처가 배포 시점에 한 번 바뀌고 자가 정상화 계층(재시도·조사 라우팅)이
  * 새 값을 처리해야 한다 — 기존 `unknown` 을 그대로 쓰면 일시 장애로 재시도되지도, 코드 조사로 넘어가지도 않는다.
- * 110 = 확정, 100 = 후보(요청 결함에서도 난다).
+ * 110·100 모두 「후보」다 — 110 은 공식 문서 미등재라 확정하지 않고, 100 은 요청 결함에서도 난다.
  */
-export function graphAccountErrorConfidence(text: string): "confirmed" | "candidate" | null {
+export function graphAccountErrorConfidence(text: string): "candidate" | null {
   const g = parseGraphErrorCode(text);
   return g === null ? null : graphAccountCodeConfidence(g.code);
 }

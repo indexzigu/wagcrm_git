@@ -48,11 +48,11 @@ describe("Graph 오류 코드 → 크론 분류", () => {
 });
 
 describe("계정 오류 플레이북", () => {
-  it("code 110 → 확정", () => {
-    expect(graphAccountErrorConfidence(g(110))).toBe("confirmed");
+  it("code 110 → 후보(공식 문서 미등재라 확정하지 않는다)", () => {
+    expect(graphAccountErrorConfidence(g(110))).toBe("candidate");
     const m = playbook(g(110));
     expect(m?.id).toBe("ig-account");
-    expect(m?.confidence).toBe("확정");
+    expect(m?.confidence).toBe("후보");
     expect(m?.ownerAction).toContain("인스타 핸들");
   });
   it("code 100 → 후보(확정 아님)", () => {
