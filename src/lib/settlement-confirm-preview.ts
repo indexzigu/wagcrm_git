@@ -1,7 +1,7 @@
 import type { CampaignGroup, Prisma, SalesCampaign } from "@prisma/client";
 import { sumMoneySlotAmounts, type MoneySlotAmountSource } from "@/lib/calendar-entities";
 import { toKstYmd } from "@/lib/date-utils";
-import { resolveSettlementFlagSnapshot } from "@/lib/settlement-flag-write";
+import { resolveSettlementFlagSnapshot } from "@/lib/settlement-flag-snapshot";
 import {
   deriveSettlementState,
   isValidSettlementAction,

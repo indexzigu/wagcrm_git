@@ -154,6 +154,8 @@ const RAW_FIELD_ALLOWED: Record<string, string> = {
     "이 모듈로 옮겼다(실행기는 이제 settlementGoodsCost 를 직접 참조하지 않는다)",
   "lib/__tests__/settlement-confirm-preview.test.ts": "위 공유 계획의 그룹 합산·합산 이관(0) 픽스처. 값 통과만",
   "lib/agent/__tests__/write-executor.test.ts": "위 게이트의 3-상태 계약 픽스처",
+  "lib/agent/__tests__/settlement-draft-precheck.test.ts":
+    "기안 시점 사전 점검과 승인 시점 계획의 판정 일치 계약 픽스처 — 물품대금 값을 넣을 뿐 산술 없음(2026-12-01)",
   "lib/mobile-calendar-data.ts": "DB → 캘린더 페이로드 매핑(Decimal → number 통과만)",
   "lib/mobile-settlement-data.ts": "DB → 모바일 정산 페이로드 매핑(Decimal → number 통과만)",
   "lib/mobile-settlement-data.test.ts": "위 매핑의 계약 픽스처",

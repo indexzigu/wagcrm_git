@@ -10,6 +10,8 @@ import { DEAL_STATUSES } from "@/lib/deal-status";
 import { toKstYmd } from "@/lib/date-utils";
 import { plannedOptionDealName } from "@/lib/deal-display";
 import type { SettlementAmountField } from "@/lib/settlement-amount-fields";
+import type { SettlementTarget } from "@/lib/settlement-status";
+import { precheckSettlementDraft } from "@/lib/agent/settlement-draft-precheck";
 import {
   aggregateCoversCampaigns,
   composeSalesDetailFromAggregates,
@@ -1436,6 +1438,8 @@ type ProposalTxOutcome =
   | { kind: "UNUSABLE_MAPPING"; detail: string }
   // 판매캠페인 품목 추가 기안이 지금 캠페인과 어긋남(판매 조건 · 하위품목 소속 · 이미 품목에 있음 · 이름 중복).
   | { kind: "UNUSABLE_CAMPAIGN_ITEMS"; detail: string }
+  // 정산 확정 기안이 지금 상태기계로는 승인해도 적용될 수 없다(선행 칸 미완료 · 이미 완료) — 기안을 만들지 않는다.
+  | { kind: "SETTLEMENT_NOT_APPLICABLE"; detail: string }
   | { kind: "INTENT_FAILED"; result: Extract<ToolResult, { ok: false }> };
 
 type IntentTool = (typeof WRITE_INTENT_TOOLS)[keyof typeof WRITE_INTENT_TOOLS];
@@ -1616,6 +1620,13 @@ async function createActionProposal(
     if (preparedIntent !== null) {
       intent = preparedIntent;
       if (!(await targetResolves(intent, tx))) return { kind: "NOT_FOUND" };
+      // 정산 확정은 승인 시점과 같은 상태기계로 기안 시점에도 한 번 본다 — 어차피 실패할 요청이 승인 대기에 쌓이지 않게.
+      // 승인 시점 검사는 그대로 안전망이다(그 사이 상태가 바뀔 수 있다).
+      if (intent.action === "confirm_settlement") {
+        const settlementArgs = parsedArgs.data as { campaignId: string; target: SettlementTarget };
+        const precheck = await precheckSettlementDraft(tx, settlementArgs);
+        if (!precheck.ok) return { kind: "SETTLEMENT_NOT_APPLICABLE", detail: precheck.detail };
+      }
     } else if (fillsMainDeal) {
       const filled = await fillCampaignItemsMainDeal(parsedArgs.data as AddCampaignItemsRequestArgs, tx);
       if (filled.kind === "NOT_FOUND") return { kind: "NOT_FOUND" };
@@ -1658,6 +1669,8 @@ async function createActionProposal(
       return failure("TARGET_NOT_FOUND", "current mapping value cannot be snapshotted", outcome.detail);
     case "UNUSABLE_CAMPAIGN_ITEMS":
       return failure("TARGET_NOT_FOUND", "campaign items proposal does not match the campaign", outcome.detail);
+    case "SETTLEMENT_NOT_APPLICABLE":
+      return failure("TARGET_NOT_FOUND", "settlement confirm cannot be applied in the current state", outcome.detail);
     case "INTENT_FAILED":
       return toolFailure(outcome.result);
     case "CREATED":
