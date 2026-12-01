@@ -89,6 +89,8 @@ function findKindAccessViolations(source: string): string[] {
     if (!inHelper) {
       if (ts.isPropertyAccessExpression(node) && names.has(node.name.text)) {
         violations.push(node.getText(sf));
+      } else if (ts.isBindingElement(node) && names.has((node.propertyName ?? node.name).getText(sf))) {
+        violations.push(node.getText(sf));
       } else if (
         ts.isElementAccessExpression(node) &&
         ts.isStringLiteralLike(node.argumentExpression) &&
@@ -113,6 +115,8 @@ describe('소스 스캔 계약 — claim-derive.ts', () => {
       'claimBag.cancel',
     ]);
     expect(findKindAccessViolations("const x = claimBag['return'];")).toEqual(["claimBag['return']"]);
+    expect(findKindAccessViolations('const { cancel } = claimBag;')).toEqual(['cancel']);
+    expect(findKindAccessViolations('const { return: r } = bag;')).toEqual(['return: r']);
     expect(
       findKindAccessViolations('function claimObjectOf(b: any) { return b.cancel; }'),
     ).toEqual([]);
