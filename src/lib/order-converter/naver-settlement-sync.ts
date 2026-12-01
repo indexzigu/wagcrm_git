@@ -501,6 +501,9 @@ export async function syncPostCloseCancellations(
         if (status === 'CANCELED' || status === 'RETURNED') {
            qtyToCancel = Number(order.quantity) || 1;
         } else {
+           // 주의: 실제 네이버 응답은 클레임 객체 안에 claimQuantity 가 아니라 requestQuantity 를 싣는다.
+           // 그래서 아래 읽기는 현재 값을 못 얻는다. 고치면 정산 금액이 바뀌므로 오너 결정 대기 사항 —
+           // 여기서 임의로 「고치지」 말 것.
            const cancelClaim = order.__claim?.cancel?.claimQuantity;
            const returnClaim = order.__claim?.return?.claimQuantity;
            if (cancelClaim) qtyToCancel += Number(cancelClaim);

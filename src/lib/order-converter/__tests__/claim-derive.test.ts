@@ -40,6 +40,7 @@ describe('deriveClaimsFromOrder', () => {
         },
         exchange: null,
         beforeClaim: null,
+        // 주의: 실응답은 currentClaim.<kind> 중첩 형태이며 이 평평한 claimType 형태는 쓰지 않는다(방어 분기 검증용).
         currentClaim: { claimType: 'RETURN', claimStatus: 'RETURNING' },
         completedClaims: null,
       },
@@ -454,6 +455,7 @@ function mixedSnapshotOrders(): any[] {
       ordererTel: '010-1111-2222',
       __claim: {
         return: { claimStatus: 'RETURNING', collectDeliveryCompany: 'CJGLS', collectDeliveryInvoiceNo: '111' },
+        // 주의: 실응답은 currentClaim.<kind> 중첩 형태이며 이 평평한 claimType 형태는 쓰지 않는다(방어 분기 검증용).
         currentClaim: { claimType: 'RETURN', claimStatus: 'RETURNING' },
       },
     },
