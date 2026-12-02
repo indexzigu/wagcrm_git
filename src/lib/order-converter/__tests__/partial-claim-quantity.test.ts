@@ -9,9 +9,9 @@ import {
   isCompletedCancelOrReturnClaim,
 } from '../claim-derive';
 import { postCloseCancelBreakdownOf } from '../naver-settlement-sync';
-
-const postCloseCancelQuantityOf = (o: any) => postCloseCancelBreakdownOf(o).quantity;
 import { isPostCloseTerminalOrder } from '../post-close-check-window';
+
+const subtractedQuantity = (o: unknown) => postCloseCancelBreakdownOf(o).quantity;
 
 // Synthetic fixtures shaped like the real Naver response: the claim object carries
 // `requestQuantity` (never `claimQuantity`) and may live only under currentClaim.<kind>.
@@ -68,48 +68,48 @@ describe('isCompletedCancelOrReturnClaim', () => {
   });
 });
 
-describe('postCloseCancelQuantityOf — partial claims after close', () => {
+describe('postCloseCancelBreakdownOf — quantity subtracted after close', () => {
   it('completed partial cancel on a still-valid order subtracts its requested quantity', () => {
-    expect(postCloseCancelQuantityOf(order('DELIVERED', 3, { cancel: claimObj('CANCEL_DONE') }))).toBe(1);
-    expect(postCloseCancelQuantityOf(order('PURCHASE_DECIDED', 3, { return: claimObj('RETURN_DONE') }, 'top'))).toBe(1);
-    expect(postCloseCancelQuantityOf(order('DELIVERED', 3, { cancel: claimObj('ADMIN_CANCEL_DONE') }))).toBe(1);
+    expect(subtractedQuantity(order('DELIVERED', 3, { cancel: claimObj('CANCEL_DONE') }))).toBe(1);
+    expect(subtractedQuantity(order('PURCHASE_DECIDED', 3, { return: claimObj('RETURN_DONE') }, 'top'))).toBe(1);
+    expect(subtractedQuantity(order('DELIVERED', 3, { cancel: claimObj('ADMIN_CANCEL_DONE') }))).toBe(1);
   });
 
   it.each(['CANCEL_REJECT', 'RETURN_REJECT', 'CANCEL_REQUEST', 'RETURN_REQUEST', 'COLLECT_DONE'])(
     'claim in %s is not subtracted',
     (s) => {
-      expect(postCloseCancelQuantityOf(order('DELIVERED', 3, { cancel: claimObj(s), return: claimObj(s) }))).toBe(0);
+      expect(subtractedQuantity(order('DELIVERED', 3, { cancel: claimObj(s), return: claimObj(s) }))).toBe(0);
     },
   );
 
   it.each(['CANCELED_BY_NOPAYMENT', 'PAYMENT_WAITING', 'EXCHANGED'])(
     'order status %s was never counted as a sale, so nothing is subtracted',
     (st) => {
-      expect(postCloseCancelQuantityOf(order(st, 3, { cancel: claimObj('CANCEL_DONE', { requestQuantity: 3 }) }))).toBe(0);
+      expect(subtractedQuantity(order(st, 3, { cancel: claimObj('CANCEL_DONE', { requestQuantity: 3 }) }))).toBe(0);
     },
   );
 
   it('fully canceled/returned orders subtract the whole order quantity (unchanged)', () => {
-    expect(postCloseCancelQuantityOf(order('CANCELED', 3, {}))).toBe(3);
-    expect(postCloseCancelQuantityOf(order('RETURNED', 2, { return: claimObj('RETURN_DONE') }))).toBe(2);
+    expect(subtractedQuantity(order('CANCELED', 3, {}))).toBe(3);
+    expect(subtractedQuantity(order('RETURNED', 2, { return: claimObj('RETURN_DONE') }))).toBe(2);
   });
 
   it('legacy claimQuantity-only shape still counts', () => {
     const legacy = { claimStatus: 'CANCEL_DONE', claimQuantity: 2 };
-    expect(postCloseCancelQuantityOf(order('DELIVERED', 3, { cancel: legacy }, 'top'))).toBe(2);
+    expect(subtractedQuantity(order('DELIVERED', 3, { cancel: legacy }, 'top'))).toBe(2);
   });
 
   it('completed cancel and return on one order add up, capped at the order quantity', () => {
     expect(
-      postCloseCancelQuantityOf(order('DELIVERED', 3, { cancel: claimObj('CANCEL_DONE'), return: claimObj('RETURN_DONE') })),
+      subtractedQuantity(order('DELIVERED', 3, { cancel: claimObj('CANCEL_DONE'), return: claimObj('RETURN_DONE') })),
     ).toBe(2);
     expect(
-      postCloseCancelQuantityOf(order('DELIVERED', 2, { cancel: claimObj('CANCEL_DONE', { requestQuantity: 5 }) })),
+      subtractedQuantity(order('DELIVERED', 2, { cancel: claimObj('CANCEL_DONE', { requestQuantity: 5 }) })),
     ).toBe(2);
   });
 
   it('completed claim without any quantity key subtracts nothing', () => {
-    expect(postCloseCancelQuantityOf(order('DELIVERED', 3, { cancel: { claimStatus: 'CANCEL_DONE' } }))).toBe(0);
+    expect(subtractedQuantity(order('DELIVERED', 3, { cancel: { claimStatus: 'CANCEL_DONE' } }))).toBe(0);
   });
 });
 
@@ -119,15 +119,23 @@ describe('postCloseCancelBreakdownOf — run-summary counters', () => {
       quantity: 1,
       fromClaims: true,
       skippedIncompleteClaims: 0,
+      completedClaimsWithoutQuantity: 0,
     });
     expect(
       postCloseCancelBreakdownOf(order('DELIVERED', 3, { cancel: claimObj('CANCEL_REJECT'), return: claimObj('RETURN_REQUEST') })),
-    ).toEqual({ quantity: 0, fromClaims: false, skippedIncompleteClaims: 2 });
+    ).toEqual({ quantity: 0, fromClaims: false, skippedIncompleteClaims: 2, completedClaimsWithoutQuantity: 0 });
     expect(postCloseCancelBreakdownOf(order('CANCELED', 3, { cancel: claimObj('CANCEL_DONE') }))).toEqual({
       quantity: 3,
       fromClaims: false,
       skippedIncompleteClaims: 0,
+      completedClaimsWithoutQuantity: 0,
     });
+  });
+
+  it('surfaces a completed claim whose quantity cannot be read instead of silently subtracting 0', () => {
+    expect(
+      postCloseCancelBreakdownOf(order('DELIVERED', 3, { cancel: { claimStatus: 'CANCEL_DONE' } })),
+    ).toEqual({ quantity: 0, fromClaims: false, skippedIncompleteClaims: 0, completedClaimsWithoutQuantity: 1 });
   });
 });
 

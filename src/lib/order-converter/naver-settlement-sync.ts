@@ -296,6 +296,8 @@ export interface PostCloseCancelBreakdown {
   fromClaims: boolean;
   /** Cancel/return claims present on a still-valid order but not completed (requested, rejected…) — not subtracted. */
   skippedIncompleteClaims: number;
+  /** Completed claims whose quantity could not be read (key shape changed?) — subtracted as 0, so surfaced here. */
+  completedClaimsWithoutQuantity: number;
 }
 
 /**
@@ -312,23 +314,31 @@ export function postCloseCancelBreakdownOf(order: any): PostCloseCancelBreakdown
   const status = order?.productOrderStatus;
   const orderQty = Number(order?.quantity);
   if (FULLY_REVERSED_ORDER_STATUSES.has(status)) {
-    return { quantity: orderQty || 1, fromClaims: false, skippedIncompleteClaims: 0 };
+    return { quantity: orderQty || 1, fromClaims: false, skippedIncompleteClaims: 0, completedClaimsWithoutQuantity: 0 };
   }
   if (NOT_COUNTED_AS_SALE_STATUSES.has(status)) {
-    return { quantity: 0, fromClaims: false, skippedIncompleteClaims: 0 };
+    return { quantity: 0, fromClaims: false, skippedIncompleteClaims: 0, completedClaimsWithoutQuantity: 0 };
   }
 
   const claimBag = order?.__claim;
   let qty = 0;
   let skippedIncompleteClaims = 0;
+  let completedClaimsWithoutQuantity = 0;
   for (const kind of ['cancel', 'return'] as const) {
     const claim = claimObjectOf(claimBag, kind);
     if (!claim) continue;
-    if (isCompletedCancelOrReturnClaim(claim)) qty += claimQuantityOf(claim) ?? 0;
-    else skippedIncompleteClaims++;
+    if (!isCompletedCancelOrReturnClaim(claim)) {
+      skippedIncompleteClaims++;
+      continue;
+    }
+    const claimQty = claimQuantityOf(claim);
+    if (claimQty === null) completedClaimsWithoutQuantity++;
+    else qty += claimQty;
   }
   const quantity = Number.isFinite(orderQty) && orderQty > 0 ? Math.min(qty, orderQty) : qty;
-  return { quantity, fromClaims: quantity > 0, skippedIncompleteClaims };
+  // fromClaims means "units were actually subtracted via claims" — a completed claim with no readable
+  // quantity is not that; it is counted in completedClaimsWithoutQuantity instead.
+  return { quantity, fromClaims: quantity > 0, skippedIncompleteClaims, completedClaimsWithoutQuantity };
 }
 
 /** `syncPostCloseCancellations` 의 실행 요약 — 크론 응답과 `SystemTaskLog.details` 에 그대로 실린다. */
@@ -368,6 +378,8 @@ export interface PostCloseCancelSyncResult {
   claimSubtractedOrders: number;
   /** 아직 유효한 주문에 붙은 취소·반품 클레임 중 완료가 아니어서(요청·거부 등) 차감하지 않은 건수. */
   skippedIncompleteClaims: number;
+  /** 완료된 클레임인데 수량 키를 못 읽어 0 으로 친 건수 — 평시 0. 0 이 아니면 네이버 응답 키 모양이 바뀐 것이다. */
+  completedClaimsWithoutQuantity: number;
 }
 
 /**
@@ -495,6 +507,7 @@ export async function syncPostCloseCancellations(
   let clearedAllTerminal = 0;
   let claimSubtractedOrders = 0;
   let skippedIncompleteClaims = 0;
+  let completedClaimsWithoutQuantity = 0;
   const CHUNK_SIZE = 300;
 
   for (const camp of closedCampaigns) {
@@ -556,6 +569,7 @@ export async function syncPostCloseCancellations(
         const qtyToCancel = breakdown.quantity;
         if (breakdown.fromClaims) claimSubtractedOrders++;
         skippedIncompleteClaims += breakdown.skippedIncompleteClaims;
+        completedClaimsWithoutQuantity += breakdown.completedClaimsWithoutQuantity;
 
         if (qtyToCancel > 0) {
           cancelQty += qtyToCancel;
@@ -671,5 +685,6 @@ export async function syncPostCloseCancellations(
     clearedAllTerminal,
     claimSubtractedOrders,
     skippedIncompleteClaims,
+    completedClaimsWithoutQuantity,
   };
 }
