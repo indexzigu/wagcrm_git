@@ -987,6 +987,14 @@
     ⚠️ 앞의 두 카운터는 **락 캠페인만** 센다 — 미락 캠페인의 모자란 응답은 어느 쪽에도 안
     잡힌다(미락은 확정 대상이 아니라 다음 회차가 그냥 다시 계산한다). ⛔ 종전 `requeriedUncomputed` 는 **제거됐다**(모집단이던
     「락인데 값이 0」이라는 부류 자체가 사라졌다).
+    **클레임 수량 카운터 셋** — 락 여부와 무관하게 이번 실행에서 조회한 캠페인 전체의 합이고, 누적이
+    아니라 실행마다 새로 센다: `claimSubtractedOrders`(주문 전체 취소·반품이 아니라 **완료된 취소·반품
+    클레임의 수량**(실응답 키 `requestQuantity`)으로 센 주문 수 — 0 이 아니면 부분 클레임이 반영된 것이고
+    정상이다) · `skippedIncompleteClaims`(아직 유효한 주문에 붙은 취소·반품 클레임 중 요청·거부 등 완료가
+    아니라 세지 않은 건수 — 창 안에 남아 있는 동안 매일 다시 잡힌다) · `completedClaimsWithoutQuantity`(완료
+    클레임인데 `requestQuantity`·`claimQuantity` 를 못 읽어 0 으로 친 건 — 0 이 아니면 응답 키가 바뀌었는지
+    먼저 의심한다). 무엇을 세는가의 판정 SSOT 는 `postCloseCancelBreakdownOf`(`naver-settlement-sync.ts`)이고,
+    그 판정의 계약은 `partial-claim-quantity.test.ts` 다.
     ⚠️ 배포 후 첫 실행은 기존 행의 마커가 전부 null 이라 **창 안의 락 캠페인이 1회씩
     확정 계산을 한다**(의도된 따라잡기). 그 회차의 `finalizedLocked` 가 그 수다.
     ⚠️ `cron.log` 의 성공 줄은 잘릴 수 있다 — 판정은 `SystemTaskLog.details` 를 직독한다.
