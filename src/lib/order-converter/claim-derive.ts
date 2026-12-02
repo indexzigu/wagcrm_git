@@ -251,8 +251,42 @@ function redactAllLeaves(value: unknown): unknown {
   return value === null || value === undefined ? value : '***';
 }
 
+/**
+ * Quantity a claim covers. The real Naver response carries `requestQuantity` (confirmed against
+ * stored claimSource key names, 2026-12-02 — `claimQuantity` never appears); `claimQuantity` is kept
+ * as a legacy fallback. Returns null when neither is a positive number — callers decide the fallback
+ * (the claims screen falls back to the order quantity; settlement subtracts nothing).
+ */
+export function claimQuantityOf(claimObj: any): number | null {
+  for (const raw of [claimObj?.requestQuantity, claimObj?.claimQuantity]) {
+    if (raw === null || raw === undefined || raw === '') continue;
+    const n = Number(raw);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return null;
+}
+
+/**
+ * Claim statuses that mean the cancel/return actually went through (refund happened).
+ * Rejected and in-progress claims are excluded — subtracting them would under-pay the seller.
+ * Every member must also be a finished status in post-close-check-window.ts
+ * (FINISHED_CLAIM_STATUSES); partial-claim-quantity.test.ts pins that.
+ */
+export const COMPLETED_CANCEL_CLAIM_STATUSES: ReadonlySet<string> = new Set([
+  'CANCEL_DONE',
+  'RETURN_DONE',
+  'ADMIN_CANCEL_DONE',
+]);
+
+export function isCompletedCancelClaim(claimObj: any): boolean {
+  const status = claimObj?.claimStatus ?? claimObj?.status;
+  return typeof status === 'string' && COMPLETED_CANCEL_CLAIM_STATUSES.has(status);
+}
+
 function extractQuantity(claimObj: any, order: any): number | null {
-  const raw = claimObj?.claimQuantity ?? claimObj?.quantity ?? order?.quantity ?? null;
+  const fromClaim = claimQuantityOf(claimObj);
+  if (fromClaim !== null) return fromClaim;
+  const raw = claimObj?.quantity ?? order?.quantity ?? null;
   if (raw === null || raw === undefined) return null;
   const n = Number(raw);
   return Number.isFinite(n) ? n : null;

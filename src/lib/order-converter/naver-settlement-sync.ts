@@ -6,6 +6,36 @@ import { collectProductOrderIds, findMissingProductOrderIds, queryOrderDetails }
 import { isCampaignPeriodFrozen, resolveSaleWindowEndMs } from './sale-window';
 import { decidePostCloseCheck, isPostCloseTerminalOrder, nextAllTerminalMarker, postCloseCandidateEndDateFloor } from './post-close-check-window';
 import { isProductOrderLedgerRow, type SettlementQueryPlan } from './settlement-pending-dates';
+import { claimObjectOf, claimQuantityOf, isCompletedCancelClaim } from './claim-derive';
+import { INVALID_ORDER_STATUSES } from './group-orders';
+
+const FULLY_REVERSED_ORDER_STATUSES = new Set(['CANCELED', 'RETURNED']);
+const NOT_COUNTED_AS_SALE_STATUSES = new Set(INVALID_ORDER_STATUSES);
+
+/**
+ * How many units of this order to subtract in the post-close recalculation.
+ * - Whole order canceled/returned → the whole order quantity (unchanged behavior).
+ * - Order status that the sales aggregate never counted (PAYMENT_WAITING, CANCELED_BY_NOPAYMENT,
+ *   EXCHANGED — `INVALID_ORDER_STATUSES` SSOT) → 0; subtracting would take out revenue that was
+ *   never added.
+ * - Otherwise only **completed** cancel/return claims count, by the quantity they cover
+ *   (`requestQuantity` in the real response). Rejected or in-progress claims count 0.
+ *   The sum is capped at the order quantity.
+ */
+export function postCloseCancelQuantityOf(order: any): number {
+  const status = order?.productOrderStatus;
+  const orderQty = Number(order?.quantity);
+  if (FULLY_REVERSED_ORDER_STATUSES.has(status)) return orderQty || 1;
+  if (NOT_COUNTED_AS_SALE_STATUSES.has(status)) return 0;
+
+  const claimBag = order?.__claim;
+  let qty = 0;
+  for (const kind of ['cancel', 'return'] as const) {
+    const claim = claimObjectOf(claimBag, kind);
+    if (claim && isCompletedCancelClaim(claim)) qty += claimQuantityOf(claim) ?? 0;
+  }
+  return Number.isFinite(orderQty) && orderQty > 0 ? Math.min(qty, orderQty) : qty;
+}
 
 /**
  * 네이버 정산(pay-settle) 수집 — SSOT: NAVER_SETTLEMENT_API_PLAN.md
@@ -495,20 +525,7 @@ export async function syncPostCloseCancellations(
       collectProductOrderIds(orders, fetchedIds);
 
       for (const order of orders) {
-        const status = order.productOrderStatus;
-        let qtyToCancel = 0;
-
-        if (status === 'CANCELED' || status === 'RETURNED') {
-           qtyToCancel = Number(order.quantity) || 1;
-        } else {
-           // 주의: 실제 네이버 응답은 클레임 객체 안에 claimQuantity 가 아니라 requestQuantity 를 싣는다.
-           // 그래서 아래 읽기는 현재 값을 못 얻는다. 고치면 정산 금액이 바뀌므로 오너 결정 대기 사항 —
-           // 여기서 임의로 「고치지」 말 것.
-           const cancelClaim = order.__claim?.cancel?.claimQuantity;
-           const returnClaim = order.__claim?.return?.claimQuantity;
-           if (cancelClaim) qtyToCancel += Number(cancelClaim);
-           if (returnClaim) qtyToCancel += Number(returnClaim);
-        }
+        const qtyToCancel = postCloseCancelQuantityOf(order);
 
         if (qtyToCancel > 0) {
           cancelQty += qtyToCancel;
