@@ -255,7 +255,7 @@ function redactAllLeaves(value: unknown): unknown {
  * Quantity a claim covers. The real Naver response carries `requestQuantity` (confirmed against
  * stored claimSource key names, 2026-12-02 — `claimQuantity` never appears); `claimQuantity` is kept
  * as a legacy fallback. Returns null when neither is a positive number — callers decide the fallback
- * (the claims screen falls back to the order quantity; settlement subtracts nothing).
+ * (the claims screen falls back to the order quantity; the post-close cancel recalculation subtracts nothing).
  */
 export function claimQuantityOf(claimObj: any): number | null {
   for (const raw of [claimObj?.requestQuantity, claimObj?.claimQuantity]) {
@@ -268,7 +268,8 @@ export function claimQuantityOf(claimObj: any): number | null {
 
 /**
  * Claim statuses that mean the cancel/return actually went through (refund happened).
- * Rejected and in-progress claims are excluded — subtracting them would under-pay the seller.
+ * Rejected and in-progress claims are excluded — subtracting them would overstate the post-close
+ * cancel/return figures (display-only reference on the sales report, not a payout input — P7).
  * Every member must also be a finished status in post-close-check-window.ts
  * (FINISHED_CLAIM_STATUSES); partial-claim-quantity.test.ts pins that.
  */
