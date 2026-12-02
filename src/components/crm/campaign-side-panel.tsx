@@ -94,7 +94,7 @@ import {
 import { resolveBrandSettlementTotal } from "@/lib/settlement-brand-total";
 import { fetchGroupDetail } from "@/lib/campaign-group-client";
 import type { CampaignGroupMemberRow } from "@/lib/crm-types";
-import { isIndividualSeller } from "@/lib/seller-tax-utils";
+import { isIndividualSeller, WITHHOLDING_RATE } from "@/lib/seller-tax-utils";
 import {
   SELLER_FEE_BASIS_INPUT_ERROR,
   SELLER_FEE_BASIS_STALE_MESSAGE,
@@ -2564,7 +2564,7 @@ function SettlementFinancialSummary({
           />
           {isIndividual && (
             <FinancialEditInput
-              label="원천세 3.3% (셀러지급액 + 부가 항목 합산)"
+              label={`원천세 ${WITHHOLDING_RATE.label} (셀러지급액 + 부가 항목 합산)`}
               value={String(draftSellerZoneTotals.withholdingTax)}
               readOnly
             />
@@ -2668,7 +2668,7 @@ function SettlementFinancialSummary({
             // 원천세는 판매대행비 + 셀러 지급 부가 항목을 **합산해 한 줄로** 공제한다 —
             // 항목마다 세후로 쪼개면 실제로 이체할 원천세 합계를 어디서도 못 읽는다.
             <FinancialLine
-              label="원천세 3.3% (셀러지급액 + 부가 항목 합산)"
+              label={`원천세 ${WITHHOLDING_RATE.label} (셀러지급액 + 부가 항목 합산)`}
               value={formatSettlementExpense(sellerWithholdingTax)}
               muted
             />

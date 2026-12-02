@@ -1,5 +1,5 @@
 import type { CampaignDealRow, CampaignRow } from "@/lib/crm-types";
-import { isIndividualSeller, getSellerPayoutBase, calcIndividualIncomeTax, calcBusinessVatBreakdown, computeIndividualWithholding } from "./seller-tax-utils";
+import { isIndividualSeller, getSellerPayoutBase, calcIndividualIncomeTax, calcBusinessVatBreakdown, computeIndividualWithholding, WITHHOLDING_RATE } from "./seller-tax-utils";
 import { resolveSellerFeeBasis, sumSellerPayoutItems } from "./settlement-items";
 import { resolveEffectiveSellerFeeBasis, sellerFeeFromBasis } from "./campaign-financials";
 import { sortDealRowsByName } from "./deal-sort";
@@ -40,7 +40,7 @@ export const SELLER_STATEMENT_LABELS = {
   individual: {
     supplyOfSales: "부가세 제외 판매 금액",
     preTaxPayout: "정산 금액 (세전)",
-    withholding: "세금 공제 (3.3%)",
+    withholding: `세금 공제 (${WITHHOLDING_RATE.label})`,
     withholdingNote: "소득세·지방소득세를 회사가 대신 신고·납부합니다",
     withholdingCombinedNote: "정산 금액 + 추가 지급 합산",
     postTaxPayout: "실제 입금액",

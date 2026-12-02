@@ -14,6 +14,8 @@
  * 5. 대상 이름은 `ENTITY_TERMS` 의 label 만 쓴다(옛 이름은 `ENTITY_TERM_ALIASES` 가 기계로 막는다).
  */
 
+import { WITHHOLDING_RATE } from "./seller-tax-utils";
+
 /**
  * 상태 낱말의 띄어 쓴 형태 → 붙여 쓴 정본.
  *
@@ -169,8 +171,8 @@ export const MONEY_TERMS = {
   },
   withholdingTax: {
     label: "원천세",
-    definition: "개인 셀러 지급액의 3.3%. 셀러 몫에서 떼어 대신 납부한다",
-    column: "셀러지급액 × 3.3% (개인 셀러만)",
+    definition: `개인 셀러 지급액의 ${WITHHOLDING_RATE.label}. 셀러 몫에서 떼어 대신 납부한다`,
+    column: `셀러지급액 × ${WITHHOLDING_RATE.label} (개인 셀러만)`,
   },
   netIncomeEstimate: { label: "당기순이익(추정)", definition: "영업이익 − 추정 소득세", column: "pnl-report preTax − estimatedIncomeTax" },
   todaySales: {

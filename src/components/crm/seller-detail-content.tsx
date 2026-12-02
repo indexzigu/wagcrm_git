@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { WITHHOLDING_RATE } from "@/lib/seller-tax-utils";
 import { Link2, Loader2, Trash2, Archive, ExternalLink, FileText, Upload, Building2, Plus, X, Eye, EyeOff } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
@@ -841,7 +842,7 @@ export function SellerDetailContent({
             ) : (
               <div className="space-y-2.5">
                 <p className="text-[10px] text-muted-foreground">
-                  연결된 거래처가 없어 <span className="font-medium text-foreground">개인(원천징수 3.3%)</span>으로
+                  연결된 거래처가 없어 <span className="font-medium text-foreground">개인(원천징수 {WITHHOLDING_RATE.label})</span>으로
                   처리됩니다. 원천징수 신고에는 실명과 주민등록번호가 필요합니다.
                 </p>
                 {/* 단일 컬럼(전체폭) — "주민등록번호"·"정산 계좌번호"(6자)는 이 컴포넌트가
