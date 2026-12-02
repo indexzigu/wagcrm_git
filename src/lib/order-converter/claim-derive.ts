@@ -258,6 +258,20 @@ function extractQuantity(claimObj: any, order: any): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+function nonEmptyObject(value: unknown): Record<string, unknown> | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  return Object.keys(value as object).length > 0 ? (value as Record<string, unknown>) : null;
+}
+
+/**
+ * 클레임 종류별 객체를 읽는다. 네이버가 최상위 cancel/return/exchange 제거를 예고했고, 실응답은
+ * 같은 객체를 currentClaim.<kind> 에도 싣는다(내부 키 이름 동일). 최상위를 먼저 보고 없으면
+ * currentClaim 쪽으로 폴백한다. null/undefined/빈 객체는 「없음」으로 취급한다.
+ */
+export function claimObjectOf(claimBag: any, kind: 'cancel' | 'return' | 'exchange'): any | null {
+  return nonEmptyObject(claimBag?.[kind]) ?? nonEmptyObject(claimBag?.currentClaim?.[kind]);
+}
+
 interface ClaimSourceEntry {
   claimType: ClaimType;
   claimObj: any;
@@ -266,8 +280,9 @@ interface ClaimSourceEntry {
 /**
  * order.__claim에서 이 주문에 존재하는 클레임 소스들을 모은다.
  * return/exchange/cancel 중 값이 있는 것들 + completedClaims 배열(과거 완료건)을 모두 포함한다.
- * currentClaim은 claimType 판별의 보조 힌트로만 쓰고, 실제 claimType은 어느 키에
- * 값이 들었는지로 우선 판별한다(currentClaim.claimType이 있으면 그것도 참고).
+ * 종류별 객체는 claimObjectOf 로 읽는다(최상위 키 우선, 없으면 currentClaim.<kind>;
+ * null/undefined/{} 는 없음). 실제 claimType 은 어느 종류에 값이 들었는지로 판별하고,
+ * 평평한 currentClaim.claimType 은 방어적 보조 분기로만 참고한다.
  */
 function collectClaimSources(claimBag: any): ClaimSourceEntry[] {
   const sources: ClaimSourceEntry[] = [];
@@ -282,10 +297,15 @@ function collectClaimSources(claimBag: any): ClaimSourceEntry[] {
     coveredTypes.add(claimType);
   };
 
-  if (claimBag.return) pushSource('RETURN', claimBag.return);
-  if (claimBag.exchange) pushSource('EXCHANGE', claimBag.exchange);
-  if (claimBag.cancel) pushSource('CANCEL', claimBag.cancel);
+  const returnObj = claimObjectOf(claimBag, 'return');
+  if (returnObj) pushSource('RETURN', returnObj);
+  const exchangeObj = claimObjectOf(claimBag, 'exchange');
+  if (exchangeObj) pushSource('EXCHANGE', exchangeObj);
+  const cancelObj = claimObjectOf(claimBag, 'cancel');
+  if (cancelObj) pushSource('CANCEL', cancelObj);
 
+  // 실제 네이버 응답은 currentClaim 이 종류별로 중첩(currentClaim.<kind>)된 형태라 위 helper 가
+  // 이미 읽는다. 아래 분기는 claimType 필드만 있는 평평한 형태용 방어 코드이며 실응답에서는 발화하지 않는다.
   // currentClaim이 위 세 키 어디에도 안 담겨 있는 형태(예: claimType 필드만 있는 평평한 객체)로
   // 올 가능성에 대비해 방어적으로 currentClaim.claimType을 보고 별도 소스로 추가한다.
   const currentClaimType = claimBag.currentClaim?.claimType;
