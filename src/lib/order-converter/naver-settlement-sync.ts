@@ -6,36 +6,8 @@ import { collectProductOrderIds, findMissingProductOrderIds, queryOrderDetails }
 import { isCampaignPeriodFrozen, resolveSaleWindowEndMs } from './sale-window';
 import { decidePostCloseCheck, isPostCloseTerminalOrder, nextAllTerminalMarker, postCloseCandidateEndDateFloor } from './post-close-check-window';
 import { isProductOrderLedgerRow, type SettlementQueryPlan } from './settlement-pending-dates';
-import { claimObjectOf, claimQuantityOf, isCompletedCancelClaim } from './claim-derive';
+import { claimObjectOf, claimQuantityOf, isCompletedCancelOrReturnClaim } from './claim-derive';
 import { INVALID_ORDER_STATUSES } from './group-orders';
-
-const FULLY_REVERSED_ORDER_STATUSES = new Set(['CANCELED', 'RETURNED']);
-const NOT_COUNTED_AS_SALE_STATUSES = new Set(INVALID_ORDER_STATUSES);
-
-/**
- * How many units of this order to subtract in the post-close recalculation.
- * - Whole order canceled/returned → the whole order quantity (unchanged behavior).
- * - Order status that the sales aggregate never counted (PAYMENT_WAITING, CANCELED_BY_NOPAYMENT,
- *   EXCHANGED — `INVALID_ORDER_STATUSES` SSOT) → 0; subtracting would take out revenue that was
- *   never added.
- * - Otherwise only **completed** cancel/return claims count, by the quantity they cover
- *   (`requestQuantity` in the real response). Rejected or in-progress claims count 0.
- *   The sum is capped at the order quantity.
- */
-export function postCloseCancelQuantityOf(order: any): number {
-  const status = order?.productOrderStatus;
-  const orderQty = Number(order?.quantity);
-  if (FULLY_REVERSED_ORDER_STATUSES.has(status)) return orderQty || 1;
-  if (NOT_COUNTED_AS_SALE_STATUSES.has(status)) return 0;
-
-  const claimBag = order?.__claim;
-  let qty = 0;
-  for (const kind of ['cancel', 'return'] as const) {
-    const claim = claimObjectOf(claimBag, kind);
-    if (claim && isCompletedCancelClaim(claim)) qty += claimQuantityOf(claim) ?? 0;
-  }
-  return Number.isFinite(orderQty) && orderQty > 0 ? Math.min(qty, orderQty) : qty;
-}
 
 /**
  * 네이버 정산(pay-settle) 수집 — SSOT: NAVER_SETTLEMENT_API_PLAN.md
@@ -313,6 +285,52 @@ export async function recomputeClosedCampaignSettlements(): Promise<{ campaigns:
   return { campaigns: closed.length, updated };
 }
 
+const FULLY_REVERSED_ORDER_STATUSES = new Set(['CANCELED', 'RETURNED']);
+const NOT_COUNTED_AS_SALE_STATUSES = new Set(INVALID_ORDER_STATUSES);
+
+/** What the post-close recalculation subtracts for one order, plus counters for the run summary. */
+export interface PostCloseCancelBreakdown {
+  /** Units to subtract. */
+  quantity: number;
+  /** True when the units came from completed cancel/return claims on a still-valid order (partial claims). */
+  fromClaims: boolean;
+  /** Cancel/return claims present on a still-valid order but not completed (requested, rejected…) — not subtracted. */
+  skippedIncompleteClaims: number;
+}
+
+/**
+ * How many units of this order to subtract in the post-close recalculation.
+ * - Whole order canceled/returned → the whole order quantity (unchanged behavior).
+ * - Order status that the sales aggregate never counted (PAYMENT_WAITING, CANCELED_BY_NOPAYMENT,
+ *   EXCHANGED — `INVALID_ORDER_STATUSES` SSOT, also the basis of the campaign revenue aggregate in
+ *   campaigns-handler) → 0; subtracting would take out revenue that was never added.
+ * - Otherwise only **completed** cancel/return claims count, by the quantity they cover
+ *   (`requestQuantity` in the real response). Rejected or in-progress claims count 0.
+ *   The sum is capped at the order quantity.
+ */
+export function postCloseCancelBreakdownOf(order: any): PostCloseCancelBreakdown {
+  const status = order?.productOrderStatus;
+  const orderQty = Number(order?.quantity);
+  if (FULLY_REVERSED_ORDER_STATUSES.has(status)) {
+    return { quantity: orderQty || 1, fromClaims: false, skippedIncompleteClaims: 0 };
+  }
+  if (NOT_COUNTED_AS_SALE_STATUSES.has(status)) {
+    return { quantity: 0, fromClaims: false, skippedIncompleteClaims: 0 };
+  }
+
+  const claimBag = order?.__claim;
+  let qty = 0;
+  let skippedIncompleteClaims = 0;
+  for (const kind of ['cancel', 'return'] as const) {
+    const claim = claimObjectOf(claimBag, kind);
+    if (!claim) continue;
+    if (isCompletedCancelOrReturnClaim(claim)) qty += claimQuantityOf(claim) ?? 0;
+    else skippedIncompleteClaims++;
+  }
+  const quantity = Number.isFinite(orderQty) && orderQty > 0 ? Math.min(qty, orderQty) : qty;
+  return { quantity, fromClaims: quantity > 0, skippedIncompleteClaims };
+}
+
 /** `syncPostCloseCancellations` 의 실행 요약 — 크론 응답과 `SystemTaskLog.details` 에 그대로 실린다. */
 export interface PostCloseCancelSyncResult {
   /** 확인 후보 창(판매 종료 +26일 — 종결 미관측 상한 15일 + 종결 후 10일 + 여유 1일) 안의 마감 캠페인 전체. */
@@ -343,6 +361,13 @@ export interface PostCloseCancelSyncResult {
   markedAllTerminal: number;
   /** 찍혀 있던 종결 시각을 지운 건수 — 새 반품·교환 요청 등으로 움직이는 주문이 다시 보여 확인을 연장했다. */
   clearedAllTerminal: number;
+  /**
+   * 주문 전체 취소·반품이 아니라 **완료된 부분 취소·반품 클레임**으로 차감한 주문 수(이번 실행에서 계산한 캠페인 합).
+   * 평시 0 — 0 이 아니게 되는 첫날이 첫 부분 클레임이다.
+   */
+  claimSubtractedOrders: number;
+  /** 아직 유효한 주문에 붙은 취소·반품 클레임 중 완료가 아니어서(요청·거부 등) 차감하지 않은 건수. */
+  skippedIncompleteClaims: number;
 }
 
 /**
@@ -468,6 +493,8 @@ export async function syncPostCloseCancellations(
   let stoppedByBackstop = 0;
   let markedAllTerminal = 0;
   let clearedAllTerminal = 0;
+  let claimSubtractedOrders = 0;
+  let skippedIncompleteClaims = 0;
   const CHUNK_SIZE = 300;
 
   for (const camp of closedCampaigns) {
@@ -525,7 +552,10 @@ export async function syncPostCloseCancellations(
       collectProductOrderIds(orders, fetchedIds);
 
       for (const order of orders) {
-        const qtyToCancel = postCloseCancelQuantityOf(order);
+        const breakdown = postCloseCancelBreakdownOf(order);
+        const qtyToCancel = breakdown.quantity;
+        if (breakdown.fromClaims) claimSubtractedOrders++;
+        skippedIncompleteClaims += breakdown.skippedIncompleteClaims;
 
         if (qtyToCancel > 0) {
           cancelQty += qtyToCancel;
@@ -639,5 +669,7 @@ export async function syncPostCloseCancellations(
     stoppedByBackstop,
     markedAllTerminal,
     clearedAllTerminal,
+    claimSubtractedOrders,
+    skippedIncompleteClaims,
   };
 }

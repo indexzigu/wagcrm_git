@@ -3,12 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import {
-  COMPLETED_CANCEL_CLAIM_STATUSES,
+  COMPLETED_CANCEL_OR_RETURN_CLAIM_STATUSES,
   claimQuantityOf,
   deriveClaimsFromOrder,
-  isCompletedCancelClaim,
+  isCompletedCancelOrReturnClaim,
 } from '../claim-derive';
-import { postCloseCancelQuantityOf } from '../naver-settlement-sync';
+import { postCloseCancelBreakdownOf } from '../naver-settlement-sync';
+
+const postCloseCancelQuantityOf = (o: any) => postCloseCancelBreakdownOf(o).quantity;
 import { isPostCloseTerminalOrder } from '../post-close-check-window';
 
 // Synthetic fixtures shaped like the real Naver response: the claim object carries
@@ -49,18 +51,18 @@ describe('claimQuantityOf', () => {
   });
 });
 
-describe('isCompletedCancelClaim', () => {
+describe('isCompletedCancelOrReturnClaim', () => {
   it.each(['CANCEL_DONE', 'RETURN_DONE', 'ADMIN_CANCEL_DONE'])('%s is completed', (s) => {
-    expect(isCompletedCancelClaim(claimObj(s))).toBe(true);
+    expect(isCompletedCancelOrReturnClaim(claimObj(s))).toBe(true);
   });
   it.each(['CANCEL_REJECT', 'RETURN_REJECT', 'ADMIN_CANCEL_REJECT', 'CANCEL_REQUEST', 'RETURN_REQUEST', 'COLLECT_DONE', 'EXCHANGE_DONE'])(
     '%s is not completed',
     (s) => {
-      expect(isCompletedCancelClaim(claimObj(s))).toBe(false);
+      expect(isCompletedCancelOrReturnClaim(claimObj(s))).toBe(false);
     },
   );
   it('every completed status is also a finished (terminal) status in the post-close window', () => {
-    for (const s of COMPLETED_CANCEL_CLAIM_STATUSES) {
+    for (const s of COMPLETED_CANCEL_OR_RETURN_CLAIM_STATUSES) {
       expect(isPostCloseTerminalOrder(order('DELIVERED', 2, { cancel: claimObj(s) }, 'top'))).toBe(true);
     }
   });
@@ -108,6 +110,24 @@ describe('postCloseCancelQuantityOf — partial claims after close', () => {
 
   it('completed claim without any quantity key subtracts nothing', () => {
     expect(postCloseCancelQuantityOf(order('DELIVERED', 3, { cancel: { claimStatus: 'CANCEL_DONE' } }))).toBe(0);
+  });
+});
+
+describe('postCloseCancelBreakdownOf — run-summary counters', () => {
+  it('flags claim-based subtraction and counts skipped incomplete claims', () => {
+    expect(postCloseCancelBreakdownOf(order('DELIVERED', 3, { cancel: claimObj('CANCEL_DONE') }))).toEqual({
+      quantity: 1,
+      fromClaims: true,
+      skippedIncompleteClaims: 0,
+    });
+    expect(
+      postCloseCancelBreakdownOf(order('DELIVERED', 3, { cancel: claimObj('CANCEL_REJECT'), return: claimObj('RETURN_REQUEST') })),
+    ).toEqual({ quantity: 0, fromClaims: false, skippedIncompleteClaims: 2 });
+    expect(postCloseCancelBreakdownOf(order('CANCELED', 3, { cancel: claimObj('CANCEL_DONE') }))).toEqual({
+      quantity: 3,
+      fromClaims: false,
+      skippedIncompleteClaims: 0,
+    });
   });
 });
 

@@ -272,15 +272,15 @@ export function claimQuantityOf(claimObj: any): number | null {
  * Every member must also be a finished status in post-close-check-window.ts
  * (FINISHED_CLAIM_STATUSES); partial-claim-quantity.test.ts pins that.
  */
-export const COMPLETED_CANCEL_CLAIM_STATUSES: ReadonlySet<string> = new Set([
+export const COMPLETED_CANCEL_OR_RETURN_CLAIM_STATUSES: ReadonlySet<string> = new Set([
   'CANCEL_DONE',
   'RETURN_DONE',
   'ADMIN_CANCEL_DONE',
 ]);
 
-export function isCompletedCancelClaim(claimObj: any): boolean {
+export function isCompletedCancelOrReturnClaim(claimObj: any): boolean {
   const status = claimObj?.claimStatus ?? claimObj?.status;
-  return typeof status === 'string' && COMPLETED_CANCEL_CLAIM_STATUSES.has(status);
+  return typeof status === 'string' && COMPLETED_CANCEL_OR_RETURN_CLAIM_STATUSES.has(status);
 }
 
 function extractQuantity(claimObj: any, order: any): number | null {
