@@ -14,8 +14,11 @@ const oldSplitWithholdingTax = (preTaxAmount: number, withholdingAmount: number)
 const FIXED_PAYOUTS = [
   0, 1, 29, 30, 31, 33, 99, 100, 101, 999, 1000, 12345, 1000001, 123456789, 9007199254, 2 ** 40,
 ];
-// 반올림 경계: x * 0.033 의 소수부가 .5 근처인 값(15·45·75 …)과 그 앞뒤.
-const ROUNDING_BOUNDARY = Array.from({ length: 40 }, (_, i) => 15 + i * 30).flatMap((x) => [x - 1, x, x + 1]);
+// 반올림 경계: round(x * 0.033) 이 바뀌는 지점은 x = (k + 0.5) / 0.033 — 큰 값까지 k 를 퍼뜨려 앞뒤 ±1 을 본다.
+const ROUNDING_BOUNDARY = Array.from({ length: 100 }, (_, i) => 1 + i * i * 100).flatMap((k) => {
+  const x = Math.floor((k + 0.5) / 0.033);
+  return [x - 1, x, x + 1];
+});
 const SWEEP = Array.from({ length: 3001 }, (_, i) => i);
 const ALL_PAYOUTS = [...new Set([...FIXED_PAYOUTS, ...ROUNDING_BOUNDARY, ...SWEEP])];
 
@@ -30,8 +33,10 @@ describe("WITHHOLDING_RATE 정의", () => {
 });
 
 describe("calcIndividualIncomeTax — 옛 식과 동일", () => {
-  it.each(ALL_PAYOUTS)("지급액 %d", (payout) => {
-    expect(calcIndividualIncomeTax(payout)).toBe(oldCalcIndividualIncomeTax(payout));
+  it("모든 지급액 표본", () => {
+    for (const payout of ALL_PAYOUTS) {
+      expect(calcIndividualIncomeTax(payout), String(payout)).toBe(oldCalcIndividualIncomeTax(payout));
+    }
   });
 });
 

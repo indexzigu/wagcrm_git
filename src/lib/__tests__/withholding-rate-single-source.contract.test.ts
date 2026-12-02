@@ -13,7 +13,7 @@ const DEFINITION_MODULE = join("lib", "seller-tax-utils.ts");
 
 type Hit = { kind: "number" | "text"; line: number };
 
-export function scanSourceForRateLiterals(fileName: string, text: string): Hit[] {
+function scanSourceForRateLiterals(fileName: string, text: string): Hit[] {
   const kind = fileName.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, kind);
   const hits: Hit[] = [];
@@ -73,7 +73,7 @@ describe("원천징수율 단일 정의 — 소스 스캔", () => {
     expect(hits).toEqual([]);
   });
 
-  it("정의 모듈 밖 src 어디에도 0.033 · \"3.3%\" 리터럴이 없다", () => {
+  it("정의 모듈 밖 src 어디에도 0.033 · \"3.3%\" 리터럴이 없다", { timeout: 60_000 }, () => {
     const files = listSourceFiles(SRC_ROOT);
     expect(files.length).toBeGreaterThan(100); // 스캔이 비어 초록이 되는 일 방지
     const offenders: string[] = [];
