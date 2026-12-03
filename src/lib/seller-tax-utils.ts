@@ -2,6 +2,21 @@
  * 셀러의 세무 유형 판별 및 관련 계산을 처리하는 유틸리티
  */
 
+/**
+ * 개인(사업소득) 셀러 원천징수율의 단일 정의 — 소득세 3% + 지방소득세 0.3% = 3.3%.
+ *
+ * ⛔ `total` 은 `incomeTax + localIncomeTax` 를 더해 만들지 말고 리터럴로 둔다(부동소수점 오차가
+ * 금액 계산에 끼지 않게). 두 값의 합이 `total` 과 같다는 것은 계약 테스트가 고정한다.
+ * 화면·명세서 문구는 `label` 을 읽는다 — "3.3%" 문자열·0.033 숫자를 다른 곳에 새로 쓰지 말 것
+ * (`withholding-rate-single-source.contract.test.ts` 가 소스 전체를 AST 로 훑는다).
+ */
+export const WITHHOLDING_RATE = {
+  incomeTax: 0.03,
+  localIncomeTax: 0.003,
+  total: 0.033,
+  label: "3.3%",
+} as const;
+
 export function isIndividualSeller(params: {
   sellerTaxType?: string | null;
   sellerCompanyBusinessNumber?: string | null;
@@ -18,7 +33,7 @@ export function getSellerPayoutBase(actualSales: number, isIndividual: boolean):
 }
 
 export function calcIndividualIncomeTax(preTaxPayout: number): number {
-  return Math.round(preTaxPayout * 0.033);
+  return Math.round(preTaxPayout * WITHHOLDING_RATE.total);
 }
 
 export function calcBusinessVatBreakdown(payout: number): { supply: number; vat: number } {

@@ -18,7 +18,7 @@
  */
 import type { CampaignRow } from "./crm-types";
 import { getStatementDeals } from "./settlement-statement";
-import { computeIndividualWithholding, isIndividualSeller } from "./seller-tax-utils";
+import { computeIndividualWithholding, isIndividualSeller, WITHHOLDING_RATE } from "./seller-tax-utils";
 
 export type WithholdingCampaignLine = {
   campaignId: string;
@@ -85,7 +85,7 @@ export function splitWithholdingTax(
   preTaxAmount: number,
   withholdingAmount: number,
 ): { incomeTax: number; localIncomeTax: number } {
-  const incomeTax = Math.min(Math.floor(preTaxAmount * 0.03), withholdingAmount);
+  const incomeTax = Math.min(Math.floor(preTaxAmount * WITHHOLDING_RATE.incomeTax), withholdingAmount);
   return { incomeTax, localIncomeTax: withholdingAmount - incomeTax };
 }
 
