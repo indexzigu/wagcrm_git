@@ -36,6 +36,9 @@ export async function GET(request: Request) {
     include: {
       deal: { include: { partner: true } },
       campaignDeals: { include: { deal: true } },
+      // 셀러 지급 부가 항목 — 명세서가 3.3% 를 떼는 항목이라 신고에도 실려야 한다. 빠지면 신고 원천세·
+      // 지급액이 명세서보다 작게 나온다(`buildWithholdingReport` 가 이 필드를 읽는다).
+      settlementItems: { orderBy: [{ sortOrder: "asc" as const }, { createdAt: "asc" as const }] },
       seller: {
         include: {
           agency: { include: { contacts: { take: 1, orderBy: { createdAt: "asc" } } } },

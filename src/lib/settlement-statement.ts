@@ -1,6 +1,6 @@
 import type { CampaignDealRow, CampaignRow } from "@/lib/crm-types";
 import { isIndividualSeller, getSellerPayoutBase, calcIndividualIncomeTax, calcBusinessVatBreakdown, computeIndividualWithholding, WITHHOLDING_RATE } from "./seller-tax-utils";
-import { resolveSellerFeeBasis, sumSellerPayoutItems } from "./settlement-items";
+import { calcSellerItemsWithholding, resolveSellerFeeBasis, sumSellerPayoutItems } from "./settlement-items";
 import { resolveEffectiveSellerFeeBasis, sellerFeeFromBasis } from "./campaign-financials";
 import { sortDealRowsByName } from "./deal-sort";
 import { isPayoutSlotToSeller, PAYOUT_SLOT_DATE_FIELDS, resolveMoneySlotEffectiveDate } from "./money-slot-date";
@@ -864,6 +864,15 @@ function getSellerStatementItems(campaign: CampaignRow) {
 }
 
 /**
+ * 캠페인 1건의 셀러 지급 부가 항목 세전 합 — 명세서 합계와 원천징수 신고 리포트·도우미가 **같은
+ * 항목 집합**(대상=셀러)을 보게 하는 단일 입구. 신고 쪽이 자기 필터를 따로 두면 대상=브랜드사·자사
+ * 항목이 신고 금액에 섞이거나 빠진다.
+ */
+export function sumCampaignSellerItemPayout(campaign: CampaignRow): number {
+  return sumSellerPayoutItems(getSellerStatementItems(campaign));
+}
+
+/**
  * 명세서 금액 합계 — HTML·평문이 같은 숫자를 말하게 하는 단일 원천.
  *
  * `sellerExpense`(운영자가 저장한 확정 대행비)가 있으면 그걸 쓰고, 없을 때만 딜별
@@ -914,17 +923,18 @@ export function computeSettlementPayoutTotals(campaigns: CampaignRow[]): Settlem
       }
     }
 
-    totalSettlementItemPayout += sumSellerPayoutItems(getSellerStatementItems(campaign));
+    totalSettlementItemPayout += sumCampaignSellerItemPayout(campaign);
   }
 
   // 부가 항목의 원천세는 **수수료분과 합산해 한 줄로** 공제한다(오너 확정) — 항목마다
   // 세후로 쪼개면 오너가 실제로 이체할 원천세 합계를 어디서도 읽을 수 없다.
   //
   // ⚠️ 수수료분 원천세 계산(`computeIndividualWithholding` 계열)의 계약은 건드리지 않고
-  // 부가 항목분만 얹는다 — 그 함수는 원천징수 신고 리포트와 공유하는 SSOT 라, 식을
-  // 바꾸면 명세서와 신고 금액이 갈린다.
+  // 부가 항목분만 얹는다. 항목분 식은 `calcSellerItemsWithholding` 하나이고 원천징수 신고 리포트·
+  // 홈택스 도우미가 같은 함수·같은 항목 입구(`sumCampaignSellerItemPayout`)를 쓴다 —
+  // 어느 한쪽이 이 항목분을 빼면 명세서와 신고 금액이 갈린다.
   if (totalSettlementItemPayout !== 0) {
-    const itemTax = isIndividual ? calcIndividualIncomeTax(totalSettlementItemPayout) : 0;
+    const itemTax = calcSellerItemsWithholding(totalSettlementItemPayout, isIndividual);
     totalWithholdingTaxOnly += itemTax;
     totalPostTaxPayout += totalSettlementItemPayout - itemTax;
   }

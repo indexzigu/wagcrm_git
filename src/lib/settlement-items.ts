@@ -233,6 +233,22 @@ export function sumSellerPayoutItems(items: readonly SettlementItemInput[]): num
 }
 
 /**
+ * 셀러 지급 부가 항목분 원천세 — **명세서·원천징수 신고 리포트·홈택스 도우미가 함께 쓰는 단일 정의.**
+ *
+ * 입력은 항목 **합계**(`sumSellerPayoutItems` 결과를 묶음 전체로 더한 값)이고, 3.3% 는 그 합계에
+ * **한 번만** 반올림해 적용한다(항목마다 따로 반올림하면 합이 갈린다). 사업자 셀러·합계 0 은 0.
+ *
+ * ⛔ 이 한 줄을 명세서(`computeSettlementPayoutTotals`)와 신고 리포트(`buildWithholdingReport`)가
+ * 각자 계산하지 말 것 — 둘이 갈리면 셀러에게 이미 보낸 명세서의 원천세와 신고 금액이 어긋난다
+ * (실제로 신고 쪽이 이 항목분을 빼먹고 있었다). 수수료분(`computeIndividualWithholding`)은
+ * 딜별 반올림이라 더해도 되지만 이 항목분은 합계 반올림이라 **합산 단위가 곧 계약**이다.
+ * 신고 리포트의 합산 단위는 「셀러 × 지급월」, 홈택스 도우미는 캠페인 1건이다.
+ */
+export function calcSellerItemsWithholding(itemsPayout: number, isIndividual: boolean): number {
+  return isIndividual && itemsPayout !== 0 ? calcIndividualIncomeTax(itemsPayout) : 0;
+}
+
+/**
  * 「정산 기준액」 — **판매대행비를 계산할 때 곱하는 매출액**과 그 이름을 함께 낸다
  * (오너 정정 2026-08-27: 정산 기준액은 곱한 결과가 아니라 곱하는 대상이다).
  *

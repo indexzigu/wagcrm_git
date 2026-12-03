@@ -10,6 +10,15 @@
  * (`computeIndividualWithholding` + `getStatementDeals`)로 계산한다 — 셀러에게 발송된
  * 명세서에 찍힌 원천세와 신고 금액이 1원도 어긋나면 안 되기 때문이다.
  *
+ * 셀러 지급 **부가 항목**(광고비 등, 대상=셀러)분도 같은 원칙이다 — 명세서는 그 항목의 3.3% 를
+ * 떼서 지급하므로 신고에도 실려야 한다. 항목 집합은 `sumCampaignSellerItemPayout`, 세액 식은
+ * `calcSellerItemsWithholding`(둘 다 명세서와 공용)이다. 수수료분은 딜별 반올림이라 캠페인을
+ * 더해도 되지만 **항목분은 합계에 한 번 반올림**하므로 합산 단위가 계약이다: 이 리포트는
+ * 「셀러 × 지급월」 한 행의 항목 합계에 한 번 반올림한다(명세서가 묶음 전체의 항목 합계에 한 번
+ * 반올림하는 것과 같은 규칙). 명세서를 월 묶음과 다르게 끊어 보냈다면(캠페인 단위 등) 항목분이
+ * 소액인 경우 1원 안팎의 단수 차이가 날 수 있다 — 홈택스 자동계산과 같은 부류의 단수이고,
+ * 실제 뗀 금액의 정본은 발송된 명세서다.
+ *
  * 세액 분리: 명세서는 3.3% 를 한 번에 반올림해 떼므로, 신고 서식의 소득세(3%)·
  * 지방소득세(0.3%) 분리값과 1원 차이가 날 수 있다. 여기서는 소득세 = floor(지급액×3%),
  * 지방소득세 = (실제 원천징수액 − 소득세) 로 분리해 **합계가 실제 뗀 금액과 항상
@@ -17,7 +26,8 @@
  * (실무상 무시 가능한 단수 차이 — 가이드에 명시).
  */
 import type { CampaignRow } from "./crm-types";
-import { getStatementDeals } from "./settlement-statement";
+import { getStatementDeals, sumCampaignSellerItemPayout } from "./settlement-statement";
+import { calcSellerItemsWithholding } from "./settlement-items";
 import { computeIndividualWithholding, isIndividualSeller, WITHHOLDING_RATE } from "./seller-tax-utils";
 
 export type WithholdingCampaignLine = {
@@ -25,8 +35,12 @@ export type WithholdingCampaignLine = {
   /** 자동 조합 캠페인명(딜명 - 셀러명 N차) — 없으면 딜명 폴백 */
   label: string;
   payoutDate: string;
+  /** 수수료분 세전 지급액(부가 항목 제외 — 항목분은 `itemPayout` 이 따로 든다) */
   preTaxPayout: number;
+  /** 수수료분 원천세(부가 항목분은 항목 합계에 한 번 반올림하므로 행 단위 `itemWithholdingTotal` 에 든다) */
   withholdingTax: number;
+  /** 대상=셀러 부가 항목의 세전 합(없으면 0). 음수면 셀러에게 청구한 항목이다. */
+  itemPayout: number;
 };
 
 export type WithholdingSellerRow = {
@@ -43,8 +57,13 @@ export type WithholdingSellerRow = {
   /** 복호화된 주민등록번호. null 이면 신고 불가 — 행 경고 대상. */
   residentNumber: string | null;
   lines: WithholdingCampaignLine[];
+  /** 총 지급액(세전) = 수수료분 + 부가 항목분 — 간이지급명세서의 지급액이다 */
   preTaxTotal: number;
-  /** 실제 원천징수한 금액(명세서와 동일한 3.3% 계산의 합) */
+  /** 그중 부가 항목분 세전 합(`lines[].itemPayout` 의 합) */
+  itemPayoutTotal: number;
+  /** 부가 항목분 원천세 — `calcSellerItemsWithholding(itemPayoutTotal)` 한 번 반올림(명세서와 같은 식) */
+  itemWithholdingTotal: number;
+  /** 실제 원천징수한 금액 = 수수료분(딜별 3.3% 합) + 부가 항목분(`itemWithholdingTotal`) */
   withholdingTotal: number;
   /** 소득세(3%) — floor(preTaxTotal × 0.03) */
   incomeTax: number;
@@ -94,6 +113,25 @@ export function isValidReportMonth(month: string): boolean {
 }
 
 /**
+ * 캠페인 1건의 원천징수 구성요소 — 수수료분(명세서와 같은 `computeIndividualWithholding`)과
+ * 부가 항목 세전 합(명세서와 같은 `sumCampaignSellerItemPayout`). 신고 리포트와 홈택스 도우미가
+ * 같은 입구를 쓰게 하려는 함수다 — 항목분을 한쪽만 빼면 두 화면과 명세서가 갈린다.
+ * 항목분 세액은 합산 단위에 따라 달라지므로 여기서 정하지 않는다(호출부가 단위를 정한다).
+ */
+export function computeCampaignWithholdingParts(campaign: CampaignRow): {
+  preTaxPayout: number;
+  withholdingTax: number;
+  itemPayout: number;
+} {
+  const { preTaxPayout, withholdingTax } = computeIndividualWithholding({
+    deals: getStatementDeals(campaign),
+    campaignSellerMarginRate: campaign.sellerMarginRate,
+    savedSellerExpense: campaign.sellerExpense != null ? Number(campaign.sellerExpense) : null,
+  });
+  return { preTaxPayout, withholdingTax, itemPayout: sumCampaignSellerItemPayout(campaign) };
+}
+
+/**
  * 지급완료일(`payoutCompletedAt`, 그룹 지급일 폴백은 `toCampaignRow` 가 이미 접었다)이
  * 해당 월인 개인 셀러 캠페인만 집계한다. 지급액 0 인 라인은 신고 대상이 아니므로
  * 제외한다.
@@ -106,12 +144,11 @@ export function buildWithholdingReport(campaigns: CampaignRow[], month: string):
     if (!campaign.payoutCompletedAt?.startsWith(month)) continue;
     if (!isIndividualSeller(campaign)) continue;
 
-    const { preTaxPayout, withholdingTax } = computeIndividualWithholding({
-      deals: getStatementDeals(campaign),
-      campaignSellerMarginRate: campaign.sellerMarginRate,
-      savedSellerExpense: campaign.sellerExpense != null ? Number(campaign.sellerExpense) : null,
-    });
-    if (preTaxPayout <= 0) continue;
+    const { preTaxPayout, withholdingTax, itemPayout } = computeCampaignWithholdingParts(campaign);
+    // 수수료분이 없고 항목도 0 이면 신고 대상이 아니다. 수수료 0 인 캠페인에 셀러 지급 항목만 있는
+    // 경우(양수든 음수든)도 명세서는 그 항목에서 3.3% 를 더하거나 덜어 내므로 같은 값을 내려면
+    // 신고에 들어와야 한다 — 음수 항목으로 행 합계가 0 이하가 되면 아래 경고가 알린다.
+    if (preTaxPayout <= 0 && itemPayout === 0) continue;
 
     let row = bySeller.get(campaign.sellerId);
     if (!row) {
@@ -123,6 +160,8 @@ export function buildWithholdingReport(campaigns: CampaignRow[], month: string):
         residentNumber: campaign.sellerResidentNumber ?? null,
         lines: [],
         preTaxTotal: 0,
+        itemPayoutTotal: 0,
+        itemWithholdingTotal: 0,
         withholdingTotal: 0,
         incomeTax: 0,
         localIncomeTax: 0,
@@ -137,26 +176,42 @@ export function buildWithholdingReport(campaigns: CampaignRow[], month: string):
       payoutDate: campaign.payoutCompletedAt,
       preTaxPayout,
       withholdingTax,
+      itemPayout,
     });
-    row.preTaxTotal += preTaxPayout;
+    row.preTaxTotal += preTaxPayout + itemPayout;
+    row.itemPayoutTotal += itemPayout;
     row.withholdingTotal += withholdingTax;
   }
 
   const rows = [...bySeller.values()]
     .map((row) => {
-      const { incomeTax, localIncomeTax } = splitWithholdingTax(row.preTaxTotal, row.withholdingTotal);
+      // 항목분 세액은 행(셀러 × 지급월)의 항목 합계에 **한 번** 반올림한다 — 명세서와 같은 식.
+      const itemWithholdingTotal = calcSellerItemsWithholding(row.itemPayoutTotal, true);
+      const withholdingTotal = row.withholdingTotal + itemWithholdingTotal;
+      const { incomeTax, localIncomeTax } = splitWithholdingTax(row.preTaxTotal, withholdingTotal);
       return {
         ...row,
         lines: [...row.lines].sort((a, b) => a.payoutDate.localeCompare(b.payoutDate)),
+        itemWithholdingTotal,
+        withholdingTotal,
         incomeTax,
         localIncomeTax,
-        postTaxTotal: row.preTaxTotal - row.withholdingTotal,
+        postTaxTotal: row.preTaxTotal - withholdingTotal,
       };
     })
     // 실명 미입력 행은 정렬 키가 없으므로 표기명으로 대신 정렬한다(표시는 여전히 빈칸).
     .sort((a, b) =>
       (a.sellerRealName ?? a.sellerAlias ?? "").localeCompare(b.sellerRealName ?? b.sellerAlias ?? "", "ko"),
     );
+
+  const nonPositive = rows.filter((row) => row.preTaxTotal <= 0);
+  if (nonPositive.length > 0) {
+    warnings.push(
+      `총 지급액(세전)이 0 이하인 셀러 ${nonPositive.length}명: 셀러에게 청구한 부가 항목이 수수료 정산분보다 ` +
+        `커서 생긴 행입니다. 정산 명세서와 같은 값으로 집계했으니, 신고서에 그대로 옮기기 전에 ` +
+        `해당 셀러의 부가 항목을 확인하세요.`,
+    );
+  }
 
   const missingRealName = rows.filter((row) => !row.sellerRealName);
   if (missingRealName.length > 0) {
