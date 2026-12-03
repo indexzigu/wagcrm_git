@@ -51,6 +51,23 @@ describe("원천징수 입력 도우미", () => {
     expect(screen.getByText("193,400원")).toBeInTheDocument(); // 차인지급액
   });
 
+  it("셀러 지급 부가 항목이 있으면 명세서처럼 항목분 3.3% 를 더한다(수수료 200,000 + 항목 100,000)", () => {
+    // 항목분 = round(100,000×3.3%) = 3,300 → 원천세 6,600+3,300 = 9,900, 세전 300,000.
+    // 소득세 floor(300,000×3%) = 9,000, 지방소득세 900, 차인지급액 290,100.
+    const campaign = makeCampaign({
+      settlementItems: [
+        { id: "i1", invoiceMode: "NO_INVOICE", counterparty: "SELLER", amount: 100_000, note: null, sortOrder: 0 },
+        // 브랜드사 대상 항목은 셀러 지급이 아니므로 금액에 들어오지 않는다.
+        { id: "i2", invoiceMode: "PURCHASE_RECEIVE", counterparty: "BRAND", amount: 70_000, note: null, sortOrder: 1 },
+      ],
+    });
+    render(<WithholdingHelperDialog open campaign={campaign} onOpenChange={() => {}} />);
+    expect(screen.getByText("300,000원")).toBeInTheDocument(); // 총 지급액(세전)
+    expect(screen.getByText("9,000원")).toBeInTheDocument(); // 소득세
+    expect(screen.getByText("900원")).toBeInTheDocument(); // 지방소득세
+    expect(screen.getByText("290,100원")).toBeInTheDocument(); // 차인지급액
+  });
+
   it("금액 칸 이름이 세무 처리 카드(withholding-filing-cards)와 같은 어휘다 — T-028/T-029", () => {
     // 이 다이얼로그는 「세무 처리」 원천징수 탭으로 오너를 보내는 안내를 담고 있다
     // (아래 "월 합계 경고" 테스트). 두 화면이 같은 홈택스 칸을 다른 이름으로 부르면

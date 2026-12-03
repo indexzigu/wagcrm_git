@@ -37,9 +37,8 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import type { CampaignRow } from "@/lib/crm-types";
-import { getStatementDeals } from "@/lib/settlement-statement";
-import { computeIndividualWithholding } from "@/lib/seller-tax-utils";
-import { maskResidentNumber, splitWithholdingTax } from "@/lib/withholding-report";
+import { calcSellerItemsWithholding } from "@/lib/settlement-items";
+import { computeCampaignWithholdingParts, maskResidentNumber, splitWithholdingTax } from "@/lib/withholding-report";
 import { FieldRow } from "./helper-dialog-field-row";
 import { StatusDot } from "./status-dot";
 
@@ -162,14 +161,16 @@ export function WithholdingHelperDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  // ⛔ 금액 SSOT는 `computeIndividualWithholding` + `getStatementDeals` 하나다.
-  // `withholding-report.ts`와 정산 명세서가 이미 이 쌍을 쓴다 — 여기서 다시 딜을
-  // 합산하거나 3.3%를 새로 계산하면 세 표면의 숫자가 갈릴 여지가 생긴다.
-  const { preTaxPayout, withholdingTax, postTaxPayout } = computeIndividualWithholding({
-    deals: getStatementDeals(campaign),
-    campaignSellerMarginRate: campaign.sellerMarginRate,
-    savedSellerExpense: campaign.sellerExpense != null ? Number(campaign.sellerExpense) : null,
-  });
+  // ⛔ 금액 SSOT는 `computeCampaignWithholdingParts`(수수료분 `computeIndividualWithholding` +
+  // 셀러 지급 부가 항목 합) + `calcSellerItemsWithholding` 이다. `withholding-report.ts`와 정산
+  // 명세서가 같은 구성요소를 쓴다 — 여기서 다시 딜을 합산하거나 3.3%를 새로 계산하면 세 표면의
+  // 숫자가 갈릴 여지가 생긴다. 항목분은 이 캠페인 1건의 항목 합계에 한 번 반올림한다(월 합계 행은
+  // 셀러 × 지급월 단위라 캠페인이 여럿이면 1원 안팎 단수가 날 수 있다 — 아래 경고대로 신고서에는
+  // 「세무 처리」 탭의 월 합계를 쓴다).
+  const parts = computeCampaignWithholdingParts(campaign);
+  const preTaxPayout = parts.preTaxPayout + parts.itemPayout;
+  const withholdingTax = parts.withholdingTax + calcSellerItemsWithholding(parts.itemPayout, true);
+  const postTaxPayout = preTaxPayout - withholdingTax;
   const hasPayout = preTaxPayout > 0;
 
   // 소득세(3%)·지방소득세(0.3%) 분리는 `splitWithholdingTax`(withholding-report.ts)가
