@@ -10,7 +10,7 @@ import {
   readRecordSnapshot,
   sameComparable,
 } from "./record-update-entities";
-import { matchesExpected } from "./write-actions/update-settlement-amount";
+import { matchesExpected } from "./settlement-amount-guards";
 
 /**
  * 실패(FAILED)한 기안이 **다른 경로로 이미 반영됐는가** — 결재함 실패 탭이 「반영완료」 배지와 종결 버튼을 띄우는 근거.

@@ -67,7 +67,7 @@ function toNullableNumber(value: unknown): number | null {
  *   `SETTLEMENT_AMOUNT_FIELD_LABELS`(정산 금액 수정 기안이 고칠 수 있는 칸) 그대로다.
  *
  * ⚠️ `null` 은 「비어 있음」이다 — 0 으로 접지 말 것. 승인 시점 대조는 null ≠ 0 이다
- * (`write-actions/update-settlement-amount.ts` `matchesExpected`, 물품대금의 0 은 「다른 캠페인
+ * (`settlement-amount-guards.ts` `matchesExpected`, 물품대금의 0 은 「다른 캠페인
  * 계산서에 합산됨」).
  * 영업이익만 재무 카드와 같은 폴백을 쓴다: 저장값이 있으면 그것, 없으면 저장된 칸들로
  * `computeOperatingProfit`(SSOT) — 품목 요율과 무관한 뺄셈이라 이 폴백은 카드와 같은 값이다.
