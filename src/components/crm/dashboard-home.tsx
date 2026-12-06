@@ -39,8 +39,8 @@ import {
  *
  * 1줄 data-band="kpi-strip": 진한 청록 목표 판(이번 달 거래액 · 연간 매출 누적 · 지난 두 달) + 흰 지표 2칸
  *   (예상 매출총이익 · 월 환산 캠페인 수). 목표 판만 shadow-soft-lg — 화면의 단일 초점.
- * 2줄 data-band="ops-core": 거래액 추이 차트(왼쪽) · 일정 커버리지 → 오늘 처리할 일(오른쪽)
- * 3줄 data-band="schedule-checks": 다가올 14일 일정 · 점검(데이터 점검 / 최저가 2탭)
+ * 2줄 data-band="ops-core": 거래액 추이 차트(왼쪽) · 오늘 처리할 일(오른쪽) — 두 카드 높이가 같다
+ * 3줄 data-band="schedule-checks": 일정 커버리지 → 다가올 14일 일정(왼쪽) · 점검(데이터 점검 / 최저가 2탭)
  * 4줄 data-band="aux-metrics": 과세기준매출 · 최근 90일 영업 전환(탭 없이 항상 노출)
  *
  * 표면은 전부 `ui/Card` 가 아니라 평범한 요소다 — Card 는 shadow-soft-md + hover 그림자를 주입하고 `cn` 은
@@ -781,10 +781,10 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
           </section>
 
           {/* =========================================================================
-             ROW 2: 거래액 추이(왼쪽 넓게) + 일정 커버리지·오늘 처리할 일(오른쪽) (data-band="ops-core")
-             items-stretch 라 두 열의 바닥이 같다 — 오른쪽 열은 일정 커버리지(높이 고정)가 위에 서고
-             오늘 처리할 일 카드가 남는 높이를 채워(flex-1) 거래액 추이 카드와 바닥선을 맞춘다.
-             오늘 처리할 일이 길어지면 차트가, 차트가 높으면 오늘 처리할 일 카드가 따라 늘어난다.
+             ROW 2: 거래액 추이(왼쪽 넓게) + 오늘 처리할 일(오른쪽) (data-band="ops-core")
+             두 카드만 한 줄에 서고 items-stretch + flex-1 이라 높이가 같다(오너 지시: 일정 커버리지를
+             3줄로 옮겨 두 카드 높이를 맞춘다). 오늘 처리할 일이 길어지면 차트가, 차트가 높으면
+             오늘 처리할 일 카드가 따라 늘어난다.
              ========================================================================= */}
           <section data-band="ops-core" className={`grid gap-4 items-stretch ${SEAM}`}>
             {/* 좌측: 거래액 추이 (최근 6개월 / 연간 월별) */}
@@ -900,18 +900,8 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
               )}
             </div>
 
-            {/* 우측: 일정 커버리지(높이 고정 — 오늘 처리할 일이 불러와져도 움직이지 않게 먼저) → 오늘 처리할 일 */}
-            <div className="flex min-w-0 flex-col gap-4">
-              {initialData.scheduleGapBriefing ? (
-                <div data-slot="card" className={`${PANEL} p-4`}>
-                  <div className="flex items-center justify-between pb-2.5">
-                    <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
-                      일정 커버리지
-                    </h2>
-                  </div>
-                  <ScheduleCoverageHeatmap data={initialData.scheduleGapBriefing} />
-                </div>
-              ) : null}
+            {/* 우측: 오늘 처리할 일 — 열 높이를 그대로 채운다(flex-1, 거래액 추이 카드와 같은 높이) */}
+            <div className="flex min-w-0 flex-col">
               <TodayWorkCard
                 rows={todayRows}
                 loading={orderWork.isLoading || agendaLoading || approvals.isLoading || automationWaiting.isLoading}
@@ -923,31 +913,44 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
           </section>
 
           {/* =========================================================================
-             ROW 3: 다가올 14일 일정 + 점검(데이터 점검 / 최저가) (data-band="schedule-checks")
+             ROW 3: 일정 커버리지 → 다가올 14일 일정(왼쪽) + 점검(데이터 점검 / 최저가)(오른쪽) (data-band="schedule-checks")
+             일정 커버리지(높이 고정)가 일정 카드 위에 서고, 일정 카드가 남는 높이를 채운다.
              ========================================================================= */}
           <section data-band="schedule-checks" className={`grid gap-4 items-stretch ${SEAM}`}>
-            <div data-band="schedule" className={`${PANEL} flex min-w-0 flex-col`}>
-              <div className="p-4 flex flex-1 flex-col">
-                <div className="flex items-center justify-between pb-2">
-                  <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
-                    다가올 14일 일정
-                  </h2>
+            <div className="flex min-w-0 flex-col gap-4">
+              {initialData.scheduleGapBriefing ? (
+                <div data-slot="card" className={`${PANEL} p-4`}>
+                  <div className="flex items-center justify-between pb-2.5">
+                    <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
+                      일정 커버리지
+                    </h2>
+                  </div>
+                  <ScheduleCoverageHeatmap data={initialData.scheduleGapBriefing} />
                 </div>
-                <UpcomingScheduleBody
-                  events={initialData.upcomingEvents}
-                  thisWeekLabel={thisWeekLabel}
-                  nextWeekLabel={nextWeekLabel}
-                />
-              </div>
+              ) : null}
+              <div data-band="schedule" className={`${PANEL} flex min-w-0 flex-1 flex-col`}>
+                <div className="p-4 flex flex-1 flex-col">
+                  <div className="flex items-center justify-between pb-2">
+                    <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
+                      다가올 14일 일정
+                    </h2>
+                  </div>
+                  <UpcomingScheduleBody
+                    events={initialData.upcomingEvents}
+                    thisWeekLabel={thisWeekLabel}
+                    nextWeekLabel={nextWeekLabel}
+                  />
+                </div>
 
-              <div className="mt-auto flex items-center justify-between border-t border-slate-100 px-4 py-2.5 text-xs text-muted-foreground">
-                <CalendarSyncBadge connected={initialData.googleCalendarConnected} />
-                <Link
-                  href="/calendar"
-                  className="text-xs text-primary hover:underline font-medium rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                >
-                  전체 일정 보기
-                </Link>
+                <div className="mt-auto flex items-center justify-between border-t border-slate-100 px-4 py-2.5 text-xs text-muted-foreground">
+                  <CalendarSyncBadge connected={initialData.googleCalendarConnected} />
+                  <Link
+                    href="/calendar"
+                    className="text-xs text-primary hover:underline font-medium rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  >
+                    전체 일정 보기
+                  </Link>
+                </div>
               </div>
             </div>
 

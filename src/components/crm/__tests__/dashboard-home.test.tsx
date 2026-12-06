@@ -409,13 +409,14 @@ describe("DashboardHome", () => {
     const stack = container.querySelector("main > div.space-y-6")!;
     const bands = [...stack.querySelectorAll(":scope > [data-band]")].map((el) => el.getAttribute("data-band"));
     expect(bands).toEqual(["kpi-strip", "ops-core", "schedule-checks", "aux-metrics"]);
-    // 2줄: 거래액 차트 + 일정 커버리지 → 오늘 처리할 일
+    // 2줄: 거래액 차트 + 오늘 처리할 일 (일정 커버리지는 3줄로 옮겼다)
     const opsCore = stack.querySelector('[data-band="ops-core"]')!;
     expect(opsCore.querySelector('[data-band="sales-chart"]')).not.toBeNull();
     expect(opsCore.contains(screen.getByRole("heading", { name: "오늘 처리할 일" }))).toBe(true);
-    expect(opsCore.contains(screen.getByRole("heading", { name: "일정 커버리지" }))).toBe(true);
-    // 3줄: 다가올 14일 일정 + 점검(#data-check)
+    expect(opsCore.contains(screen.getByRole("heading", { name: "일정 커버리지" }))).toBe(false);
+    // 3줄: 일정 커버리지 → 다가올 14일 일정 + 점검(#data-check)
     const scheduleChecks = stack.querySelector('[data-band="schedule-checks"]')!;
+    expect(scheduleChecks.contains(screen.getByRole("heading", { name: "일정 커버리지" }))).toBe(true);
     expect(scheduleChecks.contains(screen.getByRole("heading", { name: "다가올 14일 일정" }))).toBe(true);
     expect(scheduleChecks.querySelector("#data-check")).not.toBeNull();
     // 4줄: 과세기준매출 + 최근 90일 영업 전환 — 탭 뒤가 아니라 항상 보인다
@@ -479,13 +480,23 @@ describe("DashboardHome", () => {
     const band = container.querySelector('[data-band="ops-core"]')!;
     expect(band).toHaveClass("items-stretch");
     expect(band.contains(screen.getByRole("heading", { name: "오늘 처리할 일" }))).toBe(true);
-    expect(band.contains(screen.getByRole("heading", { name: "일정 커버리지" }))).toBe(true);
-    // 오늘 처리할 일 카드가 오른쪽 열의 남는 높이를 채워(flex-1) 거래액 추이 카드와 바닥선을 맞춘다 ·
-    // 높이 고정인 커버리지가 위에 서서 오늘 처리할 일이 불러와져도 커버리지가 움직이지 않는다.
+    // 거래액 추이와 오늘 처리할 일만 한 줄에 선다 — 일정 커버리지가 그 줄에 없어야 두 카드 높이가 같다.
+    expect(band.contains(screen.getByRole("heading", { name: "일정 커버리지" }))).toBe(false);
+    // 오늘 처리할 일 카드가 열의 높이를 채워(flex-1) 거래액 추이 카드와 높이가 같다.
     const today = screen.getByRole("heading", { name: "오늘 처리할 일" }).closest('[data-slot="card"]')!;
-    const coverage = screen.getByRole("heading", { name: "일정 커버리지" }).closest('[data-slot="card"]')!;
     expect(today).toHaveClass("flex-1");
-    expect(coverage.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const column = today.parentElement!;
+    expect(column.children).toHaveLength(1);
+  });
+
+  it("일정 커버리지는 3줄 왼쪽 열에서 다가올 14일 일정 위에 선다 — 일정 카드가 남는 높이를 채운다", () => {
+    const { container } = render(<DashboardHome initialData={data()} />);
+    const band = container.querySelector('[data-band="schedule-checks"]')!;
+    const coverage = screen.getByRole("heading", { name: "일정 커버리지" }).closest('[data-slot="card"]')!;
+    const schedule = band.querySelector('[data-band="schedule"]')!;
+    expect(coverage.parentElement).toBe(schedule.parentElement);
+    expect(coverage.compareDocumentPosition(schedule) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(schedule).toHaveClass("flex-1");
   });
 
   it("실적 카드 당월 줄은 증감을 값 아래로 내릴 수 있다 — 월 라벨과 겹치지 않게", () => {
