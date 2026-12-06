@@ -73,6 +73,17 @@ type GapInput = Pick<
   "status" | "startDate" | "salesChannel" | "isOrderRegistered" | "actualSales" | "periodUnset"
 >;
 
+/**
+ * 「실매출미입력」 판정 SSOT — 판매중·판매마감 단계에서 실매출이 비었는가(오너 확정 2026-12-06).
+ * 판매 관리의 카드 배지·패널 「빠진 것」·보드 빠른 필터·파이프라인 저장 필터가 모두 이 술어를 읽는다.
+ * 정산 단계(정산대기 이후)는 일부러 넣지 않는다 — 거기서 실매출이 비면 정산서 발행 검증
+ * (`settlement-statement.ts` 총 거래액 누락 오류)이 막고, 대시보드 데이터 점검
+ * (`data-integrity.ts` MISSING_SALES, 종료일 기준·단계 무관)이 계속 띄운다. 그 점검은 이 술어로 바꾸지 않는다.
+ */
+export function isSalesMissing(campaign: Pick<CampaignRow, "status" | "actualSales">): boolean {
+  return (campaign.status === "ACTIVE" || campaign.status === "CLOSED") && campaign.actualSales == null;
+}
+
 /** 빠진 것 목록 — 순서가 곧 화면 순서다(세팅 선행 할 일 → 매출). 없으면 빈 배열. */
 export function getCampaignGaps(campaign: GapInput, now: Date = new Date()): CampaignGap[] {
   const keys: CampaignGapKey[] = [];
@@ -84,13 +95,8 @@ export function getCampaignGaps(campaign: GapInput, now: Date = new Date()): Cam
     else if (needsOrderRegistration(campaign)) keys.push("ORDER_UNREGISTERED");
   }
 
-  // 판매중·판매마감만 — 종전 카드 배지 조건 그대로다. ⚠️ 보드의 「실매출미입력」 빠른 필터
-  // (`execution-quick-filters.ts`)는 정산대기도 센다. 두 기준이 다른 것은 이번 변경 전부터이고,
-  // 어느 쪽으로 맞출지는 오너 결정 사항이라 여기서 바꾸지 않았다.
   // 「정체 N일」은 빠진 것이 아니라 시간 신호라 이 목록에 넣지 않는다(카드만 보인다).
-  if ((campaign.status === "ACTIVE" || campaign.status === "CLOSED") && campaign.actualSales == null) {
-    keys.push("SALES_MISSING");
-  }
+  if (isSalesMissing(campaign)) keys.push("SALES_MISSING");
 
   return keys.map((key) => ({ key, ...GAP_COPY[key] }));
 }

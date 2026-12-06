@@ -1,6 +1,7 @@
 import type { CampaignRow } from "./crm-types";
 import { getZoneForStatus, type PipelineZone } from "./zone-config";
 import { getCampaignAction } from "./campaign-actions";
+import { isSalesMissing } from "./campaign-gaps";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -87,7 +88,7 @@ export function matchesSearchQuery(
  * - DEFAULT: all campaigns pass
  * - URGENT: endDate approaching (overdue or today)
  * - STAGNANT: no activity for threshold days
- * - MISSING_SALES: actualSales is null
+ * - MISSING_SALES: ACTIVE/CLOSED with actualSales null (SSOT `campaign-gaps.ts` isSalesMissing)
  * - MANUAL_MARGIN: isManualMargin is true
  */
 export function matchesSavedView(
@@ -106,7 +107,7 @@ export function matchesSavedView(
       return action.isStagnant;
     }
     case "MISSING_SALES":
-      return campaign.actualSales == null;
+      return isSalesMissing(campaign);
     case "MANUAL_MARGIN":
       return campaign.isManualMargin;
     default:

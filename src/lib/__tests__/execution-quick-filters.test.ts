@@ -66,4 +66,11 @@ describe("execution-quick-filters", () => {
     expect(delayed).toEqual(["overdue"]);
     expect(matchesExecutionQuickFilter(ROWS[1], "ALL", NOW)).toBe(true);
   });
+
+  it("실매출미입력은 정산대기를 세지 않는다(판매중·판매마감만, 오너 확정 2026-12-06)", () => {
+    const wait = row("wait", { status: "SETTLEMENT_WAIT", actualSales: null });
+    const closed = row("closed", { status: "CLOSED", actualSales: null });
+    expect(matchesExecutionQuickFilter(wait, "MISSING_SALES", NOW)).toBe(false);
+    expect(matchesExecutionQuickFilter(closed, "MISSING_SALES", NOW)).toBe(true);
+  });
 });
