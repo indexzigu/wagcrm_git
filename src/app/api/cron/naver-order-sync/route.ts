@@ -3,6 +3,7 @@ import { describeErrorChain } from "@/lib/cron-error-text";
 import { withSystemTaskStatus } from "@/lib/system-task-status";
 import { runSync } from "@/lib/order-converter/naver-order-sync";
 import { sweepBuyerFingerprints } from "@/lib/cross-campaign-repurchase";
+import { sweepNaverBuyerIdentities } from "@/lib/buyer-identity/naver-identity-sweep";
 import { ORDER_SYNC_INVALIDATION_TAGS, revalidateCrmTags } from "@/lib/cache-tags";
 import { verifyCronAuth } from "@/lib/cron-auth";
 import { getPrisma } from "@/lib/prisma";
@@ -32,6 +33,18 @@ async function handler(request: Request) {
         }
       } catch (err) {
         console.error("[cron/naver-order-sync] 구매자 지문 스위프 실패(sync 자체는 정상, 다음 주기 재시도):", err);
+      }
+
+      // 구매자 신원(2026-12-06): 같은 날짜 주문을 암호화 신원 + 대조 키로 저장 — 브랜드 주문내역
+      // 업로드와 같은 기준으로 채널 간 동일인을 대조한다. 멱등(상품주문번호 기준)·실패는 다음 주기 재시도.
+      // 오류 객체에 주문 값이 섞일 수 있어 이름만 남긴다.
+      try {
+        const identities = await sweepNaverBuyerIdentities(result.affectedDates);
+        if (identities.identities > 0) {
+          console.log(`[cron/naver-order-sync] buyer identities +${identities.identities} (keys ${identities.keys})`);
+        }
+      } catch (err) {
+        console.error("[cron/naver-order-sync] 구매자 신원 스위프 실패(sync 자체는 정상, 다음 주기 재시도):", err instanceof Error ? err.name : "unknown");
       }
 
       // 이벤트 기반 무효화(2026-07-10): 주문 스냅샷이 실제로 바뀐 날에만 포털 재구매/이력·
