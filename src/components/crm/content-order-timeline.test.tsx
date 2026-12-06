@@ -456,7 +456,7 @@ describe("ContentOrderTimeline", () => {
         ),
       );
       render(<ContentOrderTimeline campaignId="c1" />);
-      expect(await screen.findByText(/발주가 연결되지 않아/)).toBeInTheDocument();
+      expect(await screen.findByText(/발주 연결이나 주문내역 업로드가 없어/)).toBeInTheDocument();
     });
   });
 

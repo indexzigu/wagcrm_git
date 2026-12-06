@@ -63,7 +63,7 @@ type TimelineResponse = {
   campaignId: string;
   scope?: TimelineScope;
   window: { start: string; end: string | null };
-  source: "live" | "cached" | "none";
+  source: "live" | "cached" | "none" | "uploaded";
   days: TimelineDay[];
   intraday?: TimelineIntraday | null;
   context?: TimelineContext | null;
@@ -110,7 +110,7 @@ export function resolveEmptyStateMessage(context: TimelineContext | null): strin
       "아직 등록된 콘텐츠가 없습니다. 자료관리에서 게시물을 분류하면 발행 시점과 주문 반응이 여기 표시됩니다.",
   ];
   if (context && !context.orderLinked) {
-    parts.push("발주가 연결되지 않아 주문 데이터도 표시할 수 없습니다.");
+    parts.push("발주 연결이나 주문내역 업로드가 없어 주문 데이터도 표시할 수 없습니다.");
   }
   return parts.join(" ");
 }
@@ -469,7 +469,7 @@ export function ContentOrderTimeline({ campaignId }: { campaignId: string }) {
           밝힌다. 판정·심각도가 아니라 사실 고지라 색을 쓰지 않는다(P8 §4). */}
       {context && !context.orderLinked && totalOrders === 0 && (
         <p className="text-[11px] text-slate-500">
-          발주(주문 연동)가 연결되지 않아 주문 데이터가 비어 있습니다.
+          발주 연결이나 주문내역 업로드가 없어 주문 데이터가 비어 있습니다.
         </p>
       )}
       {canRenderChart ? (

@@ -622,7 +622,9 @@ export function MobileCampaignDetailSheet({
                   ? formatHm(sales.asOf)
                   : sales.source === "cached"
                     ? "최종 집계"
-                    : undefined
+                    : sales.source === "uploaded"
+                      ? "주문내역 기준"
+                      : undefined
                 : undefined)
             }
           >
