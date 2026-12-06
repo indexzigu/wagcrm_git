@@ -26,7 +26,7 @@ import {
  *    짐작하지 않고 후보 이름을 돌려준다) — 줄 추가는 `add_campaign_items` 다.
  *  - 서로 다른 두 줄이 같은 품목 줄을 가리킴.
  *  - 판매대행비 수동값이 켜졌는데 유지·해제 결정이 없음, 또는 꺼졌는데 결정이 있음.
- *  - 값 계산 불가(판매가 없음·공급가 > 판매가·셀러 수수료율 음수).
+ *  - 값 계산 불가(판매가 없음·단위당 수수료 > 판매가·셀러 수수료율 음수).
  *  - 수동 정산 기준액이 있는데 반영 뒤 셀러 수수료율이 품목마다 갈림(화면 저장도 거절하는 상태).
  *  - 바뀌는 값이 하나도 없음.
  */
@@ -114,7 +114,7 @@ export function draftFromState(
     const item = {
       dealId: row.dealId,
       quantity: requestItem.quantity,
-      ...(requestItem.supplyPrice !== undefined ? { supplyPrice: requestItem.supplyPrice } : {}),
+      ...(requestItem.commissionPerUnit !== undefined ? { commissionPerUnit: requestItem.commissionPerUnit } : {}),
       ...(requestItem.feeRate !== undefined ? { feeRate: requestItem.feeRate } : {}),
     };
     const sellingPrice = toNumber(row.sellingPrice) ?? toNumber(row.deal.sellingPrice);

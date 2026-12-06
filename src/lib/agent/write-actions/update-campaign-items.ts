@@ -93,10 +93,10 @@ async function handleUpdateCampaignItems(
   // ④
   const redraft = draftFromState(campaign, {
     campaignId: args.campaignId,
-    items: args.items.map(({ dealId, quantity, supplyPrice, feeRate }) => ({
+    items: args.items.map(({ dealId, quantity, commissionPerUnit, feeRate }) => ({
       dealId,
       quantity,
-      ...(supplyPrice !== undefined ? { supplyPrice } : {}),
+      ...(commissionPerUnit !== undefined ? { commissionPerUnit } : {}),
       ...(feeRate !== undefined ? { feeRate } : {}),
     })),
     ...(args.manualSellerExpense !== undefined ? { manualSellerExpense: args.manualSellerExpense } : {}),

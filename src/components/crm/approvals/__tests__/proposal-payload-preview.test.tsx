@@ -844,7 +844,7 @@ describe("update_campaign_items preview", () => {
       {
         dealId: "d1",
         quantity: 3,
-        supplyPrice: 8_000,
+        commissionPerUnit: 2_000,
         dealName: "샘플 상품 A",
         sellingPrice: 10_000,
         expected: empty,
@@ -869,7 +869,7 @@ describe("update_campaign_items preview", () => {
     expect(screen.getByText("5,000원 → 35,000원")).toBeTruthy();
     expect(screen.getByText("샘플 상품 A")).toBeTruthy();
     expect(screen.getByText("10,000원")).toBeTruthy();
-    expect(screen.getByText(/총수수료율 = 1 − 공급가 ÷ 판매가/)).toBeTruthy();
+    expect(screen.getByText(/총수수료율 = 단위당 수수료 ÷ 판매가/)).toBeTruthy();
     expect(screen.queryByText("d1")).toBeNull();
     expect(screen.queryByText(/직접 넣어 둔 셀러지급액/)).toBeNull();
   });

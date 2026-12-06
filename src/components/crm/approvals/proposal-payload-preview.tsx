@@ -979,8 +979,9 @@ function ChangeCell({ before, after }: { before: string; after: string }) {
 
 /**
  * 캠페인 품목 수정(2026-12-06, 봇이 브랜드 정산서로 기안) — 승인자가 판단할 순서대로: 캠페인 합계(주문수량·총거래액)가
- * 어떻게 바뀌나 → 셀러지급액이 품목 요율을 따르나(수동값 결정) → 품목마다 「지금 → 바뀔」. 공급가가 정산서 값이고
- * 총수수료율·셀러수수료율(총수수료율 − 20%p)·총거래액(주문수량 × 판매가)은 CRM 계산이라, 공급가 칸은 계산 근거로 함께 보인다.
+ * 어떻게 바뀌나 → 셀러지급액이 품목 요율을 따르나(수동값 결정) → 품목마다 「지금 → 바뀔」. 정산서 값은 단위당 수수료(브랜드몰
+ * 정산서의 「공급가」 칸)이고 총수수료율(단위당 수수료 ÷ 판매가)·셀러수수료율(총수수료율 − 20%p)·공급가(판매가 − 단위당
+ * 수수료)·총거래액(주문수량 × 판매가)은 CRM 계산이다.
  * 줄은 접지 않는다(머리 주석 — 감춘 줄에 틀린 값이 있으면 이 화면을 만든 이유가 사라진다).
  */
 function UpdateCampaignItemsPreview({
@@ -1026,7 +1027,7 @@ function UpdateCampaignItemsPreview({
         <CautionLine>수수료매출을 직접 넣어 둔 캠페인이라 수수료매출은 바뀌지 않습니다.</CautionLine>
       )}
       <p className="text-muted-foreground">
-        승인하면 아래 품목만 바뀌고 나머지 품목은 그대로입니다. 총수수료율 = 1 − 공급가 ÷ 판매가, 셀러수수료율 = 총수수료율 − 20%p.
+        승인하면 아래 품목만 바뀌고 나머지 품목은 그대로입니다. 총수수료율 = 단위당 수수료 ÷ 판매가, 공급가 = 판매가 − 단위당 수수료, 셀러수수료율 = 총수수료율 − 20%p.
       </p>
       <div className="max-h-64 overflow-x-auto overflow-y-auto">
         <table className="w-full border-collapse text-left tabular-nums">
