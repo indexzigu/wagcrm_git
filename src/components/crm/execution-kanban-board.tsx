@@ -230,18 +230,6 @@ function ExecutionColumn({
 
   const delayedCount = column.filter((campaign) => matchesExecutionQuickFilter(campaign, "DELAYED")).length;
   const missingSalesCount = column.filter((campaign) => matchesExecutionQuickFilter(campaign, "MISSING_SALES")).length;
-  const avgCompletion =
-    column.length === 0
-      ? 0
-      : Math.round(
-          (column.reduce((sum, campaign) => {
-            const summary = campaign.checklistSummary;
-            if (!summary || summary.requiredTotalCount === 0) return sum;
-            return sum + summary.requiredCheckedCount / summary.requiredTotalCount;
-          }, 0) /
-            column.length) *
-            100,
-        );
 
   return (
     <div
@@ -273,11 +261,6 @@ function ExecutionColumn({
               <div className="flex items-center gap-0.5">
                 <span className="text-slate-500">미입력</span>
                 <span className="font-semibold">{missingSalesCount}</span>
-              </div>
-              <span className="text-slate-300">/</span>
-              <div className="flex items-center gap-0.5">
-                <span className="text-slate-500">완료율</span>
-                <span className="font-semibold">{avgCompletion}%</span>
               </div>
             </div>
           </div>
@@ -545,7 +528,6 @@ export function ExecutionKanbanBoard({
             { value: "TODAY", label: "오늘 처리" },
             { value: "DELAYED", label: "지연" },
             { value: "MISSING_SALES", label: "실매출미입력" },
-            { value: "CHECKLIST_PENDING", label: "체크리스트 미완료" },
           ].map((filter) => (
             <Button
               key={filter.value}

@@ -44,6 +44,8 @@ import type { SalesChannel } from "@/lib/crm-types";
 import type { ApiCallLogRow, AssetRow, CampaignRow, StorageSummary } from "@/lib/crm-types";
 import { Badge } from "@/components/ui/badge";
 import { CampaignLaunchReadinessSection } from "./campaign-launch-readiness-section";
+import { CampaignGapList } from "./campaign-gap-list";
+import { GAPS_OWNED_BY_LAUNCH_READINESS } from "@/lib/campaign-gaps";
 import { CampaignShortLinkCard } from "./campaign-short-link-card";
 import { resolveCampaignLinkSurface } from "@/lib/campaign-link-surface";
 import { patchCampaign } from "@/lib/campaign-patch";
@@ -970,6 +972,17 @@ export function CampaignSidePanel({
           <CampaignLaunchReadinessSection key={`readiness-${campaign.id}`} campaignId={campaign.id} />
         )}
 
+        {/* [빠진 것] 자동 판정한 빈칸 — 진행 단계 위에서 「지금 채울 것」을 말한다. 「오픈 준비」가 이미
+            보여 주는 세팅 항목은 빼고(같은 일이 두 번 보이지 않게), 그 구역이 접히는 정산 워크스페이스에서는
+            빼지 않는다. 정산진행 단계는 아래 체크리스트가 맡는다. 없으면 구역을 그리지 않는다. */}
+        {(localCampaignStatus ?? campaign.status) !== "SETTLEMENT_IN_PROGRESS" ? (
+          <CampaignGapList
+            key={`gaps-${campaign.id}`}
+            campaign={{ ...campaign, status: localCampaignStatus ?? campaign.status }}
+            omit={settlementWorkspace ? undefined : GAPS_OWNED_BY_LAUNCH_READINESS}
+          />
+        ) : null}
+
         {/* [진행단계] 프로세스 */}
         <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
           <div className="flex items-center gap-2">
@@ -1177,14 +1190,18 @@ export function CampaignSidePanel({
           </>
         )}
 
-        {/* [체크리스트] */}
-        <CampaignTaskChecklist
-          items={checklistItems}
-          summary={checklistSummary}
-          onToggle={handleChecklistToggle}
-          onAddItem={handleChecklistAddItem}
-          campaignStatus={localCampaignStatus ?? campaign.status}
-        />
+        {/* [체크리스트] 정산진행 단계에만 둔다 — 체크가 계산서 발행일 기록·원천세 신고 창과 연결된
+            유일한 단계다. 그 밖의 단계는 체크리스트를 걷어내고 위 「빠진 것」이 대신한다
+            (오너 A안 2026-12-06, 근거 `campaign-gaps.ts`). */}
+        {(localCampaignStatus ?? campaign.status) === "SETTLEMENT_IN_PROGRESS" ? (
+          <CampaignTaskChecklist
+            items={checklistItems}
+            summary={checklistSummary}
+            onToggle={handleChecklistToggle}
+            onAddItem={handleChecklistAddItem}
+            campaignStatus="SETTLEMENT_IN_PROGRESS"
+          />
+        ) : null}
 
         {!settlementWorkspace && (
           <>

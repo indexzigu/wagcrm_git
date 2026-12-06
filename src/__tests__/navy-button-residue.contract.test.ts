@@ -27,7 +27,7 @@ const KEPT_DARK_SURFACES: Record<string, { count: number; reason: string }> = {
   "components/crm/partners-panel.tsx": { count: 1, reason: "툴팁 바탕" },
   "components/crm/campaign-side-panel.tsx": { count: 1, reason: "툴팁 바탕" },
   "components/crm/inline-edit-field.tsx": { count: 1, reason: "툴팁 바탕" },
-  "components/crm/campaign-card.tsx": { count: 1, reason: "체크리스트 진행 막대 채움(차트 표시 — 범위 밖) — progress-track-contrast 가 트랙 대비를 고정" },
+  "components/crm/campaign-card.tsx": { count: 1, reason: "정산진행 단계 체크리스트 진행 막대 채움(차트 표시 — 범위 밖) — progress-track-contrast 가 트랙 대비를 고정" },
   "components/crm/shipping/modals/CampaignEditModal.tsx": { count: 1, reason: "개발용 디버그 로그 블록 바탕" },
 };
 

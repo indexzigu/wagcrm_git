@@ -168,8 +168,10 @@ describe("ScoreCard — 서브점수 막대(3차)", () => {
   });
 });
 
-describe("CampaignCard — 필수 체크 진행 막대(3차)", () => {
-  it("slate-50 박스 위 트랙이 slate-200 이 아니라 slate-300 이고 채움은 slate-900", () => {
+// 3차(필수 체크 진행 막대)는 실행 단계 체크리스트를 화면에서 걷어내며 막대째 사라졌다
+// (오너 A안 2026-12-06 — `campaign-gaps.ts`). 막대가 되살아나지 않게 부재를 고정한다.
+describe("CampaignCard — 체크 진행 막대 제거(3차)", () => {
+  it("체크리스트 요약이 있어도 카드에 진행 막대·체크 문구가 없다", () => {
     const campaign = {
       id: "c1",
       dealName: "딜",
@@ -184,6 +186,33 @@ describe("CampaignCard — 필수 체크 진행 막대(3차)", () => {
       updatedAt: "2026-01-01T00:00:00Z",
       checklistSummary: {
         status: "ACTIVE",
+        checkedCount: 1,
+        totalCount: 2,
+        requiredCheckedCount: 1,
+        requiredTotalCount: 2,
+        nextItemLabel: null,
+        isComplete: false,
+      },
+    } as unknown as CampaignRow;
+    const { container } = render(<CampaignCard campaign={campaign} onOpen={noop} onDelete={noop} onDuplicate={noop} />);
+    expect(container.querySelectorAll("div.h-1.rounded-full.overflow-hidden")).toHaveLength(0);
+    expect(container.textContent).not.toMatch(/체크 \d|현재 단계 체크/);
+  });
+  it("정산진행 단계는 체크리스트가 남으므로 막대도 남고, 트랙 slate-300 · 채움 slate-900", () => {
+    const campaign = {
+      id: "c2",
+      dealName: "딜",
+      sellerName: "셀러",
+      snsType: "INSTAGRAM",
+      startDate: "2026-01-01",
+      endDate: "2026-12-31",
+      salesChannel: "OWN_MALL",
+      actualSales: 1,
+      status: "SETTLEMENT_IN_PROGRESS",
+      assignedTo: null,
+      updatedAt: "2026-01-01T00:00:00Z",
+      checklistSummary: {
+        status: "SETTLEMENT_IN_PROGRESS",
         checkedCount: 1,
         totalCount: 2,
         requiredCheckedCount: 1,

@@ -31,11 +31,7 @@ import {
   getCampaignAction,
   type CampaignActionTone,
 } from "@/lib/campaign-actions";
-import {
-  isInSetupWindow,
-  needsChannelAssignment,
-  needsOrderRegistration,
-} from "@/lib/campaign-setup";
+import { getCampaignGaps } from "@/lib/campaign-gaps";
 import { formatDateRange, getDateUrgency, type DateUrgency } from "@/lib/date-utils";
 
 // ---------------------------------------------------------------------------
@@ -210,25 +206,23 @@ export function CampaignCard({
   const dateRange = campaign.periodUnset ? "미정" : formatDateRange(campaign.startDate, campaign.endDate);
   const urgency: DateUrgency = campaign.periodUnset ? "unset" : getDateUrgency(campaign.endDate);
   const UrgencyIcon = urgencyIcon[urgency];
-  const checklistSummary = campaign.checklistSummary;
   const action = getCampaignAction(campaign);
-  const needsActualSales =
-    (campaign.status === "ACTIVE" || campaign.status === "CLOSED") &&
-    campaign.actualSales == null;
-  // 세팅 창(D-10) 안의 세팅 대기 카드가 안고 있는 실제 할 일. 창 밖은 아직 할 때가
-  // 아니라 묻지 않는다(판정 근거는 `campaign-setup.ts` doc). 채널 미지정이면 등록
-  // 판정 자체가 불가능하므로 "채널 지정"이 선행 — 둘은 상호배타지만 순서를 명시한다.
-  const inSetupWindow = campaign.status === "PREPARATION" && isInSetupWindow(campaign);
-  const needsChannelSetup = inSetupWindow && needsChannelAssignment(campaign);
-  const needsOrderSetup = inSetupWindow && needsOrderRegistration(campaign);
-  const requiredProgress =
-    checklistSummary && checklistSummary.requiredTotalCount > 0
-      ? Math.round(
-          (checklistSummary.requiredCheckedCount /
-            checklistSummary.requiredTotalCount) *
-            100,
-        )
+  // 「빠진 것」 판정 SSOT(세팅 창 채널·주문관리 등록, 실매출) — 상세 패널 목록과 같은 함수를 읽는다.
+  // 단계 체크리스트 막대는 오너 A안(2026-12-06)으로 걷어냈다(근거 `campaign-gaps.ts` doc).
+  const gaps = getCampaignGaps(campaign);
+  const setupGap = gaps.find((gap) => gap.tone === "caution") ?? null;
+  const salesGap = gaps.find((gap) => gap.key === "SALES_MISSING") ?? null;
+  const showDue = Boolean(action.dueDate) && action.tone !== "done";
+  const showStagnant = !setupGap && action.isStagnant && Boolean(action.stagnantDays);
+  // 정산진행 단계만 체크리스트가 남는다(체크가 계산서 발행일·원천세 신고와 연결된 유일한 단계) —
+  // 그 단계 카드에는 다음 항목과 진행 막대를 계속 보인다(단계 보드의 정산 구역).
+  const settlementChecklist =
+    campaign.status === "SETTLEMENT_IN_PROGRESS" ? (campaign.checklistSummary ?? null) : null;
+  const settlementProgress =
+    settlementChecklist && settlementChecklist.requiredTotalCount > 0
+      ? Math.round((settlementChecklist.requiredCheckedCount / settlementChecklist.requiredTotalCount) * 100)
       : 0;
+  const hasSignals = showDue || gaps.length > 0 || showStagnant;
   const dateLabel =
     campaign.status === "SETTLEMENT_WAIT"
       ? `${dateRange} - 종료 후 대기`
@@ -420,81 +414,64 @@ export function CampaignCard({
             <span className="truncate">{dateLabel}</span>
           </span>
         </div>
-        {checklistSummary ? (
+        {hasSignals || settlementChecklist ? (
           <div className="mt-2 rounded-lg bg-slate-50 px-2 py-2">
-            <div className="mb-1.5 flex items-center gap-1.5">
-              {/* `tone !== "done"` 은 런타임 분기가 아니라 **타입 좁히기**다 — done 이면 위 dueDate 가
-                  이미 null 이라 어차피 걸린다(둘은 동치). 동작은 그대로고, actionToneClass 가 도달
-                  가능한 3개만 갖는 근거를 컴파일러가 검사하게 만든다. */}
-              {action.dueDate && action.tone !== "done" ? (
-                <span
-                  className={cn("shrink-0", badgeSizeClassName.compact, actionToneClass[action.tone])}
-                >
-                  {/* 지연·오늘을 틴트 색만으로 말하지 않는다(WCAG 1.4.1) — 문구가 같은 신호를
-                      진다. 오늘이면 날짜 대신 「오늘」, 지났으면 날짜 뒤에 「지연」. 이 카드의
-                      기존 압축 문체(「정체 N일」)를 따른다. */}
-                  {action.label}{" "}
-                  {action.tone === "today" ? "오늘" : formatCampaignActionDate(action.dueDate)}
-                  {action.tone === "overdue" ? " 지연" : null}
-                </span>
-              ) : null}
-              {/* 세팅 창(D-10) 안의 세팅 대기 카드가 안고 있는 실제 할 일. caution 티어 —
-                  status-badge.tsx(가드레일 2)의 SETTLEMENT_WAIT 와 같은 토큰 쌍이고, slate-50
-                  체크리스트 박스 위라 알파 틴트가 아니라 불투명 -bg 를 쓴다(위 actionToneClass
-                  주석과 같은 근거). 채널 미지정이면 등록 판정 자체가 불가능하므로 채널 지정이 선행 —
-                  둘은 상호배타지만 순서를 명시한다. 판정 SSOT·실측 근거는 campaign-setup.ts.
-                  낱말은 지시문(「~ 지정 필요」) 대신 붙여 쓴 상태 명사(상태 표시 기준 ①, 2026-10-08) —
-                  조작은 카드 자체(눌러서 패널 열기)가 맡는다. 카드가 눌리는 요소라 설명창(hint)은 달지 않는다. */}
-              {needsChannelSetup ? (
-                <span className={cn("shrink-0", badgeSizeClassName.compact, "text-status-caution bg-status-caution-bg")}>
-                  채널미지정
-                </span>
-              ) : needsOrderSetup ? (
-                <span className={cn("shrink-0", badgeSizeClassName.compact, "text-status-caution bg-status-caution-bg")}>
-                  주문관리미등록
-                </span>
-              ) : action.isStagnant && action.stagnantDays ? (
-                /* 정체 = 같은 caution 티어. 일정 앵커가 없는 단계(PROPOSAL 등)에만 남은 약한
-                   신호다 — 세팅 대기(PREPARATION)는 campaign-actions 가 Infinity 라 발화하지 않는다. */
-                <span className={cn("shrink-0", badgeSizeClassName.compact, "text-status-caution bg-status-caution-bg")}>
-                  정체 {action.stagnantDays}일
-                </span>
-              ) : null}
-              {/* indigo 는 globals.css 에 없는 hue 였다(가드레일 2 가 막는 신규 hue 부채). 오너 결정
-                  2026-07-16: --status-info 로 이관 — "진행 중/할 일 남음"이라 StatusBadge 의
-                  SETTLEMENT_IN_PROGRESS 와 같은 계열이고, 쿨 계열이라 정체(앰버)와 계속 구분된다.
-                  slate-50 박스 위 합성 #E7ECF0 에서 4.75 로 AA 통과(구 indigo 7.07 → 대비는 낮아지되
-                  기준은 충족). info 는 전용 -bg 가 없어 알파 틴트를 쓰는 유일한 자리다. */}
-              {needsActualSales ? (
-                <span className={cn("shrink-0", badgeSizeClassName.compact, "text-status-info bg-status-info/10")}>
-                  실매출미입력
-                </span>
-              ) : null}
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[10px] font-medium text-foreground text-right">
-                  {checklistSummary.nextItemLabel ?? "현재 단계 체크 완료"}
-                </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* 기한 배지 — 지연·오늘을 틴트 색만으로 말하지 않는다(WCAG 1.4.1). 문구가 같은 신호를
+                진다: 오늘이면 날짜 대신 「오늘」, 지났으면 날짜 뒤에 「지연」(압축 문체 「정체 N일」과 같다).
+                `tone !== "done"` 은 타입 좁히기다 — actionToneClass 가 도달 가능한 3개만 갖는 근거. */}
+            {showDue && action.dueDate && action.tone !== "done" ? (
+              <span className={cn("shrink-0", badgeSizeClassName.compact, actionToneClass[action.tone])}>
+                {action.label}{" "}
+                {action.tone === "today" ? "오늘" : formatCampaignActionDate(action.dueDate)}
+                {action.tone === "overdue" ? " 지연" : null}
+              </span>
+            ) : null}
+            {/* 빠진 것(세팅) — caution 티어. status-badge.tsx(가드레일 2)의 SETTLEMENT_WAIT 와 같은 토큰
+                쌍이고, slate-50 상자 위라 알파 틴트가 아니라 불투명 -bg 를 쓴다. 낱말은 붙여 쓴 상태 명사
+                (상태 표시 기준 ①) — 조작은 카드 자체(눌러서 패널 열기)가 맡고, 카드가 눌리는 요소라
+                설명창은 달지 않는다(풀이는 패널 「빠진 것」 목록에 있다). */}
+            {setupGap ? (
+              <span className={cn("shrink-0", badgeSizeClassName.compact, "text-status-caution bg-status-caution-bg")}>
+                {setupGap.label}
+              </span>
+            ) : showStagnant ? (
+              /* 정체 = 같은 caution 티어. 일정 앵커가 없는 단계(PROPOSAL 등)에만 남은 약한 신호다. */
+              <span className={cn("shrink-0", badgeSizeClassName.compact, "text-status-caution bg-status-caution-bg")}>
+                정체 {action.stagnantDays}일
+              </span>
+            ) : null}
+            {/* 실매출 미입력 — --status-info(오너 결정 2026-07-16, 정체 앰버와 구분되는 쿨 계열).
+                slate-50 상자 위 합성 4.75 로 AA. info 는 전용 -bg 가 없어 알파 틴트를 쓰는 유일한 자리다. */}
+            {salesGap ? (
+              <span className={cn("shrink-0", badgeSizeClassName.compact, "text-status-info bg-status-info/10")}>
+                {salesGap.label}
+              </span>
+            ) : null}
+            {settlementChecklist ? (
+              <div className="min-w-0 flex-1 truncate text-right text-[10px] font-medium text-foreground">
+                {settlementChecklist.nextItemLabel ?? "현재 단계 체크 완료"}
               </div>
-            </div>
-            
-            <div className="flex items-center justify-between gap-2">
+            ) : null}
+          </div>
+          {settlementChecklist ? (
+            <div className="mt-1.5 flex items-center justify-between gap-2">
               {/* 트랙 = 필수 체크 전체(100%) — slate-50 박스 위 slate-200 은 1.18:1 로 흐려 slate-300(1.42)으로.
                   채움 slate-900 은 트랙 대비 12.02 그대로. */}
               <div className="flex-1 h-1 overflow-hidden rounded-full bg-slate-300">
                 <div
                   className="h-full rounded-full bg-slate-900 transition-[width]"
-                  style={{ width: `${requiredProgress}%` }}
+                  style={{ width: `${settlementProgress}%` }}
                 />
               </div>
               <div className="shrink-0 flex items-center gap-1 text-[10px]">
                 <span className="text-muted-foreground">
-                  체크 {checklistSummary.checkedCount}/{checklistSummary.totalCount}
+                  체크 {settlementChecklist.checkedCount}/{settlementChecklist.totalCount}
                 </span>
-                <span className="font-semibold text-foreground">
-                  {requiredProgress}%
-                </span>
+                <span className="font-semibold text-foreground">{settlementProgress}%</span>
               </div>
             </div>
+          ) : null}
           </div>
         ) : null}
       </div>
