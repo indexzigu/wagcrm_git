@@ -72,6 +72,7 @@ export const WRITE_TOOL_NAMES = new Set<string>([
   "create_order_campaign",
   "create_sales_campaign_round",
   "create_sales_campaign_group_round",
+  "update_campaign_items",
 ]);
 
 export function missingParam(message: string, query: Record<string, unknown> = {}): ToolResult<never> {

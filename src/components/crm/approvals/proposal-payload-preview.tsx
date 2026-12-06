@@ -937,6 +937,143 @@ function CalendarWarnings({ warnings }: { warnings: readonly string[] }) {
   );
 }
 
+type ItemValues = {
+  quantity: number;
+  actualSales: number;
+  feeRate: number | null;
+  sellerMarginRate: number | null;
+  costPrice: number | null;
+};
+
+function readItemValues(value: unknown): ItemValues | null {
+  const row = asRecord(value);
+  if (!row || typeof row.quantity !== "number" || typeof row.actualSales !== "number") return null;
+  const optional = (v: unknown) => (typeof v === "number" ? v : null);
+  return {
+    quantity: row.quantity,
+    actualSales: row.actualSales,
+    feeRate: optional(row.feeRate),
+    sellerMarginRate: optional(row.sellerMarginRate),
+    costPrice: optional(row.costPrice),
+  };
+}
+
+/** 요율 표시 — 저장은 소수 넷째 자리까지라 화면에는 둘째 자리까지만(품목 표 입력 칸과 같은 정밀도). */
+function percentText(value: number | null): string {
+  return value === null ? "—" : `${Number(value.toFixed(2)).toLocaleString("ko-KR")}%`;
+}
+
+function countText(value: number | null): string {
+  return value === null ? "—" : `${value.toLocaleString("ko-KR")}개`;
+}
+
+/** 「지금 → 바뀔」 — 같으면 값 하나만(바뀌는 칸이 눈에 띄게). */
+function ChangeCell({ before, after }: { before: string; after: string }) {
+  if (before === after) return <span className="text-muted-foreground">{after}</span>;
+  return (
+    <span>
+      <span className="text-muted-foreground">{before}</span> → {after}
+    </span>
+  );
+}
+
+/**
+ * 캠페인 품목 수정(2026-12-06, 봇이 브랜드 정산서로 기안) — 승인자가 판단할 순서대로: 캠페인 합계(주문수량·총거래액)가
+ * 어떻게 바뀌나 → 셀러지급액이 품목 요율을 따르나(수동값 결정) → 품목마다 「지금 → 바뀔」. 공급가가 정산서 값이고
+ * 총수수료율·셀러수수료율(총수수료율 − 20%p)·총거래액(주문수량 × 판매가)은 CRM 계산이라, 공급가 칸은 계산 근거로 함께 보인다.
+ * 줄은 접지 않는다(머리 주석 — 감춘 줄에 틀린 값이 있으면 이 화면을 만든 이유가 사라진다).
+ */
+function UpdateCampaignItemsPreview({
+  args,
+  targetEntityName,
+}: {
+  args: Record<string, unknown>;
+  targetEntityName: string | null | undefined;
+}) {
+  const items = asRecordList(args.items);
+  const expectedCampaign = asRecord(args.expectedCampaign);
+  const nextCampaign = asRecord(args.nextCampaign);
+  if (items.length === 0 || !expectedCampaign || !nextCampaign) return null;
+  const rows = items.map((row) => ({
+    name: asText(row.dealName) ?? "이름없음",
+    sellingPrice: asMoney(row.sellingPrice) ?? "—",
+    expected: readItemValues(row.expected),
+    next: readItemValues(row.next),
+  }));
+  if (rows.some((row) => row.expected === null || row.next === null)) return null;
+  const quantityBefore = typeof expectedCampaign.quantity === "number" ? expectedCampaign.quantity : null;
+  const salesBefore = typeof expectedCampaign.actualSales === "number" ? expectedCampaign.actualSales : null;
+  const quantityAfter = typeof nextCampaign.quantity === "number" ? nextCampaign.quantity : null;
+  const salesAfter = typeof nextCampaign.actualSales === "number" ? nextCampaign.actualSales : null;
+  const decision = asText(args.manualSellerExpense);
+  return (
+    <>
+      <Rows
+        rows={[
+          ["캠페인", asText(targetEntityName)],
+          ["주문수량 합계", `${countText(quantityBefore)} → ${countText(quantityAfter)}`],
+          ["총거래액 합계", `${asMoney(salesBefore) ?? "—"} → ${asMoney(salesAfter) ?? "—"}`],
+          ["메모", asText(args.memo)],
+        ]}
+      />
+      {decision === "KEEP" && (
+        <CautionLine>셀러지급액은 직접 넣어 둔 값을 그대로 둡니다. 품목 셀러수수료율은 셀러지급액에 반영되지 않습니다.</CautionLine>
+      )}
+      {decision === "RELEASE" && (
+        <CautionLine>직접 넣어 둔 셀러지급액을 풀고, 품목 셀러수수료율로 다시 계산합니다.</CautionLine>
+      )}
+      {expectedCampaign.isManualSettlementSales === true && (
+        <CautionLine>수수료매출을 직접 넣어 둔 캠페인이라 수수료매출은 바뀌지 않습니다.</CautionLine>
+      )}
+      <p className="text-muted-foreground">
+        승인하면 아래 품목만 바뀌고 나머지 품목은 그대로입니다. 총수수료율 = 1 − 공급가 ÷ 판매가, 셀러수수료율 = 총수수료율 − 20%p.
+      </p>
+      <div className="max-h-64 overflow-x-auto overflow-y-auto">
+        <table className="w-full border-collapse text-left tabular-nums">
+          <thead>
+            <tr className="text-muted-foreground">
+              <th className="py-1 pr-3 font-normal">품목</th>
+              <th className="py-1 pr-3 font-normal">판매가</th>
+              <th className="py-1 pr-3 font-normal">주문수량</th>
+              <th className="py-1 pr-3 font-normal">공급가</th>
+              <th className="py-1 pr-3 font-normal">총수수료율</th>
+              <th className="py-1 pr-3 font-normal">셀러수수료율</th>
+              <th className="py-1 font-normal">총거래액</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => {
+              const before = row.expected as ItemValues;
+              const after = row.next as ItemValues;
+              return (
+                <tr key={index} className="align-top text-foreground">
+                  <td className="py-1 pr-3 break-words">{row.name}</td>
+                  <td className="py-1 pr-3">{row.sellingPrice}</td>
+                  <td className="py-1 pr-3">
+                    <ChangeCell before={countText(before.quantity)} after={countText(after.quantity)} />
+                  </td>
+                  <td className="py-1 pr-3">
+                    <ChangeCell before={asMoney(before.costPrice) ?? "—"} after={asMoney(after.costPrice) ?? "—"} />
+                  </td>
+                  <td className="py-1 pr-3">
+                    <ChangeCell before={percentText(before.feeRate)} after={percentText(after.feeRate)} />
+                  </td>
+                  <td className="py-1 pr-3">
+                    <ChangeCell before={percentText(before.sellerMarginRate)} after={percentText(after.sellerMarginRate)} />
+                  </td>
+                  <td className="py-1">
+                    <ChangeCell before={asMoney(before.actualSales) ?? "—"} after={asMoney(after.actualSales) ?? "—"} />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 /**
  * 저장될 값의 미리보기. 미리보기를 가진 action 만 그리고, 나머지는 `null` 을 돌려
  * 기존 표시(제목 한 줄)를 그대로 둔다.
@@ -983,6 +1120,8 @@ export function ProposalPayloadPreview({
       <CreateSalesCampaignRoundPreview args={args} />
     ) : action === "create_sales_campaign_group_round" ? (
       <CreateSalesCampaignGroupRoundPreview args={args} />
+    ) : action === "update_campaign_items" ? (
+      <UpdateCampaignItemsPreview args={args} targetEntityName={targetEntityName} />
     ) : null;
   if (!body && !origin) return null;
   return (
