@@ -5,11 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { type CampaignRow, type CampaignStatus } from "@/lib/crm-types";
 import { StatusBadge } from "@/components/crm/status-badge";
 import { formatCampaignActionDate, getCampaignAction } from "@/lib/campaign-actions";
-import {
-  isInSetupWindow,
-  needsChannelAssignment,
-  needsOrderRegistration,
-} from "@/lib/campaign-setup";
+import { GAPS_OWNED_BY_LAUNCH_READINESS, getCampaignGaps } from "@/lib/campaign-gaps";
 import { formatCurrency } from "@/lib/format";
 import { resolveCampaignMoneySlots } from "@/lib/tax-filing-board";
 import { cn } from "@/lib/utils";
@@ -46,9 +42,11 @@ export function MobileCampaignCard({
 }: MobileCampaignCardProps) {
   const isGroup = groupMemberCount != null && groupMemberCount > 1;
   const action = getCampaignAction(campaign);
-  const inSetupWindow = campaign.status === "PREPARATION" && isInSetupWindow(campaign);
-  const needsChannelSetup = inSetupWindow && needsChannelAssignment(campaign);
-  const needsOrderSetup = inSetupWindow && needsOrderRegistration(campaign);
+  // 「빠진 것」 판정 SSOT — 데스크톱 판매 관리 카드(`campaign-card.tsx`)와 같은 함수·같은 낱말을 읽는다.
+  // ⛔ 여기서 세팅 창·채널·주문관리·실매출 조건을 손으로 다시 쓰지 말 것(종전 사본이 갈라질 뻔했다).
+  const gaps = getCampaignGaps(campaign);
+  const setupGap = gaps.find((gap) => GAPS_OWNED_BY_LAUNCH_READINESS.has(gap.key)) ?? null;
+  const salesGap = gaps.find((gap) => gap.key === "SALES_MISSING") ?? null;
   const actionLabel = action.dueDate
     ? `${action.label} - ${formatCampaignActionDate(action.dueDate)}`
     : action.label;
@@ -128,21 +126,23 @@ export function MobileCampaignCard({
           ) : null}
           {/* 세팅 대기의 "업데이트 지연"은 SSOT 에서 제거됐다(updatedAt = 배치 나이라
               구조적 오탐). 그 자리를 대신하는 실제 할 일 — 데스크톱 카드와 같은 판정
-              (`campaign-setup.ts`)을 쓴다. 모바일은 오너가 현장에서 보는 표면이라
+              (`campaign-gaps.ts`)을 쓴다. 모바일은 오너가 현장에서 보는 표면이라
               데스크톱에만 신호를 두면 여기만 조용해진다(P3 리스크 감지).
               낱말도 데스크톱 카드와 같다 — 붙여 쓴 상태 명사(「채널미지정」·「주문관리미등록」·
               「정체 N일」, 상태 표시 기준 ①, 2026-10-08). 카드 전체가 버튼이라 설명창(hint)은 달지 않는다. */}
-          {needsChannelSetup ? (
+          {setupGap ? (
             <Badge variant="status-caution" className="text-[10px] px-2 py-0.5 h-5">
-              채널미지정
-            </Badge>
-          ) : needsOrderSetup ? (
-            <Badge variant="status-caution" className="text-[10px] px-2 py-0.5 h-5">
-              주문관리미등록
+              {setupGap.label}
             </Badge>
           ) : action.isStagnant ? (
             <Badge variant="status-caution" className="text-[10px] px-2 py-0.5 h-5">
               정체 {action.stagnantDays}일
+            </Badge>
+          ) : null}
+          {/* 실매출 미입력 — 데스크톱 카드와 같은 info 톤(정체 앰버와 구분되는 쿨 계열, 오너 결정 2026-07-16). */}
+          {salesGap ? (
+            <Badge variant="status-info" className="text-[10px] px-2 py-0.5 h-5">
+              {salesGap.label}
             </Badge>
           ) : null}
           {campaign.hasPriceViolation ? (
