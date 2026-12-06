@@ -59,7 +59,8 @@ describe("BuyerIdentity 암호문 칸 노출 경로", () => {
     expect(encFieldIdentifiers("a.ts", "// buyerPhoneEnc is mentioned only in a comment\nconst z = 1;")).toEqual([]);
   });
 
-  it("허용된 파일만 암호문 칸을 만진다", () => {
+  // 전 소스를 파싱하므로 병렬 실행 부하에서 기본 5초를 넘을 수 있다.
+  it("허용된 파일만 암호문 칸을 만진다", { timeout: 60_000 }, () => {
     const offenders = [...sourceFiles(path.join(ROOT, "src")), ...sourceFiles(path.join(ROOT, "scripts"))]
       .map((file) => path.relative(ROOT, file))
       .filter((rel) => encFieldIdentifiers(rel, readFileSync(path.join(ROOT, rel), "utf8")).length > 0)

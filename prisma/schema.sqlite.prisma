@@ -353,7 +353,7 @@ model ExternalOrderLine {
 model BuyerIdentity {
   id                String              @id @default(cuid())
   source            String
-  sourceRef         String
+  originRef         String
   salesCampaignId   String
   buyerNameEnc      String              @default("")
   buyerPhoneEnc     String              @default("")
@@ -368,7 +368,7 @@ model BuyerIdentity {
   matchKeys         BuyerMatchKey[]
   orderLines        ExternalOrderLine[]
 
-  @@unique([source, sourceRef])
+  @@unique([source, originRef])
   @@index([salesCampaignId])
 }
 

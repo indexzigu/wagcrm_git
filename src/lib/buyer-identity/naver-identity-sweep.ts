@@ -81,10 +81,10 @@ export async function sweepNaverBuyerIdentities(dateKeys?: string[]): Promise<{ 
   for (let i = 0; i < candidates.length; i += LOOKUP_CHUNK) {
     const refs = candidates.slice(i, i + LOOKUP_CHUNK).map((c) => c.productOrderId);
     const rows = await prisma.buyerIdentity.findMany({
-      where: { source: NAVER_SOURCE, sourceRef: { in: refs } },
-      select: { sourceRef: true },
+      where: { source: NAVER_SOURCE, originRef: { in: refs } },
+      select: { originRef: true },
     });
-    for (const row of rows) existing.add(row.sourceRef);
+    for (const row of rows) existing.add(row.originRef);
   }
   const fresh = candidates.filter((c) => !existing.has(c.productOrderId));
   if (fresh.length === 0) return { identities: 0, keys: 0 };
@@ -95,7 +95,7 @@ export async function sweepNaverBuyerIdentities(dateKeys?: string[]): Promise<{ 
     const created = await prisma.buyerIdentity.create({
       data: {
         source: NAVER_SOURCE,
-        sourceRef: candidate.productOrderId,
+        originRef: candidate.productOrderId,
         salesCampaignId: candidate.campaignId,
         orderedAt: candidate.orderedAt,
         ...encryptIdentity(candidate.identity),

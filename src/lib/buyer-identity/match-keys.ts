@@ -17,7 +17,7 @@ import { hashBuyerKey } from "@/lib/buyer-fingerprint";
 import { normalizeAddress, normalizeName, normalizePhone } from "./normalize";
 
 export const MATCH_KEY_VERSION = 1;
-const MATCH_KEY_LABEL = "wagcrm-buyer-match-v1";
+const MATCH_DERIVATION_LABEL = "wagcrm-buyer-match-v1";
 
 export type MatchKeyType = "PHONE" | "NAME_PHONE" | "NAME_ADDR" | "ADDR" | "NAVER_MEMBER" | "NAVER_MEMBER_LEGACY";
 
@@ -54,7 +54,7 @@ function hmac(secret: Buffer, keyType: MatchKeyType, value: string): string {
 }
 
 export function buildMatchKeys(input: IdentityInput): MatchKey[] {
-  const secret = deriveLabeledSecret(MATCH_KEY_LABEL);
+  const secret = deriveLabeledSecret(MATCH_DERIVATION_LABEL);
   // The buyer phone identifies the purchaser; the recipient phone may be a gift recipient,
   // so it stands in only when the file has no buyer phone (design §5.2).
   const phone = normalizePhone(input.buyerPhone) ?? normalizePhone(input.recipientPhone);

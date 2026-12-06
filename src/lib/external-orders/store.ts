@@ -41,7 +41,7 @@ export async function replaceCampaignExternalOrders(
     identities.push({
       id: identityId,
       source: UPLOAD_SOURCE,
-      sourceRef: `${campaignId}:${line.lineKey}`,
+      originRef: `${campaignId}:${line.lineKey}`,
       salesCampaignId: campaignId,
       orderedAt: line.orderedAt,
       ...encryptIdentity(line.identity),

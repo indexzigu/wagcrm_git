@@ -21,7 +21,7 @@ CREATE TABLE "ExternalOrderLine" (
 CREATE TABLE "BuyerIdentity" (
     "id" TEXT NOT NULL,
     "source" TEXT NOT NULL,
-    "sourceRef" TEXT NOT NULL,
+    "originRef" TEXT NOT NULL,
     "salesCampaignId" TEXT NOT NULL,
     "buyerNameEnc" TEXT NOT NULL DEFAULT '',
     "buyerPhoneEnc" TEXT NOT NULL DEFAULT '',
@@ -58,7 +58,7 @@ CREATE UNIQUE INDEX "ExternalOrderLine_salesCampaignId_lineKey_key" ON "External
 CREATE INDEX "BuyerIdentity_salesCampaignId_idx" ON "BuyerIdentity"("salesCampaignId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "BuyerIdentity_source_sourceRef_key" ON "BuyerIdentity"("source", "sourceRef");
+CREATE UNIQUE INDEX "BuyerIdentity_source_originRef_key" ON "BuyerIdentity"("source", "originRef");
 
 -- CreateIndex
 CREATE INDEX "BuyerMatchKey_keyHash_idx" ON "BuyerMatchKey"("keyHash");
