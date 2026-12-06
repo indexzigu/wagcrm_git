@@ -72,6 +72,16 @@ describe("POST preview", () => {
     expect(res.status).toBe(404);
   });
 
+  it("refuses uploads for campaigns already linked to order management", async () => {
+    const { POST } = await import("./preview/route");
+    const form = new FormData();
+    form.set("file", xlsxFile(ROWS));
+    findUnique.mockResolvedValue({ id: "c1", orderCampaignId: "oc1" });
+    const res = await POST(post(form), ctx);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ code: "CAMPAIGN_ORDER_LINKED" });
+  });
+
   it("reports HEADER_NOT_FOUND for a file without order columns", async () => {
     const { POST } = await import("./preview/route");
     const form = new FormData();

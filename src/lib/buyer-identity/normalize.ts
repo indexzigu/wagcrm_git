@@ -17,7 +17,11 @@ export function normalizePhone(raw: string | null | undefined): string | null {
     const rest = digits.slice(2);
     digits = rest.startsWith("0") ? rest : `0${rest}`;
   }
-  if (/^(\d)\1+$/.test(digits.slice(1))) return null;
+  // Excel stores phone columns as numbers and drops the leading 0 (010… → 10…).
+  if (/^1[016789]\d{7,8}$/.test(digits)) digits = `0${digits}`;
+  // Placeholders such as 010-0000-0000 / 02-1111-1111: the subscriber part is one repeated digit.
+  const subscriber = digits.startsWith("02") ? digits.slice(2) : digits.slice(3);
+  if (/^(\d)\1+$/.test(subscriber)) return null;
   // 050x = virtual "safe numbers" assigned per order; they identify no one across orders.
   if (digits.startsWith("050")) return null;
   if (MOBILE.test(digits) || LANDLINE.test(digits)) return digits;

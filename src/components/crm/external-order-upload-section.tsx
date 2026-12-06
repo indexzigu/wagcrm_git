@@ -56,6 +56,7 @@ const ERROR_TEXT: Record<string, string> = {
   MAPPING_INCOMPLETE: "주문일·수량·상품(또는 옵션) 칸을 모두 골라 주세요.",
   TOO_MANY_ROWS: "주문이 5,000줄을 넘습니다. 이 캠페인 주문만 남겨 올려 주세요.",
   NO_ROWS: "읽을 주문 줄이 없습니다.",
+  CAMPAIGN_ORDER_LINKED: "주문관리에 연동된 캠페인은 주문이 이미 들어오므로 올릴 수 없습니다.",
   SAVE_FAILED: "저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
 };
 const errorText = (code: unknown) => (typeof code === "string" && ERROR_TEXT[code]) || "처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.";

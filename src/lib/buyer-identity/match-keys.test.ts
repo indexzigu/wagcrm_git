@@ -18,6 +18,17 @@ const keyOf = (keys: { keyType: string; keyHash: string }[], type: string) =>
   keys.find((k) => k.keyType === type)?.keyHash;
 
 describe("normalizePhone", () => {
+  it("rejects placeholder numbers whose subscriber part is one repeated digit", () => {
+    expect(normalizePhone("010-0000-0000")).toBeNull();
+    expect(normalizePhone("010-1111-1111")).toBeNull();
+    expect(normalizePhone("02-1111-1111")).toBeNull();
+    expect(normalizePhone("010-1111-2222")).toBe("01011112222");
+  });
+
+  it("restores the leading 0 Excel drops from numeric phone cells", () => {
+    expect(normalizePhone(String(1012345678))).toBe("01012345678");
+  });
+
   it("normalizes format variants of the same mobile number", () => {
     expect(normalizePhone("010-1234-5678")).toBe("01012345678");
     expect(normalizePhone("010 1234 5678")).toBe("01012345678");

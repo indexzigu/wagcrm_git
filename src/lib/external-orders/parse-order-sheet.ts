@@ -10,7 +10,6 @@
  * codes only — never a cell value, sheet text or library error message (library messages can
  * quote cells). Callers encrypt `identity` before storing (match-keys.ts).
  */
-import { createHash } from "node:crypto";
 import * as XLSX from "xlsx";
 import type { IdentityInput } from "@/lib/buyer-identity/match-keys";
 import { normalizePhone } from "@/lib/buyer-identity/normalize";
@@ -269,12 +268,10 @@ export function parseOrderRows(
       address: [cellText(row, mapping.address), cellText(row, mapping.addressDetail)].filter(Boolean).join(" ") || undefined,
       zipCode: cellText(row, mapping.zipCode) || undefined,
     };
-    // No order number in the file: a deterministic key from the row's own content, so the
-    // same file uploaded twice yields the same keys (replace, not double).
-    const phoneKey = normalizePhone(identity.buyerPhone) ?? normalizePhone(identity.recipientPhone) ?? "";
-    const orderKey =
-      rawOrderKey ||
-      `row-${createHash("sha256").update(`${orderedAt.toISOString()}|${phoneKey}|${index}`).digest("hex").slice(0, 16)}`;
+    // No order number in the file: the row position is enough — an upload always replaces the
+    // campaign's previous one, so keys only need to be unique within this file. Never derive it
+    // from phone/name: this key is stored in plain text (see match-keys.ts header).
+    const orderKey = rawOrderKey || `row-${index + 1}`;
     const baseLineKey = cellText(row, mapping.lineKey) || `${orderKey}#${optionLabel}`;
     const dup = seenLineKeys.get(baseLineKey) ?? 0;
     seenLineKeys.set(baseLineKey, dup + 1);

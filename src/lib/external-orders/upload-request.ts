@@ -46,8 +46,11 @@ export async function parseUploadRequest(
   request: Request,
   campaignId: string,
 ): Promise<{ ok: true; upload: ParsedUpload } | { ok: false; response: NextResponse }> {
-  const campaign = await getPrisma().salesCampaign.findUnique({ where: { id: campaignId }, select: { id: true } });
+  const campaign = await getPrisma().salesCampaign.findUnique({ where: { id: campaignId }, select: { id: true, orderCampaignId: true } });
   if (!campaign) return { ok: false, response: fail("CAMPAIGN_NOT_FOUND", 404) };
+  // Naver-linked campaigns already get their orders (and buyer identities) from the sync —
+  // an upload would count the same buyers twice in the repurchase metric.
+  if (campaign.orderCampaignId) return { ok: false, response: fail("CAMPAIGN_ORDER_LINKED", 409) };
 
   let form: FormData;
   try {

@@ -401,13 +401,6 @@ export type BuyerFingerprintSweepResult = {
 };
 
 /**
- * 구매자 지문 스위프 — 이 모듈의 유일한 쓰기 경로(cron naver-order-sync 전용).
- * 보관 중인 NaverOrderSnapshot 주문을 전 셀러의 네이버 연동 SalesCampaign에 귀속시켜
- * 회차별 구매자 해시를 CampaignBuyerFingerprint에 영구 저장한다(스냅샷 만료 대비).
- * 멱등: (salesCampaignId, buyerHash) unique + skipDuplicates — 반복 실행 무해(at-least-once).
- * dateKeys를 주면 그 날짜 스냅샷만(크론 증분), 생략하면 보관 전범위(백필/시드).
- */
-/**
  * 스위프 공용 입력 — 전 셀러의 네이버 연동 SalesCampaign(귀속 소스)과 대상 날짜 스냅샷 주문.
  * 지문 스위프와 구매자 신원 스위프(`buyer-identity/naver-identity-sweep.ts`)가 같은 귀속을 쓰도록 한 곳에 둔다.
  * dateKeys 생략 = 보관 전범위.
@@ -440,6 +433,13 @@ export async function loadSweepInputs(
   return { sources, orders, snapshotDays: snapshots.length };
 }
 
+/**
+ * 구매자 지문 스위프 — 이 모듈의 유일한 쓰기 경로(cron naver-order-sync 전용).
+ * 보관 중인 NaverOrderSnapshot 주문을 전 셀러의 네이버 연동 SalesCampaign에 귀속시켜
+ * 회차별 구매자 해시를 CampaignBuyerFingerprint에 영구 저장한다(스냅샷 만료 대비).
+ * 멱등: (salesCampaignId, buyerHash) unique + skipDuplicates — 반복 실행 무해(at-least-once).
+ * dateKeys를 주면 그 날짜 스냅샷만(크론 증분), 생략하면 보관 전범위(백필/시드).
+ */
 export async function sweepBuyerFingerprints(dateKeys?: string[]): Promise<BuyerFingerprintSweepResult> {
   const prisma = getPrisma();
   const { sources, orders, snapshotDays } = await loadSweepInputs(dateKeys);
