@@ -186,3 +186,110 @@ describe("MobileCampaignCard — 위험색 단일화", () => {
     expect(badge.className).not.toMatch(/text-red-|bg-red-/);
   });
 });
+
+/**
+ * 「빠진 것」 배지 — 판정 SSOT `getCampaignGaps`(`src/lib/campaign-gaps.ts`)를 데스크톱 카드와 함께 읽는다.
+ * 종전 모바일 카드는 세팅 판정을 손으로 다시 썼고 실매출 미입력 배지가 없었다. 날짜는 시스템 시각 기준
+ * 상대값이라 세팅 창(D-10) 경계가 달력에 따라 흔들리지 않는다.
+ */
+describe("MobileCampaignCard — 빠진 것 배지(getCampaignGaps)", () => {
+  function isoFromToday(days: number): string {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+  const prep = (overrides: Partial<CampaignRow>) =>
+    makeCampaign({
+      status: "PREPARATION",
+      startDate: isoFromToday(3),
+      endDate: isoFromToday(20),
+      isOrderRegistered: true,
+      ...overrides,
+    });
+
+  it("세팅 창 안 + 채널 미정이면 「채널미지정」(caution)", () => {
+    render(<MobileCampaignCard campaign={prep({ salesChannel: "UNSPECIFIED" })} onOpen={noop} />);
+    expect(screen.getByText("채널미지정")).toHaveClass("text-status-caution");
+    expect(screen.queryByText("주문관리미등록")).not.toBeInTheDocument();
+  });
+
+  it("세팅 창 안 + 자사 스토어 미등록이면 「주문관리미등록」(caution)", () => {
+    render(
+      <MobileCampaignCard
+        campaign={prep({ salesChannel: "OWN_MALL", isOrderRegistered: false })}
+        onOpen={noop}
+      />,
+    );
+    expect(screen.getByText("주문관리미등록")).toHaveClass("text-status-caution");
+    expect(screen.queryByText("채널미지정")).not.toBeInTheDocument();
+  });
+
+  it("세팅 창(D-10) 밖이면 세팅 배지를 띄우지 않는다", () => {
+    render(
+      <MobileCampaignCard
+        campaign={prep({ salesChannel: "UNSPECIFIED", startDate: isoFromToday(30), endDate: isoFromToday(45) })}
+        onOpen={noop}
+      />,
+    );
+    expect(screen.queryByText("채널미지정")).not.toBeInTheDocument();
+  });
+
+  it("판매중 + 실매출 없음이면 「실매출미입력」(info) — 데스크톱 카드와 같은 낱말", () => {
+    render(<MobileCampaignCard campaign={makeCampaign({ status: "ACTIVE", actualSales: null })} onOpen={noop} />);
+    expect(screen.getByText("실매출미입력")).toHaveClass("text-status-info");
+  });
+
+  it("판매마감도 실매출이 없으면 「실매출미입력」", () => {
+    render(<MobileCampaignCard campaign={makeCampaign({ status: "CLOSED", actualSales: null })} onOpen={noop} />);
+    expect(screen.getByText("실매출미입력")).toBeInTheDocument();
+  });
+
+  it("실매출이 있으면 배지가 없다", () => {
+    render(<MobileCampaignCard campaign={makeCampaign({ status: "ACTIVE", actualSales: 1000 })} onOpen={noop} />);
+    expect(screen.queryByText("실매출미입력")).not.toBeInTheDocument();
+  });
+
+  it("세팅 창 밖이면 「주문관리미등록」도 띄우지 않는다", () => {
+    render(
+      <MobileCampaignCard
+        campaign={prep({
+          salesChannel: "OWN_MALL",
+          isOrderRegistered: false,
+          startDate: isoFromToday(30),
+          endDate: isoFromToday(45),
+        })}
+        onOpen={noop}
+      />,
+    );
+    expect(screen.queryByText("주문관리미등록")).not.toBeInTheDocument();
+  });
+
+  // 세팅 배지(세팅 대기 전용)와 정체는 겹칠 수 없다 — 세팅 대기는 정체 임계가 무한대라서다
+  // (`stagnant.ts` STAGNANT_THRESHOLDS). 그래서 우선순위 대신 「실매출미입력이 정체를 가리지 않는다」를 고정한다.
+  it("판매중에 정체와 실매출 미입력이 겹치면 두 배지가 함께 보인다", () => {
+    render(
+      <MobileCampaignCard
+        campaign={makeCampaign({ status: "ACTIVE", actualSales: null, updatedAt: "2020-01-01T00:00:00Z" })}
+        onOpen={noop}
+      />,
+    );
+    expect(screen.getByText(/^정체 \d+일$/)).toBeInTheDocument();
+    expect(screen.getByText("실매출미입력")).toBeInTheDocument();
+  });
+
+  it("정산 변형도 같은 판정을 읽는다 — 판매마감·실매출 없음이면 「실매출미입력」", () => {
+    render(
+      <MobileCampaignCard
+        campaign={makeCampaign({ status: "CLOSED", actualSales: null })}
+        variant="settlement"
+        onOpen={noop}
+      />,
+    );
+    expect(screen.getByText("실매출미입력")).toBeInTheDocument();
+  });
+
+  it("세팅 단계(판매 전)는 실매출이 없어도 「실매출미입력」을 띄우지 않는다", () => {
+    render(<MobileCampaignCard campaign={prep({ actualSales: null })} onOpen={noop} />);
+    expect(screen.queryByText("실매출미입력")).not.toBeInTheDocument();
+  });
+});
