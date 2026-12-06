@@ -1047,13 +1047,16 @@ describe("create_action_proposal — update_campaign_items (판매캠페인 품�
     expect(actions.at(-1)).toBe("update_campaign_items");
   });
 
-  it("each row takes exactly one of commissionPerUnit or feeRate; dealIds are distinct; decision is KEEP or RELEASE", () => {
+  it("each row takes exactly one of supplyPrice, commissionPerUnit or feeRate; dealIds are distinct; decision is KEEP or RELEASE", () => {
     const row = { dealId: "d1", quantity: 3, commissionPerUnit: 7_000 };
     expect(accepts({ action, campaignId: "c1", items: [row] })).toBe(true);
     expect(accepts({ action, campaignId: "c1", items: [{ dealId: "d1", quantity: 0, feeRate: 30 }] })).toBe(true);
     expect(accepts({ action, campaignId: "c1", items: [row], manualSellerExpense: "RELEASE", memo: "정산서" })).toBe(true);
     expect(accepts({ action, campaignId: "c1", items: [{ dealId: "d1", quantity: 3 }] })).toBe(false);
     expect(accepts({ action, campaignId: "c1", items: [{ ...row, feeRate: 30 }] })).toBe(false);
+    // 우리가 내는 단가(supplyPrice)도 받는다 — 머리글이 아니라 돈의 방향으로 칸을 고른다.
+    expect(accepts({ action, campaignId: "c1", items: [{ dealId: "d1", quantity: 3, supplyPrice: 7_000 }] })).toBe(true);
+    expect(accepts({ action, campaignId: "c1", items: [{ ...row, supplyPrice: 7_000 }] })).toBe(false);
     expect(accepts({ action, campaignId: "c1", items: [row, { ...row, quantity: 1 }] })).toBe(false);
     expect(accepts({ action, campaignId: "c1", items: [row], manualSellerExpense: "SET" })).toBe(false);
     expect(accepts({ action, campaignId: "c1", items: [] })).toBe(false);
