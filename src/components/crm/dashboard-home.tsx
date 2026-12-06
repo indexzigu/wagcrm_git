@@ -25,7 +25,6 @@ import { useOrderWorkSummary } from "@/hooks/useOrderWorkSummary";
 import { useApprovalInbox } from "@/hooks/useApprovalInbox";
 import { useWaitingAutomationIncidents } from "@/hooks/useAutomationIncidents";
 import type { DesktopDashboardData } from "@/lib/desktop-dashboard";
-import { DASHBOARD_PAGE_SCOPE_CAPTION } from "@/lib/dashboard-scope";
 import { formatCurrency, formatNumber } from "@/lib/format";
 import {
   resolveGoalBand,
@@ -550,9 +549,6 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
     <CrmShell>
       <main className="min-h-full bg-slate-50 px-5 pb-8 pt-5 md:px-8">
         <div className="space-y-6">
-          {/* 최상단 캡션: DASHBOARD_PAGE_SCOPE_CAPTION (<p> 정확히 1회) */}
-          <p className="mb-3 text-[11px] text-muted-foreground">{DASHBOARD_PAGE_SCOPE_CAPTION}</p>
-
           {/* =========================================================================
              ROW 1: 목표 판(진한 청록) + 흰 지표 2칸 (data-band="kpi-strip")
              숫자 4개 한 줄 훑기를 유지하되, 왼쪽 두 칸(거래액·연간 누적)만 진한 청록 한 덩어리로
@@ -786,8 +782,9 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
 
           {/* =========================================================================
              ROW 2: 거래액 추이(왼쪽 넓게) + 일정 커버리지·오늘 처리할 일(오른쪽) (data-band="ops-core")
-             items-stretch 라 차트가 오른쪽 열 높이를 흡수한다 — 오늘 처리할 일이 길어지면 차트가
-             같이 길어져 빈 바닥이 생기지 않는다. 오늘 처리할 일 카드 자체는 늘리지 않는다.
+             items-stretch 라 두 열의 바닥이 같다 — 오른쪽 열은 일정 커버리지(높이 고정)가 위에 서고
+             오늘 처리할 일 카드가 남는 높이를 채워(flex-1) 거래액 추이 카드와 바닥선을 맞춘다.
+             오늘 처리할 일이 길어지면 차트가, 차트가 높으면 오늘 처리할 일 카드가 따라 늘어난다.
              ========================================================================= */}
           <section data-band="ops-core" className={`grid gap-4 items-stretch ${SEAM}`}>
             {/* 좌측: 거래액 추이 (최근 6개월 / 연간 월별) */}

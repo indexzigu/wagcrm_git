@@ -8,7 +8,6 @@ import type { DesktopDashboardData } from "@/lib/desktop-dashboard";
 import { buildTaxableRevenueTracker } from "@/lib/taxable-revenue-tracker";
 import type { OrderWorkSummary } from "@/lib/order-converter/order-work";
 import {
-  DASHBOARD_PAGE_SCOPE_CAPTION,
   DASHBOARD_SCOPE_CAPTION,
   DASHBOARD_YTD_SCOPE_CAPTION,
 } from "@/lib/dashboard-scope";
@@ -444,16 +443,12 @@ describe("DashboardHome", () => {
     expect(screen.queryByText("시스템 레이더")).not.toBeInTheDocument();
   });
 
-  it("범위 안내는 페이지 맨 위에 정확히 한 번 — 히어로 안 캡션은 없다", () => {
+  it("데스크톱 대시보드 맨 위에 범위 안내 줄이 없다 — 첫 줄이 곧 핵심 실적 밴드다", () => {
     const { container } = render(<DashboardHome initialData={data()} />);
     const stack = container.querySelector("main > div.space-y-6")!;
-    const hits = [...container.querySelectorAll("*")].filter(
-      (el) => el.children.length === 0 && el.textContent === DASHBOARD_PAGE_SCOPE_CAPTION,
-    );
-    expect(hits).toHaveLength(1);
-    expect(stack.firstElementChild?.tagName).toBe("P");
-    expect(stack.firstElementChild?.textContent).toBe(DASHBOARD_PAGE_SCOPE_CAPTION);
-    // 히어로에 남던 짧은 캡션 두 개(모바일 히어로가 여전히 쓴다)는 데스크톱에서 사라졌다.
+    expect(stack.firstElementChild?.getAttribute("data-band")).toBe("kpi-strip");
+    expect(container.textContent).not.toContain("드랍 캠페인 제외");
+    // 히어로 짧은 캡션 두 개(모바일 히어로가 여전히 쓴다)도 데스크톱에는 없다.
     expect(container.textContent).not.toContain(DASHBOARD_SCOPE_CAPTION);
     expect(container.textContent).not.toContain(DASHBOARD_YTD_SCOPE_CAPTION);
   });
@@ -485,11 +480,11 @@ describe("DashboardHome", () => {
     expect(band).toHaveClass("items-stretch");
     expect(band.contains(screen.getByRole("heading", { name: "오늘 처리할 일" }))).toBe(true);
     expect(band.contains(screen.getByRole("heading", { name: "일정 커버리지" }))).toBe(true);
-    // 오늘 처리할 일 카드는 늘리지 않는다(차트가 높이를 흡수) · 높이 고정인 커버리지가 위에 서서
-    // 오늘 처리할 일이 불러와져도 커버리지가 움직이지 않는다.
+    // 오늘 처리할 일 카드가 오른쪽 열의 남는 높이를 채워(flex-1) 거래액 추이 카드와 바닥선을 맞춘다 ·
+    // 높이 고정인 커버리지가 위에 서서 오늘 처리할 일이 불러와져도 커버리지가 움직이지 않는다.
     const today = screen.getByRole("heading", { name: "오늘 처리할 일" }).closest('[data-slot="card"]')!;
     const coverage = screen.getByRole("heading", { name: "일정 커버리지" }).closest('[data-slot="card"]')!;
-    expect(today.className).not.toMatch(/\b(flex-1|h-full)\b/);
+    expect(today).toHaveClass("flex-1");
     expect(coverage.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
