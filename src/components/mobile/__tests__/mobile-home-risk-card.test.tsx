@@ -20,7 +20,7 @@ function makeIssue(overrides: Partial<Issue> = {}): Issue {
     campaignId: "camp-1",
     campaignName: "비타민C 앰플 - 하늘맘",
     type: "MISSING_SALES",
-    label: "종료됐으나 실매출 미입력",
+    label: "종료됐으나 총거래액 미입력",
     ...overrides,
   };
 }
@@ -47,7 +47,7 @@ describe("MobileHomeRiskCard (홈 재구성 안 C — 오너 승인 2026-07-15)"
     expect(screen.getByText("2건")).toBeInTheDocument();
     // 유형별 칩
     expect(screen.getByText("매출음수 1")).toBeInTheDocument();
-    expect(screen.getByText("실매출미입력 1")).toBeInTheDocument();
+    expect(screen.getByText("총거래액미입력 1")).toBeInTheDocument();
     // 상위 항목(캠페인명 + 문제 설명)
     expect(screen.getByText("비타민C 앰플 - 하늘맘")).toBeInTheDocument();
     expect(screen.getByText("매출이 음수로 입력됨")).toBeInTheDocument();

@@ -73,7 +73,7 @@ const EXECUTION_COLUMN_META: Record<
   },
   ACTIVE: {
     title: campaignStatusLabels.ACTIVE,
-    description: "라이브 운영, 링크 관리, 실매출 확인이 필요한 캠페인",
+    description: "라이브 운영, 링크 관리, 총거래액 확인이 필요한 캠페인",
     emptyLabel: "판매중 캠페인 없음",
   },
   CLOSED: {
@@ -527,7 +527,7 @@ export function ExecutionKanbanBoard({
             { value: "ALL", label: "전체 처리" },
             { value: "TODAY", label: "오늘 처리" },
             { value: "DELAYED", label: "지연" },
-            { value: "MISSING_SALES", label: "실매출미입력" },
+            { value: "MISSING_SALES", label: "총거래액미입력" },
           ].map((filter) => (
             <Button
               key={filter.value}

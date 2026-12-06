@@ -263,7 +263,7 @@ describe("computeDataIntegrityIssues — SETTLEMENT_NOT_STARTED", () => {
     expect(mine.label.length).toBeLessThanOrEqual(sibling.label.length);
   });
 
-  it("심각도는 정산 불일치 아래, 실매출 미입력 위다", () => {
+  it("심각도는 정산 불일치 아래, 총거래액 미입력 위다", () => {
     const issues = computeDataIntegrityIssues(
       [
         campaign({ id: "miss", actualSales: null }),
@@ -295,7 +295,7 @@ describe("computeDataIntegrityIssues — 그룹캠페인 접기", () => {
   const member = (id: string, over: Partial<IntegrityCampaign> = {}): IntegrityCampaign =>
     campaign({ id, groupId: "g1", group: groupScalars, ...over });
 
-  it("그룹 멤버 3건의 실매출 미입력은 그룹명 이슈 1건(멤버 3건 병기)으로 접힌다", () => {
+  it("그룹 멤버 3건의 총거래액 미입력은 그룹명 이슈 1건(멤버 3건 병기)으로 접힌다", () => {
     const issues = computeDataIntegrityIssues(
       [
         member("m1", { actualSales: null }),
@@ -310,10 +310,10 @@ describe("computeDataIntegrityIssues — 그룹캠페인 접기", () => {
     expect(groupIssue).toMatchObject({
       type: "MISSING_SALES",
       campaignName: "[가온] 비타민 외 2건",
-      label: "종료됐으나 실매출 미입력(멤버 3건)",
+      label: "종료됐으나 총거래액 미입력(멤버 3건)",
     });
     expect(issues.find((i) => i.campaignId === "solo")).toMatchObject({
-      label: "종료됐으나 실매출 미입력",
+      label: "종료됐으나 총거래액 미입력",
     });
   });
 

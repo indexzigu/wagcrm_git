@@ -68,7 +68,7 @@ describe("MobileHomeView (홈 재구성 안 C — 오너 승인 2026-07-15)", ()
               campaignId: "camp-1",
               campaignName: "비타민C 앰플 - 하늘맘",
               type: "MISSING_SALES",
-              label: "종료됐으나 실매출 미입력",
+              label: "종료됐으나 총거래액 미입력",
             },
           ],
         })}

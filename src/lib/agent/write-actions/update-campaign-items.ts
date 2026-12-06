@@ -152,7 +152,7 @@ async function handleUpdateCampaignItems(
     refId: campaign.id,
     summary:
       `캠페인 품목 수정: ${args.items.length}줄 · 합계 수량 ${expected.quantity ?? 0}→${nextQuantity}개 · ` +
-      `실매출 ${won(expected.actualSales ?? 0)}→${won(nextSales)}${sellerExpenseNote}`,
+      `총거래액 ${won(expected.actualSales ?? 0)}→${won(nextSales)}${sellerExpenseNote}`,
   };
 }
 

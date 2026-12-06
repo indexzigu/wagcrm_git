@@ -36,7 +36,7 @@ describe("getCampaignGaps", () => {
     expect(keys(row({ salesChannel: "BRAND_MALL", isOrderRegistered: false }))).toEqual([]);
   });
 
-  it("판매중·판매마감의 실매출 없음은 실매출미입력, 값이 있으면 없음", () => {
+  it("판매중·판매마감의 실매출 없음은 총거래액미입력, 값이 있으면 없음", () => {
     expect(keys(row({ status: "ACTIVE" }))).toEqual(["SALES_MISSING"]);
     expect(keys(row({ status: "CLOSED" }))).toEqual(["SALES_MISSING"]);
     expect(keys(row({ status: "CLOSED", actualSales: 0 }))).toEqual([]);
@@ -56,7 +56,7 @@ describe("getCampaignGaps", () => {
     }
   });
 
-  it("실매출미입력은 판매중·판매마감만 — 정산 단계·준비·중단은 비어 있어도 아니다", () => {
+  it("총거래액미입력은 판매중·판매마감만 — 정산 단계·준비·중단은 비어 있어도 아니다", () => {
     for (const status of ["ACTIVE", "CLOSED"] as const) {
       expect(isSalesMissing({ status, actualSales: null })).toBe(true);
       expect(isSalesMissing({ status, actualSales: 0 })).toBe(false);

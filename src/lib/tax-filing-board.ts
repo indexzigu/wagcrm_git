@@ -595,7 +595,7 @@ function computeRawBaseAmountForBasis(
     // 보고 "다른 쪽도 똑같이 안전하겠지"라고 넘겨짚다가 이 버그가 퍼진 이력이 있어서다
     // — 나중에 "간단하게" `?? 0`으로 되돌리지 말 것.
     if (campaign.actualSales == null) {
-      blockingReasons.push("실매출(actualSales) 없음");
+      blockingReasons.push("총거래액 없음");
       baseAmount = 0;
     } else if (campaign.sellerExpense == null) {
       blockingReasons.push("정산금(sellerExpense) 없음: 셀러몰 매출 계산 불가");
@@ -638,7 +638,7 @@ function computeRawBaseAmountForBasis(
     // "없으면 계산하지 않고 결번으로 남긴다"로 명시 분기한다(위 SALES_MINUS_COMMISSION
     // 분기와 대칭 — 뺄셈 기준은 전부 이 패턴을 따른다).
     if (campaign.actualSales == null) {
-      blockingReasons.push("실매출(actualSales) 없음");
+      blockingReasons.push("총거래액 없음");
       baseAmount = 0;
     } else if (campaign.settlementSales == null) {
       blockingReasons.push("영업수익(settlementSales) 없음: 물품대금 계산 불가");
