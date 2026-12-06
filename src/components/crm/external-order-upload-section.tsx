@@ -48,11 +48,11 @@ const COLUMN_LABELS: Array<[string, string]> = [
 /** 서버의 고정 오류 코드 → 오너가 할 일이 보이는 문장. */
 const ERROR_TEXT: Record<string, string> = {
   FILE_REQUIRED: "파일을 골라 주세요.",
-  FILE_TOO_LARGE: "파일이 5MB보다 큽니다. 주문 목록 시트만 남겨 다시 올려 주세요.",
+  FILE_TOO_LARGE: "파일이 5MB보다 큽니다. 주문내역 시트만 남겨 다시 올려 주세요.",
   FILE_TYPE: "엑셀(xlsx·xls) 또는 CSV 파일만 올릴 수 있습니다.",
   FILE_UNREADABLE: "파일을 읽을 수 없습니다. 엑셀에서 다시 저장해 올려 주세요.",
   FILE_ENCRYPTED: "암호가 걸린 파일입니다. 엑셀에서 암호를 풀고 저장한 뒤 올려 주세요.",
-  HEADER_NOT_FOUND: "주문 목록을 찾지 못했습니다. 주문일·수량·상품(또는 옵션) 칸이 있는 시트가 필요합니다.",
+  HEADER_NOT_FOUND: "주문내역을 찾지 못했습니다. 주문일·수량·상품(또는 옵션) 칸이 있는 시트가 필요합니다.",
   MAPPING_INCOMPLETE: "주문일·수량·상품(또는 옵션) 칸을 모두 골라 주세요.",
   TOO_MANY_ROWS: "주문이 5,000줄을 넘습니다. 이 캠페인 주문만 남겨 올려 주세요.",
   NO_ROWS: "읽을 주문 줄이 없습니다.",
@@ -61,7 +61,9 @@ const ERROR_TEXT: Record<string, string> = {
 const errorText = (code: unknown) => (typeof code === "string" && ERROR_TEXT[code]) || "처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
 
 const fmt = (n: number) => n.toLocaleString("ko-KR");
-const dateRange = (s: Summary) => (s.dateFrom === s.dateTo ? s.dateFrom : `${s.dateFrom} ~ ${s.dateTo}`);
+const dateRange = (s: Summary) => (s.dateFrom === s.dateTo ? s.dateFrom : `${s.dateFrom} ~ ${s.dateTo.slice(5)}`);
+/** 반영 시각(UTC ISO) → KST 날짜 yy-mm-dd. slice 만 하면 KST 오전 업로드가 전날로 찍힌다. */
+const kstShortDate = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3_600_000).toISOString().slice(2, 10);
 
 function BasisNote({ basis }: { basis: Basis }) {
   if (basis === "buyer") return null;
@@ -180,7 +182,7 @@ export function ExternalOrderUploadSection({
         <div className="space-y-0.5">
           <h3 className="text-sm font-semibold text-foreground">브랜드 주문내역</h3>
           <p className="text-xs text-muted-foreground">
-            정산 때 받은 주문 목록을 올리면 매출 흐름과 재구매 고객이 이 화면에 나옵니다. 정산 금액은 바뀌지 않습니다.
+            정산 때 받은 주문내역을 올리면 매출 흐름과 재구매 고객이 이 화면에 나옵니다. 정산에 입력한 금액은 바뀌지 않습니다.
           </p>
         </div>
         <input
@@ -209,9 +211,10 @@ export function ExternalOrderUploadSection({
         <div className="rounded-xl border border-border bg-muted/40 p-3">
           <div className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
             <FileSpreadsheet className="size-3.5" aria-hidden />
-            {preview ? `미리보기 · ${preview.selection.sheetName} 시트` : `반영됨 · ${stored?.uploadedAt.slice(0, 10)}`}
+            {preview ? `미리보기 · ${preview.selection.sheetName} 시트` : `반영됨 · ${stored ? kstShortDate(stored.uploadedAt) : ""}`}
+            {shown.dateFrom && ` · 주문 ${dateRange(shown)}`}
           </div>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-4">
+          <dl className="grid grid-cols-3 gap-x-4 gap-y-1.5 text-xs">
             <div>
               <dt className="text-muted-foreground">주문</dt>
               <dd className="text-sm font-semibold tabular-nums text-foreground">{fmt(shown.orders)}건</dd>
@@ -226,10 +229,6 @@ export function ExternalOrderUploadSection({
                 {shown.amount > 0 ? `${fmt(shown.amount)}원` : "금액 칸 없음"}
               </dd>
             </div>
-            <div>
-              <dt className="text-muted-foreground">주문 기간</dt>
-              <dd className="text-sm font-semibold tabular-nums text-foreground">{shown.dateFrom ? dateRange(shown) : "—"}</dd>
-            </div>
           </dl>
           <div className="mt-2 space-y-1">
             {shown.excludedRows > 0 && (
@@ -239,9 +238,9 @@ export function ExternalOrderUploadSection({
               <p className="text-xs text-muted-foreground">주문일·수량을 읽지 못한 {fmt(preview.skipped)}줄은 건너뜁니다.</p>
             )}
             {amountGap !== null && amountGap !== 0 && (
-              <p className="text-xs text-muted-foreground">
-                정산에 입력한 총거래액보다 {fmt(Math.abs(amountGap))}원 {amountGap > 0 ? "많습니다" : "적습니다"}. 배송비·할인 포함
-                여부를 확인해 보세요.
+              <p className="text-xs text-foreground">
+                정산에 입력한 총거래액보다 <span className="font-medium tabular-nums">{fmt(Math.abs(amountGap))}원</span>{" "}
+                {amountGap > 0 ? "많습니다" : "적습니다"}. 배송비·할인 포함 여부를 확인해 보세요.
               </p>
             )}
             <BasisNote basis={shown.basis} />
@@ -251,7 +250,7 @@ export function ExternalOrderUploadSection({
 
       {preview && (
         <details className="rounded-xl border border-border p-3">
-          <summary className="cursor-pointer text-xs font-medium text-foreground">칸 대응 확인 · 고치기</summary>
+          <summary className="cursor-pointer text-xs font-medium text-foreground">읽은 칸 확인 · 고치기</summary>
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {COLUMN_LABELS.map(([column, label]) => (
               <label key={column} className="flex items-center justify-between gap-2 text-xs">
@@ -262,7 +261,7 @@ export function ExternalOrderUploadSection({
                   disabled={busy}
                   onChange={(e) => onMappingChange(column, e.target.value)}
                 >
-                  <option value="">없음</option>
+                  <option value="">선택 안 함</option>
                   {preview.headers.map((header, index) => (
                     <option key={index} value={index}>
                       {header || `${index + 1}번째 칸`}

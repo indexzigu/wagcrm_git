@@ -35,7 +35,7 @@ export function CampaignRepurchaseCard({ campaignId }: { campaignId: string }) {
       <div className="space-y-0.5">
         <h3 className="text-sm font-semibold text-foreground">재구매 고객</h3>
         <p className="text-xs text-muted-foreground">
-          이 캠페인 구매 고객 중 우리가 앞서 진행한 캠페인에서도 산 사람입니다. 채널이 달라도 연락처·주소가 같으면 같은 사람으로 셉니다.
+          이 캠페인 구매 고객 중 우리가 앞서 진행한 캠페인에서도 산 사람입니다. 채널이 달라도 연락처·주소가 같으면 같은 사람으로 셉니다. 비율은 구매 고객 기준입니다.
         </p>
       </div>
       {failed && <p className="text-xs text-muted-foreground">재구매 정보를 불러오지 못했습니다.</p>}
@@ -46,22 +46,22 @@ export function CampaignRepurchaseCard({ campaignId }: { campaignId: string }) {
         <dl className="grid grid-cols-3 gap-3">
           <div>
             <dt className="text-xs text-muted-foreground">구매 고객</dt>
-            <dd className="text-lg font-semibold tabular-nums text-foreground">{data.buyers.toLocaleString("ko-KR")}명</dd>
+            <dd className="text-base font-medium tabular-nums text-foreground">{data.buyers.toLocaleString("ko-KR")}명</dd>
           </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">이전 캠페인 구매</dt>
-            <dd className="text-lg font-semibold tabular-nums text-foreground">
-              {data.returningAll.toLocaleString("ko-KR")}명
-              <span className="ml-1 text-xs font-normal text-muted-foreground">{pct(data.returningAll, data.buyers)}%</span>
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">같은 셀러 캠페인 구매</dt>
-            <dd className="text-lg font-semibold tabular-nums text-foreground">
-              {data.returningSameSeller.toLocaleString("ko-KR")}명
-              <span className="ml-1 text-xs font-normal text-muted-foreground">{pct(data.returningSameSeller, data.buyers)}%</span>
-            </dd>
-          </div>
+          {(
+            [
+              ["이전 캠페인 구매", data.returningAll],
+              ["같은 셀러 캠페인 구매", data.returningSameSeller],
+            ] as const
+          ).map(([label, count]) => (
+            <div key={label}>
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="text-lg font-semibold tabular-nums text-foreground">
+                {pct(count, data.buyers)}%
+                <span className="ml-1 text-xs font-normal text-muted-foreground">{count.toLocaleString("ko-KR")}명</span>
+              </dd>
+            </div>
+          ))}
         </dl>
       )}
     </div>

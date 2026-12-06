@@ -31,11 +31,11 @@ describe("ExternalOrderUploadSection", () => {
     pick();
     expect(await screen.findByText(/미리보기 · 주문 시트/)).toBeInTheDocument();
     expect(screen.getByText("3건")).toBeInTheDocument();
-    expect(screen.getByText(/총거래액보다 5,000원 많습니다/)).toBeInTheDocument();
+    expect(screen.getByText("5,000원")).toBeInTheDocument();
     expect(screen.getByText(/받는 사람 정보로 같은 고객을 찾습니다/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "반영하기" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText(/반영됨 · 2026-12-06/)).toBeInTheDocument();
+    expect(await screen.findByText(/반영됨 · 26-12-06/)).toBeInTheDocument();
   });
 
   it("서버 오류 코드는 오너가 할 일을 말하는 문장으로 보인다", async () => {
