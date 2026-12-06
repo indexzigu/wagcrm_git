@@ -639,6 +639,179 @@ export const addCampaignItemsArgsSchema = addCampaignItemsInputSchema.strict().s
 export type AddCampaignItemsArgs = z.infer<typeof addCampaignItemsArgsSchema>;
 
 /**
+ * 「판매캠페인 품목 수정」(`update_campaign_items`, 2026-12-06) — 브랜드 정산서(상품별 수량·공급가)로 판매캠페인 하나의
+ * **이미 있는** 품목 줄(매출 상세내역)의 수량·수수료율을 채우는 기안. 줄을 더하거나 지우지 않는다(추가는
+ * `add_campaign_items`, 삭제는 화면). 줄마다 품목을 `dealId` 또는 `dealName`(품목 이름) 중 정확히 하나로 고르고,
+ * 공급가(`supplyPrice`)와 수수료율(`feeRate`) 중 정확히 하나를 보낸다. 봇은 품목 조회 결과의 첫 줄만 받아 하위품목 id 를
+ * 모르므로(`campaign-items.ts` `buildCampaignItemsSummary`) 보통 `dealName` 으로 보낸다 — 앱 초안이 그 캠페인 품목 줄 이름과
+ * 맞춰 `dealId` 로 바꿔 저장한다(못 맞추면 후보 이름을 돌려주고 기안을 만들지 않는다). 셀러 수수료율·공급가·실매출은 CRM 이 계산한다(`src/lib/campaign-items-update-plan.ts`).
+ *
+ * 봇 입력에는 지금 값이 없다 — 작업 실행기가 앱 내부 창구(`campaign-items-update-draft`)에 부탁해 앱 권한으로 지금 값을
+ * 읽어 저장 args 를 만든다. 봇 DB 역할은 품목 표의 수량·요율·원가 칸을 읽지 못한다(원가·마진이 슬랙·클라우드 모델로 나가지
+ * 않게 — `20261027120000_grant_agent_worker_campaign_item_reads`). 그래서 봇에게 돌아가는 결과 요약에도 지금 값은 싣지 않는다.
+ *
+ * `manualSellerExpense` — 캠페인에 판매대행비 수동값(`isManualSellerExpense`)이 켜져 있으면 품목 셀러 수수료율이 판매대행비에
+ * 반영되지 않는다. 그 캠페인은 이 칸으로 오너의 결정을 적어야만 기안이 선다: KEEP = 수동값 유지, RELEASE = 수동을 끄고 품목
+ * 요율로 다시 계산. 꺼진 캠페인에 이 칸을 보내면 거절한다(무엇을 결정했는지 헷갈리게 하지 않는다).
+ */
+export const MAX_CAMPAIGN_ITEM_UPDATES = 50;
+export const MAX_CAMPAIGN_ITEM_QUANTITY = 1_000_000;
+export const MANUAL_SELLER_EXPENSE_CHOICES = ["KEEP", "RELEASE"] as const;
+
+export const campaignItemUpdateRowSchema = z
+  .object({
+    dealId: opaqueIdSchema,
+    quantity: z.number().int().min(0).max(MAX_CAMPAIGN_ITEM_QUANTITY),
+    supplyPrice: z.number().int().min(0).max(MAX_CAMPAIGN_ITEM_PRICE).optional(),
+    feeRate: z.number().finite().min(0).max(99.99).optional(),
+  })
+  .strict();
+
+export type CampaignItemUpdateRow = z.infer<typeof campaignItemUpdateRowSchema>;
+
+/** 봇이 보내는 줄 — 품목을 `dealId` 또는 `dealName` 중 정확히 하나로 고른다(저장 줄은 항상 `dealId`). */
+export const campaignItemUpdateRequestRowSchema = campaignItemUpdateRowSchema
+  .extend({
+    dealId: opaqueIdSchema.optional(),
+    dealName: z.string().trim().min(1).max(MAX_CAMPAIGN_ITEM_NAME_CHARS).optional(),
+  })
+  .strict();
+
+export type CampaignItemUpdateRequestRow = z.infer<typeof campaignItemUpdateRequestRowSchema>;
+
+/** 줄마다 공급가·수수료율 중 정확히 하나, 그리고 같은 품목(dealId) 두 번 금지. */
+export function refineCampaignItemUpdates(
+  value: { items: ReadonlyArray<{ dealId?: string; supplyPrice?: number; feeRate?: number }> },
+  context: z.RefinementCtx,
+): void {
+  const seen = new Set<string>();
+  value.items.forEach((row, index) => {
+    if ((row.supplyPrice === undefined) === (row.feeRate === undefined)) {
+      context.addIssue({
+        code: "custom",
+        path: ["items", index, "supplyPrice"],
+        message: "줄마다 공급가(supplyPrice)와 수수료율(feeRate) 중 정확히 하나를 넣어야 한다.",
+      });
+    }
+    if (row.dealId === undefined) return;
+    if (seen.has(row.dealId)) {
+      context.addIssue({ code: "custom", path: ["items", index, "dealId"], message: `같은 dealId 가 기안 안에 두 번 있다: ${row.dealId}` });
+    }
+    seen.add(row.dealId);
+  });
+}
+
+/** 봇 입력 줄 규칙 — 위 규칙 + 줄마다 `dealId`·`dealName` 중 정확히 하나, 같은 이름(비교 키) 두 번 금지. */
+export function refineCampaignItemUpdateRequest(
+  value: { items: ReadonlyArray<CampaignItemUpdateRequestRow> },
+  context: z.RefinementCtx,
+): void {
+  refineCampaignItemUpdates(value, context);
+  const seenNames = new Set<string>();
+  value.items.forEach((row, index) => {
+    if ((row.dealId === undefined) === (row.dealName === undefined)) {
+      context.addIssue({
+        code: "custom",
+        path: ["items", index, "dealId"],
+        message: "줄마다 dealId 와 dealName(품목 이름) 중 정확히 하나를 넣어야 한다.",
+      });
+      return;
+    }
+    if (row.dealName === undefined) return;
+    const key = campaignItemNameKey(row.dealName);
+    if (seenNames.has(key)) {
+      context.addIssue({ code: "custom", path: ["items", index, "dealName"], message: `같은 품목 이름이 기안 안에 두 번 있다: ${row.dealName}` });
+    }
+    seenNames.add(key);
+  });
+}
+
+export const updateCampaignItemsRequestSchema = z.object({
+  campaignId: opaqueIdSchema,
+  items: z.array(campaignItemUpdateRequestRowSchema).min(1).max(MAX_CAMPAIGN_ITEM_UPDATES),
+  manualSellerExpense: z.enum(MANUAL_SELLER_EXPENSE_CHOICES).optional(),
+  memo: z.string().trim().min(1).max(500).optional(),
+});
+
+/** 봇이 보내는 기안 입력(액션 이름 제외) 검사 — 작업 실행기가 이것으로 받고 앱 초안으로 저장 args 를 만든다. */
+export const updateCampaignItemsRequestArgsSchema = updateCampaignItemsRequestSchema
+  .strict()
+  .superRefine(refineCampaignItemUpdateRequest);
+
+export type UpdateCampaignItemsRequestArgs = z.infer<typeof updateCampaignItemsRequestArgsSchema>;
+
+const campaignItemValuesSchema = z
+  .object({
+    quantity: z.number().int().min(0),
+    actualSales: z.number().finite(),
+    feeRate: z.number().finite().nullable(),
+    sellerMarginRate: z.number().finite().nullable(),
+    costPrice: z.number().finite().nullable(),
+  })
+  .strict();
+
+/**
+ * 저장되는 줄 — 봇의 줄 + 초안이 읽은 품목 이름·판매가 + 지금 값(`expected`) + 바뀔 값(`next`). 승인 실행기는 지금 값이
+ * `expected` 와 같고, 같은 판매가로 다시 계산한 값이 `next` 와 같을 때만 반영한다.
+ */
+export const campaignItemUpdateStoredRowSchema = campaignItemUpdateRowSchema
+  .extend({
+    dealName: z.string().max(300),
+    sellingPrice: z.number().finite().positive(),
+    expected: campaignItemValuesSchema,
+    next: campaignItemValuesSchema,
+  })
+  .strict();
+
+export type CampaignItemUpdateStoredRow = z.infer<typeof campaignItemUpdateStoredRowSchema>;
+
+/** 캠페인의 지금 값 — 승인 시점 대조용(품목 수·합계·수동 플래그). 다른 줄이 그사이 바뀌면 합계가 달라져 걸린다. */
+export const campaignItemsExpectedCampaignSchema = z
+  .object({
+    itemCount: z.number().int().min(0),
+    quantity: z.number().int().nullable(),
+    actualSales: z.number().finite().nullable(),
+    isManualSellerExpense: z.boolean(),
+    isManualSettlementSales: z.boolean(),
+    hasSellerFeeBasisOverride: z.boolean(),
+  })
+  .strict();
+
+export const updateCampaignItemsArgsObjectSchema = z
+  .object({
+    campaignId: opaqueIdSchema,
+    items: z.array(campaignItemUpdateStoredRowSchema).min(1).max(MAX_CAMPAIGN_ITEM_UPDATES),
+    expectedCampaign: campaignItemsExpectedCampaignSchema,
+    /** 반영 뒤 캠페인 합계(품목 전체 합) — 미리보기가 「지금 → 바뀔 값」으로 보인다. 실행기는 다시 계산한다. */
+    nextCampaign: z.object({ quantity: z.number().int(), actualSales: z.number().finite() }).strict(),
+    manualSellerExpense: z.enum(MANUAL_SELLER_EXPENSE_CHOICES).optional(),
+    memo: z.string().trim().min(1).max(500).optional(),
+  })
+  .strict();
+
+/** 판매대행비 수동값이 켜진 캠페인이면 결정(KEEP·RELEASE)이 있어야 하고, 꺼졌으면 없어야 한다. */
+export function refineManualSellerExpenseDecision(
+  value: { expectedCampaign: { isManualSellerExpense: boolean }; manualSellerExpense?: string },
+  context: z.RefinementCtx,
+): void {
+  if (value.expectedCampaign.isManualSellerExpense !== (value.manualSellerExpense !== undefined)) {
+    context.addIssue({
+      code: "custom",
+      path: ["manualSellerExpense"],
+      message: "판매대행비 수동값이 켜진 캠페인에만, 그리고 그때는 반드시 manualSellerExpense(KEEP·RELEASE)를 넣는다.",
+    });
+  }
+}
+
+/** 저장 args 스키마 — 실행기(`write-actions/update-campaign-items.ts`)의 argsSchema, 기안 의도 도구의 입력, 결재함 미리보기. */
+export const updateCampaignItemsArgsSchema = updateCampaignItemsArgsObjectSchema.superRefine((value, context) => {
+  refineCampaignItemUpdates(value, context);
+  refineManualSellerExpenseDecision(value, context);
+});
+
+export type UpdateCampaignItemsArgs = z.infer<typeof updateCampaignItemsArgsSchema>;
+
+/**
  * 주문캠페인(「주문 관리」 캠페인 등록) 새로 만들기 기안(2026-11-13). 오너의 손 작업은 「캠페인 등록 → 스토어 상품
  * 고르기 → 셀러·거래처 양식 확인 → (스토어 옵션 불러오기) → 저장」이고, 봇은 그 앞부분을 대신해 기안을 올린다.
  *
@@ -1087,6 +1260,13 @@ export const createActionProposalInputSchema = z.discriminatedUnion("action", [
     })
     .strict()
     .superRefine(refineSalesCampaignGroupRoundRequest),
+  z
+    .object({
+      action: z.literal("update_campaign_items"),
+      ...updateCampaignItemsRequestSchema.shape,
+    })
+    .strict()
+    .superRefine(refineCampaignItemUpdateRequest),
 ]);
 
 /**

@@ -263,6 +263,7 @@ export async function updateSession(request: NextRequest) {
     request.nextUrl.pathname !== "/api/internal/agent/sales-campaign-round-draft" &&
     request.nextUrl.pathname !== "/api/internal/agent/sales-campaign-group-round-draft" &&
     request.nextUrl.pathname !== "/api/internal/agent/settlement-reconciliation" &&
+    request.nextUrl.pathname !== "/api/internal/agent/campaign-items-update-draft" &&
     // 슬랙 버튼 결정 창구 — 인증은 핸들러의 `verifySlackDecisionRequest`(전용 비밀값, 워커 비밀값과 분리)가 유일하다.
     request.nextUrl.pathname !== "/api/internal/agent/slack-decision" &&
     !request.nextUrl.pathname.startsWith("/login") &&

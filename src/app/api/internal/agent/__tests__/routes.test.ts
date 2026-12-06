@@ -1,5 +1,5 @@
 /**
- * 봇 내부 창구 라우트 7개(슬랙 버튼 결정 창구 포함) — 인증 실패면 본체를 부르지 않고 404, 모양이 틀리면 400, 통과하면 본체 결과를 그대로.
+ * 봇 내부 창구 라우트 8개(슬랙 버튼 결정 창구 포함) — 인증 실패면 본체를 부르지 않고 404, 모양이 틀리면 400, 통과하면 본체 결과를 그대로.
  * 본체 동작은 `src/lib/agent-internal/__tests__/*` 가 고정한다.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,10 @@ const roundDraftMock = vi.fn();
 const groupRoundDraftMock = vi.fn();
 const slackDecisionMock = vi.fn();
 const reconMock = vi.fn();
+const itemsDraftMock = vi.fn();
+vi.mock("@/lib/agent-internal/campaign-items-update-draft", () => ({
+  buildCampaignItemsUpdateDraft: (...a: unknown[]) => itemsDraftMock(...a),
+}));
 vi.mock("@/lib/agent-internal/settlement-reconciliation", () => ({
   getSettlementReconciliation: (...a: unknown[]) => reconMock(...a),
 }));
@@ -37,6 +41,7 @@ const { POST: roundDraftPost } = await import("../sales-campaign-round-draft/rou
 const { POST: groupRoundDraftPost } = await import("../sales-campaign-group-round-draft/route");
 const { POST: slackDecisionPost } = await import("../slack-decision/route");
 const { POST: reconPost } = await import("../settlement-reconciliation/route");
+const { POST: itemsDraftPost } = await import("../campaign-items-update-draft/route");
 
 const SECRET = "k".repeat(64);
 const original = process.env.AGENT_INTERNAL_API_SECRET;
@@ -61,6 +66,7 @@ beforeEach(() => {
   roundDraftMock.mockReset();
   groupRoundDraftMock.mockReset();
   reconMock.mockReset();
+  itemsDraftMock.mockReset();
 });
 afterEach(() => {
   if (original === undefined) delete process.env.AGENT_INTERNAL_API_SECRET;
@@ -185,6 +191,29 @@ describe("봇 내부 창구 라우트", () => {
     expect(thrownBody).toEqual({ ok: false, code: "RECONCILE_FAILED", message: "정산 대조 중 오류가 났습니다." });
     expect(JSON.stringify(warn.mock.calls)).not.toContain("테스트구매자");
     warn.mockRestore();
+  });
+
+  it("캠페인 품목 수정 초안 창구 — 비밀값 없으면 404, 공급가·요율 둘 다·둘 다 없음·메모·중복 품목은 400, 통과하면 본체 결과", async () => {
+    const path = "/api/internal/agent/campaign-items-update-draft";
+    const ok = { campaignId: "c1", items: [{ dealId: "d1", quantity: 3, supplyPrice: 8000 }] };
+    const noSecret = await itemsDraftPost(post(path, ok, {}));
+    const both = await itemsDraftPost(post(path, { campaignId: "c1", items: [{ dealId: "d1", quantity: 3, supplyPrice: 8000, feeRate: 20 }] }));
+    const neither = await itemsDraftPost(post(path, { campaignId: "c1", items: [{ dealId: "d1", quantity: 3 }] }));
+    const withMemo = await itemsDraftPost(post(path, { ...ok, memo: "메모는 실행기가 붙인다" }));
+    const dup = await itemsDraftPost(post(path, { campaignId: "c1", items: [ok.items[0], ok.items[0]] }));
+    expect([noSecret.status, both.status, neither.status, withMemo.status, dup.status]).toEqual([404, 400, 400, 400, 400]);
+    expect(itemsDraftMock).not.toHaveBeenCalled();
+
+    itemsDraftMock.mockResolvedValue({ ok: false, code: "SELLER_EXPENSE_DECISION_REQUIRED", message: "결정 필요" });
+    const response = await itemsDraftPost(post(path, ok));
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({ ok: false, code: "SELLER_EXPENSE_DECISION_REQUIRED", message: "결정 필요" });
+    expect(itemsDraftMock).toHaveBeenCalledWith(ok);
+    const byName = { campaignId: "c1", items: [{ dealName: "3개입", quantity: 3, feeRate: 30 }] };
+    await itemsDraftPost(post(path, byName));
+    expect(itemsDraftMock).toHaveBeenLastCalledWith(byName);
+    const idAndName = await itemsDraftPost(post(path, { campaignId: "c1", items: [{ ...byName.items[0], dealId: "d1" }] }));
+    expect(idAndName.status).toBe(400);
   });
 
   describe("슬랙 버튼 결정 창구", () => {

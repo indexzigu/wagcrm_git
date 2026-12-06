@@ -114,6 +114,24 @@ beforeEach(() => {
 });
 
 describe("캠페인 — 화면 저장과 같은 본체", () => {
+  // 정산서로 품목을 채운 뒤 봇이 정산 단계로 넘기는 길(update_campaign_items 다음 단계, 2026-12-06).
+  it("판매종료 캠페인을 정산대기로 넘기는 상태 변경을 반영한다", async () => {
+    const target = await campaign({ status: "CLOSED" });
+    const id = await propose({
+      entityType: "CAMPAIGN",
+      entityId: target.id,
+      changes: { status: "SETTLEMENT_WAIT" },
+      expected: { status: "CLOSED" },
+    });
+
+    const outcome = await approveProposal(id, APPROVER);
+
+    expect(outcome.ok).toBe(true);
+    const row = await realPrisma.salesCampaign.findUniqueOrThrow({ where: { id: target.id } });
+    expect(row.status).toBe("SETTLEMENT_WAIT");
+    expect((await proposal(id)).status).toBe("EXECUTED");
+  });
+
   it("입금일·지급일을 넣으면 입금·지급 플래그가 켜지고 자동 상태가 정산 완료로 넘어간다", async () => {
     const target = await campaign();
     const id = await propose({

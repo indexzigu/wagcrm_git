@@ -47,8 +47,13 @@ export const SLACK_DECIDABLE_ACTIONS: ReadonlySet<WriteActionName> = new Set<Wri
   "create_campaign_round",
 ]);
 
-/** 슬랙 버튼을 붙이지 않는 액션 — 결재함에서만 승인한다. 2026-11-28 부터 비어 있다(위 헤더 ②). 새 액션의 기본 자리다. */
-export const SLACK_EXCLUDED_ACTIONS: ReadonlySet<WriteActionName> = new Set<WriteActionName>([]);
+/**
+ * 슬랙 버튼을 붙이지 않는 액션 — 결재함에서만 승인한다. 새 액션의 기본 자리다(위 헤더 ②).
+ * - `update_campaign_items`(2026-12-06): 품목마다 「지금 → 바뀔 값」(수량·수수료율·셀러 수수료율·공급가)과 캠페인 합계 전후를
+ *   함께 봐야 판단되는 돈 기안인데, 슬랙 카드 명세(`slack-approval-brief.ts`)에 그 표가 없다. 카드 명세를 더하기 전까지 결재함
+ *   미리보기에서 승인한다. 원가·요율을 슬랙 카드에 싣는 것 자체도 별도 판단이다(봇 DB 역할이 그 칸을 못 읽게 막아 둔 이유와 같다).
+ */
+export const SLACK_EXCLUDED_ACTIONS: ReadonlySet<WriteActionName> = new Set<WriteActionName>(["update_campaign_items"]);
 
 const ALREADY_DECIDED_CODES = new Set(["CONFLICT", "INVALID_STATUS", "SUPERSEDED"]);
 

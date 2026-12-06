@@ -25,6 +25,7 @@ import {
   isAgentJobTransitionAllowed,
   serializeAgentJobJson,
   upsertProductMappingsArgsSchema,
+  updateCampaignItemsArgsSchema,
   type AgentJobPayload,
 } from "../contracts";
 
@@ -273,7 +274,7 @@ describe("create_action_proposal — update_settlement_amount (정산 금액 수
 
   it("sits right before update_record in the union (new actions are appended at the end)", () => {
     const actions = createActionProposalInputSchema.options.map((option) => option.shape.action.value);
-    expect(actions.slice(-7)).toEqual([
+    expect(actions.slice(-8)).toEqual([
       "update_settlement_amount",
       "update_record",
       "upsert_product_mappings",
@@ -281,6 +282,7 @@ describe("create_action_proposal — update_settlement_amount (정산 금액 수
       "create_order_campaign",
       "create_sales_campaign_round",
       "create_sales_campaign_group_round",
+      "update_campaign_items",
     ]);
   });
 
@@ -524,6 +526,7 @@ describe("create_action_proposal — update_record (기록 수정)", () => {
       "create_order_campaign",
       "create_sales_campaign_round",
       "create_sales_campaign_group_round",
+      "update_campaign_items",
     ]);
   });
 
@@ -645,12 +648,13 @@ describe("create_action_proposal — upsert_product_mappings (상품 매핑 등�
 
   it("sits right before add_campaign_items in the union (python mirror compares literal order)", () => {
     const actions = createActionProposalInputSchema.options.map((option) => option.shape.action.value);
-    expect(actions.slice(-5)).toEqual([
+    expect(actions.slice(-6)).toEqual([
       "upsert_product_mappings",
       "add_campaign_items",
       "create_order_campaign",
       "create_sales_campaign_round",
       "create_sales_campaign_group_round",
+      "update_campaign_items",
     ]);
   });
 
@@ -803,10 +807,11 @@ describe("create_action_proposal — create_order_campaign (주문캠페인 새�
 
   it("keeps its place before create_sales_campaign_round (python mirror compares literal order)", () => {
     const actions = createActionProposalInputSchema.options.map((option) => option.shape.action.value);
-    expect(actions.slice(-3)).toEqual([
+    expect(actions.slice(-4)).toEqual([
       "create_order_campaign",
       "create_sales_campaign_round",
       "create_sales_campaign_group_round",
+      "update_campaign_items",
     ]);
   });
 
@@ -867,7 +872,7 @@ describe("create_action_proposal — create_sales_campaign_round (판매캠페�
 
   it("keeps its place before create_sales_campaign_group_round (python mirror compares literal order)", () => {
     const actions = createActionProposalInputSchema.options.map((option) => option.shape.action.value);
-    expect(actions.slice(-2)).toEqual(["create_sales_campaign_round", "create_sales_campaign_group_round"]);
+    expect(actions.slice(-3)).toEqual(["create_sales_campaign_round", "create_sales_campaign_group_round", "update_campaign_items"]);
   });
 
   it("needs the previous round; product target is optional but at most one; dates come as a pair", () => {
@@ -931,9 +936,9 @@ describe("create_action_proposal — create_sales_campaign_round (판매캠페�
 describe("create_action_proposal — create_sales_campaign_group_round (판매캠페인 그룹 다음 회차, 2026-11-14)", () => {
   const accepts = (input: unknown) => createActionProposalInputSchema.safeParse(input).success;
 
-  it("is the last action in the union (python mirror compares literal order)", () => {
+  it("keeps its place before update_campaign_items (python mirror compares literal order)", () => {
     const actions = createActionProposalInputSchema.options.map((option) => option.shape.action.value);
-    expect(actions.at(-1)).toBe("create_sales_campaign_group_round");
+    expect(actions.slice(-2)).toEqual(["create_sales_campaign_group_round", "update_campaign_items"]);
   });
 
   it("needs a previous campaign or a product target; product target at most one; dates come as a pair", () => {
@@ -1030,5 +1035,65 @@ describe("get_settlement_reconciliation (2026-11-23 v1)", () => {
     expect(parse({ campaignId: "x".repeat(129) })).toBe(false);
     expect(parse({ campaignId: "sc-1", sinceDays: 60 })).toBe(false);
     expect(parse({ campaignId: 1 })).toBe(false);
+  });
+});
+
+describe("create_action_proposal — update_campaign_items (판매캠페인 품목 수정, 2026-12-06)", () => {
+  const accepts = (input: unknown) => createActionProposalInputSchema.safeParse(input).success;
+  const action = "update_campaign_items";
+
+  it("is the last action in the union (python mirror compares literal order)", () => {
+    const actions = createActionProposalInputSchema.options.map((option) => option.shape.action.value);
+    expect(actions.at(-1)).toBe("update_campaign_items");
+  });
+
+  it("each row takes exactly one of supplyPrice or feeRate; dealIds are distinct; decision is KEEP or RELEASE", () => {
+    const row = { dealId: "d1", quantity: 3, supplyPrice: 7_000 };
+    expect(accepts({ action, campaignId: "c1", items: [row] })).toBe(true);
+    expect(accepts({ action, campaignId: "c1", items: [{ dealId: "d1", quantity: 0, feeRate: 30 }] })).toBe(true);
+    expect(accepts({ action, campaignId: "c1", items: [row], manualSellerExpense: "RELEASE", memo: "정산서" })).toBe(true);
+    expect(accepts({ action, campaignId: "c1", items: [{ dealId: "d1", quantity: 3 }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [{ ...row, feeRate: 30 }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [row, { ...row, quantity: 1 }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [row], manualSellerExpense: "SET" })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [{ ...row, quantity: 1.5 }] })).toBe(false);
+    // 지금 값·바뀔 값은 봇이 싣지 못한다(앱 초안이 채운다).
+    expect(accepts({ action, campaignId: "c1", items: [{ ...row, expected: {} }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [row], sellerExpense: 100 })).toBe(false);
+  });
+
+  it("a row names its item by exactly one of dealId or dealName (the bot never sees option ids)", () => {
+    const byName = { dealName: "3개입", quantity: 3, supplyPrice: 7_000 };
+    expect(accepts({ action, campaignId: "c1", items: [byName] })).toBe(true);
+    expect(accepts({ action, campaignId: "c1", items: [byName, { dealId: "d2", quantity: 1, feeRate: 20 }] })).toBe(true);
+    expect(accepts({ action, campaignId: "c1", items: [{ ...byName, dealId: "d1" }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [{ quantity: 3, supplyPrice: 7_000 }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [{ ...byName, dealName: "   " }] })).toBe(false);
+    // 같은 이름(비교 키: 앞뒤·안쪽 공백 무시) 두 줄은 거절.
+    expect(accepts({ action, campaignId: "c1", items: [byName, { ...byName, dealName: " 3개입 " }] })).toBe(false);
+  });
+
+  it("stored args require the seller-expense decision exactly when the manual flag was on", () => {
+    const values = { quantity: 3, actualSales: 30_000, feeRate: 30, sellerMarginRate: 10, costPrice: 7_000 };
+    const stored = (isManualSellerExpense: boolean, manualSellerExpense?: "KEEP" | "RELEASE") =>
+      updateCampaignItemsArgsSchema.safeParse({
+        campaignId: "c1",
+        items: [{ dealId: "d1", quantity: 3, supplyPrice: 7_000, dealName: "가상 품목", sellingPrice: 10_000, expected: { ...values, quantity: 0, actualSales: 0 }, next: values }],
+        expectedCampaign: {
+          itemCount: 1,
+          quantity: 0,
+          actualSales: 0,
+          isManualSellerExpense,
+          isManualSettlementSales: false,
+          hasSellerFeeBasisOverride: false,
+        },
+        nextCampaign: { quantity: 3, actualSales: 30_000 },
+        ...(manualSellerExpense ? { manualSellerExpense } : {}),
+      }).success;
+    expect(stored(false)).toBe(true);
+    expect(stored(true, "KEEP")).toBe(true);
+    expect(stored(true)).toBe(false);
+    expect(stored(false, "RELEASE")).toBe(false);
   });
 });

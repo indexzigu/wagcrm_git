@@ -835,3 +835,51 @@ describe("ProposalPayloadPreview — 판매캠페인 그룹 회차 등록(create
     expect(screen.getByText(/이전 그룹에 연결된 스토어 상품을 그대로 가져왔습니다/)).toBeTruthy();
   });
 });
+
+describe("update_campaign_items preview", () => {
+  const empty = { quantity: 0, actualSales: 0, feeRate: null, sellerMarginRate: null, costPrice: null };
+  const args = {
+    campaignId: "c1",
+    items: [
+      {
+        dealId: "d1",
+        quantity: 3,
+        supplyPrice: 8_000,
+        dealName: "샘플 상품 A",
+        sellingPrice: 10_000,
+        expected: empty,
+        next: { quantity: 3, actualSales: 30_000, feeRate: 20, sellerMarginRate: 0, costPrice: 8_000 },
+      },
+    ],
+    expectedCampaign: {
+      itemCount: 2,
+      quantity: 1,
+      actualSales: 5_000,
+      isManualSellerExpense: false,
+      isManualSettlementSales: false,
+      hasSellerFeeBasisOverride: false,
+    },
+    nextCampaign: { quantity: 4, actualSales: 35_000 },
+  };
+
+  it("shows totals and per-row before → after without ids", () => {
+    render(<ProposalPayloadPreview action="update_campaign_items" args={args} targetEntityName="샘플 캠페인" />);
+    expect(screen.getByText("샘플 캠페인")).toBeTruthy();
+    expect(screen.getByText("1개 → 4개")).toBeTruthy();
+    expect(screen.getByText("5,000원 → 35,000원")).toBeTruthy();
+    expect(screen.getByText("샘플 상품 A")).toBeTruthy();
+    expect(screen.getByText("10,000원")).toBeTruthy();
+    expect(screen.getByText(/총수수료율 = 1 − 공급가 ÷ 판매가/)).toBeTruthy();
+    expect(screen.queryByText("d1")).toBeNull();
+    expect(screen.queryByText(/직접 넣어 둔 셀러지급액/)).toBeNull();
+  });
+
+  it("states the manual seller expense decision", () => {
+    const { rerender } = render(
+      <ProposalPayloadPreview action="update_campaign_items" args={{ ...args, manualSellerExpense: "KEEP" }} />,
+    );
+    expect(screen.getByText(/직접 넣어 둔 값을 그대로 둡니다/)).toBeTruthy();
+    rerender(<ProposalPayloadPreview action="update_campaign_items" args={{ ...args, manualSellerExpense: "RELEASE" }} />);
+    expect(screen.getByText(/직접 넣어 둔 셀러지급액을 풀고/)).toBeTruthy();
+  });
+});

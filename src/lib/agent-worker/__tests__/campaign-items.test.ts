@@ -188,7 +188,7 @@ describe("buildCampaignItemsSummary", () => {
     expect(summary).toBe(
       [
         // 첫 줄 = 봇이 받는 알림 한 줄 — 기안에 쓸 캠페인 id 가 여기 있어야 한다.
-        "campaign=sc-1 판매조건「가짜크림」 하위품목 2개",
+        "campaign=sc-1 status=ACTIVE 판매조건「가짜크림」 하위품목 2개",
         "campaign=sc-1 셀러「가짜별칭」 2차 status=ACTIVE 2026-10-01~2026-10-07 품목 1줄",
         "  mainDeal=main-1 판매 조건「가짜크림」 10,000원 (품목에 없음)",
         "  하위품목 dealId=opt-1 「가짜크림 1개」 10,000원 (품목에 있음)",

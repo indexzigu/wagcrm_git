@@ -11,6 +11,9 @@ import {
   createSalesCampaignGroupRoundRequestSchema,
   refineSalesCampaignGroupRoundRequest,
   createOrderCampaignRequestSchema,
+  updateCampaignItemsArgsObjectSchema,
+  updateCampaignItemsRequestSchema,
+  refineCampaignItemUpdateRequest,
   MAX_PRODUCT_MAPPING_ROWS,
   opaqueIdSchema,
   productMappingsAppliedStructuredDataSchema,
@@ -38,6 +41,7 @@ export const AGENT_INTERNAL_PATHS = {
   salesCampaignGroupRoundDraft: "/api/internal/agent/sales-campaign-group-round-draft",
   slackDecision: "/api/internal/agent/slack-decision",
   settlementReconciliation: "/api/internal/agent/settlement-reconciliation",
+  campaignItemsUpdateDraft: "/api/internal/agent/campaign-items-update-draft",
 } as const;
 
 export const storeProductOptionsRequestSchema = z
@@ -72,6 +76,19 @@ export type OrderCampaignDraftRequest = z.infer<typeof orderCampaignDraftRequest
 export const orderCampaignDraftDataSchema = createOrderCampaignArgsSchema.omit({ memo: true }).strict();
 
 export type OrderCampaignDraftData = z.infer<typeof orderCampaignDraftDataSchema>;
+
+/** 판매캠페인 품목 수정 기안 초안 요청 — 봇 기안 입력에서 메모만 뺀 것(메모는 실행기가 저장 args 에 붙인다). */
+export const campaignItemsUpdateDraftRequestSchema = updateCampaignItemsRequestSchema
+  .omit({ memo: true })
+  .strict()
+  .superRefine(refineCampaignItemUpdateRequest);
+
+export type CampaignItemsUpdateDraftRequest = z.infer<typeof campaignItemsUpdateDraftRequestSchema>;
+
+/** 초안 = 저장 args(메모 제외) 모양. 실행기가 메모를 붙여 저장 스키마(`updateCampaignItemsArgsSchema`)로 다시 잰다. */
+export const campaignItemsUpdateDraftDataSchema = updateCampaignItemsArgsObjectSchema.omit({ memo: true }).strict();
+
+export type CampaignItemsUpdateDraftData = z.infer<typeof campaignItemsUpdateDraftDataSchema>;
 
 /** 판매캠페인 다음 회차 기안 초안 요청 — 봇 기안 입력에서 메모만 뺀 것(메모는 실행기가 저장 args 에 붙인다). */
 export const salesCampaignRoundDraftRequestSchema = createSalesCampaignRoundRequestSchema
@@ -128,6 +145,10 @@ export type SalesCampaignGroupRoundDraftData = z.infer<typeof salesCampaignGroup
  * - ATTACHMENT_UNREADABLE: 고른 메일의 첨부를 하나도 열 수 없음(암호·크기·손상) — 일부만이면 실패가 아니라 partial
  * - SHEET_LAYOUT_CHANGED: 첨부 피벗 표의 양식이 바뀜(머리 행·총합계·정수 수량) — 짐작으로 읽지 않고 멈춘다
  * - MAIL_FETCH_FAILED: 메일함 연결·헤더 조회 실패(시간 예산 초과 포함)
+ * 판매캠페인 품목 수정 초안(`campaign-items-update-draft`, 판매캠페인이 없으면 CAMPAIGN_NOT_FOUND · 값 계산이 안 되면 INVALID_INPUT):
+ * - ITEM_NOT_IN_CAMPAIGN: 기안의 dealId 가 이 캠페인 품목 줄에 없거나, dealName 이 품목 줄 이름 하나와 맞지 않음(문구에 후보 이름 — 줄 추가는 add_campaign_items)
+ * - SELLER_EXPENSE_DECISION_REQUIRED: 판매대행비 수동값이 켜져 있는데 유지·해제 결정(manualSellerExpense)이 없음(또는 꺼졌는데 있음)
+ * - NO_CHANGE: 바뀌는 값이 하나도 없음
  * - RECONCILE_FAILED: 그 밖의 오류 — 문구는 고정이다(오류 원문에 메일·셀 값이 섞일 수 있어 싣지 않는다)
  */
 export const AGENT_INTERNAL_FAILURE_CODES = [
@@ -153,6 +174,9 @@ export const AGENT_INTERNAL_FAILURE_CODES = [
   "SHEET_LAYOUT_CHANGED",
   "MAIL_FETCH_FAILED",
   "RECONCILE_FAILED",
+  "ITEM_NOT_IN_CAMPAIGN",
+  "SELLER_EXPENSE_DECISION_REQUIRED",
+  "NO_CHANGE",
 ] as const;
 
 export type AgentInternalFailureCode = (typeof AGENT_INTERNAL_FAILURE_CODES)[number];
@@ -187,6 +211,11 @@ export const orderCampaignDraftResponseSchema = z.union([
 
 export const salesCampaignRoundDraftResponseSchema = z.union([
   z.object({ ok: z.literal(true), data: salesCampaignRoundDraftDataSchema }).strict(),
+  failureSchema,
+]);
+
+export const campaignItemsUpdateDraftResponseSchema = z.union([
+  z.object({ ok: z.literal(true), data: campaignItemsUpdateDraftDataSchema }).strict(),
   failureSchema,
 ]);
 

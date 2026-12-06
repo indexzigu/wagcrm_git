@@ -20,6 +20,7 @@ import { createDealAction } from "./create-deal";
 import { updateSettlementAmountAction } from "./update-settlement-amount";
 import { updateRecordAction } from "./update-record";
 import { upsertProductMappingsAction } from "./upsert-product-mappings";
+import { updateCampaignItemsAction } from "./update-campaign-items";
 import type { WriteActionDefinition, WriteActionEffectSpec, WriteActionResult } from "./types";
 
 /**
@@ -31,7 +32,8 @@ import type { WriteActionDefinition, WriteActionEffectSpec, WriteActionResult } 
  * 새 회차를 만드는 create_campaign_round([캘린더수집] — 캘린더 수집만 기안, 봇 도구 아님)를 더했고, 판매캠페인 품목에
  * 하위품목을 덧붙이는 add_campaign_items(T-271)를 더하고, 네이버 상품에 연결된 주문캠페인을 새로 만드는 create_order_campaign 을
  * 더하고, 이전 회차와 스토어 상품으로 판매캠페인 다음 회차를 만드는 create_sales_campaign_round 를 더하고, 지난 캠페인 그룹을 이어
- * 다음 회차 캠페인들과 새 그룹을 만드는 create_sales_campaign_group_round 를 더한 13종이다(승인은 언제나 수동, 사람만 — `approval-policy.ts`).
+ * 다음 회차 캠페인들과 새 그룹을 만드는 create_sales_campaign_group_round 를 더하고, 브랜드 정산서로 이미 있는 판매캠페인 품목 줄의
+ * 수량·요율을 채우는 update_campaign_items 를 더한 14종이다(승인은 언제나 수동, 사람만 — `approval-policy.ts`).
  */
 export const WRITE_ACTIONS: Record<string, WriteActionDefinition> = {
   add_entity_memo: addEntityMemoAction,
@@ -47,6 +49,7 @@ export const WRITE_ACTIONS: Record<string, WriteActionDefinition> = {
   create_order_campaign: createOrderCampaignAction,
   create_sales_campaign_round: createSalesCampaignRoundAction,
   create_sales_campaign_group_round: createSalesCampaignGroupRoundAction,
+  update_campaign_items: updateCampaignItemsAction,
 };
 
 export type WriteActionName = keyof typeof WRITE_ACTIONS;

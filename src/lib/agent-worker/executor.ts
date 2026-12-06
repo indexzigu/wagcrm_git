@@ -38,6 +38,7 @@ import { addCampaignItemsTool } from "@/lib/agent/tools/add-campaign-items";
 import { createOrderCampaignTool } from "@/lib/agent/tools/create-order-campaign";
 import { createSalesCampaignRoundTool } from "@/lib/agent/tools/create-sales-campaign-round";
 import { createSalesCampaignGroupRoundTool } from "@/lib/agent/tools/create-sales-campaign-group-round";
+import { updateCampaignItemsTool } from "@/lib/agent/tools/update-campaign-items";
 import type { AgentTool, ToolResult, WriteIntent } from "@/lib/agent/tools/types";
 import { WRITE_ACTIONS } from "@/lib/agent/write-executor";
 import {
@@ -82,6 +83,10 @@ import {
   type CreateSalesCampaignGroupRoundRequestArgs,
   sameOrderCampaignName,
   upsertProductMappingsRequestArgsSchema,
+  updateCampaignItemsArgsSchema,
+  updateCampaignItemsRequestArgsSchema,
+  type UpdateCampaignItemsArgs,
+  type UpdateCampaignItemsRequestArgs,
   type AddCampaignItemsArgs,
   type AddCampaignItemsRequestArgs,
   type CreateOrderCampaignArgs,
@@ -126,6 +131,7 @@ import {
   orderCampaignDraftResponseSchema,
   salesCampaignRoundDraftResponseSchema,
   salesCampaignGroupRoundDraftResponseSchema,
+  campaignItemsUpdateDraftResponseSchema,
   storeProductOptionsResponseSchema,
   settlementReconciliationResponseSchema,
 } from "@/lib/agent-internal/api-contract";
@@ -1273,6 +1279,7 @@ const WRITE_INTENT_TOOLS = {
   create_order_campaign: createOrderCampaignTool,
   create_sales_campaign_round: createSalesCampaignRoundTool,
   create_sales_campaign_group_round: createSalesCampaignGroupRoundTool,
+  update_campaign_items: updateCampaignItemsTool,
 } as const;
 
 async function targetExists(entityType: string, entityId: string, client: ProposalTx): Promise<boolean> {
@@ -1547,6 +1554,42 @@ async function draftSalesCampaignGroupRoundArgs(
   return { ok: true, args: stored.data };
 }
 
+/**
+ * 판매캠페인 품목 수정 기안의 저장 args — 봇 DB 역할은 품목 표의 수량·요율·원가 칸을 못 읽으므로 앱 내부 창구가 지금 값을
+ * 읽어 초안을 만든다(`agent-internal/campaign-items-update-draft.ts`). 실패 문구는 봇이 오너에게 그대로 전할 수 있는 말이다
+ * (특히 판매대행비 수동값 유지·해제 결정 요청).
+ */
+async function draftCampaignItemsUpdateArgs(
+  request: UpdateCampaignItemsRequestArgs,
+  signal: AbortSignal,
+): Promise<{ ok: true; args: UpdateCampaignItemsArgs } | { ok: false; outcome: OperationFailure }> {
+  assertNotAborted(signal);
+  const { memo, ...draftRequest } = request;
+  const call = await callAgentInternalApi(
+    AGENT_INTERNAL_PATHS.campaignItemsUpdateDraft,
+    draftRequest,
+    campaignItemsUpdateDraftResponseSchema,
+    signal,
+  );
+  if (!call.ok) {
+    return { ok: false, outcome: failure(call.errorClass, "campaign items update draft call failed", call.detail) };
+  }
+  if (!call.body.ok) {
+    return { ok: false, outcome: failure(call.body.code, "campaign items update draft refused", call.body.message) };
+  }
+  const stored = updateCampaignItemsArgsSchema.safeParse({
+    ...call.body.data,
+    ...(memo !== undefined ? { memo } : {}),
+  });
+  if (!stored.success) {
+    return {
+      ok: false,
+      outcome: failure("INTERNAL_API_BAD_RESPONSE", "campaign items update draft failed stored-args validation"),
+    };
+  }
+  return { ok: true, args: stored.data };
+}
+
 async function createActionProposal(
   input: CreateActionProposalInput,
   { signal, origin }: OperationContext,
@@ -1570,6 +1613,8 @@ async function createActionProposal(
   const draftsSalesRound = action === "create_sales_campaign_round";
   // 판매캠페인 그룹 회차 기안도 같다 — 지난 그룹·스토어 값으로 채운 저장 args 를 트랜잭션 밖에서 받아 온다.
   const draftsSalesGroupRound = action === "create_sales_campaign_group_round";
+  // 판매캠페인 품목 수정 기안도 같다 — 지금 품목 값으로 채운 저장 args 를 앱 내부 창구에서 트랜잭션 밖에서 받아 온다.
+  const draftsCampaignItemsUpdate = action === "update_campaign_items";
   const requestSchema = snapshotsMappings
     ? upsertProductMappingsRequestArgsSchema
     : fillsMainDeal
@@ -1580,7 +1625,9 @@ async function createActionProposal(
           ? createSalesCampaignRoundRequestArgsSchema
           : draftsSalesGroupRound
             ? createSalesCampaignGroupRoundRequestArgsSchema
-            : definition.argsSchema;
+            : draftsCampaignItemsUpdate
+              ? updateCampaignItemsRequestArgsSchema
+              : definition.argsSchema;
   const parsedArgs = requestSchema.safeParse(args);
   if (!parsedArgs.success) {
     return failure("INVALID_INPUT", "action args failed validation");
@@ -1601,6 +1648,11 @@ async function createActionProposal(
       parsedArgs.data as CreateSalesCampaignGroupRoundRequestArgs,
       signal,
     );
+    if (!drafted.ok) return drafted.outcome;
+    preparedArgs = drafted.args;
+  }
+  if (draftsCampaignItemsUpdate) {
+    const drafted = await draftCampaignItemsUpdateArgs(parsedArgs.data as UpdateCampaignItemsRequestArgs, signal);
     if (!drafted.ok) return drafted.outcome;
     preparedArgs = drafted.args;
   }
