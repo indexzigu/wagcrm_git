@@ -73,7 +73,7 @@ const EXECUTION_COLUMN_META: Record<
   },
   ACTIVE: {
     title: campaignStatusLabels.ACTIVE,
-    description: "라이브 운영, 링크 관리, 실매출 확인이 필요한 캠페인",
+    description: "라이브 운영, 링크 관리, 총거래액 확인이 필요한 캠페인",
     emptyLabel: "판매중 캠페인 없음",
   },
   CLOSED: {

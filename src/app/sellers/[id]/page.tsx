@@ -108,7 +108,7 @@ function SalesPerformanceCard({ perf }: { perf: SellerSalesPerformance }) {
         <div className="text-[11px] text-slate-500 text-center py-2">진행한 캠페인 없음</div>
       ) : perf.avgSalesPerCampaign === null ? (
         <div className="text-[11px] text-slate-500 text-center py-2">
-          캠페인 {perf.effectiveCount}건 진행, 실매출 입력 전입니다
+          캠페인 {perf.effectiveCount}건 진행, 총거래액 입력 전입니다
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -124,12 +124,12 @@ function SalesPerformanceCard({ perf }: { perf: SellerSalesPerformance }) {
             </div>
           </div>
           <div className="text-[10px] text-slate-500 tabular-nums">
-            누적 실매출 {Math.round(perf.totalSales / 10_000).toLocaleString()}만원 · 유효 캠페인{" "}
+            누적 총거래액 {Math.round(perf.totalSales / 10_000).toLocaleString()}만원 · 유효 캠페인{" "}
             {perf.effectiveCount}건
           </div>
           <div className="flex items-start gap-1.5 text-[10px] text-slate-500 border-t border-slate-100 pt-3">
             <EyeOff className="size-3 mt-0.5 shrink-0" />
-            <span>판매관리 실매출 기준. AI 점수는 SNS 반응 추정치이니 이 실측과 함께 판단하세요.</span>
+            <span>판매관리 총거래액 기준. AI 점수는 SNS 반응 추정치이니 이 실측과 함께 판단하세요.</span>
           </div>
         </div>
       )}

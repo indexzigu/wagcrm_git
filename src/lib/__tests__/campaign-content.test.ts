@@ -80,12 +80,12 @@ describe("formatCampaignPerformanceSummary", () => {
   it("실매출·판매수량이 모두 있으면 한 줄로 합친다", () => {
     expect(
       formatCampaignPerformanceSummary({ actualSales: 1234567, itemCount: 42 }),
-    ).toBe("실매출 1,234,567원 · 판매수량 42개");
+    ).toBe("총거래액 1,234,567원 · 판매수량 42개");
   });
 
   it("실매출만 있으면 실매출만 표시한다", () => {
     expect(formatCampaignPerformanceSummary({ actualSales: 500000, itemCount: null })).toBe(
-      "실매출 500,000원",
+      "총거래액 500,000원",
     );
   });
 
@@ -97,14 +97,14 @@ describe("formatCampaignPerformanceSummary", () => {
 
   it("0도 유효한 실적으로 표시한다(집계 전과 구분)", () => {
     expect(formatCampaignPerformanceSummary({ actualSales: 0, itemCount: 0 })).toBe(
-      "실매출 0원 · 판매수량 0개",
+      "총거래액 0원 · 판매수량 0개",
     );
   });
 
   it("소수 매출은 반올림해 원 단위로 표시한다", () => {
     expect(
       formatCampaignPerformanceSummary({ actualSales: 999.6, itemCount: undefined }),
-    ).toBe("실매출 1,000원");
+    ).toBe("총거래액 1,000원");
   });
 
   it("둘 다 없으면 '실적 집계 전'을 반환한다", () => {

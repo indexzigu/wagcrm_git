@@ -70,7 +70,7 @@ export function formatCampaignPerformanceSummary(input: {
 }): string {
   const parts: string[] = [];
   if (typeof input.actualSales === "number" && Number.isFinite(input.actualSales)) {
-    parts.push(`실매출 ${Math.round(input.actualSales).toLocaleString("ko-KR")}원`);
+    parts.push(`총거래액 ${Math.round(input.actualSales).toLocaleString("ko-KR")}원`);
   }
   if (typeof input.itemCount === "number" && Number.isFinite(input.itemCount)) {
     parts.push(`판매수량 ${input.itemCount.toLocaleString("ko-KR")}개`);

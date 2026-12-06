@@ -208,7 +208,7 @@ describe("셀러몰(SELLER_MALL, UNSPECIFIED 포함) — 공급사 수취 + 셀�
     );
     const seller = board.rows.find((r) => r.sourceField === "sellerInvoiceIssuedAt")!;
     expect(seller.selectable).toBe(false);
-    expect(seller.blockingReasons.join()).toContain("실매출");
+    expect(seller.blockingReasons.join()).toContain("총거래액");
   });
 
   it("sellerExpense 가 없으면 막히고, 그때도 amount 는 actualSales 전액이 아니다", () => {
@@ -304,7 +304,7 @@ describe("우리몰(OWN_MALL 계열) — 발행 없음, 두 행 모두 수취", 
     );
     const supplierRow = board.rows.find((r) => r.counterpart === "SUPPLIER")!;
     expect(supplierRow.selectable).toBe(false);
-    expect(supplierRow.blockingReasons.join()).toContain("실매출");
+    expect(supplierRow.blockingReasons.join()).toContain("총거래액");
   });
 
   it("공급사 수취는 settlementSales 가 없으면 actualSales 전액이 아니라 선택 불가로 막는다", () => {
@@ -569,7 +569,7 @@ describe("정산 그룹 — (groupId, 의무) 당 한 행으로 합친다(2026-0
     expect(board.rows.length).toBeGreaterThan(0);
     const row = board.rows.find((r) => r.sourceField === "sellerInvoiceIssuedAt")!;
     expect(row.selectable).toBe(false);
-    expect(row.blockingReasons.join()).toContain("실매출");
+    expect(row.blockingReasons.join()).toContain("총거래액");
   });
 
   it("그룹 필드가 이미 처리된 의무는 대표 하나만 확인해 스킵한다(멤버 전원이 같은 값을 공유)", () => {
@@ -826,7 +826,7 @@ describe("resolveSellerIssueInvoiceObligation — Finding 2: 그룹이면 보드
       { salesChannel: "SELLER_MALL", actualSales: null, sellerExpense: 1_100_000 },
     ];
     const result = resolveSellerIssueInvoiceObligation(campaign, groupMembers);
-    expect(result!.blockingReasons.join()).toContain("실매출");
+    expect(result!.blockingReasons.join()).toContain("총거래액");
   });
 });
 

@@ -106,7 +106,7 @@ export const EXECUTION_CHECKLIST_GROUPS = {
     },
     {
       title: "매출 업데이트",
-      items: ["실매출 업데이트", "주문 수 및 판매 수량 확인"],
+      items: ["총거래액 업데이트", "주문 수 및 판매 수량 확인"],
     },
     {
       title: "문의/이슈 대응",
@@ -128,7 +128,7 @@ export const EXECUTION_CHECKLIST_GROUPS = {
     },
     {
       title: "최종 매출/주문 수 입력",
-      items: ["최종 실매출 입력", "최종 주문 수 입력"],
+      items: ["최종 총거래액 입력", "최종 주문 수 입력"],
     },
     {
       title: "비용/수수료 확인",
@@ -257,6 +257,9 @@ export const RETIRED_CHECKLIST_TEMPLATE_LABELS: ReadonlyArray<{ status: Campaign
   { status: "SETTLEMENT_WAIT", label: "몰 정산금 입금 여부 확인" },
   // 2026-10-18 — 대상 이름 「딜」 → 「판매 조건」 통일(「기본 딜 조건 확인」 → 「기본 판매 조건 확인」).
   { status: "PREPARATION", label: "기본 딜 조건 확인" },
+  // 2026-12-06 — 금액 이름 「실매출」 → 용어집 정본 「총거래액」 통일.
+  { status: "ACTIVE", label: "실매출 업데이트" },
+  { status: "CLOSED", label: "최종 실매출 입력" },
 ];
 
 /**
@@ -267,6 +270,8 @@ export const RETIRED_CHECKLIST_TEMPLATE_LABELS: ReadonlyArray<{ status: Campaign
  */
 export const CHECKLIST_LABEL_ALIASES: Readonly<Record<string, string>> = {
   "기본 딜 조건 확인": "기본 판매 조건 확인", // 2026-10-18
+  "실매출 업데이트": "총거래액 업데이트", // 2026-12-06
+  "최종 실매출 입력": "최종 총거래액 입력", // 2026-12-06
 };
 
 /** 체크리스트 항목의 화면 이름 — 옛 라벨이면 새 라벨로, 아니면 그대로. */

@@ -128,7 +128,7 @@ const BOARD = {
       // 공급사(SUPPLIER) 상대는 counterpartBlockingReasons 가 신원을 검증할 수 없어
       // (tax-filing-board.ts 주석 참조) 실제로는 금액 계산 쪽 사유만 남는다 — 결번
       // 판정 자체는 여전히 존재함을 보여주기 위해 그 사유를 흉내낸다.
-      blockingReasons: ["실매출(actualSales) 없음"],
+      blockingReasons: ["총거래액 없음"],
       selectable: false,
       checklistItemId: "i3",
       section: "IN_PROGRESS" as const,
