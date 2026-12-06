@@ -177,7 +177,7 @@ describe("CampaignSidePanel workspace separation", () => {
     renderPanel({ ...baseCampaign, actualSales: null }, { workspaceFilter: "PROGRESS" });
 
     expect(await screen.findByRole("heading", { name: "빠진 것 1건" })).toBeInTheDocument();
-    expect(screen.getByText("실매출미입력")).toBeInTheDocument();
+    expect(screen.getByText("총거래액미입력")).toBeInTheDocument();
     expect(screen.queryByText("단계 체크리스트")).not.toBeInTheDocument();
   });
 

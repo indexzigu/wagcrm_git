@@ -14,7 +14,7 @@ import { INTEGRITY_ISSUE_WORD } from "@/lib/data-integrity-words";
  * 신호 구성:
  * - dataIntegrityIssues(휴먼에러 게이트, src/lib/data-integrity.ts) 유형별 건수
  *   + 심각도순 상위 3건 목록. 색·심각도 위계는 데스크톱 DataIntegrityCard 와 동일
- *   (음수 매출 > 정산 불일치 > 실매출 미입력).
+ *   (음수 매출 > 정산 불일치 > 총거래액 미입력).
  * - exceptions(리마인더 지연·승인 대기 = 영업 후속 액션 신호) 전량.
  *   ⛔ **대금** 신호를 이 카드에 추가하지 말 것: 입금 대기는 바로 위 "정산 대기" 카드가
  *   소유하고, 정산 불일치는 위 dataIntegrityIssues 의 SETTLEMENT_INCOMPLETE 가 소유한다

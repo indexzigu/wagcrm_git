@@ -104,7 +104,7 @@ describe("campaign-card — 심각도 배지가 리터럴이 아니라 토큰을
     expect(render).not.toContain("as RenderableActionTone");
   });
 
-  it("정체·실매출 미입력 배지가 토큰을 쓴다", () => {
+  it("정체·총거래액 미입력 배지가 토큰을 쓴다", () => {
     const badges = slice(CARD, "{setupGap ? (", "{salesGap.label}");
     expect(classText(badges)).toContain("bg-status-caution-bg");
     expect(classText(badges)).toContain("text-status-caution");

@@ -527,7 +527,7 @@ export function ExecutionKanbanBoard({
             { value: "ALL", label: "전체 처리" },
             { value: "TODAY", label: "오늘 처리" },
             { value: "DELAYED", label: "지연" },
-            { value: "MISSING_SALES", label: "실매출미입력" },
+            { value: "MISSING_SALES", label: "총거래액미입력" },
           ].map((filter) => (
             <Button
               key={filter.value}

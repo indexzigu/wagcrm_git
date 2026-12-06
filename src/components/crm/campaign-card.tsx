@@ -378,7 +378,7 @@ export function CampaignCard({
         <div className="flex items-center gap-1.5 mt-2">
           {/* 채널은 범주라 색을 받지 않는다(P8 색 원칙 4) — 손익 리포트가 이미 쓰는 맨
               outline 배지와 같은 형태다. 이 카드에 남은 색은 전부 판단색(지연·정체·
-              최저가 위반·실매출 미입력)이라, 채널색을 걷어내면 그것들이 더 또렷해진다. */}
+              최저가 위반·총거래액 미입력)이라, 채널색을 걷어내면 그것들이 더 또렷해진다. */}
           <Badge variant="outline" size="compact" className="shrink-0">
             {salesChannelLabels[campaign.salesChannel]}
           </Badge>
@@ -441,7 +441,7 @@ export function CampaignCard({
                 정체 {action.stagnantDays}일
               </span>
             ) : null}
-            {/* 실매출 미입력 — --status-info(오너 결정 2026-07-16, 정체 앰버와 구분되는 쿨 계열).
+            {/* 총거래액 미입력 — --status-info(오너 결정 2026-07-16, 정체 앰버와 구분되는 쿨 계열).
                 slate-50 상자 위 합성 4.75 로 AA. info 는 전용 -bg 가 없어 알파 틴트를 쓰는 유일한 자리다. */}
             {salesGap ? (
               <span className={cn("shrink-0", badgeSizeClassName.compact, "text-status-info bg-status-info/10")}>

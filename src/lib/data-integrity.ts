@@ -163,7 +163,7 @@ export function computeDataIntegrityIssues(
     // 2) 종료됐는데 매출 미입력 — 마감 후 실매출을 아직 안 넣음(입력 누락)
     //    (종료일이 지난 캠페인만; 아직 진행 중이면 미입력이 정상)
     if (c.actualSales == null && toDate(c.endDate).getTime() < ref) {
-      issues.push({ campaignId: c.id, campaignName: name, type: "MISSING_SALES", label: "종료됐으나 실매출 미입력" });
+      issues.push({ campaignId: c.id, campaignName: name, type: "MISSING_SALES", label: "종료됐으나 총거래액 미입력" });
     }
 
     // 3) 판매도 반품기간도 끝났는데 아직 정산 단계가 아님 — 절차 미착수(T-062)
@@ -216,7 +216,7 @@ export function computeDataIntegrityIssues(
         campaignName: name,
         type: "MISSING_SALES",
         label:
-          missing.length > 1 ? `종료됐으나 실매출 미입력(멤버 ${missing.length}건)` : "종료됐으나 실매출 미입력",
+          missing.length > 1 ? `종료됐으나 총거래액 미입력(멤버 ${missing.length}건)` : "종료됐으나 총거래액 미입력",
       });
     }
 

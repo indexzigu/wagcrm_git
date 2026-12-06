@@ -75,7 +75,7 @@ export function MobileCampaignCard({
     primaryMetricAmount == null
       ? variant === "settlement"
         ? "금액미확정"
-        : "미입력" // 실매출은 오너가 넣는 값 — 데스크톱 「실매출미입력」과 같은 뜻
+        : "미입력" // 실매출은 오너가 넣는 값 — 데스크톱 「총거래액미입력」과 같은 뜻
       : `₩${formatCurrency(primaryMetricAmount)}`;
   const primaryMetricLabel = variant === "settlement" ? settlementState : "총거래액";
   // 마진은 그룹(첫 멤버 값이라 오독)·정산 변형에서 숨긴다 — 적자 배지도 마진의 캐리어라
@@ -139,7 +139,7 @@ export function MobileCampaignCard({
               정체 {action.stagnantDays}일
             </Badge>
           ) : null}
-          {/* 실매출 미입력 — 데스크톱 카드와 같은 info 톤(정체 앰버와 구분되는 쿨 계열, 오너 결정 2026-07-16). */}
+          {/* 총거래액 미입력 — 데스크톱 카드와 같은 info 톤(정체 앰버와 구분되는 쿨 계열, 오너 결정 2026-07-16). */}
           {salesGap ? (
             <Badge variant="status-info" className="text-[10px] px-2 py-0.5 h-5">
               {salesGap.label}

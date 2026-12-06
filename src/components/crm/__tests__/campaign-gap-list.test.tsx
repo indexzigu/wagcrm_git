@@ -26,8 +26,8 @@ describe("CampaignGapList", () => {
   it("빠진 것이 있으면 제목·배지·설명을 보인다", () => {
     render(<CampaignGapList campaign={campaign({ actualSales: null })} />);
     expect(screen.getByRole("heading", { name: "빠진 것 1건" })).toBeInTheDocument();
-    expect(screen.getByText("실매출미입력")).toBeInTheDocument();
-    expect(screen.getByText(/실매출이 아직 입력되지 않았습니다/)).toBeInTheDocument();
+    expect(screen.getByText("총거래액미입력")).toBeInTheDocument();
+    expect(screen.getByText(/총거래액이 아직 입력되지 않았습니다/)).toBeInTheDocument();
   });
 
   it("다른 구역이 맡은 항목은 빼고, 남는 것이 없으면 그리지 않는다", () => {
