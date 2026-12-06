@@ -1,5 +1,6 @@
 import { getCampaignAction } from "@/lib/campaign-actions";
 import type { CampaignRow } from "@/lib/crm-types";
+import { isSalesMissing } from "@/lib/campaign-gaps";
 
 /**
  * 판매 관리 실행 보드의 빠른 필터 판정 — **이 파일이 유일한 정본이다.**
@@ -35,12 +36,8 @@ export function matchesExecutionQuickFilter(
       return action.isStagnant || action.tone === "overdue";
     }
     case "MISSING_SALES":
-      return (
-        (campaign.status === "ACTIVE" ||
-          campaign.status === "CLOSED" ||
-          campaign.status === "SETTLEMENT_WAIT") &&
-        campaign.actualSales == null
-      );
+      // 판매중·판매마감만(오너 확정 2026-12-06) — 술어 정본은 `campaign-gaps.ts` isSalesMissing.
+      return isSalesMissing(campaign);
     case "ALL":
     default:
       return true;

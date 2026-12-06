@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getCampaignGaps } from "../campaign-gaps";
+import { getCampaignGaps, isSalesMissing } from "../campaign-gaps";
 
 const NOW = new Date("2026-12-06T03:00:00Z");
 
@@ -53,6 +53,16 @@ describe("getCampaignGaps", () => {
     for (const gap of getCampaignGaps(row({ isOrderRegistered: false, status: "PREPARATION" }), NOW)) {
       expect(gap.label).not.toMatch(/\s/);
       expect(gap.hint.length).toBeGreaterThan(10);
+    }
+  });
+
+  it("실매출미입력은 판매중·판매마감만 — 정산 단계·준비·중단은 비어 있어도 아니다", () => {
+    for (const status of ["ACTIVE", "CLOSED"] as const) {
+      expect(isSalesMissing({ status, actualSales: null })).toBe(true);
+      expect(isSalesMissing({ status, actualSales: 0 })).toBe(false);
+    }
+    for (const status of ["PREPARATION", "SETTLEMENT_WAIT", "SETTLEMENT_IN_PROGRESS", "COMPLETED", "DROPPED"] as const) {
+      expect(isSalesMissing({ status, actualSales: null })).toBe(false);
     }
   });
 });
