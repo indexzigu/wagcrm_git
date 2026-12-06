@@ -52,8 +52,8 @@ async function execute(input: UpdateCampaignItemsArgs): Promise<ToolResult<Updat
 export const updateCampaignItemsTool: AgentTool<UpdateCampaignItemsArgs, UpdateCampaignItemsData> = {
   name: "update_campaign_items",
   description:
-    "판매캠페인 하나의 이미 있는 품목 줄(매출 상세내역)에 수량과 공급가(또는 수수료율)를 채우는 기안을 올립니다. " +
-    "수수료율 = 1 − 공급가/판매가, 셀러 수수료율 = 수수료율 − 20%p, 실매출 = 수량 × 판매가는 CRM 이 계산합니다. " +
+    "판매캠페인 하나의 이미 있는 품목 줄(매출 상세내역)에 수량과 단위당 수수료(또는 수수료율)를 채우는 기안을 올립니다. " +
+    "수수료율 = 단위당 수수료/판매가, 셀러 수수료율 = 수수료율 − 20%p, 원가 = 판매가 − 단위당 수수료, 실매출 = 수량 × 판매가는 CRM 이 계산합니다. " +
     "줄을 더하거나 지우지 않으며, 승인 시점에 품목 값이 기안 때와 다르면 실행되지 않습니다. " +
     "실제로 바꾸지 않고 승인 대기 기안만 만들며, 관리자가 직접 승인한 뒤에만 반영됩니다(자동 실행 없음).",
   inputSchema: updateCampaignItemsArgsSchema,

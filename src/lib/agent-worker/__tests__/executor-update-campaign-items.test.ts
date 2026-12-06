@@ -61,7 +61,7 @@ const draft = {
     {
       dealId: "deal-a",
       quantity: 3,
-      supplyPrice: 7_000,
+      commissionPerUnit: 7_000,
       dealName: "샘플 상품 - 1개",
       sellingPrice: 10_000,
       expected: { quantity: 0, actualSales: 0, feeRate: 20, sellerMarginRate: 10, costPrice: 8_000 },
@@ -82,7 +82,7 @@ const draft = {
 const input = {
   action: "update_campaign_items",
   campaignId: "camp-1",
-  items: [{ dealId: "deal-a", quantity: 3, supplyPrice: 7_000 }],
+  items: [{ dealId: "deal-a", quantity: 3, commissionPerUnit: 7_000 }],
   memo: "정산서 반영",
 };
 
@@ -99,7 +99,7 @@ describe("create_action_proposal — update_campaign_items", () => {
     if (outcome.kind !== "terminal") throw new Error("expected terminal");
     expect(outcome.toStatus).toBe("NEEDS_APPROVAL");
     expect(callMock.mock.calls[0][0]).toBe("/api/internal/agent/campaign-items-update-draft");
-    expect(callMock.mock.calls[0][1]).toEqual({ campaignId: "camp-1", items: [{ dealId: "deal-a", quantity: 3, supplyPrice: 7_000 }] });
+    expect(callMock.mock.calls[0][1]).toEqual({ campaignId: "camp-1", items: [{ dealId: "deal-a", quantity: 3, commissionPerUnit: 7_000 }] });
     const inserted = insertMock.mock.calls[0][1] as {
       intent: { action: string; summary: string; targetEntityType: string; targetEntityId: string };
       storedArgs: unknown;
@@ -139,7 +139,7 @@ describe("create_action_proposal — update_campaign_items", () => {
 
   it("봇 입력이 틀리면(공급가·수수료율 둘 다) 창구를 부르지 않는다", async () => {
     const outcome = await executeAgentJob(
-      job({ ...input, items: [{ dealId: "deal-a", quantity: 3, supplyPrice: 7_000, feeRate: 30 }] }),
+      job({ ...input, items: [{ dealId: "deal-a", quantity: 3, commissionPerUnit: 7_000, feeRate: 30 }] }),
       deps,
     );
     if (outcome.kind !== "terminal") throw new Error("expected terminal");

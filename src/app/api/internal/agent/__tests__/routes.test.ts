@@ -195,9 +195,9 @@ describe("봇 내부 창구 라우트", () => {
 
   it("캠페인 품목 수정 초안 창구 — 비밀값 없으면 404, 공급가·요율 둘 다·둘 다 없음·메모·중복 품목은 400, 통과하면 본체 결과", async () => {
     const path = "/api/internal/agent/campaign-items-update-draft";
-    const ok = { campaignId: "c1", items: [{ dealId: "d1", quantity: 3, supplyPrice: 8000 }] };
+    const ok = { campaignId: "c1", items: [{ dealId: "d1", quantity: 3, commissionPerUnit: 8000 }] };
     const noSecret = await itemsDraftPost(post(path, ok, {}));
-    const both = await itemsDraftPost(post(path, { campaignId: "c1", items: [{ dealId: "d1", quantity: 3, supplyPrice: 8000, feeRate: 20 }] }));
+    const both = await itemsDraftPost(post(path, { campaignId: "c1", items: [{ dealId: "d1", quantity: 3, commissionPerUnit: 8000, feeRate: 20 }] }));
     const neither = await itemsDraftPost(post(path, { campaignId: "c1", items: [{ dealId: "d1", quantity: 3 }] }));
     const withMemo = await itemsDraftPost(post(path, { ...ok, memo: "메모는 실행기가 붙인다" }));
     const dup = await itemsDraftPost(post(path, { campaignId: "c1", items: [ok.items[0], ok.items[0]] }));

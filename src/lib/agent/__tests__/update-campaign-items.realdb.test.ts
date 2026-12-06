@@ -104,9 +104,9 @@ async function fixture(over: { manualSellerExpense?: number; settlementSales?: n
   return { campaignId: campaign.id, mainId: main.id, optionA: optionA.id, optionB: optionB.id, outsider: outsider.id };
 }
 
-/** 정산서 두 줄 — A 3개 · 공급가 7,000원(수수료율 30% · 셀러 10%), B 2개 · 수수료율 35%(셀러 15%). */
+/** 정산서 두 줄 — A 3개 · 단위당 수수료 3,000원(수수료율 30% · 셀러 10% · 원가 7,000원), B 2개 · 수수료율 35%(셀러 15%). */
 const sheetItems = (f: Fixture) => [
-  { dealId: f.optionA, quantity: 3, supplyPrice: 7_000 },
+  { dealId: f.optionA, quantity: 3, commissionPerUnit: 3_000 },
   { dealId: f.optionB, quantity: 2, feeRate: 35 },
 ];
 
@@ -195,10 +195,10 @@ describe("판매캠페인 품목 수정 — 초안", () => {
   it("품목 줄에 없는 품목·없는 캠페인·바뀌는 값 없음·셀러 수수료율 음수는 거절한다", async () => {
     const f = await fixture();
     expect(
-      await buildCampaignItemsUpdateDraft({ campaignId: f.campaignId, items: [{ dealId: f.outsider, quantity: 1, supplyPrice: 1 }] }),
+      await buildCampaignItemsUpdateDraft({ campaignId: f.campaignId, items: [{ dealId: f.outsider, quantity: 1, commissionPerUnit: 1 }] }),
     ).toMatchObject({ ok: false, code: "ITEM_NOT_IN_CAMPAIGN" });
     expect(
-      await buildCampaignItemsUpdateDraft({ campaignId: "nope", items: [{ dealId: f.optionA, quantity: 1, supplyPrice: 1 }] }),
+      await buildCampaignItemsUpdateDraft({ campaignId: "nope", items: [{ dealId: f.optionA, quantity: 1, commissionPerUnit: 1 }] }),
     ).toMatchObject({ ok: false, code: "CAMPAIGN_NOT_FOUND" });
     // 규칙(셀러 = 수수료율 − 20%p)대로 이미 채워진 줄에 같은 값을 보내면 바꿀 것이 없다.
     await realPrisma.campaignDeal.update({
@@ -206,10 +206,10 @@ describe("판매캠페인 품목 수정 — 초안", () => {
       data: { quantity: 3, actualSales: 30_000, feeRate: 30, sellerMarginRate: 10, costPrice: 7_000 },
     });
     expect(
-      await buildCampaignItemsUpdateDraft({ campaignId: f.campaignId, items: [{ dealId: f.optionA, quantity: 3, supplyPrice: 7_000 }] }),
+      await buildCampaignItemsUpdateDraft({ campaignId: f.campaignId, items: [{ dealId: f.optionA, quantity: 3, commissionPerUnit: 3_000 }] }),
     ).toMatchObject({ ok: false, code: "NO_CHANGE" });
     expect(
-      await buildCampaignItemsUpdateDraft({ campaignId: f.campaignId, items: [{ dealId: f.optionA, quantity: 1, supplyPrice: 9_000 }] }),
+      await buildCampaignItemsUpdateDraft({ campaignId: f.campaignId, items: [{ dealId: f.optionA, quantity: 1, commissionPerUnit: 1_000 }] }),
     ).toMatchObject({ ok: false, code: "OUT_OF_RANGE" });
   });
 });
@@ -220,7 +220,7 @@ describe("판매캠페인 품목 수정 — 품목 이름으로 고르기(봇은
     const drafted = await buildCampaignItemsUpdateDraft({
       campaignId: f.campaignId,
       items: [
-        { dealName: " 1개 ", quantity: 3, supplyPrice: 7_000 },
+        { dealName: " 1개 ", quantity: 3, commissionPerUnit: 3_000 },
         { dealName: "가상  상품 - 2개입", quantity: 2, feeRate: 35 },
       ],
     });
@@ -236,7 +236,7 @@ describe("판매캠페인 품목 수정 — 품목 이름으로 고르기(봇은
     const f = await fixture();
     const missing = await buildCampaignItemsUpdateDraft({
       campaignId: f.campaignId,
-      items: [{ dealName: "3개입", quantity: 1, supplyPrice: 1 }],
+      items: [{ dealName: "3개입", quantity: 1, commissionPerUnit: 1 }],
     });
     expect(missing).toMatchObject({ ok: false, code: "ITEM_NOT_IN_CAMPAIGN" });
     if (!missing.ok) {
@@ -247,7 +247,7 @@ describe("판매캠페인 품목 수정 — 품목 이름으로 고르기(봇은
     await realPrisma.deal.update({ where: { id: f.optionA }, data: { dealName: "가상 상품 - 가상 상품" } });
     const ambiguous = await buildCampaignItemsUpdateDraft({
       campaignId: f.campaignId,
-      items: [{ dealName: "가상 상품", quantity: 1, supplyPrice: 1 }],
+      items: [{ dealName: "가상 상품", quantity: 1, commissionPerUnit: 1 }],
     });
     expect(ambiguous).toMatchObject({ ok: false, code: "ITEM_NOT_IN_CAMPAIGN" });
     if (!ambiguous.ok) expect(ambiguous.message).toContain("2줄에 걸림");
@@ -255,8 +255,8 @@ describe("판매캠페인 품목 수정 — 품목 이름으로 고르기(봇은
     const twice = await buildCampaignItemsUpdateDraft({
       campaignId: f.campaignId,
       items: [
-        { dealId: f.optionB, quantity: 1, supplyPrice: 1 },
-        { dealName: "2개입", quantity: 1, supplyPrice: 1 },
+        { dealId: f.optionB, quantity: 1, commissionPerUnit: 1 },
+        { dealName: "2개입", quantity: 1, commissionPerUnit: 1 },
       ],
     });
     expect(twice).toMatchObject({ ok: false, code: "INVALID_INPUT" });

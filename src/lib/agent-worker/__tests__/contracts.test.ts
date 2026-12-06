@@ -1047,8 +1047,8 @@ describe("create_action_proposal — update_campaign_items (판매캠페인 품�
     expect(actions.at(-1)).toBe("update_campaign_items");
   });
 
-  it("each row takes exactly one of supplyPrice or feeRate; dealIds are distinct; decision is KEEP or RELEASE", () => {
-    const row = { dealId: "d1", quantity: 3, supplyPrice: 7_000 };
+  it("each row takes exactly one of commissionPerUnit or feeRate; dealIds are distinct; decision is KEEP or RELEASE", () => {
+    const row = { dealId: "d1", quantity: 3, commissionPerUnit: 7_000 };
     expect(accepts({ action, campaignId: "c1", items: [row] })).toBe(true);
     expect(accepts({ action, campaignId: "c1", items: [{ dealId: "d1", quantity: 0, feeRate: 30 }] })).toBe(true);
     expect(accepts({ action, campaignId: "c1", items: [row], manualSellerExpense: "RELEASE", memo: "정산서" })).toBe(true);
@@ -1064,11 +1064,11 @@ describe("create_action_proposal — update_campaign_items (판매캠페인 품�
   });
 
   it("a row names its item by exactly one of dealId or dealName (the bot never sees option ids)", () => {
-    const byName = { dealName: "3개입", quantity: 3, supplyPrice: 7_000 };
+    const byName = { dealName: "3개입", quantity: 3, commissionPerUnit: 7_000 };
     expect(accepts({ action, campaignId: "c1", items: [byName] })).toBe(true);
     expect(accepts({ action, campaignId: "c1", items: [byName, { dealId: "d2", quantity: 1, feeRate: 20 }] })).toBe(true);
     expect(accepts({ action, campaignId: "c1", items: [{ ...byName, dealId: "d1" }] })).toBe(false);
-    expect(accepts({ action, campaignId: "c1", items: [{ quantity: 3, supplyPrice: 7_000 }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [{ quantity: 3, commissionPerUnit: 7_000 }] })).toBe(false);
     expect(accepts({ action, campaignId: "c1", items: [{ ...byName, dealName: "   " }] })).toBe(false);
     // 같은 이름(비교 키: 앞뒤·안쪽 공백 무시) 두 줄은 거절.
     expect(accepts({ action, campaignId: "c1", items: [byName, { ...byName, dealName: " 3개입 " }] })).toBe(false);
@@ -1079,7 +1079,7 @@ describe("create_action_proposal — update_campaign_items (판매캠페인 품�
     const stored = (isManualSellerExpense: boolean, manualSellerExpense?: "KEEP" | "RELEASE") =>
       updateCampaignItemsArgsSchema.safeParse({
         campaignId: "c1",
-        items: [{ dealId: "d1", quantity: 3, supplyPrice: 7_000, dealName: "가상 품목", sellingPrice: 10_000, expected: { ...values, quantity: 0, actualSales: 0 }, next: values }],
+        items: [{ dealId: "d1", quantity: 3, commissionPerUnit: 7_000, dealName: "가상 품목", sellingPrice: 10_000, expected: { ...values, quantity: 0, actualSales: 0 }, next: values }],
         expectedCampaign: {
           itemCount: 1,
           quantity: 0,
