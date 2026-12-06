@@ -137,7 +137,8 @@ describe("CampaignSidePanel workspace separation", () => {
       expect(screen.getByText("현재 단계 작업, 매출 입력, 링크와 운영 메모를 관리합니다.")).toBeInTheDocument();
     });
 
-    expect(screen.getByText("단계 체크리스트")).toBeInTheDocument();
+    // 실행 단계는 단계 체크리스트를 걷어냈다(오너 A안 2026-12-06 — `campaign-gaps.ts`).
+    expect(screen.queryByText("단계 체크리스트")).not.toBeInTheDocument();
     expect(screen.getAllByText("판매중").length).toBeGreaterThan(0);
     expect(screen.queryByText("연동 로그")).not.toBeInTheDocument();
     expect(screen.queryByText("정산 기초 정보")).not.toBeInTheDocument();
@@ -152,7 +153,8 @@ describe("CampaignSidePanel workspace separation", () => {
       expect(screen.getByText("정산 대기 기준")).toBeInTheDocument();
     });
 
-    expect(screen.getByText("단계 체크리스트")).toBeInTheDocument();
+    // 실행 단계는 단계 체크리스트를 걷어냈다(오너 A안 2026-12-06 — `campaign-gaps.ts`).
+    expect(screen.queryByText("단계 체크리스트")).not.toBeInTheDocument();
     expect(screen.getAllByText("정산대기").length).toBeGreaterThan(0);
     expect(screen.queryByText("세금계산서 발행일")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "미입금" })).not.toBeInTheDocument();
@@ -166,7 +168,23 @@ describe("CampaignSidePanel workspace separation", () => {
       expect(screen.getByText("수수료, 링크, 팔로워 지표와 API 로그를 확인합니다.")).toBeInTheDocument();
     });
 
-    expect(screen.getByText("단계 체크리스트")).toBeInTheDocument();
+    // 실행 단계는 단계 체크리스트를 걷어냈다(오너 A안 2026-12-06 — `campaign-gaps.ts`).
+    expect(screen.queryByText("단계 체크리스트")).not.toBeInTheDocument();
     expect(screen.getByText("연동 로그")).toBeInTheDocument();
+  });
+
+  it("판매중인데 실매출이 비면 「빠진 것」 목록이 체크리스트 자리에 뜬다", async () => {
+    renderPanel({ ...baseCampaign, actualSales: null }, { workspaceFilter: "PROGRESS" });
+
+    expect(await screen.findByRole("heading", { name: "빠진 것 1건" })).toBeInTheDocument();
+    expect(screen.getByText("실매출미입력")).toBeInTheDocument();
+    expect(screen.queryByText("단계 체크리스트")).not.toBeInTheDocument();
+  });
+
+  it("정산 워크스페이스는 범위 밖이라 정산대기 단계에도 체크리스트를 종전처럼 그린다", async () => {
+    renderPanel({ ...baseCampaign, status: "SETTLEMENT_WAIT", actualSales: null }, { settlementWorkspace: true });
+
+    expect(await screen.findByText("단계 체크리스트")).toBeInTheDocument();
+    expect(screen.queryByText(/^빠진 것/)).not.toBeInTheDocument();
   });
 });

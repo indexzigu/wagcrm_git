@@ -56,7 +56,6 @@ describe("execution-quick-filters", () => {
       TODAY: 2,
       DELAYED: 1,
       MISSING_SALES: 1,
-      CHECKLIST_PENDING: 1,
     });
   });
 

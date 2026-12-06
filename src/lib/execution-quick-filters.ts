@@ -9,14 +9,15 @@ import type { CampaignRow } from "@/lib/crm-types";
  * 중단(DROPPED)은 처리할 일이 없는 단계라 **건수에서 뺀다**. 보드는 중단 칸을 필터와 무관하게 늘 보여주므로
  * 그 예외는 보드가 소유한다(이 술어는 중단 행을 따로 다루지 않는다).
  */
-export type ExecutionQuickFilter = "ALL" | "TODAY" | "DELAYED" | "MISSING_SALES" | "CHECKLIST_PENDING";
+// 「체크리스트 미완료」 필터는 실행 단계 체크리스트를 화면에서 걷어내며 뺐다(오너 A안 2026-12-06,
+// `campaign-gaps.ts`) — 보이지 않는 목록을 세는 버튼이 되기 때문이다.
+export type ExecutionQuickFilter = "ALL" | "TODAY" | "DELAYED" | "MISSING_SALES";
 
 export const EXECUTION_QUICK_FILTERS: readonly ExecutionQuickFilter[] = [
   "ALL",
   "TODAY",
   "DELAYED",
   "MISSING_SALES",
-  "CHECKLIST_PENDING",
 ];
 
 export function matchesExecutionQuickFilter(
@@ -39,12 +40,6 @@ export function matchesExecutionQuickFilter(
           campaign.status === "CLOSED" ||
           campaign.status === "SETTLEMENT_WAIT") &&
         campaign.actualSales == null
-      );
-    case "CHECKLIST_PENDING":
-      return Boolean(
-        campaign.checklistSummary &&
-          !campaign.checklistSummary.isComplete &&
-          campaign.checklistSummary.requiredTotalCount > 0,
       );
     case "ALL":
     default:

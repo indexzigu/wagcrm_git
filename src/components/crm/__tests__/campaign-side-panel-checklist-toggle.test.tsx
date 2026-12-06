@@ -52,7 +52,7 @@ const baseCampaign: CampaignRow = {
   totalMarginRate: 30,
   sellerMarginRate: 10,
   netMarginRate: 20,
-  status: "ACTIVE",
+  status: "SETTLEMENT_IN_PROGRESS",
   isManualMargin: false,
   assignedTo: null,
   updatedAt: "2026-05-01T00:00:00Z",
@@ -102,13 +102,14 @@ function renderPanel(
 
 /**
  * 체크리스트 토글은 status 가 전이하지 않아도 **매번** 상위에 알린다.
- * 카드의 진행 막대·다음 항목은 행의 `checklistSummary` 를 읽고, 계산서 발행일·그룹 형제
- * 항목도 토글로 바뀐다 — 종전엔 단계가 넘어갈 때만 알려서 그 밖의 토글은 카드가 낡았다.
+ * 계산서 발행일·그룹 형제 항목이 토글로 바뀌므로 행을 다시 읽어 넘긴다 — 종전엔 단계가 넘어갈
+ * 때만 알려서 그 밖의 토글은 목록이 낡았다. 체크리스트는 정산진행 단계에만 보이므로(오너 A안
+ * 2026-12-06) 그 단계로 검증한다.
  */
 const ITEM = {
   id: "item-1",
   label: "콘텐츠 검수",
-  status: "ACTIVE",
+  status: "SETTLEMENT_IN_PROGRESS",
   sortOrder: 0,
   isChecked: false,
   isRequired: true,
@@ -116,7 +117,7 @@ const ITEM = {
 
 function summary(checkedCount: number) {
   return {
-    status: "ACTIVE",
+    status: "SETTLEMENT_IN_PROGRESS",
     checkedCount,
     totalCount: 2,
     requiredCheckedCount: checkedCount,
@@ -140,11 +141,11 @@ describe("CampaignSidePanel 체크리스트 토글 → 상위 통지", () => {
       if (url.includes("/api/campaign-checklist/items/item-1") && init?.method === "PATCH") {
         checked = true;
         // 단계 전이 없음 — 응답 status 가 캠페인의 현재 status 와 같다.
-        return json({ item: { ...ITEM, isChecked: true }, campaignStatus: "ACTIVE", transitioned: false });
+        return json({ item: { ...ITEM, isChecked: true }, campaignStatus: "SETTLEMENT_IN_PROGRESS", transitioned: false });
       }
       if (url.includes("/api/campaigns/camp-1/checklist")) {
         return json({
-          status: "ACTIVE",
+          status: "SETTLEMENT_IN_PROGRESS",
           summary: summary(checked ? 1 : 0),
           items: [{ ...ITEM, isChecked: checked }],
         });
@@ -166,7 +167,7 @@ describe("CampaignSidePanel 체크리스트 토글 → 상위 통지", () => {
     await waitFor(() => expect(onCampaignUpdated).toHaveBeenCalledTimes(1));
     expect(onCampaignUpdated.mock.calls[0][0]).toMatchObject({
       id: "camp-1",
-      status: "ACTIVE",
+      status: "SETTLEMENT_IN_PROGRESS",
       checklistSummary: { checkedCount: 1 },
     });
   });

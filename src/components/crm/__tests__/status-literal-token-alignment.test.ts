@@ -105,7 +105,7 @@ describe("campaign-card — 심각도 배지가 리터럴이 아니라 토큰을
   });
 
   it("정체·실매출 미입력 배지가 토큰을 쓴다", () => {
-    const badges = slice(CARD, "action.isStagnant && action.stagnantDays", "min-w-0 flex-1");
+    const badges = slice(CARD, "{setupGap ? (", "{salesGap.label}");
     expect(classText(badges)).toContain("bg-status-caution-bg");
     expect(classText(badges)).toContain("text-status-caution");
     // 오너 결정 2026-07-16 — indigo 는 globals.css 에 없는 hue 였다(가드레일 2 부채).
