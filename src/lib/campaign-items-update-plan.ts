@@ -66,7 +66,7 @@ export function planCampaignItemUpdate(
   if (input.supplyPrice !== undefined) {
     if (input.supplyPrice <= 0) {
       // 빈 칸을 0 으로 읽으면 수수료율 100% 가 된다 — 수수료율 입력 경로도 100% 는 거절한다.
-      return { ok: false, reason: "공급가가 0원입니다 — 정산서 칸을 다시 확인해 주세요." };
+      return { ok: false, reason: "공급가가 0원입니다. 정산서 칸을 다시 확인해 주세요." };
     }
     if (input.supplyPrice > sellingPrice) {
       return {
