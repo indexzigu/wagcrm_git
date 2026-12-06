@@ -59,6 +59,10 @@ describe("planCampaignItemUpdate — 정산서 수량·단위당 수수료 → �
     expect(planCampaignItemUpdate(10_000, { quantity: 1 }).ok).toBe(false);
   });
 
+  it("받는 수수료가 판매가와 같으면 거절한다(수수료율 100%·원가 0 은 읽기 오류)", () => {
+    expect(planCampaignItemUpdate(10_000, { quantity: 1, commissionPerUnit: 10_000 }).ok).toBe(false);
+  });
+
   it("수량 0 도 값이다 — 실매출 0", () => {
     const plan = planCampaignItemUpdate(10_000, { quantity: 0, commissionPerUnit: 3_000 });
     expect(plan.ok && plan.next.actualSales).toBe(0);
@@ -72,5 +76,27 @@ describe("sameItemValues", () => {
     expect(sameItemValues(base, { ...base, quantity: 2 })).toBe(false);
     expect(sameItemValues(base, { ...base, costPrice: null })).toBe(false);
     expect(sameItemValues({ ...base, feeRate: null }, { ...base, feeRate: null })).toBe(true);
+  });
+});
+
+describe("planCampaignItemUpdate — 우리가 내는 단가(supplyPrice)를 받은 줄", () => {
+  // 정산서 머리글 「공급가」는 보통 우리가 브랜드에 내는 값이다 — 같은 머리글에 받는 수수료를 적는 브랜드도 있어 방향으로 칸을 고른다.
+  it("수수료율 = 1 − 공급가/판매가, 원가 = 공급가 그대로", () => {
+    const plan = planCampaignItemUpdate(10_000, { quantity: 4, supplyPrice: 6_500 });
+    expect(plan).toEqual({
+      ok: true,
+      next: { quantity: 4, actualSales: 40_000, feeRate: 35, sellerMarginRate: 15, costPrice: 6_500 },
+    });
+  });
+
+  it("같은 줄을 반대 방향으로 읽으면 요율이 뒤집힌다 — 내는 6,500 ↔ 받는 3,500", () => {
+    const paid = planCampaignItemUpdate(10_000, { quantity: 1, supplyPrice: 6_500 });
+    const received = planCampaignItemUpdate(10_000, { quantity: 1, commissionPerUnit: 3_500 });
+    expect(paid.ok && received.ok && paid.next).toEqual(received.ok && received.next);
+  });
+
+  it("공급가 > 판매가, 공급가 0(수수료율 100%)은 거절한다", () => {
+    expect(planCampaignItemUpdate(10_000, { quantity: 1, supplyPrice: 10_001 }).ok).toBe(false);
+    expect(planCampaignItemUpdate(10_000, { quantity: 1, supplyPrice: 0 }).ok).toBe(false);
   });
 });

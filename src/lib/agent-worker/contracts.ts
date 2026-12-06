@@ -639,11 +639,12 @@ export const addCampaignItemsArgsSchema = addCampaignItemsInputSchema.strict().s
 export type AddCampaignItemsArgs = z.infer<typeof addCampaignItemsArgsSchema>;
 
 /**
- * 「판매캠페인 품목 수정」(`update_campaign_items`, 2026-12-06) — 브랜드 정산서(상품별 수량·단위당 수수료)로 판매캠페인 하나의
+ * 「판매캠페인 품목 수정」(`update_campaign_items`, 2026-12-06) — 브랜드 정산서(상품별 수량·단가)로 판매캠페인 하나의
  * **이미 있는** 품목 줄(매출 상세내역)의 수량·수수료율을 채우는 기안. 줄을 더하거나 지우지 않는다(추가는
  * `add_campaign_items`, 삭제는 화면). 줄마다 품목을 `dealId` 또는 `dealName`(품목 이름) 중 정확히 하나로 고르고,
- * 단위당 수수료(`commissionPerUnit` — 우리가 한 개 팔 때 받는 돈. 브랜드몰 정산서에서는 「공급가」라는 이름의 칸이다)와
- * 수수료율(`feeRate`) 중 정확히 하나를 보낸다. 봇은 품목 조회 결과의 첫 줄만 받아 하위품목 id 를
+ * 단가는 돈의 방향으로 고른 칸 하나로 보낸다 — 우리가 한 개당 브랜드에 내는 값(`supplyPrice`), 우리가 한 개당 받는
+ * 수수료(`commissionPerUnit`), 수수료율(`feeRate`) 중 정확히 하나. 정산서 머리글 「공급가」는 보통 내는 값이지만 받는
+ * 수수료를 그 머리글로 적는 브랜드도 있어(2026-12-06) 머리글만 보고 칸을 고르지 않는다. 봇은 품목 조회 결과의 첫 줄만 받아 하위품목 id 를
  * 모르므로(`campaign-items.ts` `buildCampaignItemsSummary`) 보통 `dealName` 으로 보낸다 — 앱 초안이 그 캠페인 품목 줄 이름과
  * 맞춰 `dealId` 로 바꿔 저장한다(못 맞추면 후보 이름을 돌려주고 기안을 만들지 않는다). 수수료율·셀러 수수료율·원가·실매출은 CRM 이 계산한다(`src/lib/campaign-items-update-plan.ts`).
  *
@@ -663,6 +664,7 @@ export const campaignItemUpdateRowSchema = z
   .object({
     dealId: opaqueIdSchema,
     quantity: z.number().int().min(0).max(MAX_CAMPAIGN_ITEM_QUANTITY),
+    supplyPrice: z.number().int().min(0).max(MAX_CAMPAIGN_ITEM_PRICE).optional(),
     commissionPerUnit: z.number().int().min(0).max(MAX_CAMPAIGN_ITEM_PRICE).optional(),
     feeRate: z.number().finite().min(0).max(99.99).optional(),
   })
@@ -680,18 +682,19 @@ export const campaignItemUpdateRequestRowSchema = campaignItemUpdateRowSchema
 
 export type CampaignItemUpdateRequestRow = z.infer<typeof campaignItemUpdateRequestRowSchema>;
 
-/** 줄마다 단위당 수수료·수수료율 중 정확히 하나, 그리고 같은 품목(dealId) 두 번 금지. */
+/** 줄마다 공급가·단위당 수수료·수수료율 중 정확히 하나, 그리고 같은 품목(dealId) 두 번 금지. */
 export function refineCampaignItemUpdates(
-  value: { items: ReadonlyArray<{ dealId?: string; commissionPerUnit?: number; feeRate?: number }> },
+  value: { items: ReadonlyArray<{ dealId?: string; supplyPrice?: number; commissionPerUnit?: number; feeRate?: number }> },
   context: z.RefinementCtx,
 ): void {
   const seen = new Set<string>();
   value.items.forEach((row, index) => {
-    if ((row.commissionPerUnit === undefined) === (row.feeRate === undefined)) {
+    const given = [row.supplyPrice, row.commissionPerUnit, row.feeRate].filter((v) => v !== undefined).length;
+    if (given !== 1) {
       context.addIssue({
         code: "custom",
-        path: ["items", index, "commissionPerUnit"],
-        message: "줄마다 단위당 수수료(commissionPerUnit)와 수수료율(feeRate) 중 정확히 하나를 넣어야 한다.",
+        path: ["items", index, "supplyPrice"],
+        message: "줄마다 공급가(supplyPrice)·단위당 수수료(commissionPerUnit)·수수료율(feeRate) 중 정확히 하나를 넣어야 한다.",
       });
     }
     if (row.dealId === undefined) return;
