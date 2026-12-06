@@ -388,7 +388,7 @@ describe("DashboardHome", () => {
   it("첫 밴드는 단일 연속 원장 KPI 스트립(이번 달 거래액·연간 매출 누적 등)이다", () => {
     const { container } = render(<DashboardHome initialData={data()} />);
     const stack = container.querySelector("main > div.space-y-6")!;
-    // 맨 위 한 줄은 범위 안내(<p>), 그 다음이 첫 밴드(kpi-strip)다.
+    // 맨 위에 범위 안내 줄은 없고, 첫 밴드(kpi-strip)가 곧 첫 줄이다.
     const firstBand = stack.querySelector('[data-band="kpi-strip"]')!;
     expect(firstBand).not.toBeNull();
     expect(firstBand.contains(screen.getByRole("heading", { name: "이번 달 거래액" }))).toBe(true);
