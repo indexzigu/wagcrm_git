@@ -40,16 +40,18 @@ export async function replaceCampaignExternalOrders(
     // Cancelled/returned lines stay as order rows (excluded from metrics) but get no buyer
     // identity — the same rule the Naver sweep applies via INVALID_ORDER_STATUSES.
     const identityId = line.excluded ? null : randomUUID();
-    if (identityId) identities.push({
-      id: identityId,
-      source: UPLOAD_SOURCE,
-      originRef: `${campaignId}:${line.lineKey}`,
-      salesCampaignId: campaignId,
-      orderedAt: line.orderedAt,
-      ...encryptIdentity(line.identity),
-    });
-    if (identityId) for (const key of buildMatchKeys(line.identity)) {
-      keys.push({ identityId, salesCampaignId: campaignId, keyVersion: MATCH_KEY_VERSION, ...key });
+    if (identityId) {
+      identities.push({
+        id: identityId,
+        source: UPLOAD_SOURCE,
+        originRef: `${campaignId}:${line.lineKey}`,
+        salesCampaignId: campaignId,
+        orderedAt: line.orderedAt,
+        ...encryptIdentity(line.identity),
+      });
+      for (const key of buildMatchKeys(line.identity)) {
+        keys.push({ identityId, salesCampaignId: campaignId, keyVersion: MATCH_KEY_VERSION, ...key });
+      }
     }
     orderLines.push({
       salesCampaignId: campaignId,

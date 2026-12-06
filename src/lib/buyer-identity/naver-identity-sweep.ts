@@ -71,7 +71,10 @@ export function collectNaverIdentityCandidates(
   return [...byProductOrder.values()];
 }
 
-/** Pure: product orders that any snapshot shows as cancelled/returned (terminal states). */
+/**
+ * Pure: product orders that a snapshot shows as cancelled/returned. PAYMENT_WAITING is invalid for
+ * metrics but not terminal (it may still be paid), so it is not a reason to delete an identity.
+ */
 export function collectCancelledProductOrderIds(
   sources: PulseSalesCampaignSource[],
   orders: PulseOrderLike[],
@@ -79,7 +82,8 @@ export function collectCancelledProductOrderIds(
   const cancelled = new Set<string>();
   attributeOrders(sources, orders, (raw) => {
     const order = raw as NaverIdentityOrder;
-    if (order.productOrderId && INVALID_ORDER_STATUSES.includes(order.productOrderStatus ?? "")) {
+    const status = order.productOrderStatus ?? "";
+    if (order.productOrderId && status !== "PAYMENT_WAITING" && INVALID_ORDER_STATUSES.includes(status)) {
       cancelled.add(String(order.productOrderId));
     }
   });
