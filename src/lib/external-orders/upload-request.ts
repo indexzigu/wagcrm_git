@@ -83,6 +83,11 @@ export async function parseUploadRequest(
     selection = parsed.data;
     const sheet = workbook.sheets.find((s) => s.sheetName === selection.sheetName);
     headers = (sheet?.rows[selection.headerRow] ?? []).map((cell) => String(cell ?? "").trim());
+    // Every mapped column must exist in the chosen header row — otherwise the owner confirmed a
+    // mapping against a different file and the parse would silently read blanks.
+    if (!sheet || Object.values(selection.mapping).some((index) => index === undefined || index >= headers.length)) {
+      return { ok: false, response: fail("MAPPING_INCOMPLETE") };
+    }
   } else {
     if (!detected.ok) return { ok: false, response: fail(detected.code) };
     const { headers: detectedHeaders, ...rest } = detected;

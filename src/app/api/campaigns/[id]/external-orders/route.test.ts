@@ -91,6 +91,16 @@ describe("POST preview", () => {
 });
 
 describe("POST save", () => {
+  it("rejects a selection that points past the header row", async () => {
+    const { POST } = await import("./route");
+    const form = new FormData();
+    form.set("file", xlsxFile(ROWS));
+    form.set("selection", JSON.stringify({ sheetName: "주문", headerRow: 0, mapping: { orderedAt: 1, option: 2, quantity: 99 }, returnSheets: [] }));
+    const res = await POST(post(form), ctx);
+    expect(await res.json()).toEqual({ code: "MAPPING_INCOMPLETE" });
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it("saves with the owner-confirmed selection", async () => {
     const { POST } = await import("./route");
     const form = new FormData();

@@ -134,24 +134,37 @@ export async function getCampaignRepurchase(campaignId: string): Promise<Campaig
         hashFrontier.push({ keyType: r.keyType, keyHash: r.keyHash });
       }
     }
-    const newHashes = [...new Set(hashFrontier.map((h) => h.keyHash))].filter((h) => !seenHashes.has(h));
-    newHashes.forEach((h) => seenHashes.add(h));
+    // Keys link only within the same key type — a PHONE hash never meets a NAVER_MEMBER hash.
+    const fresh = new Map<string, { keyType: string; keyHash: string }>();
+    for (const h of hashFrontier) {
+      const typed = `${h.keyType}:${h.keyHash}`;
+      if (!seenHashes.has(typed)) fresh.set(typed, h);
+    }
+    fresh.forEach((_, typed) => seenHashes.add(typed));
     hashFrontier = [];
-    if (newHashes.length === 0) break;
+    if (fresh.size === 0) break;
+    const freshTyped = new Set(fresh.keys());
+    const newHashes = [...new Set([...fresh.values()].map((h) => h.keyHash))];
+    const legacyHashes = new Set([...fresh.values()].filter((h) => h.keyType === "NAVER_MEMBER_LEGACY").map((h) => h.keyHash));
     // hashes → other identities (and legacy fingerprint rows) carrying them
     identityFrontier = [];
     for (const hashes of chunks(newHashes)) {
+      const legacyInChunk = hashes.filter((h) => legacyHashes.has(h));
       const [matches, fingerprints] = await Promise.all([
         prisma.buyerMatchKey.findMany({
           where: { keyHash: { in: hashes }, keyType: { in: linking } },
           select: { identityId: true, salesCampaignId: true, keyType: true, keyHash: true },
         }),
-        prisma.campaignBuyerFingerprint.findMany({
-          where: { buyerHash: { in: hashes } },
-          select: { salesCampaignId: true, buyerHash: true },
-        }),
+        // Fingerprints hold the legacy member hash only — query them with legacy hashes only.
+        legacyInChunk.length === 0
+          ? Promise.resolve([])
+          : prisma.campaignBuyerFingerprint.findMany({
+              where: { buyerHash: { in: legacyInChunk } },
+              select: { salesCampaignId: true, buyerHash: true },
+            }),
       ]);
       for (const r of matches) {
+        if (!freshTyped.has(`${r.keyType}:${r.keyHash}`)) continue;
         addKey({ campaignId: r.salesCampaignId, identityId: r.identityId, keyType: r.keyType as MatchKeyType, keyHash: r.keyHash });
         if (!seenIdentities.has(r.identityId)) {
           seenIdentities.add(r.identityId);
