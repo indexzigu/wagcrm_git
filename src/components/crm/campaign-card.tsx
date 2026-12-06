@@ -31,7 +31,7 @@ import {
   getCampaignAction,
   type CampaignActionTone,
 } from "@/lib/campaign-actions";
-import { getCampaignGaps } from "@/lib/campaign-gaps";
+import { GAPS_OWNED_BY_LAUNCH_READINESS, getCampaignGaps } from "@/lib/campaign-gaps";
 import { formatDateRange, getDateUrgency, type DateUrgency } from "@/lib/date-utils";
 
 // ---------------------------------------------------------------------------
@@ -210,7 +210,7 @@ export function CampaignCard({
   // 「빠진 것」 판정 SSOT(세팅 창 채널·주문관리 등록, 실매출) — 상세 패널 목록과 같은 함수를 읽는다.
   // 단계 체크리스트 막대는 오너 A안(2026-12-06)으로 걷어냈다(근거 `campaign-gaps.ts` doc).
   const gaps = getCampaignGaps(campaign);
-  const setupGap = gaps.find((gap) => gap.tone === "caution") ?? null;
+  const setupGap = gaps.find((gap) => GAPS_OWNED_BY_LAUNCH_READINESS.has(gap.key)) ?? null;
   const salesGap = gaps.find((gap) => gap.key === "SALES_MISSING") ?? null;
   const showDue = Boolean(action.dueDate) && action.tone !== "done";
   const showStagnant = !setupGap && action.isStagnant && Boolean(action.stagnantDays);

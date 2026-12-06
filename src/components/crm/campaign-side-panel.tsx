@@ -569,6 +569,11 @@ export function CampaignSidePanel({
 
   if (!campaign) return null;
   const action = getCampaignAction(campaign);
+  // 토글 응답으로 바뀐 단계를 서버 재조회 전에도 반영한 「지금 단계」.
+  const effectiveStatus = localCampaignStatus ?? campaign.status;
+  // 「오픈 준비」 구역 노출과 「빠진 것」의 세팅 항목 생략은 같은 조건이어야 한다(어긋나면 두 번 보이거나 사라진다).
+  const showLaunchReadiness = !settlementWorkspace;
+  const showStageChecklist = settlementWorkspace || effectiveStatus === "SETTLEMENT_IN_PROGRESS";
   const providerLogs = (logs ?? [])
     .filter((log) => log.provider === campaign.snsType || log.provider === "NAVER")
     .slice(0, 5);
@@ -968,18 +973,17 @@ export function CampaignSidePanel({
         {/* [오픈 준비] 표현·오퍼·세팅 판정 집계(C2 M4b). 진행 단계 바로 위 —
             "지금 열어도 되나"는 단계를 넘기기 전에 보는 정보다.
             정산 워크스페이스에서는 이미 끝난 캠페인이라 의미가 없어 접는다. */}
-        {!settlementWorkspace && (
+        {showLaunchReadiness && (
           <CampaignLaunchReadinessSection key={`readiness-${campaign.id}`} campaignId={campaign.id} />
         )}
 
         {/* [빠진 것] 자동 판정한 빈칸 — 진행 단계 위에서 「지금 채울 것」을 말한다. 「오픈 준비」가 이미
-            보여 주는 세팅 항목은 빼고(같은 일이 두 번 보이지 않게), 그 구역이 접히는 정산 워크스페이스에서는
-            빼지 않는다. 정산진행 단계는 아래 체크리스트가 맡는다. 없으면 구역을 그리지 않는다. */}
-        {(localCampaignStatus ?? campaign.status) !== "SETTLEMENT_IN_PROGRESS" ? (
+            보여 주는 세팅 항목은 뺀다(같은 일이 두 번 보이지 않게). 체크리스트를 그리는 자리(정산진행 단계·
+            정산 워크스페이스)에는 두지 않는다. 없으면 구역을 그리지 않는다. */}
+        {!showStageChecklist ? (
           <CampaignGapList
-            key={`gaps-${campaign.id}`}
-            campaign={{ ...campaign, status: localCampaignStatus ?? campaign.status }}
-            omit={settlementWorkspace ? undefined : GAPS_OWNED_BY_LAUNCH_READINESS}
+            campaign={{ ...campaign, status: effectiveStatus }}
+            omit={showLaunchReadiness ? GAPS_OWNED_BY_LAUNCH_READINESS : undefined}
           />
         ) : null}
 
@@ -1190,16 +1194,17 @@ export function CampaignSidePanel({
           </>
         )}
 
-        {/* [체크리스트] 정산진행 단계에만 둔다 — 체크가 계산서 발행일 기록·원천세 신고 창과 연결된
-            유일한 단계다. 그 밖의 단계는 체크리스트를 걷어내고 위 「빠진 것」이 대신한다
-            (오너 A안 2026-12-06, 근거 `campaign-gaps.ts`). */}
-        {(localCampaignStatus ?? campaign.status) === "SETTLEMENT_IN_PROGRESS" ? (
+        {/* [체크리스트] 판매 관리 패널에서는 정산진행 단계에만 둔다 — 체크가 계산서 발행일 기록·원천세
+            신고 창과 연결된 유일한 단계다. 그 밖의 단계는 체크리스트를 걷어내고 위 「빠진 것」이 대신한다
+            (오너 A안 2026-12-06, 근거 `campaign-gaps.ts`). 정산 워크스페이스는 이 변경의 범위 밖이라
+            종전처럼 모든 단계에서 그린다. */}
+        {showStageChecklist ? (
           <CampaignTaskChecklist
             items={checklistItems}
             summary={checklistSummary}
             onToggle={handleChecklistToggle}
             onAddItem={handleChecklistAddItem}
-            campaignStatus="SETTLEMENT_IN_PROGRESS"
+            campaignStatus={effectiveStatus}
           />
         ) : null}
 

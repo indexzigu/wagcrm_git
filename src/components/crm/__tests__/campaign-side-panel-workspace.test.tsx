@@ -172,4 +172,19 @@ describe("CampaignSidePanel workspace separation", () => {
     expect(screen.queryByText("단계 체크리스트")).not.toBeInTheDocument();
     expect(screen.getByText("연동 로그")).toBeInTheDocument();
   });
+
+  it("판매중인데 실매출이 비면 「빠진 것」 목록이 체크리스트 자리에 뜬다", async () => {
+    renderPanel({ ...baseCampaign, actualSales: null }, { workspaceFilter: "PROGRESS" });
+
+    expect(await screen.findByRole("heading", { name: "빠진 것 1건" })).toBeInTheDocument();
+    expect(screen.getByText("실매출미입력")).toBeInTheDocument();
+    expect(screen.queryByText("단계 체크리스트")).not.toBeInTheDocument();
+  });
+
+  it("정산 워크스페이스는 범위 밖이라 정산대기 단계에도 체크리스트를 종전처럼 그린다", async () => {
+    renderPanel({ ...baseCampaign, status: "SETTLEMENT_WAIT", actualSales: null }, { settlementWorkspace: true });
+
+    expect(await screen.findByText("단계 체크리스트")).toBeInTheDocument();
+    expect(screen.queryByText(/^빠진 것/)).not.toBeInTheDocument();
+  });
 });
