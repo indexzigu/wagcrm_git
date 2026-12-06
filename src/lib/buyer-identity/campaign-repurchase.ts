@@ -4,7 +4,11 @@
  * buyers            = distinct people (linked identities) who bought in this campaign
  * returningAll      = of those, people who bought in any of our campaigns that ENDED before this
  *                     campaign started (campaigns overlapping it don't count — not "earlier")
- * returningSameSeller = the same, limited to this seller's campaigns
+ * returningSameSeller = the same, limited to this seller's campaigns — and, like the existing
+ *                     seller repurchase card (`cross-campaign-repurchase.ts`), overlapping seller
+ *                     campaigns form one event and manual-fee-basis campaigns are left out (design §9).
+ *                     That card counts Naver members only; this one links phone/address too, so the
+ *                     two numbers can differ — they are different metrics, not two copies of one.
  *
  * People are linked at query time (union-find over LINKING_KEY_TYPES), not stored, so a rule
  * change recomputes everything. Old Naver campaigns whose snapshots expired join through
@@ -12,6 +16,8 @@
  * Output is counts only — owner screens only (seller surfaces are out of scope, §10).
  */
 import { getPrisma } from "@/lib/prisma";
+import { clusterCampaignEvents, resolveRepurchaseExcludedCampaignIds } from "@/lib/cross-campaign-repurchase";
+import { endOfDayKstMs } from "@/lib/mobile-pulse-data";
 import { LINKING_KEY_TYPES, type MatchKeyType } from "./match-keys";
 
 export type RepurchaseKeyRow = { campaignId: string; identityId: string; keyType: MatchKeyType; keyHash: string };
@@ -41,6 +47,8 @@ export function computeCampaignRepurchase(input: {
   campaigns: Map<string, RepurchaseCampaign>;
   targetIdentityIds: string[];
   keys: RepurchaseKeyRow[];
+  /** Same-seller rule inputs: overlap event index per seller campaign, and campaigns to leave out. */
+  sameSeller?: { eventOf: Map<string, number>; excluded: ReadonlySet<string> };
 }): CampaignRepurchase {
   const uf = new UnionFind();
   const firstByKey = new Map<string, string>();
@@ -63,7 +71,15 @@ export function computeCampaignRepurchase(input: {
     const campaign = input.campaigns.get(campaignId);
     if (!campaign || campaign.endDate >= input.target.startDate) continue;
     priorAll.add(person);
-    if (campaign.sellerId === input.target.sellerId) priorSame.add(person);
+    if (campaign.sellerId !== input.target.sellerId) continue;
+    const rule = input.sameSeller;
+    if (rule) {
+      if (rule.excluded.has(campaignId)) continue;
+      const priorEvent = rule.eventOf.get(campaignId);
+      const targetEvent = rule.eventOf.get(input.target.id);
+      if (priorEvent === undefined || targetEvent === undefined || priorEvent >= targetEvent) continue;
+    }
+    priorSame.add(person);
   }
   return { buyers: targetPeople.size, returningAll: priorAll.size, returningSameSeller: priorSame.size };
 }
@@ -154,5 +170,22 @@ export async function getCampaignRepurchase(campaignId: string): Promise<Campaig
     select: { id: true, sellerId: true, startDate: true, endDate: true },
   });
   const campaigns = new Map(campaignRows.map((c) => [c.id, { sellerId: c.sellerId, startDate: c.startDate, endDate: c.endDate }]));
-  return computeCampaignRepurchase({ target, campaigns, targetIdentityIds, keys: rows });
+  const sellerCampaigns = await prisma.salesCampaign.findMany({
+    where: { sellerId: target.sellerId },
+    select: {
+      id: true,
+      startDate: true,
+      endDate: true,
+      sellerFeeBasisOverride: true,
+      sellerMarginRate: true,
+      campaignDeals: { select: { sellerMarginRate: true } },
+    },
+  });
+  const sameSeller = {
+    eventOf: clusterCampaignEvents(
+      sellerCampaigns.map((c) => ({ id: c.id, startMs: c.startDate.getTime(), endMs: endOfDayKstMs(c.endDate) })),
+    ),
+    excluded: resolveRepurchaseExcludedCampaignIds(sellerCampaigns),
+  };
+  return computeCampaignRepurchase({ target, campaigns, targetIdentityIds, keys: rows, sameSeller });
 }

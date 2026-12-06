@@ -231,6 +231,16 @@ export function ExternalOrderUploadSection({
               </dd>
             </div>
           </dl>
+          {preview && preview.summary.byOption.length > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              옵션별 수량 ·{" "}
+              {preview.summary.byOption
+                .slice(0, 5)
+                .map((o) => `${o.label} ${fmt(o.quantity)}개`)
+                .join(" · ")}
+              {preview.summary.byOption.length > 5 && ` 외 ${preview.summary.byOption.length - 5}개`}
+            </p>
+          )}
           <div className="mt-2 space-y-1">
             {shown.excludedRows > 0 && (
               <p className="text-xs text-muted-foreground">취소·반품 {fmt(shown.excludedRows)}줄은 빼고 셉니다.</p>

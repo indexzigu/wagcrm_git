@@ -64,4 +64,14 @@ describe("replaceCampaignExternalOrders", () => {
     expect(keys.data.map((k) => k.keyType).sort()).toEqual(["ADDR", "NAME_ADDR", "NAME_PHONE", "PHONE"]);
     expect(keys.data.every((k) => k.salesCampaignId === "c1")).toBe(true);
   });
+
+  it("keeps cancelled lines as order rows but gives them no buyer identity", async () => {
+    const { replaceCampaignExternalOrders } = await import("./store");
+    await replaceCampaignExternalOrders("c1", [line(1), { ...line(2), excluded: true }]);
+    const ids = calls.find((c) => c.op === "ids.create")?.args as { data: unknown[] };
+    const lines = calls.find((c) => c.op === "lines.create")?.args as { data: { excluded: boolean; identityId: string | null }[] };
+    expect(ids.data).toHaveLength(1);
+    expect(lines.data).toHaveLength(2);
+    expect(lines.data.find((l) => l.excluded)?.identityId).toBeNull();
+  });
 });

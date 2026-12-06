@@ -71,11 +71,37 @@ export function collectNaverIdentityCandidates(
   return [...byProductOrder.values()];
 }
 
-export async function sweepNaverBuyerIdentities(dateKeys?: string[]): Promise<{ identities: number; keys: number }> {
+/** Pure: product orders that any snapshot shows as cancelled/returned (terminal states). */
+export function collectCancelledProductOrderIds(
+  sources: PulseSalesCampaignSource[],
+  orders: PulseOrderLike[],
+): Set<string> {
+  const cancelled = new Set<string>();
+  attributeOrders(sources, orders, (raw) => {
+    const order = raw as NaverIdentityOrder;
+    if (order.productOrderId && INVALID_ORDER_STATUSES.includes(order.productOrderStatus ?? "")) {
+      cancelled.add(String(order.productOrderId));
+    }
+  });
+  return cancelled;
+}
+
+export async function sweepNaverBuyerIdentities(dateKeys?: string[]): Promise<{ identities: number; keys: number; removed: number }> {
   const prisma = getPrisma();
   const { sources, orders } = await loadSweepInputs(dateKeys);
-  if (sources.length === 0 || orders.length === 0) return { identities: 0, keys: 0 };
-  const candidates = collectNaverIdentityCandidates(sources, orders);
+  if (sources.length === 0 || orders.length === 0) return { identities: 0, keys: 0, removed: 0 };
+  // Orders cancelled after an earlier sweep stored them: drop those identities (keys cascade)
+  // so the repurchase metric counts only orders that stood.
+  const cancelled = [...collectCancelledProductOrderIds(sources, orders)];
+  let removed = 0;
+  for (let i = 0; i < cancelled.length; i += LOOKUP_CHUNK) {
+    const result = await prisma.buyerIdentity.deleteMany({
+      where: { source: NAVER_SOURCE, originRef: { in: cancelled.slice(i, i + LOOKUP_CHUNK) } },
+    });
+    removed += result.count;
+  }
+  const cancelledSet = new Set(cancelled);
+  const candidates = collectNaverIdentityCandidates(sources, orders).filter((c) => !cancelledSet.has(c.productOrderId));
 
   const existing = new Set<string>();
   for (let i = 0; i < candidates.length; i += LOOKUP_CHUNK) {
@@ -87,7 +113,7 @@ export async function sweepNaverBuyerIdentities(dateKeys?: string[]): Promise<{ 
     for (const row of rows) existing.add(row.originRef);
   }
   const fresh = candidates.filter((c) => !existing.has(c.productOrderId));
-  if (fresh.length === 0) return { identities: 0, keys: 0 };
+  if (fresh.length === 0) return { identities: 0, keys: 0, removed };
 
   let identities = 0;
   let keys = 0;
@@ -112,5 +138,5 @@ export async function sweepNaverBuyerIdentities(dateKeys?: string[]): Promise<{ 
     identities += 1;
     keys += created._count.matchKeys;
   }
-  return { identities, keys };
+  return { identities, keys, removed };
 }

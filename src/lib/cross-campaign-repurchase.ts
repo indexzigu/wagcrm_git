@@ -54,7 +54,9 @@ export type CrossCampaignRepurchase = {
  * (다음 시작 ≤ 현재 회차 끝) 같은 회차로 병합, 아니면 새 회차. 반환: Map<campaignId, eventIndex>.
  * → 같은 공구의 여러 상품행은 한 회차로, 시간 분리된 1차·2차는 다른 회차로 갈린다.
  */
-export function clusterCampaignEvents(campaigns: PulseSalesCampaignSource[]): Map<string, number> {
+export function clusterCampaignEvents(
+  campaigns: ReadonlyArray<Pick<PulseSalesCampaignSource, "id" | "startMs" | "endMs">>,
+): Map<string, number> {
   const sorted = [...campaigns].sort((a, b) => a.startMs - b.startMs);
   const map = new Map<string, number>();
   let event = -1;

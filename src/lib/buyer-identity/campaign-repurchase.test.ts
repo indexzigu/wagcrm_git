@@ -71,3 +71,30 @@ describe("computeCampaignRepurchase", () => {
     expect(res.returningAll).toBe(0);
   });
 });
+
+describe("computeCampaignRepurchase — same-seller rule (design §9)", () => {
+  const target = { id: "target", sellerId: "s1", startDate: d("2026-09-01") };
+  const keys = [k("target", "t1", "PHONE", "p1"), k("old-same", "o1", "PHONE", "p1")];
+
+  it("leaves out manual-fee-basis campaigns from the same-seller value only", () => {
+    const res = computeCampaignRepurchase({
+      target,
+      campaigns,
+      targetIdentityIds: ["t1"],
+      keys,
+      sameSeller: { eventOf: new Map([["old-same", 0], ["target", 1]]), excluded: new Set(["old-same"]) },
+    });
+    expect(res).toEqual({ buyers: 1, returningAll: 1, returningSameSeller: 0 });
+  });
+
+  it("does not count a seller campaign chained into the target's overlap event", () => {
+    const res = computeCampaignRepurchase({
+      target,
+      campaigns,
+      targetIdentityIds: ["t1"],
+      keys,
+      sameSeller: { eventOf: new Map([["old-same", 1], ["target", 1]]), excluded: new Set() },
+    });
+    expect(res).toEqual({ buyers: 1, returningAll: 1, returningSameSeller: 0 });
+  });
+});

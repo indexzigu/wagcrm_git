@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectNaverIdentityCandidates } from "./naver-identity-sweep";
+import { collectCancelledProductOrderIds, collectNaverIdentityCandidates } from "./naver-identity-sweep";
 import type { PulseOrderLike, PulseSalesCampaignSource } from "@/lib/mobile-pulse-data";
 
 // Synthetic values only.
@@ -60,5 +60,13 @@ describe("collectNaverIdentityCandidates", () => {
       [order({}), order({}), order({ productOrderId: "PO2", productOrderStatus: "CANCELED" })],
     );
     expect(out.map((c) => c.productOrderId)).toEqual(["PO1"]);
+  });
+
+  it("lists product orders that a snapshot shows as cancelled, so the sweep can drop them later", () => {
+    const cancelled = collectCancelledProductOrderIds(
+      [source],
+      [order({}), order({ productOrderId: "PO2", productOrderStatus: "CANCELED" })],
+    );
+    expect([...cancelled]).toEqual(["PO2"]);
   });
 });
