@@ -95,7 +95,8 @@ describe("planCampaignItemUpdate — 우리가 내는 단가(supplyPrice)를 받
     expect(paid.ok && received.ok && paid.next).toEqual(received.ok && received.next);
   });
 
-  it("공급가 > 판매가는 거절한다", () => {
+  it("공급가 > 판매가, 공급가 0(수수료율 100%)은 거절한다", () => {
     expect(planCampaignItemUpdate(10_000, { quantity: 1, supplyPrice: 10_001 }).ok).toBe(false);
+    expect(planCampaignItemUpdate(10_000, { quantity: 1, supplyPrice: 0 }).ok).toBe(false);
   });
 });
