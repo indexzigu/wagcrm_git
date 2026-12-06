@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MobileCampaignCard } from "../mobile-campaign-card";
 import type { CampaignRow } from "@/lib/crm-types";
+import { formatCampaignActionDate, getCampaignAction } from "@/lib/campaign-actions";
 
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
@@ -291,5 +292,29 @@ describe("MobileCampaignCard — 빠진 것 배지(getCampaignGaps)", () => {
   it("세팅 단계(판매 전)는 실매출이 없어도 「총거래액미입력」을 띄우지 않는다", () => {
     render(<MobileCampaignCard campaign={prep({ actualSales: null })} onOpen={noop} />);
     expect(screen.queryByText("총거래액미입력")).not.toBeInTheDocument();
+  });
+});
+
+describe("MobileCampaignCard — 할 일 배지 색", () => {
+  function isoFromToday(days: number): string {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+
+  it("다가오는 할 일은 무채색 — 같은 줄 「총거래액미입력」(info)과 다른 색", () => {
+    const campaign = makeCampaign({
+      status: "ACTIVE",
+      startDate: isoFromToday(-5),
+      endDate: isoFromToday(20),
+      actualSales: null,
+    });
+    const action = getCampaignAction(campaign);
+    expect(action.tone).toBe("upcoming"); // 양성 대조 — 픽스처가 정말 「다가옴」인지
+    render(<MobileCampaignCard campaign={campaign} onOpen={noop} />);
+    const actionBadge = screen.getByText(`${action.label} - ${formatCampaignActionDate(action.dueDate)}`);
+    expect(actionBadge).toHaveClass("bg-secondary");
+    expect(actionBadge).not.toHaveClass("text-status-info");
+    expect(screen.getByText("총거래액미입력")).toHaveClass("text-status-info");
   });
 });

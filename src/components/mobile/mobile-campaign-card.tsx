@@ -27,8 +27,10 @@ function toneVariant(tone: ReturnType<typeof getCampaignAction>["tone"]) {
       return "status-urgent";
     case "today":
       return "status-pending";
+    // 다가옴은 무채색 — 데스크톱 카드 `actionToneClass.upcoming`(slate)과 같은 「볼 것 없음」 등급(P8 §2).
+    // ⛔ status-info 로 되돌리지 말 것: 같은 줄의 「총거래액미입력」 배지가 info 라 두 알약이 한 색이 된다.
     case "upcoming":
-      return "status-info";
+      return "secondary";
     default:
       return "secondary";
   }
