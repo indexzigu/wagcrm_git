@@ -7,6 +7,7 @@
  * settlement figures keep their existing source (design §2 failure conditions).
  */
 import { randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@/lib/prisma";
 import { buildMatchKeys, encryptIdentity, MATCH_KEY_VERSION } from "@/lib/buyer-identity/match-keys";
 import { kstDateKey, type ParsedOrderLine } from "./parse-order-sheet";
@@ -32,9 +33,9 @@ export async function replaceCampaignExternalOrders(
 ): Promise<{ uploadId: string; lines: number }> {
   const prisma = getPrisma();
   const uploadId = randomUUID();
-  const identities = [];
-  const keys = [];
-  const orderLines = [];
+  const identities: Prisma.BuyerIdentityCreateManyInput[] = [];
+  const keys: Prisma.BuyerMatchKeyCreateManyInput[] = [];
+  const orderLines: Prisma.ExternalOrderLineCreateManyInput[] = [];
   for (const line of lines) {
     const identityId = randomUUID();
     identities.push({

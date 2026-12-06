@@ -67,6 +67,8 @@ import { DeleteConfirmDialog } from "./delete-confirm-dialog";
 import { previewText } from "./confirm-action-dialog";
 import { AssetManager } from "./asset-manager";
 import { ContentOrderTimeline } from "./content-order-timeline";
+import { ExternalOrderUploadSection } from "./external-order-upload-section";
+import { CampaignRepurchaseCard } from "./campaign-repurchase-card";
 import { ChecklistToggleRejected, CampaignTaskChecklist, type CampaignTaskChecklistItem } from "./campaign-task-checklist";
 import { StatusStepper } from "./status-stepper";
 import { CampaignGroupSection } from "./campaign-group-section";
@@ -437,6 +439,8 @@ export function CampaignSidePanel({
   const [isDeletingNote, setIsDeletingNote] = useState(false);
   const [campaignDeleteOpen, setCampaignDeleteOpen] = useState(false);
   const [isDeletingCampaign, setIsDeletingCampaign] = useState(false);
+  // 주문내역을 새로 반영하면 타임라인·재구매 카드를 다시 불러오게 key 를 바꾼다.
+  const [orderDataVersion, setOrderDataVersion] = useState(0);
   const [localNotesState, setLocalNotesState] = useState<{
     campaignId: string | null;
     notes: CampaignRow["notes"];
@@ -1207,6 +1211,32 @@ export function CampaignSidePanel({
             campaignStatus={effectiveStatus}
           />
         ) : null}
+
+        {settlementWorkspace && (
+          <>
+            {/* [브랜드 주문내역] — 정산 때 받은 주문 목록으로 매출 흐름·재구매를 본다(오너 2026-12-06).
+                주문관리 연동 캠페인은 네이버 주문이 이미 들어오므로 업로드를 두지 않는다. */}
+            {!campaign.isOrderRegistered && (
+              <section className="rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
+                <ExternalOrderUploadSection
+                  key={campaign.id}
+                  campaignId={campaign.id}
+                  grossSales={Number(campaign.actualSales ?? 0)}
+                  onSaved={() => setOrderDataVersion((v) => v + 1)}
+                />
+              </section>
+            )}
+
+            {/* [콘텐츠×주문 타임라인] — 정산 단계에서도 사후 성과를 본다(오너 2026-12-06) */}
+            <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
+              <ContentOrderTimeline key={`${campaign.id}:${orderDataVersion}`} campaignId={campaign.id} />
+            </section>
+
+            <section className="rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
+              <CampaignRepurchaseCard key={`${campaign.id}:${orderDataVersion}`} campaignId={campaign.id} />
+            </section>
+          </>
+        )}
 
         {!settlementWorkspace && (
           <>

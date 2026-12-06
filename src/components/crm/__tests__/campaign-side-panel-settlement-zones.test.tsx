@@ -555,3 +555,22 @@ describe("순수수료율 풀이", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("총수수료율 − 셀러수수료율. 셀러 몫을 뺀 우리 몫");
   });
 });
+
+describe("정산 단계의 사후 성과 — 주문내역·타임라인·재구매(오너 2026-12-06)", () => {
+  it("연동 없는 캠페인은 주문내역 업로드·콘텐츠×주문 타임라인·재구매 카드를 함께 보인다", async () => {
+    renderCard({ isOrderRegistered: false });
+    expect(await screen.findByRole("heading", { name: "브랜드 주문내역" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "콘텐츠 × 주문 타임라인" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "재구매 고객" })).toBeInTheDocument();
+    const urls = vi.mocked(global.fetch).mock.calls.map((c) => String(c[0]));
+    expect(urls.some((u) => u.endsWith("/external-orders"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/buyer-repurchase"))).toBe(true);
+  });
+
+  it("주문관리 연동 캠페인은 업로드를 두지 않고 타임라인·재구매만 보인다", async () => {
+    renderCard({ isOrderRegistered: true });
+    expect(await screen.findByRole("heading", { name: "재구매 고객" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "콘텐츠 × 주문 타임라인" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "브랜드 주문내역" })).not.toBeInTheDocument();
+  });
+});
