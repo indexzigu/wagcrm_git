@@ -294,6 +294,8 @@ model SalesCampaign {
   workRecords         WorkRecord[]
   chatRoomMappings    ChatRoomMapping[]
   buyerFingerprints   CampaignBuyerFingerprint[]
+  externalOrderLines  ExternalOrderLine[]
+  buyerIdentities     BuyerIdentity[]
 
   // --- postgres 스키마 동기화(2026-07-21 drift 정리): Json은 String 미러 규약 ---
   isManualSettlementSales Boolean @default(false)
@@ -319,6 +321,69 @@ model CampaignBuyerFingerprint {
   salesCampaign   SalesCampaign @relation(fields: [salesCampaignId], references: [id], onDelete: Cascade)
 
   @@unique([salesCampaignId, buyerHash])
+  @@index([salesCampaignId])
+}
+
+// 브랜드 주문내역 업로드 행 — 네이버 연동이 없는 캠페인(브랜드몰 등)의 주문 기록.
+// 판매 수량·실매출·정산 금액을 쓰지 않는다(정본은 기존 경로). 재업로드 = 그 캠페인 행 전부 교체.
+// 설계 정본: docs/private/specs/2026-12-06-brand-order-upload-buyer-identity-design.md
+model ExternalOrderLine {
+  id              String         @id @default(cuid())
+  salesCampaignId String
+  uploadId        String
+  orderKey        String
+  lineKey         String
+  orderedAt       DateTime
+  optionLabel     String
+  quantity        Int
+  amount          Decimal?
+  rawStatus       String?
+  excluded        Boolean        @default(false)
+  identityId      String?
+  createdAt       DateTime       @default(now())
+  salesCampaign   SalesCampaign  @relation(fields: [salesCampaignId], references: [id], onDelete: Cascade)
+  identity        BuyerIdentity? @relation(fields: [identityId], references: [id], onDelete: SetNull)
+
+  @@unique([salesCampaignId, lineKey])
+  @@index([salesCampaignId])
+}
+
+// 구매자 신원(주문 1건 단위, 사람 단위 아님) — 이름·연락처·주소 원문은 encryption.ts 로 암호화해 *Enc 칸에만 둔다.
+// 화면·목록 응답에 싣지 않는다. 읽기 허용 파일은 buyer-identity-exposure 계약 테스트가 고정한다.
+model BuyerIdentity {
+  id                String              @id @default(cuid())
+  source            String
+  originRef         String
+  salesCampaignId   String
+  buyerNameEnc      String              @default("")
+  buyerPhoneEnc     String              @default("")
+  recipientNameEnc  String              @default("")
+  recipientPhoneEnc String              @default("")
+  addressEnc        String              @default("")
+  zipCodeEnc        String              @default("")
+  naverMemberEnc    String              @default("")
+  orderedAt         DateTime
+  createdAt         DateTime            @default(now())
+  salesCampaign     SalesCampaign       @relation(fields: [salesCampaignId], references: [id], onDelete: Cascade)
+  matchKeys         BuyerMatchKey[]
+  orderLines        ExternalOrderLine[]
+
+  @@unique([source, originRef])
+  @@index([salesCampaignId])
+}
+
+// 동일인 대조 키 — keyHash = HMAC-SHA256(ENCRYPTION_KEY 파생 키, keyType:정규화값). 원문에서 언제든 재계산 가능(keyVersion).
+model BuyerMatchKey {
+  id              String        @id @default(cuid())
+  identityId      String
+  salesCampaignId String
+  keyType         String
+  keyHash         String
+  keyVersion      Int           @default(1)
+  identity        BuyerIdentity @relation(fields: [identityId], references: [id], onDelete: Cascade)
+
+  @@unique([identityId, keyType])
+  @@index([keyHash])
   @@index([salesCampaignId])
 }
 

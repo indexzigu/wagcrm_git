@@ -54,7 +54,9 @@ export type CrossCampaignRepurchase = {
  * (다음 시작 ≤ 현재 회차 끝) 같은 회차로 병합, 아니면 새 회차. 반환: Map<campaignId, eventIndex>.
  * → 같은 공구의 여러 상품행은 한 회차로, 시간 분리된 1차·2차는 다른 회차로 갈린다.
  */
-export function clusterCampaignEvents(campaigns: PulseSalesCampaignSource[]): Map<string, number> {
+export function clusterCampaignEvents(
+  campaigns: ReadonlyArray<Pick<PulseSalesCampaignSource, "id" | "startMs" | "endMs">>,
+): Map<string, number> {
   const sorted = [...campaigns].sort((a, b) => a.startMs - b.startMs);
   const map = new Map<string, number>();
   let event = -1;
@@ -401,15 +403,14 @@ export type BuyerFingerprintSweepResult = {
 };
 
 /**
- * 구매자 지문 스위프 — 이 모듈의 유일한 쓰기 경로(cron naver-order-sync 전용).
- * 보관 중인 NaverOrderSnapshot 주문을 전 셀러의 네이버 연동 SalesCampaign에 귀속시켜
- * 회차별 구매자 해시를 CampaignBuyerFingerprint에 영구 저장한다(스냅샷 만료 대비).
- * 멱등: (salesCampaignId, buyerHash) unique + skipDuplicates — 반복 실행 무해(at-least-once).
- * dateKeys를 주면 그 날짜 스냅샷만(크론 증분), 생략하면 보관 전범위(백필/시드).
+ * 스위프 공용 입력 — 전 셀러의 네이버 연동 SalesCampaign(귀속 소스)과 대상 날짜 스냅샷 주문.
+ * 지문 스위프와 구매자 신원 스위프(`buyer-identity/naver-identity-sweep.ts`)가 같은 귀속을 쓰도록 한 곳에 둔다.
+ * dateKeys 생략 = 보관 전범위.
  */
-export async function sweepBuyerFingerprints(dateKeys?: string[]): Promise<BuyerFingerprintSweepResult> {
+export async function loadSweepInputs(
+  dateKeys?: string[],
+): Promise<{ sources: PulseSalesCampaignSource[]; orders: PulseOrderLike[]; snapshotDays: number }> {
   const prisma = getPrisma();
-
   const campaigns = await prisma.salesCampaign.findMany({
     where: { orderCampaignId: { not: null } },
     include: {
@@ -420,7 +421,7 @@ export async function sweepBuyerFingerprints(dateKeys?: string[]): Promise<Buyer
     },
   });
   const sources = campaigns.map(toCampaignSource);
-  if (sources.length === 0) return { campaigns: 0, snapshotDays: 0, inserted: 0 };
+  if (sources.length === 0) return { sources, orders: [], snapshotDays: 0 };
 
   const snapshots = await prisma.naverOrderSnapshot.findMany({
     where: dateKeys && dateKeys.length > 0 ? { snapshotDate: { in: dateKeys } } : {},
@@ -431,16 +432,30 @@ export async function sweepBuyerFingerprints(dateKeys?: string[]): Promise<Buyer
     const parsed = typeof row.orders === "string" ? JSON.parse(row.orders) : (row.orders as unknown);
     return Array.isArray(parsed) ? (parsed as PulseOrderLike[]) : [];
   });
+  return { sources, orders, snapshotDays: snapshots.length };
+}
+
+/**
+ * 구매자 지문 스위프 — 이 모듈의 유일한 쓰기 경로(cron naver-order-sync 전용).
+ * 보관 중인 NaverOrderSnapshot 주문을 전 셀러의 네이버 연동 SalesCampaign에 귀속시켜
+ * 회차별 구매자 해시를 CampaignBuyerFingerprint에 영구 저장한다(스냅샷 만료 대비).
+ * 멱등: (salesCampaignId, buyerHash) unique + skipDuplicates — 반복 실행 무해(at-least-once).
+ * dateKeys를 주면 그 날짜 스냅샷만(크론 증분), 생략하면 보관 전범위(백필/시드).
+ */
+export async function sweepBuyerFingerprints(dateKeys?: string[]): Promise<BuyerFingerprintSweepResult> {
+  const prisma = getPrisma();
+  const { sources, orders, snapshotDays } = await loadSweepInputs(dateKeys);
+  if (sources.length === 0) return { campaigns: 0, snapshotDays: 0, inserted: 0 };
 
   const byCampaign = collectCampaignBuyerHashes(sources, orders);
   const data: BuyerFingerprintRow[] = [];
   for (const [salesCampaignId, hashes] of byCampaign) {
     for (const buyerHash of hashes) data.push({ salesCampaignId, buyerHash });
   }
-  if (data.length === 0) return { campaigns: sources.length, snapshotDays: snapshots.length, inserted: 0 };
+  if (data.length === 0) return { campaigns: sources.length, snapshotDays, inserted: 0 };
 
   // skipDuplicates는 postgres 전용 — dev:local(sqlite)에서는 스위프를 돌리지 않는다
   // (크론/백필 스크립트만 호출하며 둘 다 Supabase/prod 대상. order-converter postgres-lock과 동일 기조).
   const res = await prisma.campaignBuyerFingerprint.createMany({ data, skipDuplicates: true });
-  return { campaigns: sources.length, snapshotDays: snapshots.length, inserted: res.count };
+  return { campaigns: sources.length, snapshotDays, inserted: res.count };
 }

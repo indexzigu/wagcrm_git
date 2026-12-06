@@ -177,7 +177,8 @@ export async function GET(_request: Request, context: Context) {
      * 시점에 확정돼 더 늘지 않는다는 오너 결정 2026-07-31). 그 결정을 여기서 뒤집지
      * 않는다. 미검토 **스토리** 수는 마감과 무관하게 세므로 안내가 통째로 죽지는 않는다.
      */
-    const orderLinked = scopeCampaigns.some((sc) => sc.orderCampaignId !== null);
+    // 브랜드 주문내역 업로드(네이버 미연동 캠페인)도 주문축의 원천이다 — 그때는 "발주 미연결" 안내를 내지 않는다.
+    const orderLinked = scopeCampaigns.some((sc) => sc.orderCampaignId !== null) || sales?.source === "uploaded";
     const [unreviewedStories, suggested] = await Promise.all([
       prisma.sellerStorySnapshot.count({
         where: {

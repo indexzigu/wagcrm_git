@@ -1,4 +1,5 @@
 import { getPrisma } from "@/lib/prisma";
+import { aggregateExternalOrderLines } from "@/lib/external-orders/aggregate";
 import { parseCachedDailyStats } from "@/lib/cached-daily-stats";
 import { INVALID_ORDER_STATUSES, resolveOrderCountKey } from "@/lib/order-converter/group-orders";
 import { deriveOrderPipelineBucket } from "@/lib/order-converter/order-fulfillment";
@@ -59,8 +60,11 @@ export type {
 
 export type MobileCampaignSalesResponse = {
   campaignId: string;
-  /** live=활성 발주 캠페인 스냅샷, cached=마감 발주 캠페인 캐시, none=네이버 미연동 */
-  source: "live" | "cached" | "none";
+  /**
+   * live=활성 발주 캠페인 스냅샷, cached=마감 발주 캠페인 캐시, none=네이버 미연동,
+   * uploaded=네이버 미연동 캠페인에 오너가 올린 브랜드 주문내역(ExternalOrderLine).
+   */
+  source: "live" | "cached" | "none" | "uploaded";
   /** 데이터 신선도(live=최신 스냅샷 lastCallTime, cached/none=null) */
   asOf: string | null;
   cumulative: PulseTotals;
@@ -328,8 +332,9 @@ export async function getMobileCampaignSales(
     items: [],
   };
 
-  // 네이버 발주 연동이 없는 캠페인 → 매출 상세 데이터 소스 없음.
-  if (!campaign.orderCampaignId) return noneResponse;
+  // 네이버 발주 연동이 없는 캠페인 → 브랜드 주문내역 업로드가 있으면 그것, 없으면 소스 없음.
+  // 연동이 있으면 업로드는 무시한다(네이버 주문이 정본 — 설계서 2026-12-06 §5.4).
+  if (!campaign.orderCampaignId) return (await getUploadedSales([campaignId], campaignId, now)) ?? noneResponse;
 
   const hasLiveOrderSource = shouldReadLiveCampaignSales(campaign);
   if (hasLiveOrderSource) {
@@ -342,6 +347,40 @@ export async function getMobileCampaignSales(
     };
   }
   return getCachedSalesDetail(campaign.orderCampaignId, noneResponse, options);
+}
+
+/**
+ * 브랜드 주문내역 업로드(네이버 미연동 캠페인) → 매출 상세 응답. 업로드가 없으면 null.
+ * 클레임·상태 분해는 파일에 없으므로 비운다(claims=null = 「집계 안 함」, 0건과 구분).
+ */
+async function getUploadedSales(
+  campaignIds: string[],
+  responseId: string,
+  now: Date,
+): Promise<MobileCampaignSalesResponse | null> {
+  const rows = await getPrisma().externalOrderLine.findMany({
+    where: { salesCampaignId: { in: campaignIds } },
+    select: { orderKey: true, orderedAt: true, optionLabel: true, quantity: true, amount: true, excluded: true, salesCampaignId: true },
+  });
+  if (rows.length === 0) return null;
+  // 주문번호는 캠페인마다 따로 올린 파일 기준이라 그룹 합산 시 캠페인 id 를 붙여 충돌을 막는다.
+  const lines = rows.map((row) => ({
+    ...row,
+    orderKey: `${row.salesCampaignId}:${row.orderKey}`,
+    amount: row.amount === null ? null : Number(row.amount),
+  }));
+  const agg = aggregateExternalOrderLines(lines, now);
+  return {
+    campaignId: responseId,
+    source: "uploaded",
+    asOf: null,
+    cumulative: agg.cumulative,
+    today: agg.today,
+    statusBreakdown: emptyStatusBreakdown(),
+    claims: null,
+    daily: agg.daily,
+    items: agg.items,
+  };
 }
 
 /** 발주 버튼 노출 판정 — 서버 `purchase-order` 라우트의 400 조건(양식 없음)과 같은 게이트. */
@@ -414,7 +453,9 @@ export async function getMobileCampaignGroupSales(
   if (members.length === 0) return null;
 
   const linkedMembers = members.filter((member) => member.orderCampaignId);
-  if (linkedMembers.length === 0) return noneResponse;
+  if (linkedMembers.length === 0) {
+    return (await getUploadedSales(members.map((member) => member.id), responseId, now)) ?? noneResponse;
+  }
 
   const orderCampaignIds = [
     ...new Set(linkedMembers.map((member) => member.orderCampaignId).filter((id): id is string => id != null)),

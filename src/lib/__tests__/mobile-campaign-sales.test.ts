@@ -1061,3 +1061,66 @@ describe("getMobileCampaignGroupSales — purchaseOrder(조합 발주서 전송 
     expect(detail?.purchaseOrder).toBeUndefined();
   });
 });
+
+describe("getMobileCampaignSales(uploaded) — 브랜드 주문내역 업로드 원천", () => {
+  const uploadedLines = [
+    { salesCampaignId: "camp-u", orderKey: "O1", orderedAt: new Date("2026-09-01T01:00:00Z"), optionLabel: "A", quantity: 2, amount: 2000, excluded: false },
+    { salesCampaignId: "camp-u", orderKey: "O2", orderedAt: new Date("2026-09-02T01:00:00Z"), optionLabel: "A", quantity: 1, amount: 1000, excluded: true },
+  ];
+
+  it("네이버 미연동 캠페인에 업로드가 있으면 source=uploaded 로 일별·품목을 낸다", async () => {
+    const findMany = vi.fn().mockResolvedValue(uploadedLines);
+    vi.mocked(getPrisma).mockReturnValue({
+      salesCampaign: { findUnique: vi.fn().mockResolvedValue({ id: "camp-u", status: "SETTLED", startDate: new Date(), orderCampaignId: null, orderCampaign: null }) },
+      externalOrderLine: { findMany },
+    } as never);
+    const res = await getMobileCampaignSales("camp-u", new Date("2026-09-10T00:00:00Z"));
+    expect(res?.source).toBe("uploaded");
+    expect(res?.daily).toEqual([{ date: "2026-09-01", orders: 1, revenue: 2000 }]);
+    expect(res?.cumulative).toEqual({ orders: 1, quantity: 2, revenue: 2000 });
+    expect(res?.claims).toBeNull();
+    expect(findMany.mock.calls[0][0].where).toEqual({ salesCampaignId: { in: ["camp-u"] } });
+  });
+
+  it("업로드도 없으면 종전처럼 none", async () => {
+    vi.mocked(getPrisma).mockReturnValue({
+      salesCampaign: { findUnique: vi.fn().mockResolvedValue({ id: "camp-u", status: "SETTLED", startDate: new Date(), orderCampaignId: null, orderCampaign: null }) },
+      externalOrderLine: { findMany: vi.fn().mockResolvedValue([]) },
+    } as never);
+    const res = await getMobileCampaignSales("camp-u", new Date("2026-09-10T00:00:00Z"));
+    expect(res?.source).toBe("none");
+  });
+
+  it("네이버 연동 캠페인은 업로드를 읽지 않는다(네이버가 정본)", async () => {
+    const externalFindMany = vi.fn();
+    vi.mocked(getPrisma).mockReturnValue({
+      salesCampaign: {
+        findUnique: vi.fn().mockResolvedValue({ id: "camp-1", status: "CLOSED", startDate: new Date(), orderCampaignId: "oc-1", orderCampaign: { isActive: false } }),
+      },
+      orderCampaign: { findUnique: vi.fn().mockResolvedValue(null) },
+      externalOrderLine: { findMany: externalFindMany },
+    } as never);
+    await getMobileCampaignSales("camp-1", new Date("2026-09-10T00:00:00Z")).catch(() => null);
+    expect(externalFindMany).not.toHaveBeenCalled();
+  });
+
+  it("그룹 멤버가 전부 미연동이면 멤버 업로드를 합산하고 주문번호를 캠페인별로 구분한다", async () => {
+    const findMany = vi.fn().mockResolvedValue([
+      { ...uploadedLines[0], salesCampaignId: "m1" },
+      { ...uploadedLines[0], salesCampaignId: "m2" },
+    ]);
+    vi.mocked(getPrisma).mockReturnValue({
+      salesCampaign: {
+        findMany: vi.fn().mockResolvedValue([
+          { id: "m1", status: "SETTLED", orderCampaignId: null, orderCampaign: null },
+          { id: "m2", status: "SETTLED", orderCampaignId: null, orderCampaign: null },
+        ]),
+      },
+      externalOrderLine: { findMany },
+    } as never);
+    const res = await getMobileCampaignGroupSales("g1", new Date("2026-09-10T00:00:00Z"));
+    expect(res?.source).toBe("uploaded");
+    expect(res?.campaignId).toBe("group:g1");
+    expect(res?.cumulative.orders).toBe(2);
+  });
+});

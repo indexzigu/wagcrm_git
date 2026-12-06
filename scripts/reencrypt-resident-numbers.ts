@@ -21,6 +21,13 @@
  * - `--apply` 시 변경 전 암호문을 백업 파일로 남긴다(복구용).
  *
  * ⚠️ 이 스크립트는 프로덕션 DB 를 대상으로 돈다(레포 `.env` 의 `DATABASE_URL`).
+ *
+ * ⚠️ **키 교체 시 이 스크립트만으로는 끝나지 않는다(2026-12-06 추가).** 구매자 신원
+ * (`BuyerIdentity.*Enc`)도 같은 키로 암호화돼 있고, 대조 키(`BuyerMatchKey.keyHash`)는
+ * `deriveLabeledSecret` 으로 이 키에서 파생된 HMAC 이다. 이 스크립트는 둘 다 다루지 않는다 —
+ * 키를 바꾸면 그 칸들은 열리지 않고 새 주문의 대조 키가 옛 키와 어긋나 재구매 연결이 끊긴다.
+ * 교체 전에 신원 재암호화 + `buildMatchKeys` 재계산(keyVersion 올림)을 따로 준비할 것.
+ * (`NAVER_MEMBER_LEGACY` 키는 sha256 이라 영향 없음.)
  */
 import { PrismaClient } from "@prisma/client";
 import crypto from "crypto";

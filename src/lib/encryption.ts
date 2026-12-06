@@ -32,6 +32,15 @@ function currentSecret(): string {
   return secret;
 }
 
+/**
+ * 용도별 비밀 키 — 현재 `ENCRYPTION_KEY` 에서 라벨을 붙여 HKDF-SHA256 으로 파생한 32바이트.
+ * 암호화 키 자체를 다른 용도(HMAC 등)에 그대로 쓰지 않기 위한 분리다. 키 교체 시 파생값도
+ * 바뀌므로, 이 값으로 만든 해시는 원문에서 다시 계산해야 한다(소비처가 keyVersion 으로 관리).
+ */
+export function deriveLabeledSecret(label: string): Buffer {
+  return Buffer.from(crypto.hkdfSync("sha256", currentSecret(), Buffer.alloc(0), label, 32));
+}
+
 /** 복호화 시도 순서: 현재 키 → 구 키(전환 기간에만 설정). */
 function decryptionSecrets(): string[] {
   const secrets = [currentSecret()];
