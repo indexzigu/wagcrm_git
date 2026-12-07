@@ -25,8 +25,9 @@ function toneVariant(tone: ReturnType<typeof getCampaignAction>["tone"]) {
   switch (tone) {
     case "overdue":
       return "status-urgent";
+    // 오늘 = caution — 데스크톱 카드 `actionToneClass.today` 와 같은 심각도 단(urgent > caution > pending).
     case "today":
-      return "status-pending";
+      return "status-caution";
     // 다가옴은 무채색 — 데스크톱 카드 `actionToneClass.upcoming`(slate)과 같은 「볼 것 없음」 등급(P8 §2).
     // ⛔ status-info 로 되돌리지 말 것: 같은 줄의 「총거래액미입력」 배지가 info 라 두 알약이 한 색이 된다.
     case "upcoming":

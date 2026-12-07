@@ -317,4 +317,17 @@ describe("MobileCampaignCard — 할 일 배지 색", () => {
     expect(actionBadge).not.toHaveClass("text-status-info");
     expect(screen.getByText("총거래액미입력")).toHaveClass("text-status-info");
   });
+
+  it("오늘 마감인 할 일은 caution — 데스크톱 카드와 같은 단", () => {
+    // ACTIVE 의 기한 = 종료일 + 오프셋 → 오프셋을 읽어 오늘이 기한이 되게 종료일을 거꾸로 잡는다.
+    const probe = getCampaignAction(makeCampaign({ status: "ACTIVE", startDate: isoFromToday(-5), endDate: isoFromToday(0) }));
+    const offset = Math.round((Date.parse(probe.dueDate!) - Date.parse(isoFromToday(0))) / 86_400_000);
+    const campaign = makeCampaign({ status: "ACTIVE", startDate: isoFromToday(-5), endDate: isoFromToday(-offset), actualSales: 1000 });
+    const action = getCampaignAction(campaign);
+    expect(action.tone).toBe("today"); // 양성 대조
+    render(<MobileCampaignCard campaign={campaign} onOpen={noop} />);
+    const badge = screen.getByText(`${action.label} - ${formatCampaignActionDate(action.dueDate)}`);
+    expect(badge).toHaveClass("text-status-caution");
+    expect(badge).not.toHaveClass("text-status-pending-text");
+  });
 });
