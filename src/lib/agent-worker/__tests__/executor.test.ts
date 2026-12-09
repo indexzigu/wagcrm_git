@@ -17,6 +17,7 @@ const dealFindUniqueMock = vi.fn();
 const campaignFindUniqueMock = vi.fn();
 const partnerFindUniqueMock = vi.fn();
 const sellerFindUniqueMock = vi.fn();
+const sellerFindManyMock = vi.fn();
 const orderCampaignFindUniqueMock = vi.fn();
 const productMappingFindManyMock = vi.fn();
 const snapshotFindManyMock = vi.fn();
@@ -68,7 +69,10 @@ vi.mock("@/lib/prisma", () => ({
     salesCampaign: { findUnique: (args: unknown) => campaignFindUniqueMock(args) },
     partner: { findUnique: (args: unknown) => partnerFindUniqueMock(args) },
     actionProposal: { findUnique: (args: unknown) => proposalFindUniqueMock(args) },
-    seller: { findUnique: (args: unknown) => sellerFindUniqueMock(args) },
+    seller: {
+      findUnique: (args: unknown) => sellerFindUniqueMock(args),
+      findMany: (args: unknown) => sellerFindManyMock(args),
+    },
     naverOrderSnapshot: { findMany: (args: unknown) => snapshotFindManyMock(args) },
   }),
 }));
@@ -782,6 +786,94 @@ describe("read operations reuse existing calculations inside the granted read sc
     if (outcome.kind !== "terminal") throw new Error("expected terminal");
     expect(outcome.result.resultSummary).toContain("id=partner-new");
     expect(outcome.result.evidenceRefs).toEqual(["partner-new"]);
+  });
+
+  const sellerRow = (index: number, agency: { id: string; name: string } | null = null) => ({
+    id: `seller-${index}`,
+    name: `셀러 ${index}`,
+    alias: null,
+    snsType: "INSTAGRAM",
+    snsHandle: `handle${index}`,
+    agencyId: agency?.id ?? null,
+    agency: agency ? { name: agency.name } : null,
+    updatedAt: new Date("2026-09-01T00:00:00.000Z"),
+  });
+
+  it("search_sellers puts the seller id and its current agencyId in every line — the next proposal needs both", async () => {
+    sellerFindManyMock.mockResolvedValue([
+      { ...sellerRow(1, { id: "partner-9", name: "거래처 가" }), alias: "별칭 가" },
+      sellerRow(2),
+    ]);
+
+    const outcome = await executeAgentJob(job("search_sellers", { name: "가" }), deps(accepted("python")));
+
+    expect(outcome).toMatchObject({ kind: "terminal", toStatus: "SUCCEEDED" });
+    if (outcome.kind !== "terminal") throw new Error("expected terminal");
+    expect(outcome.result.resultSummary).toContain("별칭 가 (INSTAGRAM @handle1) 소속 거래처 거래처 가 agencyId=partner-9 id=seller-1");
+    expect(outcome.result.resultSummary).toContain("셀러 2 (INSTAGRAM @handle2) 소속 거래처 없음 agencyId=null id=seller-2");
+    expect(outcome.result.evidenceRefs).toEqual(["seller-1", "seller-2"]);
+  });
+
+  it("search_sellers matches name, alias or SNS handle by substring", async () => {
+    sellerFindManyMock.mockResolvedValue([sellerRow(1)]);
+
+    await executeAgentJob(job("search_sellers", { name: "가" }), deps(accepted("python")));
+
+    const args = sellerFindManyMock.mock.calls[0][0] as { where: { OR: Array<Record<string, unknown>> } };
+    expect(args.where.OR).toEqual([
+      { name: expect.objectContaining({ contains: "가" }) },
+      { alias: expect.objectContaining({ contains: "가" }) },
+      { snsHandle: expect.objectContaining({ contains: "가" }) },
+    ]);
+  });
+
+  // 결과는 결재함·슬랙에 평문으로 남는다 — 실명·연락처·계좌·주민번호·포털 칸이 select 에 들어오면 빨개져야 한다.
+  it("search_sellers selects only the fields the next proposal needs — never personal or portal fields", async () => {
+    sellerFindManyMock.mockResolvedValue([sellerRow(1)]);
+
+    await executeAgentJob(job("search_sellers", { name: "x" }), deps(accepted("python")));
+
+    const args = sellerFindManyMock.mock.calls[0][0] as { select: Record<string, unknown>; include?: unknown };
+    expect(args.include).toBeUndefined();
+    expect(Object.keys(args.select).sort()).toEqual(
+      ["agency", "agencyId", "alias", "id", "name", "snsHandle", "snsType", "updatedAt"],
+    );
+    expect(args.select.agency).toEqual({ select: { name: true } });
+  });
+
+  it("search_sellers marks a result set over 20 rows as truncated and records it under Seller", async () => {
+    sellerFindManyMock.mockResolvedValue(Array.from({ length: 21 }, (_, index) => sellerRow(index)));
+
+    const outcome = await executeAgentJob(job("search_sellers", { name: "셀러" }), deps(accepted("python")));
+
+    const args = sellerFindManyMock.mock.calls[0][0] as { take: number };
+    expect(args.take).toBe(21);
+    if (outcome.kind !== "terminal") throw new Error("expected terminal");
+    expect(outcome.result.resultSummary).toContain("truncated at 20");
+    const data = proposalCreateMock.mock.calls[0][0].data as Record<string, unknown>;
+    expect(data).toMatchObject({ title: "셀러 검색 20건", dataSources: ["Seller", "Partner"] });
+  });
+
+  // 실 id 는 cuid 25자다 — 짧은 픽스처 id 로는 2,000자 상한에 닿지 않아 반 토막 난 id 를 못 본다.
+  it("search_sellers keeps every summary line whole under the 2,000-char cap and says how many it showed", async () => {
+    const cuid = (prefix: string, index: number) => `${prefix}${String(index).padStart(2, "0")}${"x".repeat(22)}`;
+    sellerFindManyMock.mockResolvedValue(
+      Array.from({ length: 20 }, (_, index) => ({
+        ...sellerRow(index, { id: cuid("pa", index), name: `거래처 이름이 조금 긴 편 ${index}` }),
+        id: cuid("se", index),
+        snsHandle: `long_instagram_handle_${index}`,
+      })),
+    );
+
+    const outcome = await executeAgentJob(job("search_sellers", { name: "x" }), deps(accepted("python")));
+
+    if (outcome.kind !== "terminal") throw new Error("expected terminal");
+    const summary = outcome.result.resultSummary;
+    expect(summary.length).toBeLessThanOrEqual(2000);
+    const [header, ...lines] = summary.split("\n");
+    expect(lines.length).toBeLessThan(20);
+    expect(header).toBe(`search_sellers: showing ${lines.length} of 20 seller(s); narrow the name and search again`);
+    lines.forEach((line, index) => expect(line.endsWith(`id=${cuid("se", index)}`)).toBe(true));
   });
 
   it("get_order_snapshot maps startAt/endAt to KST date keys and reuses the snapshot tool", async () => {

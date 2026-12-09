@@ -56,6 +56,7 @@ export const AgentJobOperationSchema = z.enum([
   "apply_product_mappings",
   "get_campaign_items",
   "get_settlement_reconciliation",
+  "search_sellers",
 ]);
 
 export const AgentJobRouteSchema = z.enum([
@@ -148,6 +149,20 @@ const searchPartnersInputSchema = z
   .object({
     name: z.string().trim().min(1).max(160).optional(),
     type: AgentJobPartnerTypeSchema.optional(),
+  })
+  .strict();
+
+/**
+ * 셀러를 이름·별칭·SNS 계정명으로 찾아 **id 와 지금 소속 거래처를 돌려주는** 조회(2026-12-09).
+ * 셀러 정보 등록 요청에서 봇이 셀러 기록을 찾지 못해, 사업자 거래처를 새로 만들고도 셀러에
+ * 연결하지 못했다. 이 조회가 준 id·`agencyId` 로 `update_record`(SELLER, `agencyId`) 기안을 올린다.
+ *
+ * ⛔ 이름 하나로 연결을 대신하지 말 것 — 동명 셀러를 실행기가 고르게 된다(`search_partners` 와 같은 이유).
+ * 결과에 실명·연락처·계좌·주민번호·포털 칸을 싣지 않는다(실행기 `select` 가 고정한다).
+ */
+const searchSellersInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(160),
   })
   .strict();
 
@@ -1479,6 +1494,7 @@ const operationInputSchemas = {
   apply_product_mappings: applyProductMappingsInputSchema,
   get_campaign_items: campaignItemsInputSchema,
   get_settlement_reconciliation: settlementReconciliationInputSchema,
+  search_sellers: searchSellersInputSchema,
 };
 
 const secretLikeInputKey = /(?:api[_-]?key|authorization|credential|password|secret|token)/i;
