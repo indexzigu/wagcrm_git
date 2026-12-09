@@ -231,6 +231,7 @@ describe("get_settlement_report input (spec §3-E)", () => {
       "apply_product_mappings",
       "get_campaign_items",
       "get_settlement_reconciliation",
+      "search_sellers",
     ]);
   });
 
@@ -588,12 +589,13 @@ describe("get_order_campaign_mappings input (2026-10-15)", () => {
     AgentJobPayloadSchema.safeParse({ ...base, operation: "get_order_campaign_mappings", input }).success;
 
   it("keeps get_order_campaign_mappings right before the 2026-10-16 mapping operations", () => {
-    expect(AgentJobOperationSchema.options.slice(-5)).toEqual([
+    expect(AgentJobOperationSchema.options.slice(-6)).toEqual([
       "get_order_campaign_mappings",
       "get_store_product_options",
       "apply_product_mappings",
       "get_campaign_items",
       "get_settlement_reconciliation",
+      "search_sellers",
     ]);
   });
 
@@ -1021,10 +1023,9 @@ describe("get_settlement_reconciliation (2026-11-23 v1)", () => {
   const parse = (input: unknown) =>
     AgentJobPayloadSchema.safeParse({ ...base, operation: "get_settlement_reconciliation", input }).success;
 
-  // 파이썬 미러가 글자 순서를 대조한다 — 이 작업은 맨 끝(get_campaign_items 바로 뒤)이다.
-  it("is appended at the very end of the operation enum", () => {
+  // 파이썬 미러가 글자 순서를 대조한다 — 이 작업은 get_campaign_items 바로 뒤다(뒤에 search_sellers 가 붙었다).
+  it("sits right after get_campaign_items in the operation enum", () => {
     const options = AgentJobOperationSchema.options;
-    expect(options[options.length - 1]).toBe("get_settlement_reconciliation");
     expect(options.indexOf("get_settlement_reconciliation")).toBe(options.indexOf("get_campaign_items") + 1);
   });
 
@@ -1098,5 +1099,31 @@ describe("create_action_proposal — update_campaign_items (판매캠페인 품�
     expect(stored(true, "KEEP")).toBe(true);
     expect(stored(true)).toBe(false);
     expect(stored(false, "RELEASE")).toBe(false);
+  });
+});
+
+describe("search_sellers (2026-12-09)", () => {
+  const base = {
+    schemaVersion: 1,
+    taskType: "deterministic",
+    skill: "none",
+    origin: { source: "hermes_slack", correlationId: "c-1", requesterDigest: "r", threadDigest: "t" },
+  } as const;
+  const parse = (input: unknown) => AgentJobPayloadSchema.safeParse({ ...base, operation: "search_sellers", input });
+
+  // 파이썬 미러가 글자 순서를 대조한다 — 새 작업은 맨 끝에 붙는다.
+  it("is appended at the very end of the operation enum, right after get_settlement_reconciliation", () => {
+    const options = AgentJobOperationSchema.options;
+    expect(options[options.length - 1]).toBe("search_sellers");
+    expect(options.indexOf("search_sellers")).toBe(options.indexOf("get_settlement_reconciliation") + 1);
+  });
+
+  it("takes exactly one non-empty name of at most 160 characters", () => {
+    expect(parse({ name: "셀러 가" }).success).toBe(true);
+    expect(parse({ name: "x".repeat(160) }).success).toBe(true);
+    expect(parse({ name: "x".repeat(161) }).success).toBe(false);
+    expect(parse({ name: "   " }).success).toBe(false);
+    expect(parse({}).success).toBe(false);
+    expect(parse({ name: "a", type: "SELLER" }).success).toBe(false);
   });
 });

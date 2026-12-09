@@ -6,6 +6,7 @@ import type { Prisma } from "@prisma/client";
 import { getPrisma } from "@/lib/prisma";
 import { isPermissionDeniedError } from "@/lib/db-permission-denied";
 import { containsSearch } from "@/lib/prisma-search";
+import { sellerDisplayName } from "@/lib/seller-display-name";
 import { DEAL_STATUSES } from "@/lib/deal-status";
 import { toKstYmd } from "@/lib/date-utils";
 import { plannedOptionDealName } from "@/lib/deal-display";
@@ -255,6 +256,7 @@ type OperationHandler = (input: AgentJobPayload["input"], context: OperationCont
  */
 type SearchDealsInput = { query?: string; status?: string; partnerId?: string };
 type SearchPartnersInput = { name?: string; type?: string };
+type SearchSellersInput = { name: string };
 type GetActionProposalInput = { proposalId: string };
 type OrderSnapshotInput = { campaignId?: string; startAt?: string; endAt?: string };
 type CampaignFinancialsInput = { campaignId: string };
@@ -518,6 +520,74 @@ async function searchPartners(input: SearchPartnersInput): Promise<OperationOutc
         rowLimitReached: truncated,
       },
       dataSources: ["Partner"],
+      query: { ...input },
+    },
+  };
+}
+
+/**
+ * 셀러 조회(`search_sellers`, 2026-12-09). 이름·별칭·SNS 계정명 부분 일치.
+ *
+ * 돌려주는 것은 봇이 다음 기안에 쓸 값뿐이다 — 셀러 id 와 **지금** 소속 거래처(`agencyId`).
+ * 소속 거래처를 바꾸는 `update_record` 기안의 `expected.agencyId` 가 이 값이다.
+ * ⛔ `select` 에 실명·연락처·이메일·계좌·주민번호·포털 칸을 더하지 말 것 — 결과는 결재함과
+ * 슬랙에 평문으로 남는다. 계약 테스트가 칸 목록을 고정한다.
+ */
+async function searchSellers(input: SearchSellersInput): Promise<OperationOutcome> {
+  const search = containsSearch(input.name);
+  const rows = await getPrisma().seller.findMany({
+    where: { OR: [{ name: search }, { alias: search }, { snsHandle: search }] },
+    select: {
+      id: true,
+      name: true,
+      alias: true,
+      snsType: true,
+      snsHandle: true,
+      agencyId: true,
+      agency: { select: { name: true } },
+      updatedAt: true,
+    },
+    orderBy: { updatedAt: "desc" },
+    take: SEARCH_TAKE_LIMIT + 1,
+  });
+  const truncated = rows.length > SEARCH_TAKE_LIMIT;
+  const items = rows.slice(0, SEARCH_TAKE_LIMIT);
+  const lines = items.map((row) => {
+    const label = sellerDisplayName(row);
+    const agency = row.agencyId ? `소속 거래처 ${row.agency?.name ?? "?"} agencyId=${row.agencyId}` : "소속 거래처 없음 agencyId=null";
+    return `${label} (${row.snsType} @${row.snsHandle}) ${agency} id=${row.id}`;
+  });
+  // 한 줄이 id 두 개를 실어 길다(거래처 검색의 두 배 가까이) — 글자 단위로 자르면 마지막 줄의 id 가
+  // 깎인 채 봇에게 가서 다음 기안의 expected 값이 된다. 온전한 줄만 담고, 덜 담았으면 머리 줄이 말한다.
+  const { summary } = buildBoundedSummary(
+    (shown) =>
+      shown < items.length
+        ? `search_sellers: showing ${shown} of ${items.length} seller(s) — narrow the name and search again`
+        : `search_sellers: ${items.length} seller(s)${truncated ? " (truncated at 20)" : ""}`,
+    lines,
+  );
+  return {
+    status: "SUCCEEDED",
+    summary,
+    evidenceRefs: boundEvidence(items.map((row) => row.id)),
+    actionProposalId: null,
+    record: {
+      title: `셀러 검색 ${items.length}건`,
+      resultSummary: summary,
+      structuredResult: {
+        items: items.map((row) => ({
+          id: row.id,
+          name: row.name,
+          alias: row.alias,
+          snsType: row.snsType,
+          snsHandle: row.snsHandle,
+          agencyId: row.agencyId,
+          agencyName: row.agency?.name ?? null,
+          updatedAt: row.updatedAt.toISOString(),
+        })),
+        rowLimitReached: truncated,
+      },
+      dataSources: ["Seller", "Partner"],
       query: { ...input },
     },
   };
@@ -1759,6 +1829,7 @@ export const OPERATION_REGISTRY: Record<AgentJobPayload["operation"], OperationH
   get_campaign_items: (input) => campaignItems(input as CampaignItemsInput),
   get_settlement_reconciliation: (input, context) =>
     settlementReconciliation(input as SettlementReconciliationInput, context),
+  search_sellers: (input) => searchSellers(input as SearchSellersInput),
 };
 
 /** 결과 JSON 에 structuredData 칸이 붙을 때 더해지는 글자(앞 쉼표 + 키 + 콜론). */
