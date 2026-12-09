@@ -100,3 +100,23 @@ describe("planCampaignItemUpdate — 우리가 내는 단가(supplyPrice)를 받
     expect(planCampaignItemUpdate(10_000, { quantity: 1, supplyPrice: 0 }).ok).toBe(false);
   });
 });
+
+describe("planCampaignItemUpdate — 셀러 수수료율 직접 지정(2026-12-09)", () => {
+  it("받은 셀러 수수료율을 그대로 쓰고 나머지 계산은 같다", () => {
+    const plan = planCampaignItemUpdate(10_000, { quantity: 2, commissionPerUnit: 2_350, sellerMarginRate: 15 });
+    expect(plan).toEqual({
+      ok: true,
+      next: { quantity: 2, actualSales: 20_000, feeRate: 23.5, sellerMarginRate: 15, costPrice: 7_650 },
+    });
+  });
+
+  it("고정 몫 규칙이면 음수가 되는 수수료율도 셀러 수수료율을 직접 주면 받는다", () => {
+    expect(planCampaignItemUpdate(10_000, { quantity: 1, commissionPerUnit: 1_500 }).ok).toBe(false);
+    expect(planCampaignItemUpdate(10_000, { quantity: 1, commissionPerUnit: 1_500, sellerMarginRate: 10 }).ok).toBe(true);
+  });
+
+  it("셀러 수수료율이 총수수료율보다 크면 거절한다(같으면 받는다)", () => {
+    expect(planCampaignItemUpdate(10_000, { quantity: 1, commissionPerUnit: 2_000, sellerMarginRate: 20.01 }).ok).toBe(false);
+    expect(planCampaignItemUpdate(10_000, { quantity: 1, commissionPerUnit: 2_000, sellerMarginRate: 20 }).ok).toBe(true);
+  });
+});

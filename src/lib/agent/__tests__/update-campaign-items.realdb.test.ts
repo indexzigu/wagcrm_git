@@ -39,7 +39,9 @@ type Fixture = { campaignId: string; mainId: string; optionA: string; optionB: s
  * 판매 조건(판매가 10,000원) 밑 하위품목 A(10,000원)·B(19,000원). 품목 줄: A·B 는 수량 0(봇이 수량 0 으로 덧붙인 상태),
  * 판매 조건 자신은 수량 2 · 실매출 20,000원(고치지 않는 줄). 캠페인 실매출·수량은 품목 합과 같다.
  */
-async function fixture(over: { manualSellerExpense?: number; settlementSales?: number } = {}): Promise<Fixture> {
+async function fixture(
+  over: { manualSellerExpense?: number; settlementSales?: number; salesChannel?: string } = {},
+): Promise<Fixture> {
   const partner = await realPrisma.partner.create({ data: { id: nextId("ptn"), name: "가상 브랜드사", type: "BRAND" } });
   const seller = await realPrisma.seller.create({
     data: { id: nextId("slr"), name: "가상셀러", snsType: "INSTAGRAM", snsHandle: `fake_${seq}` },
@@ -68,7 +70,7 @@ async function fixture(over: { manualSellerExpense?: number; settlementSales?: n
       sellerId: seller.id,
       startDate: new Date("2026-04-01T00:00:00.000Z"),
       endDate: new Date("2026-04-07T00:00:00.000Z"),
-      salesChannel: "BRAND_MALL",
+      salesChannel: over.salesChannel ?? "BRAND_MALL",
       baseNaverLink: "https://example.invalid/item",
       generatedTrackingLink: "https://example.invalid/t",
       status: "CLOSED",
@@ -352,6 +354,97 @@ describe("판매캠페인 품목 수정 — 거절(아무것도 쓰지 않음)",
 
     expect((await approveProposal(id, APPROVER)).ok).toBe(false);
     expect(JSON.stringify(await proposal(id))).toMatch(/판매가가 기안 때와 달라/);
+    expect((await rowOf(f.campaignId, f.optionA)).quantity).toBe(0);
+  });
+});
+
+describe("판매캠페인 품목 수정 — 정산서 판매가 · 셀러 수수료율 직접 지정 · 차감 줄(2026-12-09)", () => {
+  /** A: 정산서 판매가 12,000원(지금 10,000원) · 단위당 수수료 3,000원 · 셀러 15% 일괄. */
+  const sheetWithPrice = (f: Fixture) => [{ dealId: f.optionA, quantity: 3, commissionPerUnit: 3_000, salePrice: 12_000, sellerMarginRate: 15 }];
+
+  it("초안: 정산서 판매가로 계산하고 셀러 수수료율은 받은 값 그대로, 지금 판매가를 함께 싣는다", async () => {
+    const f = await fixture();
+    const drafted = await buildCampaignItemsUpdateDraft({ campaignId: f.campaignId, items: sheetWithPrice(f) });
+    expect(drafted.ok).toBe(true);
+    if (!drafted.ok) return;
+    expect(drafted.data.items[0]).toMatchObject({
+      sellingPrice: 12_000,
+      previousSellingPrice: 10_000,
+      next: { quantity: 3, actualSales: 36_000, feeRate: 25, sellerMarginRate: 15, costPrice: 9_000 },
+    });
+  });
+
+  it("초안: 셀러 수수료율이 총수수료율보다 크면 거절한다", async () => {
+    const f = await fixture();
+    const refused = await buildCampaignItemsUpdateDraft({
+      campaignId: f.campaignId,
+      items: [{ dealId: f.optionA, quantity: 3, commissionPerUnit: 3_000, sellerMarginRate: 31 }],
+    });
+    expect(refused).toMatchObject({ ok: false, code: "OUT_OF_RANGE" });
+  });
+
+  it("승인: 판매가·요율이 바뀌고 차감 줄이 정산 부가 항목 뒤에 음수로 붙으며 있던 부가 항목은 그대로다", async () => {
+    const f = await fixture();
+    await realPrisma.campaignSettlementItem.create({
+      data: { campaignId: f.campaignId, invoiceMode: "PURCHASE_RECEIVE", counterparty: "BRAND", amount: 1_000, note: "가상 광고비", sortOrder: 0 },
+    });
+    const { id, args } = await draftAndPropose({
+      campaignId: f.campaignId,
+      items: sheetWithPrice(f),
+      brandDeductions: [{ note: "유상샘플", amount: 700 }],
+    });
+    expect(args.expectedCampaign).toMatchObject({ settlementItemCount: 1, settlementItemsTotal: 1_000 });
+
+    expect((await approveProposal(id, APPROVER)).ok).toBe(true);
+    const a = await rowOf(f.campaignId, f.optionA);
+    expect([Number(a.sellingPrice), a.quantity, Number(a.actualSales), Number(a.feeRate), Number(a.sellerMarginRate), Number(a.costPrice)]).toEqual([
+      12_000, 3, 36_000, 25, 15, 9_000,
+    ]);
+    const items = await realPrisma.campaignSettlementItem.findMany({
+      where: { campaignId: f.campaignId },
+      orderBy: { sortOrder: "asc" },
+    });
+    expect(items.map((row: any) => [row.invoiceMode, row.counterparty, Number(row.amount), row.note])).toEqual([
+      ["PURCHASE_RECEIVE", "BRAND", 1_000, "가상 광고비"],
+      ["SALES_ISSUE", "BRAND", -700, "유상샘플"],
+    ]);
+  });
+
+  it("차감 줄은 브랜드몰이 아니면 거절하고, 같은 차감이 이미 있으면 거절한다", async () => {
+    const ownMall = await fixture({ salesChannel: "OWN_MALL" });
+    expect(
+      await buildCampaignItemsUpdateDraft({
+        campaignId: ownMall.campaignId,
+        items: sheetItems(ownMall),
+        brandDeductions: [{ note: "유상샘플", amount: 700 }],
+      }),
+    ).toMatchObject({ ok: false, code: "OUT_OF_RANGE" });
+
+    const f = await fixture();
+    await realPrisma.campaignSettlementItem.create({
+      data: { campaignId: f.campaignId, invoiceMode: "SALES_ISSUE", counterparty: "BRAND", amount: -700, note: "유상샘플", sortOrder: 0 },
+    });
+    const duplicate = await buildCampaignItemsUpdateDraft({
+      campaignId: f.campaignId,
+      items: sheetItems(f),
+      brandDeductions: [{ note: "유상샘플", amount: 700 }],
+    });
+    expect(duplicate).toMatchObject({ ok: false, code: "OUT_OF_RANGE" });
+    if (!duplicate.ok) expect(duplicate.message).toContain("이미 있습니다");
+  });
+
+  it("기안 뒤 정산 부가 항목이 바뀌었으면 실행하지 않는다", async () => {
+    const f = await fixture();
+    const { id } = await draftAndPropose({
+      campaignId: f.campaignId,
+      items: sheetItems(f),
+      brandDeductions: [{ note: "유상샘플", amount: 700 }],
+    });
+    await realPrisma.campaignSettlementItem.create({
+      data: { campaignId: f.campaignId, invoiceMode: "SALES_ISSUE", counterparty: "BRAND", amount: 500, note: "가상 항목", sortOrder: 0 },
+    });
+    expect((await approveProposal(id, APPROVER)).ok).toBe(false);
+    expect(JSON.stringify(await proposal(id))).toMatch(/정산 부가 항목/);
     expect((await rowOf(f.campaignId, f.optionA)).quantity).toBe(0);
   });
 });

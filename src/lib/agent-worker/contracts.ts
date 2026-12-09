@@ -670,10 +670,40 @@ export type AddCampaignItemsArgs = z.infer<typeof addCampaignItemsArgsSchema>;
  * `manualSellerExpense` — 캠페인에 판매대행비 수동값(`isManualSellerExpense`)이 켜져 있으면 품목 셀러 수수료율이 판매대행비에
  * 반영되지 않는다. 그 캠페인은 이 칸으로 오너의 결정을 적어야만 기안이 선다: KEEP = 수동값 유지, RELEASE = 수동을 끄고 품목
  * 요율로 다시 계산. 꺼진 캠페인에 이 칸을 보내면 거절한다(무엇을 결정했는지 헷갈리게 하지 않는다).
+ *
+ * 2026-12-09 보강(브랜드 정산서 한 장을 한 기안으로):
+ *  - 줄마다 `salePrice`(선택) — 정산서의 판매가(공구 할인가). 품목 줄 판매가와 다르면 그 값으로 바꾸고 요율·원가·실매출도
+ *    그 값으로 계산한다(브랜드가 회차 사이에 판매가를 바꾼 실사례). 없으면 지금 판매가를 쓴다.
+ *  - 줄마다 `sellerMarginRate`(선택) — 셀러 수수료율을 직접 정한다(정산서에는 셀러 몫이 없다). 없으면 「수수료율 − 우리 고정
+ *    몫」 규칙(`OPERATOR_FIXED_SHARE_PCT`). 총수수료율보다 크면 거절.
+ *  - 기안마다 `brandDeductions`(선택) — 정산서 맨 아래의 차감 줄(유상샘플·반품택배비 등). 브랜드몰 캠페인에만, 정산 부가
+ *    항목에 「매출계산서 발행 · 브랜드 · 음수 금액」 줄로 덧붙인다(브랜드 정산 합계 = 수수료 합계 − 차감). 이미 있는 부가 항목은
+ *    그대로 둔다.
  */
 export const MAX_CAMPAIGN_ITEM_UPDATES = 50;
 export const MAX_CAMPAIGN_ITEM_QUANTITY = 1_000_000;
 export const MANUAL_SELLER_EXPENSE_CHOICES = ["KEEP", "RELEASE"] as const;
+export const MAX_CAMPAIGN_BRAND_DEDUCTIONS = 5;
+export const MAX_CAMPAIGN_BRAND_DEDUCTION_NOTE_CHARS = 50;
+
+/** 브랜드 정산서의 차감 줄 하나 — 금액은 양수(차감액)로 받고, 저장 때 음수 부가 항목이 된다. */
+export const campaignBrandDeductionSchema = z
+  .object({
+    note: z.string().trim().min(1).max(MAX_CAMPAIGN_BRAND_DEDUCTION_NOTE_CHARS),
+    amount: z.number().int().min(1).max(MAX_CAMPAIGN_ITEM_PRICE),
+  })
+  .strict();
+
+export type CampaignBrandDeduction = z.infer<typeof campaignBrandDeductionSchema>;
+
+/** 차감 줄 묶음 — 같은 이름(비고)이 두 번 오면 거절한다(한 정산서의 같은 차감을 두 번 넣는 실수). */
+const campaignBrandDeductionsSchema = z
+  .array(campaignBrandDeductionSchema)
+  .min(1)
+  .max(MAX_CAMPAIGN_BRAND_DEDUCTIONS)
+  .refine((rows) => new Set(rows.map((row) => row.note)).size === rows.length, {
+    message: "같은 이름의 차감 줄이 두 번 있다.",
+  });
 
 export const campaignItemUpdateRowSchema = z
   .object({
@@ -682,6 +712,10 @@ export const campaignItemUpdateRowSchema = z
     supplyPrice: z.number().int().min(0).max(MAX_CAMPAIGN_ITEM_PRICE).optional(),
     commissionPerUnit: z.number().int().min(0).max(MAX_CAMPAIGN_ITEM_PRICE).optional(),
     feeRate: z.number().finite().min(0).max(99.99).optional(),
+    /** 정산서 판매가 — 품목 줄 판매가를 이 값으로 바꾸고 계산한다(없으면 지금 판매가). */
+    salePrice: z.number().int().min(1).max(MAX_CAMPAIGN_ITEM_PRICE).optional(),
+    /** 셀러 수수료율 직접 지정 — 없으면 수수료율 − 우리 고정 몫. */
+    sellerMarginRate: z.number().finite().min(0).max(99.99).optional(),
   })
   .strict();
 
@@ -749,6 +783,7 @@ export const updateCampaignItemsRequestSchema = z.object({
   campaignId: opaqueIdSchema,
   items: z.array(campaignItemUpdateRequestRowSchema).min(1).max(MAX_CAMPAIGN_ITEM_UPDATES),
   manualSellerExpense: z.enum(MANUAL_SELLER_EXPENSE_CHOICES).optional(),
+  brandDeductions: campaignBrandDeductionsSchema.optional(),
   memo: z.string().trim().min(1).max(500).optional(),
 });
 
@@ -776,7 +811,10 @@ const campaignItemValuesSchema = z
 export const campaignItemUpdateStoredRowSchema = campaignItemUpdateRowSchema
   .extend({
     dealName: z.string().max(300),
+    /** 계산에 쓴 판매가 — `salePrice` 가 있으면 그 값, 없으면 기안 때 품목 줄 판매가. */
     sellingPrice: z.number().finite().positive(),
+    /** 기안 때 품목 줄 판매가(비었으면 판매 조건 판매가) — 결재 카드의 「지금 → 바뀔」 표시용. 보강 전 기안에는 없다. */
+    previousSellingPrice: z.number().finite().nullable().optional(),
     expected: campaignItemValuesSchema,
     next: campaignItemValuesSchema,
   })
@@ -793,6 +831,9 @@ export const campaignItemsExpectedCampaignSchema = z
     isManualSellerExpense: z.boolean(),
     isManualSettlementSales: z.boolean(),
     hasSellerFeeBasisOverride: z.boolean(),
+    /** 차감 줄이 있는 기안만 — 기안 때 정산 부가 항목 수·금액 합(승인 때 그사이 바뀌었는지 본다). */
+    settlementItemCount: z.number().int().min(0).optional(),
+    settlementItemsTotal: z.number().finite().optional(),
   })
   .strict();
 
@@ -804,9 +845,30 @@ export const updateCampaignItemsArgsObjectSchema = z
     /** 반영 뒤 캠페인 합계(품목 전체 합) — 미리보기가 「지금 → 바뀔 값」으로 보인다. 실행기는 다시 계산한다. */
     nextCampaign: z.object({ quantity: z.number().int(), actualSales: z.number().finite() }).strict(),
     manualSellerExpense: z.enum(MANUAL_SELLER_EXPENSE_CHOICES).optional(),
+    brandDeductions: campaignBrandDeductionsSchema.optional(),
     memo: z.string().trim().min(1).max(500).optional(),
   })
   .strict();
+
+/** 차감 줄이 있으면 기안 때 정산 부가 항목 수·합이 함께 있어야 한다(승인 때 대조할 기준). */
+export function refineBrandDeductionBaseline(
+  value: {
+    brandDeductions?: ReadonlyArray<unknown>;
+    expectedCampaign: { settlementItemCount?: number; settlementItemsTotal?: number };
+  },
+  context: z.RefinementCtx,
+): void {
+  if (
+    value.brandDeductions !== undefined &&
+    (value.expectedCampaign.settlementItemCount === undefined || value.expectedCampaign.settlementItemsTotal === undefined)
+  ) {
+    context.addIssue({
+      code: "custom",
+      path: ["expectedCampaign", "settlementItemCount"],
+      message: "차감 줄이 있는 기안은 기안 때 정산 부가 항목 수·합(settlementItemCount·settlementItemsTotal)이 필요하다.",
+    });
+  }
+}
 
 /** 판매대행비 수동값이 켜진 캠페인이면 결정(KEEP·RELEASE)이 있어야 하고, 꺼졌으면 없어야 한다. */
 export function refineManualSellerExpenseDecision(
@@ -826,6 +888,7 @@ export function refineManualSellerExpenseDecision(
 export const updateCampaignItemsArgsSchema = updateCampaignItemsArgsObjectSchema.superRefine((value, context) => {
   refineCampaignItemUpdates(value, context);
   refineManualSellerExpenseDecision(value, context);
+  refineBrandDeductionBaseline(value, context);
 });
 
 export type UpdateCampaignItemsArgs = z.infer<typeof updateCampaignItemsArgsSchema>;

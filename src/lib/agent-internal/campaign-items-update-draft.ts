@@ -3,6 +3,7 @@ import { getPrisma } from "@/lib/prisma";
 import { resolveSellerFeeBasisEligibility } from "@/lib/campaign-financials";
 import { planCampaignItemUpdate, sameItemValues, type CampaignItemValues } from "@/lib/campaign-items-update-plan";
 import { campaignItemNameKey, type CampaignItemUpdateStoredRow } from "@/lib/agent-worker/contracts";
+import type { SettlementCounterparty, SettlementInvoiceMode } from "@/lib/settlement-items";
 import {
   agentInternalFailure,
   campaignItemsUpdateDraftDataSchema,
@@ -28,7 +29,9 @@ import {
  *  - 판매대행비 수동값이 켜졌는데 유지·해제 결정이 없음, 또는 꺼졌는데 결정이 있음.
  *  - 값 계산 불가(판매가 없음·공급가 > 판매가·단위당 수수료 ≥ 판매가·셀러 수수료율 음수).
  *  - 수동 정산 기준액이 있는데 반영 뒤 셀러 수수료율이 품목마다 갈림(화면 저장도 거절하는 상태).
- *  - 바뀌는 값이 하나도 없음.
+ *  - 바뀌는 값이 하나도 없음(차감 줄도 없음).
+ *  - 차감 줄(`brandDeductions`)이 있는데 브랜드몰 캠페인이 아님, 또는 같은 비고·금액의 차감 부가 항목이 이미 있음(다시 올린
+ *    같은 정산서를 두 번 빼지 않는다).
  */
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -65,6 +68,11 @@ export function readCampaignItemsState(db: Db, campaignId: string) {
       isManualSellerExpense: true,
       isManualSettlementSales: true,
       sellerFeeBasisOverride: true,
+      salesChannel: true,
+      settlementItems: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { invoiceMode: true, counterparty: true, amount: true, note: true },
+      },
       campaignDeals: {
         select: {
           dealId: true,
@@ -105,6 +113,12 @@ export function draftFromState(
   const resolved = resolveItemRows(campaign.campaignDeals, request.items);
   if (!resolved.ok) return resolved;
 
+  const deductions = request.brandDeductions;
+  if (deductions !== undefined) {
+    const refused = refuseBrandDeductions(campaign, deductions);
+    if (refused) return refused;
+  }
+
   const nextByDeal = new Map<string, CampaignItemValues>();
   const items: CampaignItemUpdateStoredRow[] = [];
   let changed = false;
@@ -117,18 +131,30 @@ export function draftFromState(
       ...(requestItem.supplyPrice !== undefined ? { supplyPrice: requestItem.supplyPrice } : {}),
       ...(requestItem.commissionPerUnit !== undefined ? { commissionPerUnit: requestItem.commissionPerUnit } : {}),
       ...(requestItem.feeRate !== undefined ? { feeRate: requestItem.feeRate } : {}),
+      ...(requestItem.salePrice !== undefined ? { salePrice: requestItem.salePrice } : {}),
+      ...(requestItem.sellerMarginRate !== undefined ? { sellerMarginRate: requestItem.sellerMarginRate } : {}),
     };
-    const sellingPrice = toNumber(row.sellingPrice) ?? toNumber(row.deal.sellingPrice);
+    const previousSellingPrice = toNumber(row.sellingPrice) ?? toNumber(row.deal.sellingPrice);
+    const sellingPrice = requestItem.salePrice ?? previousSellingPrice;
     const plan = planCampaignItemUpdate(sellingPrice, item);
     if (!plan.ok) {
       return agentInternalFailure("OUT_OF_RANGE", `「${row.deal.dealName}」: ${plan.reason}`);
     }
     const expected = campaignDealValues(row);
-    if (!sameItemValues(expected, plan.next)) changed = true;
+    // 정산서 판매가로 판매가만 바뀌는 줄도 바뀐 줄이다(실매출·요율이 같게 나와도 저장 판매가는 달라진다).
+    const priceChanges = requestItem.salePrice !== undefined && toNumber(row.sellingPrice) !== sellingPrice;
+    if (!sameItemValues(expected, plan.next) || priceChanges) changed = true;
     nextByDeal.set(item.dealId, plan.next);
-    items.push({ ...item, dealName: row.deal.dealName, sellingPrice: sellingPrice!, expected, next: plan.next });
+    items.push({
+      ...item,
+      dealName: row.deal.dealName,
+      sellingPrice: sellingPrice!,
+      previousSellingPrice,
+      expected,
+      next: plan.next,
+    });
   }
-  if (!changed) {
+  if (!changed && deductions === undefined) {
     return agentInternalFailure("NO_CHANGE", "품목 줄의 지금 값이 기안 값과 모두 같습니다. 바꿀 것이 없습니다.");
   }
 
@@ -156,12 +182,19 @@ export function draftFromState(
       isManualSellerExpense,
       isManualSettlementSales: campaign.isManualSettlementSales,
       hasSellerFeeBasisOverride: campaign.sellerFeeBasisOverride != null,
+      ...(deductions !== undefined
+        ? {
+            settlementItemCount: campaign.settlementItems.length,
+            settlementItemsTotal: settlementItemsTotal(campaign.settlementItems),
+          }
+        : {}),
     },
     nextCampaign: {
       quantity: allNext.reduce((sum, row) => sum + row.quantity, 0),
       actualSales: allNext.reduce((sum, row) => sum + row.actualSales, 0),
     },
     ...(request.manualSellerExpense !== undefined ? { manualSellerExpense: request.manualSellerExpense } : {}),
+    ...(deductions !== undefined ? { brandDeductions: deductions } : {}),
   });
   if (!data.success) {
     return agentInternalFailure("OUT_OF_RANGE", "초안 값이 저장 모양을 벗어났습니다(판매가·품목 이름 길이 확인).");
@@ -170,6 +203,49 @@ export function draftFromState(
 }
 
 type CampaignDealRow = CampaignItemsState["campaignDeals"][number];
+type SettlementItemRow = CampaignItemsState["settlementItems"][number];
+
+/** 정산 부가 항목 금액 합(부호 그대로) — 승인 때 그사이 부가 항목이 바뀌었는지 보는 기준. */
+export function settlementItemsTotal(rows: ReadonlyArray<Pick<SettlementItemRow, "amount">>): number {
+  return rows.reduce((sum, row) => sum + Number(row.amount), 0);
+}
+
+/** 차감 줄을 저장하는 부가 항목 모양 — 매출계산서 발행 · 브랜드 · 음수 금액(브랜드 정산 합계에서 빠진다). */
+export const BRAND_DEDUCTION_INVOICE_MODE: SettlementInvoiceMode = "SALES_ISSUE";
+export const BRAND_DEDUCTION_COUNTERPARTY: SettlementCounterparty = "BRAND";
+
+/**
+ * 차감 줄을 받을 수 없는 캠페인이면 거절 사유. 브랜드몰만 받는다 — 우리몰·셀러몰은 우리가 브랜드에 물품대금을 내는 쪽이라
+ * 정산서의 「차감」이 어느 계산서에서 빠지는지 방향이 다르고, 그 판단을 봇에게 맡기지 않는다. 같은 비고·금액의 차감 항목이 이미
+ * 있으면 같은 정산서를 다시 올린 것으로 보고 거절한다.
+ */
+function refuseBrandDeductions(
+  campaign: CampaignItemsState,
+  deductions: ReadonlyArray<{ note: string; amount: number }>,
+): AgentInternalFailure | null {
+  if (campaign.salesChannel !== "BRAND_MALL") {
+    return agentInternalFailure(
+      "OUT_OF_RANGE",
+      "정산서 차감 줄(brandDeductions)은 브랜드몰 캠페인에만 넣을 수 있습니다. 이 캠페인은 재무 카드의 정산 부가 항목에서 직접 넣어야 합니다.",
+    );
+  }
+  for (const deduction of deductions) {
+    const duplicate = campaign.settlementItems.some(
+      (row) =>
+        row.invoiceMode === BRAND_DEDUCTION_INVOICE_MODE &&
+        row.counterparty === BRAND_DEDUCTION_COUNTERPARTY &&
+        Number(row.amount) === -deduction.amount &&
+        (row.note ?? "").trim() === deduction.note,
+    );
+    if (duplicate) {
+      return agentInternalFailure(
+        "OUT_OF_RANGE",
+        `「${deduction.note}」 차감 ${deduction.amount.toLocaleString("ko-KR")}원이 정산 부가 항목에 이미 있습니다. 같은 차감을 두 번 넣지 않도록 brandDeductions 에서 빼고 다시 올리세요.`,
+      );
+    }
+  }
+  return null;
+}
 
 /** 실패 문구에 싣는 후보 이름 수·이름 길이 상한 — 문구 전체는 `MAX_AGENT_INTERNAL_MESSAGE_CHARS` 로 잘린다. */
 const MAX_CANDIDATE_NAMES = 8;

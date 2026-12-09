@@ -1,10 +1,15 @@
 import type { Prisma } from "@prisma/client";
 import { updateCampaignItemsArgsSchema, type UpdateCampaignItemsArgs } from "@/lib/agent-worker/contracts";
 import {
+  BRAND_DEDUCTION_COUNTERPARTY,
+  BRAND_DEDUCTION_INVOICE_MODE,
   campaignDealValues,
   draftFromState,
   readCampaignItemsState,
+  settlementItemsTotal,
 } from "@/lib/agent-internal/campaign-items-update-draft";
+import type { SettlementItemWriteInput } from "@/services/campaignService";
+import type { SettlementCounterparty, SettlementInvoiceMode } from "@/lib/settlement-items";
 import { sameItemValues } from "@/lib/campaign-items-update-plan";
 import { recordActivityMemo } from "@/lib/activity-log";
 import { CAMPAIGN_INVALIDATION_TAGS } from "@/lib/cache-tags";
@@ -39,6 +44,8 @@ const won = (value: number) => `${value.toLocaleString("ko-KR")}원`;
  *     그래서 읽은 줄을 하나도 빼지 않는다. 캠페인 실매출·수량은 그 본체가 품목 합으로 다시 쓴다.
  *     판매대행비 수동값이 켜진 캠페인에서 `RELEASE` 면 같은 저장에서 수동을 끈다(품목 셀러 수수료율로 다시 계산). `KEEP` 이면
  *     건드리지 않는다.
+ *     차감 줄(`brandDeductions`)이 있으면 정산 부가 항목도 같은 저장에 싣는다 — 부가 항목 저장도 전체 교체라 읽은 항목을 그대로
+ *     앞에 두고 차감 줄을 뒤에 붙인다. 그사이 부가 항목이 바뀌었으면(수·합이 기안 때와 다르면) ③에서 멈춘다.
  *
  * 📝 기안 메모가 있으면 캠페인 이력에 메모로 남긴다(`update_record` 와 같은 방식).
  */
@@ -82,6 +89,13 @@ async function handleUpdateCampaignItems(
   ) {
     throw new Error(CHANGED_SINCE_PROPOSAL);
   }
+  if (
+    args.brandDeductions !== undefined &&
+    (campaign.settlementItems.length !== expected.settlementItemCount ||
+      Math.abs(settlementItemsTotal(campaign.settlementItems) - (expected.settlementItemsTotal ?? 0)) > SUM_TOLERANCE)
+  ) {
+    throw new Error(`${CHANGED_SINCE_PROPOSAL}(정산 부가 항목)`);
+  }
   const rowsByDeal = new Map(campaign.campaignDeals.map((row) => [row.dealId, row]));
   for (const item of args.items) {
     const row = rowsByDeal.get(item.dealId);
@@ -93,14 +107,19 @@ async function handleUpdateCampaignItems(
   // ④
   const redraft = draftFromState(campaign, {
     campaignId: args.campaignId,
-    items: args.items.map(({ dealId, quantity, supplyPrice, commissionPerUnit, feeRate }) => ({
-      dealId,
-      quantity,
-      ...(supplyPrice !== undefined ? { supplyPrice } : {}),
-      ...(commissionPerUnit !== undefined ? { commissionPerUnit } : {}),
-      ...(feeRate !== undefined ? { feeRate } : {}),
-    })),
+    items: args.items.map(
+      ({ dealId, quantity, supplyPrice, commissionPerUnit, feeRate, salePrice, sellerMarginRate }) => ({
+        dealId,
+        quantity,
+        ...(supplyPrice !== undefined ? { supplyPrice } : {}),
+        ...(commissionPerUnit !== undefined ? { commissionPerUnit } : {}),
+        ...(feeRate !== undefined ? { feeRate } : {}),
+        ...(salePrice !== undefined ? { salePrice } : {}),
+        ...(sellerMarginRate !== undefined ? { sellerMarginRate } : {}),
+      }),
+    ),
     ...(args.manualSellerExpense !== undefined ? { manualSellerExpense: args.manualSellerExpense } : {}),
+    ...(args.brandDeductions !== undefined ? { brandDeductions: args.brandDeductions } : {}),
   });
   if (!redraft.ok) {
     throw new Error(`품목 수정 불가: ${redraft.message}`);
@@ -127,11 +146,33 @@ async function handleUpdateCampaignItems(
     };
   });
   const release = args.manualSellerExpense === "RELEASE";
+  // 부가 항목은 전체 교체 — 읽은 항목을 순서 그대로 다시 싣고 차감 줄을 뒤에 붙인다.
+  const settlementItems: SettlementItemWriteInput[] | undefined =
+    args.brandDeductions === undefined
+      ? undefined
+      : [
+          ...campaign.settlementItems.map((row) => ({
+            invoiceMode: row.invoiceMode as SettlementInvoiceMode,
+            counterparty: row.counterparty as SettlementCounterparty,
+            amount: Number(row.amount),
+            note: row.note,
+          })),
+          ...args.brandDeductions.map((deduction) => ({
+            invoiceMode: BRAND_DEDUCTION_INVOICE_MODE,
+            counterparty: BRAND_DEDUCTION_COUNTERPARTY,
+            amount: -deduction.amount,
+            note: deduction.note,
+          })),
+        ];
   await applyRecordChanges(
     tx,
     "CAMPAIGN",
     campaign.id,
-    { campaignDeals, ...(release ? { isManualSellerExpense: false } : {}) },
+    {
+      campaignDeals,
+      ...(release ? { isManualSellerExpense: false } : {}),
+      ...(settlementItems !== undefined ? { settlementItems } : {}),
+    },
     actor,
   );
 
@@ -147,12 +188,16 @@ async function handleUpdateCampaignItems(
       : args.manualSellerExpense === "KEEP"
         ? " · 판매대행비 수동값 유지"
         : "";
+  const deductionNote =
+    args.brandDeductions === undefined
+      ? ""
+      : ` · 정산 부가 항목 차감 ${args.brandDeductions.map((row) => `${row.note} ${won(row.amount)}`).join(", ")}`;
   return {
     refType: "CAMPAIGN",
     refId: campaign.id,
     summary:
       `캠페인 품목 수정: ${args.items.length}줄 · 합계 수량 ${expected.quantity ?? 0}→${nextQuantity}개 · ` +
-      `총거래액 ${won(expected.actualSales ?? 0)}→${won(nextSales)}${sellerExpenseNote}`,
+      `총거래액 ${won(expected.actualSales ?? 0)}→${won(nextSales)}${sellerExpenseNote}${deductionNote}`,
   };
 }
 
