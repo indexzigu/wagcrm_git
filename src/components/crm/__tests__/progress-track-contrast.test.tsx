@@ -198,7 +198,7 @@ describe("CampaignCard — 체크 진행 막대 제거(3차)", () => {
     expect(container.querySelectorAll("div.h-1.rounded-full.overflow-hidden")).toHaveLength(0);
     expect(container.textContent).not.toMatch(/체크 \d|현재 단계 체크/);
   });
-  it("정산진행 단계는 체크리스트가 남으므로 막대도 남고, 트랙 slate-300 · 채움 slate-900", () => {
+  it("정산진행 단계는 기록 데이터로 자동 판정한 진행 막대가 남고, 트랙 slate-300 · 채움 slate-900", () => {
     const campaign = {
       id: "c2",
       dealName: "딜",
@@ -211,15 +211,8 @@ describe("CampaignCard — 체크 진행 막대 제거(3차)", () => {
       status: "SETTLEMENT_IN_PROGRESS",
       assignedTo: null,
       updatedAt: "2026-01-01T00:00:00Z",
-      checklistSummary: {
-        status: "SETTLEMENT_IN_PROGRESS",
-        checkedCount: 1,
-        totalCount: 2,
-        requiredCheckedCount: 1,
-        requiredTotalCount: 2,
-        nextItemLabel: null,
-        isComplete: false,
-      },
+      // 막대는 `settlement-progress.ts` 가 계산서·대금 기록으로 판정한다(체크리스트 요약은 더 읽지 않는다).
+      supplierInvoiceIssuedAt: "2026-02-01",
     } as unknown as CampaignRow;
     const { container } = render(<CampaignCard campaign={campaign} onOpen={noop} onDelete={noop} onDuplicate={noop} />);
     const tracks = [...container.querySelectorAll("div.h-1.rounded-full.overflow-hidden")];

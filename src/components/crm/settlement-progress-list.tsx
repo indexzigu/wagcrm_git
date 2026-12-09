@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { CheckCircle2, Circle, ListChecks } from "lucide-react";
 import { getSettlementProgress, type SettlementProgressInput } from "@/lib/settlement-progress";
 
@@ -27,7 +28,10 @@ export function SettlementProgressList({ campaign }: { campaign: SettlementProgr
             정산처리
           </h3>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            정산 관리에 계산서 날짜와 입금·지급 완료를 기록하면 자동으로 채워집니다.
+            <Link href="/settlement" className="font-medium text-foreground underline underline-offset-2">
+              정산 관리
+            </Link>
+            에 계산서 날짜와 입금·지급 완료를 기록하면 자동으로 채워집니다.
           </p>
         </div>
         <div className="shrink-0 text-xs font-medium text-foreground">
