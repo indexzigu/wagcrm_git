@@ -182,13 +182,13 @@ describe("CampaignSidePanel workspace separation", () => {
   });
 
   // 정산진행 단계도 수동 체크리스트를 걷어냈다(오너 요청 2026-12-09 — `settlement-progress.ts`).
-  it("판매 관리에서 연 정산진행 캠페인은 체크리스트 대신 자동 판정한 「정산 처리」를 보인다", async () => {
+  it("판매 관리에서 연 정산진행 캠페인은 체크리스트 대신 자동 판정한 「정산처리」를 보인다", async () => {
     renderPanel(
       { ...baseCampaign, status: "SETTLEMENT_IN_PROGRESS", sellerTaxType: "BUSINESS", supplierInvoiceIssuedAt: "2026-07-05" },
       { workspaceFilter: "PROGRESS" },
     );
 
-    expect(await screen.findByRole("heading", { name: "정산 처리" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "정산처리" })).toBeInTheDocument();
     // 자사몰 = 계산서 두 장 수취 + 공급사·셀러 지급(판정표 `resolveCampaign*Slots`).
     expect(screen.getByText("공급사 계산서 수취")).toBeInTheDocument();
     expect(screen.getByText("셀러 계산서 수취")).toBeInTheDocument();
@@ -198,11 +198,11 @@ describe("CampaignSidePanel workspace separation", () => {
     expect(screen.queryByText("단계 체크리스트")).not.toBeInTheDocument();
   });
 
-  it("정산 관리 패널은 정산 구역이 같은 정보를 보이므로 체크리스트도 「정산 처리」도 두지 않는다", async () => {
+  it("정산 관리 패널은 정산 구역이 같은 정보를 보이므로 체크리스트도 「정산처리」도 두지 않는다", async () => {
     renderPanel({ ...baseCampaign, status: "SETTLEMENT_IN_PROGRESS" }, { settlementWorkspace: true });
 
     expect(await screen.findByText("정산 및 회계 일정")).toBeInTheDocument();
     expect(screen.queryByText("단계 체크리스트")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "정산 처리" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "정산처리" })).not.toBeInTheDocument();
   });
 });

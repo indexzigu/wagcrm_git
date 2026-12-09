@@ -217,12 +217,14 @@ export function CampaignCard({
   const showStagnant = !setupGap && action.isStagnant && Boolean(action.stagnantDays);
   // 정산진행 단계 카드는 다음 할 일과 진행 막대를 보인다 — 수동 체크가 아니라 이미 기록된 계산서
   // 수취·발행일과 입금·지급 완료에서 자동 판정한다(오너 요청 2026-12-09, 근거 `settlement-progress.ts`).
-  const settlementProgress =
+  // 판정할 단계가 0개면(판정표상 현재 없음) 패널처럼 아무것도 그리지 않는다 — 「0/0」 막대를 남기지 않는다.
+  const computedSettlementProgress =
     campaign.status === "SETTLEMENT_IN_PROGRESS" ? getSettlementProgress(campaign) : null;
-  const settlementPercent =
-    settlementProgress && settlementProgress.totalCount > 0
-      ? Math.round((settlementProgress.doneCount / settlementProgress.totalCount) * 100)
-      : 0;
+  const settlementProgress =
+    computedSettlementProgress && computedSettlementProgress.totalCount > 0 ? computedSettlementProgress : null;
+  const settlementPercent = settlementProgress
+    ? Math.round((settlementProgress.doneCount / settlementProgress.totalCount) * 100)
+    : 0;
   const hasSignals = showDue || gaps.length > 0 || showStagnant;
   const dateLabel =
     campaign.status === "SETTLEMENT_WAIT"
@@ -451,7 +453,7 @@ export function CampaignCard({
             ) : null}
             {settlementProgress ? (
               <div className="min-w-0 flex-1 truncate text-right text-[10px] font-medium text-foreground">
-                {settlementProgress.next?.label ?? "정산 단계 완료"}
+                {settlementProgress.next ? `다음 ${settlementProgress.next.label}` : "정산 항목 모두 완료"}
               </div>
             ) : null}
           </div>
@@ -465,11 +467,8 @@ export function CampaignCard({
                   style={{ width: `${settlementPercent}%` }}
                 />
               </div>
-              <div className="shrink-0 flex items-center gap-1 text-[10px]">
-                <span className="text-muted-foreground">
-                  {settlementProgress.doneCount}/{settlementProgress.totalCount}
-                </span>
-                <span className="font-semibold text-foreground">{settlementPercent}%</span>
+              <div className="shrink-0 text-[10px] text-muted-foreground">
+                {settlementProgress.doneCount}/{settlementProgress.totalCount} 완료
               </div>
             </div>
           ) : null}

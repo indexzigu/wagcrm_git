@@ -528,7 +528,7 @@ export function CampaignSidePanel({
   const action = getCampaignAction(campaign);
   // 「오픈 준비」 구역 노출과 「빠진 것」의 세팅 항목 생략은 같은 조건이어야 한다(어긋나면 두 번 보이거나 사라진다).
   const showLaunchReadiness = !settlementWorkspace;
-  // 정산진행 단계는 수동 체크리스트 대신 자동 판정한 「정산 처리」 목록을 보인다(오너 요청 2026-12-09,
+  // 정산진행 단계는 수동 체크리스트 대신 자동 판정한 「정산처리」 목록을 보인다(오너 요청 2026-12-09,
   // 근거 `settlement-progress.ts`). 정산 관리 패널은 「정산 및 회계 일정」 칸이 같은 정보를 기록·표시하므로 두지 않는다.
   const showSettlementProgress = !settlementWorkspace && campaign.status === "SETTLEMENT_IN_PROGRESS";
   const providerLogs = (logs ?? [])
@@ -1076,7 +1076,7 @@ export function CampaignSidePanel({
           </>
         )}
 
-        {/* [정산 처리] 수동 체크리스트를 걷어내고 기록된 데이터로 자동 판정한다(오너 요청 2026-12-09 —
+        {/* [정산처리] 수동 체크리스트를 걷어내고 기록된 데이터로 자동 판정한다(오너 요청 2026-12-09 —
             #351 A안을 정산진행 단계까지). 체크가 하던 계산서 발행일 기록은 정산 구역 날짜 칸이 직접 쓴다. */}
         {showSettlementProgress ? <SettlementProgressList campaign={campaign} /> : null}
 

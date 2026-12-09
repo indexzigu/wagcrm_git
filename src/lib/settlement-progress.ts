@@ -2,8 +2,8 @@ import type { CampaignRow } from "./crm-types";
 import { resolveCampaignInvoiceSlots, resolveCampaignMoneySlots } from "./tax-filing-board";
 
 /**
- * 정산진행 단계의 「정산 진행」 자동 판정 SSOT — 판매 관리 카드의 다음 할 일·진행 막대와 상세 패널의
- * 「정산 처리」 목록이 같이 읽는다.
+ * 정산진행 단계의 「정산처리」 자동 판정 SSOT — 판매 관리 카드의 다음 할 일·진행 막대와 상세 패널의
+ * 「정산처리」 목록이 같이 읽는다.
  *
  * ## 왜 체크리스트 대신 이것인가 (오너 요청 2026-12-09 — #351 A안을 정산 단계까지)
  *
