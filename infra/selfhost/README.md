@@ -464,7 +464,7 @@ launchd GUI 에이전트와 macOS `cron` 은 인터랙티브 셸이 아니다 �
 | `backup.sh` | launchd (`kr.ygrd.wagcrm.backup.plist`) | `rclone`, `docker` | O (본 수정) |
 | `backup-weekly.sh` | launchd (`kr.ygrd.wagcrm.backup-weekly.plist`) | `rclone`, `docker` | O (Phase 4) |
 | `run-cron.sh` | cron (`infra/selfhost/crontab`) | 없음(`curl`/`date`/`mkdir` 전부 `/usr/bin`·`/bin`) | 불필요 |
-| `restore-drill.sh` | 현재는 수동 실행만(예약 없음) | `rclone`, `docker`, `jq` | O (선제 조치 — 예약 실행으로 옮겨질 가능성 대비, 본 수정) |
+| `restore-drill.sh` | launchd (`kr.ygrd.wagcrm.restore-drill.plist`, 월 1회) + 수동 실행 | `rclone`, `docker`, `jq` | O (선제 조치 — 예약 실행으로 옮겨질 가능성 대비, 본 수정) |
 | `preview-db.sh` | `preview.sh up` 이 호출(예약 없음) | `rclone`, `docker`, **`psql`** | O (프리뷰 레인). ⚠️ macOS 의 `psql` 은 brew **keg-only** libpq 라 어떤 셸 PATH 에도 없다 — 후보에 `/usr/local/opt/libpq/bin`·`/opt/homebrew/opt/libpq/bin` 를 반드시 포함한다. 누락 시 가드가 이름을 대며 중단한다(`scripts/__tests__/preview-db.test.ts` 가 고정) |
 
 cloudflared 터널은 스크립트가 아니라 바이너리를 launchd 가 직접 exec 하므로

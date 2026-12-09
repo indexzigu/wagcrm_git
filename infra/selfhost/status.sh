@@ -228,6 +228,11 @@ if [ "$MODE" = "full" ]; then
       emit "$key" error "$title" "마지막 성공이 $when — 너무 오래됐습니다"
     elif [ "$age_h" -ge "$warn_h" ]; then
       emit "$key" warn "$title" "마지막 성공이 $when — 예정보다 늦어지고 있습니다"
+    # 완료 줄이 판정 WARN 으로 끝나면 노랑 — 「끝났지만 확인할 차이가 있었다」를 노랑으로
+    # 올리는 곳은 **여기 한 곳**이다(스크립트는 판정 낱말만 남기고 색은 정하지 않는다).
+    # 지금 이 낱말을 쓰는 잡은 restore-drill.sh 뿐이다(백업 뒤 쓰기).
+    elif [ "${line% WARN}" != "$line" ]; then
+      emit "$key" warn "$title" "$when 완료 — 확인할 차이가 있었습니다(리허설 기록 참고)"
     else
       emit "$key" ok "$title" "$when 성공"
     fi
@@ -245,6 +250,12 @@ if [ "$MODE" = "full" ]; then
   #    **짝**이다 — 한쪽만 고치면 이 행이 조용히 「성공 기록을 찾지 못했습니다」로 굳는다.
   # 문턱은 매일 백업과 같다(그 잡도 하루 주기라 26시간이면 한 번은 놓친 것이다).
   backup_item botBackup "봇 코드 백업" "$HOME/.hermes/logs/backup-push.log" bot-backup 26 50
+  # 복원 리허설(restore-drill.sh, launchd 월 1회 — 매월 1일 04:30). 문턱 840h(35일) =
+  # 한 달 주기 + 여유, 1080h(45일) = 한 번을 확실히 놓친 것. 실패(FAIL·중단)는 완료 줄을
+  # 남기지 않으므로 마지막 성공이 낡아 가는 것으로 드러난다.
+  # ⛔ UNKNOWN_ESCALATABLE_KEYS 에 넣지 않았다 — 첫 예약 실행 전(최대 한 달)엔 기록이 없어
+  #    「확인 불가」가 정상이라, 승격하면 그 기간 내내 빨강·알림이 된다.
+  backup_item restoreDrill "복원 리허설" "$LOGS_DIR/restore-drill.log" restore-drill 840 1080
 
   # ── 자동 작업(크론) 지연·실패 ────────────────────────────────────────────
   # 설계 정본: docs/private/specs/2026-08-19-cron-staleness-alert-design.md

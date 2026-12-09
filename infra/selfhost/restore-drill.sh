@@ -54,8 +54,8 @@ mkdir -p "$(dirname "$LOG_FILE")"
 # 실사고 기록) ── launchd GUI 에이전트의 기본 PATH 는
 # /usr/bin:/bin:/usr/sbin:/sbin 뿐이라 Homebrew 로 설치된 rclone·docker
 # (/usr/local/bin, Apple Silicon 은 /opt/homebrew/bin)가 여기 없다. 이
-# 스크립트는 지금은 수동 실행이 기본이지만 launchd/cron 등 예약 실행으로
-# 옮겨질 가능성이 있으므로 backup.sh 와 같은 방어를 미리 넣어둔다 — 둘 중
+# 스크립트는 launchd(kr.ygrd.wagcrm.restore-drill.plist, 월 1회)로도 돌므로
+# backup.sh 와 같은 방어가 필요하다 — 둘 중
 # 하나만 고치고 나머지를 "나중에"로 미루는 게 이번 실사고의 원인이었다.
 export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
 
@@ -185,18 +185,46 @@ fi
 
 # _prisma_migrations 은 위 상단 주석대로 정상적으로 값이 다르므로 대조에서 뺀다.
 TABLES="$(psql_live "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' and table_name <> '_prisma_migrations' order by 1;")"
+# 대조 상대가 **지금의** 라이브 DB 라, 백업 뒤에 들어온 정상 쓰기도 "라이브 > 복원" 으로
+# 보인다(월 1회 예약 실행이면 거의 매번). 그 표만 백업 시각 이전에 생성된 행으로 다시
+# 세어 같으면 WARN(백업 뒤 쓰기)으로 내린다. 생성 시각 열("createdAt")이 없거나 다시 세도
+# 다르면 FAIL. 테이블 수 불일치 · 복원 > 라이브 · 복원 0행은 그대로 FAIL 이다.
+# ⚠️ 백업 디렉터리 이름(backup.sh 의 TS)은 덤프 **시작 전** 시각이라, 그 사이 몇 초에 생성된
+#    행이 있으면 다시 센 값이 모자라 FAIL 로 남는다(보수적 방향이라 두었다).
+BACKUP_EPOCH=""
+if [[ "$LATEST" =~ ^[0-9]{8}-[0-9]{6}$ ]]; then
+  BACKUP_EPOCH="$(perl -e 'use Time::Local; my ($d,$t) = split /-/, $ARGV[0];
+    my ($y,$mo,$da) = unpack("A4 A2 A2", $d); my ($h,$mi,$s) = unpack("A2 A2 A2", $t);
+    print timelocal($s,$mi,$h,$da,$mo-1,$y);' "$LATEST" 2>/dev/null || true)"
+fi
 MISMATCH_COUNT=0
 CHECKED_COUNT=0
+WRITTEN_AFTER=""
 while IFS= read -r T; do
   [ -n "$T" ] || continue
   CHECKED_COUNT=$((CHECKED_COUNT + 1))
   LIVE_N="$(psql_live "select count(*) from \"$T\";" | tr -d ' ')"
   THROWAWAY_N="$(psql_throwaway "select count(*) from \"$T\";" | tr -d ' ')"
-  if [ "$LIVE_N" != "$THROWAWAY_N" ]; then
-    log "FAIL: $T 행 수 불일치 (live=$LIVE_N throwaway=$THROWAWAY_N)"
-    MISMATCH_COUNT=$((MISMATCH_COUNT + 1))
-    FAIL=1
+  [ "$LIVE_N" = "$THROWAWAY_N" ] && continue
+  if [ "$THROWAWAY_N" -gt 0 ] && [ "$LIVE_N" -gt "$THROWAWAY_N" ] && [ -n "$BACKUP_EPOCH" ]; then
+    # Prisma DateTime 은 timestamp(3)(시간대 없음, UTC 저장)이다 — 그 경우 UTC 로 바꿔 비교한다.
+    CREATED_TYPE="$(psql_live "select data_type from information_schema.columns where table_schema='public' and table_name='$T' and column_name='createdAt';")"
+    CUTOFF=""
+    case "$CREATED_TYPE" in
+      "timestamp without time zone") CUTOFF="(to_timestamp($BACKUP_EPOCH) at time zone 'UTC')" ;;
+      "timestamp with time zone")    CUTOFF="to_timestamp($BACKUP_EPOCH)" ;;
+    esac
+    if [ -n "$CUTOFF" ]; then
+      BEFORE_N="$(psql_live "select count(*) from \"$T\" where \"createdAt\" < $CUTOFF;" | tr -d ' ')"
+      if [ "$BEFORE_N" = "$THROWAWAY_N" ]; then
+        WRITTEN_AFTER="${WRITTEN_AFTER:+$WRITTEN_AFTER, }$T"
+        continue
+      fi
+    fi
   fi
+  log "FAIL: $T 행 수 불일치 (live=$LIVE_N throwaway=$THROWAWAY_N)"
+  MISMATCH_COUNT=$((MISMATCH_COUNT + 1))
+  FAIL=1
 done <<< "$TABLES"
 
 log "행 수 대조 완료: ${CHECKED_COUNT}개 테이블 확인, 불일치 ${MISMATCH_COUNT}건"
@@ -206,5 +234,15 @@ if [ "$FAIL" -eq 1 ]; then
   exit 1
 fi
 
+# ⚠️ 마지막 줄 `[restore-drill] 완료: <리허설 끝 시각> PASS|WARN` 은 status.sh 의 restoreDrill
+#    행과 **짝**이다(형식을 바꾸면 그 행이 조용히 「확인 불가」로 굳는다). FAIL 은 이 줄을
+#    쓰지 않으므로 메뉴바에서는 마지막 성공이 낡아 가는 것으로 드러난다.
+if [ -n "$WRITTEN_AFTER" ]; then
+  log "WARN(백업 뒤 쓰기): 백업 이후 생성된 행만큼 라이브가 많은 테이블 — $WRITTEN_AFTER"
+  log "=== 결과: WARN — 백업($LATEST) 복원은 성공, 백업 뒤 쓰기 외 불일치 없음 ==="
+  log "완료: $(date '+%Y%m%d-%H%M%S') WARN"
+  exit 0
+fi
 log "=== 결과: PASS — 백업($LATEST) 복원 검증 성공 (테이블 ${LIVE_TABLE_COUNT}개, 행 수 대조 ${CHECKED_COUNT}개 테이블 전부 일치) ==="
+log "완료: $(date '+%Y%m%d-%H%M%S') PASS"
 exit 0
