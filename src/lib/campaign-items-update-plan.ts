@@ -12,11 +12,14 @@
  *  - `commissionPerUnit`(우리가 한 개당 받는 수수료): 수수료율 = 그 값 ÷ 판매가 × 100, 원가 = 판매가 − 그 값.
  *    이때 정산서 합계 Σ 수량 × 그 값 = 우리 영업 수익.
  *  - `feeRate`: 그 값 그대로.
- *  - 셀러 수수료율 = 수수료율 − `OPERATOR_FIXED_SHARE_PCT`(우리 고정 몫 20%p).
+ *  - 셀러 수수료율 = 수수료율 − `OPERATOR_FIXED_SHARE_PCT`(우리 고정 몫 20%p). 단 `sellerMarginRate` 를 받은 줄은 그 값
+ *    그대로다(2026-12-09 — 정산서에 셀러 몫이 없고, 브랜드마다 셀러 요율 정하는 법이 달라서. 예: 지난 회차와 같은 일괄 요율).
+ *    총수수료율보다 크면 거절한다.
  *  - 원가(`costPrice`, 화면 「공급가」)는 받은 돈 값에서 바로 만든다(반올림한 수수료율에서 거꾸로 만들지 않는다).
  *    수수료율을 받은 줄은 화면 품목 표와 같은 `computeSupplyPrice`(판매가 × (1 − 수수료율)).
  *  - 실매출 = 수량 × 판매가.
- *  - 판매가는 품목 줄의 판매가(비었으면 판매 조건 판매가 — `resolveCampaignDealPrices` 와 같은 채움)이고 고치지 않는다.
+ *  - 판매가는 부르는 쪽이 정한다 — 기안에 정산서 판매가(`salePrice`)가 있으면 그 값, 없으면 품목 줄의 판매가(비었으면 판매
+ *    조건 판매가 — `resolveCampaignDealPrices` 와 같은 채움). 이 함수는 받은 판매가로 계산만 한다.
  */
 import { computeSupplyPrice } from "@/utils/deal-panel-helpers";
 
@@ -46,6 +49,8 @@ export type CampaignItemUpdateInput = {
   supplyPrice?: number;
   commissionPerUnit?: number;
   feeRate?: number;
+  /** 셀러 수수료율 직접 지정 — 없으면 수수료율 − 우리 고정 몫. */
+  sellerMarginRate?: number;
 };
 
 export type CampaignItemPlan = { ok: true; next: CampaignItemValues } | { ok: false; reason: string };
@@ -93,11 +98,24 @@ export function planCampaignItemUpdate(
   } else {
     return { ok: false, reason: "공급가(supplyPrice)·단위당 수수료(commissionPerUnit)·수수료율(feeRate) 중 하나가 필요합니다." };
   }
+  if (input.sellerMarginRate !== undefined) {
+    const given = roundRate(input.sellerMarginRate);
+    if (given < 0 || given > feeRate) {
+      return {
+        ok: false,
+        reason: `셀러 수수료율(${given}%)이 0 이상 총수수료율(${feeRate}%) 이하가 아닙니다.`,
+      };
+    }
+    return {
+      ok: true,
+      next: { quantity: input.quantity, actualSales: input.quantity * sellingPrice, feeRate, sellerMarginRate: given, costPrice },
+    };
+  }
   const sellerMarginRate = roundRate(feeRate - OPERATOR_FIXED_SHARE_PCT);
   if (sellerMarginRate < 0) {
     return {
       ok: false,
-      reason: `수수료율(${feeRate}%)이 우리 고정 몫(${OPERATOR_FIXED_SHARE_PCT}%p)보다 작아 셀러 수수료율이 음수가 됩니다.`,
+      reason: `수수료율(${feeRate}%)이 우리 고정 몫(${OPERATOR_FIXED_SHARE_PCT}%p)보다 작아 셀러 수수료율이 음수가 됩니다. 셀러 수수료율을 직접 정하려면 sellerMarginRate 를 넣으세요.`,
     };
   }
   return {

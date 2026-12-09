@@ -882,4 +882,21 @@ describe("update_campaign_items preview", () => {
     rerender(<ProposalPayloadPreview action="update_campaign_items" args={{ ...args, manualSellerExpense: "RELEASE" }} />);
     expect(screen.getByText(/직접 넣어 둔 셀러지급액을 풀고/)).toBeTruthy();
   });
+
+  it("shows a sheet price change, a given seller rate and deduction lines", () => {
+    const withSheet = {
+      ...args,
+      items: [{ ...args.items[0], salePrice: 12_000, sellingPrice: 12_000, previousSellingPrice: 10_000, sellerMarginRate: 15 }],
+      expectedCampaign: { ...args.expectedCampaign, settlementItemCount: 0, settlementItemsTotal: 0 },
+      brandDeductions: [{ note: "유상샘플", amount: 700 }],
+    };
+    render(<ProposalPayloadPreview action="update_campaign_items" args={withSheet} />);
+    expect(screen.getByText("10,000원")).toBeTruthy();
+    expect(screen.getByText(/→ 12,000원/)).toBeTruthy();
+    expect(screen.getByText(/셀러수수료율은 기안에 적힌 값입니다/)).toBeTruthy();
+    expect(screen.queryByText(/총수수료율 − 20%p/)).toBeNull();
+    expect(screen.getByText("정산 차감 · 유상샘플")).toBeTruthy();
+    expect(screen.getByText("−700원")).toBeTruthy();
+    expect(screen.getByText(/브랜드 정산 합계와 브랜드에 발행할 매출계산서 예상 금액에서 함께 빠집니다/)).toBeTruthy();
+  });
 });

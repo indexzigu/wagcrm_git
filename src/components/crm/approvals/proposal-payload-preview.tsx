@@ -28,6 +28,7 @@ import { displayLabel } from "@/lib/display-label";
 import { plannedOptionDealName } from "@/lib/deal-display";
 import { campaignStatusLabels, partnerTypeLabels, salesChannelLabels } from "@/lib/crm-types";
 import { FIELD_LABELS } from "@/lib/field-labels";
+import { SETTLEMENT_COUNTERPARTY_LABEL, SETTLEMENT_INVOICE_MODE_LABEL } from "@/lib/settlement-items";
 import { readCalendarInboundRef, type CalendarInboundRef } from "@/lib/calendar-inbound/ref";
 import type { ProposalArgLabels } from "@/lib/agent/resolve-entity-label";
 import { AlertTriangleIcon, ExternalLinkIcon } from "lucide-react";
@@ -998,8 +999,18 @@ function UpdateCampaignItemsPreview({
   const rows = items.map((row) => ({
     name: asText(row.dealName) ?? "이름없음",
     sellingPrice: asMoney(row.sellingPrice) ?? "—",
+    // 정산서 판매가로 판매가를 바꾸는 줄만 「지금 → 바뀔」로 보인다(보강 전 기안에는 이 칸이 없다).
+    previousSellingPrice:
+      typeof row.previousSellingPrice === "number" && row.previousSellingPrice !== row.sellingPrice
+        ? (asMoney(row.previousSellingPrice) ?? "—")
+        : null,
     expected: readItemValues(row.expected),
     next: readItemValues(row.next),
+  }));
+  const sellerRateGiven = items.some((row) => typeof row.sellerMarginRate === "number");
+  const deductions = asRecordList(args.brandDeductions).map((row) => ({
+    note: asText(row.note) ?? "이름없음",
+    amount: typeof row.amount === "number" ? row.amount : null,
   }));
   if (rows.some((row) => row.expected === null || row.next === null)) return null;
   const quantityBefore = typeof expectedCampaign.quantity === "number" ? expectedCampaign.quantity : null;
@@ -1014,9 +1025,18 @@ function UpdateCampaignItemsPreview({
           ["캠페인", asText(targetEntityName)],
           ["주문수량 합계", `${countText(quantityBefore)} → ${countText(quantityAfter)}`],
           ["총거래액 합계", `${asMoney(salesBefore) ?? "—"} → ${asMoney(salesAfter) ?? "—"}`],
+          ...deductions.map(
+            (row): [string, string | null] => [`정산 차감 · ${row.note}`, `−${asMoney(row.amount) ?? "—"}`],
+          ),
           ["메모", asText(args.memo)],
         ]}
       />
+      {deductions.length > 0 && (
+        <CautionLine>
+          차감 줄은 재무 카드의 정산 부가 항목({SETTLEMENT_INVOICE_MODE_LABEL.SALES_ISSUE} ·{" "}
+          {SETTLEMENT_COUNTERPARTY_LABEL.BRAND})에 음수로 더해져 브랜드 정산 합계와 브랜드에 발행할 매출계산서 예상 금액에서 함께 빠집니다. 셀러 정산 기준은 바뀌지 않습니다.
+        </CautionLine>
+      )}
       {decision === "KEEP" && (
         <CautionLine>셀러지급액은 직접 넣어 둔 값을 그대로 둡니다. 품목 셀러수수료율은 셀러지급액에 반영되지 않습니다.</CautionLine>
       )}
@@ -1027,7 +1047,8 @@ function UpdateCampaignItemsPreview({
         <CautionLine>수수료매출을 직접 넣어 둔 캠페인이라 수수료매출은 바뀌지 않습니다.</CautionLine>
       )}
       <p className="text-muted-foreground">
-        승인하면 아래 품목만 바뀌고 나머지 품목은 그대로입니다. 셀러수수료율 = 총수수료율 − 20%p. 총수수료율이 지난 값과 크게 다르면 정산서 단가를 거꾸로 읽었을 수 있습니다.
+        승인하면 아래 품목만 바뀌고 나머지 품목은 그대로입니다.{" "}
+        {sellerRateGiven ? "셀러수수료율은 기안에 적힌 값입니다." : "셀러수수료율 = 총수수료율 − 20%p."} 총수수료율이 지난 값과 크게 다르면 정산서 단가를 거꾸로 읽었을 수 있습니다.
       </p>
       <div className="max-h-64 overflow-x-auto overflow-y-auto">
         <table className="w-full border-collapse text-left tabular-nums">
@@ -1049,7 +1070,13 @@ function UpdateCampaignItemsPreview({
               return (
                 <tr key={index} className="align-top text-foreground">
                   <td className="py-1 pr-3 break-words">{row.name}</td>
-                  <td className="py-1 pr-3">{row.sellingPrice}</td>
+                  <td className="py-1 pr-3">
+                    {row.previousSellingPrice === null ? (
+                      row.sellingPrice
+                    ) : (
+                      <ChangeCell before={row.previousSellingPrice} after={row.sellingPrice} />
+                    )}
+                  </td>
                   <td className="py-1 pr-3">
                     <ChangeCell before={countText(before.quantity)} after={countText(after.quantity)} />
                   </td>
