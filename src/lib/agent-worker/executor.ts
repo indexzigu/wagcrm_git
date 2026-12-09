@@ -562,7 +562,7 @@ async function searchSellers(input: SearchSellersInput): Promise<OperationOutcom
   const { summary } = buildBoundedSummary(
     (shown) =>
       shown < items.length
-        ? `search_sellers: showing ${shown} of ${items.length} seller(s) — narrow the name and search again`
+        ? `search_sellers: showing ${shown} of ${items.length} seller(s); narrow the name and search again`
         : `search_sellers: ${items.length} seller(s)${truncated ? " (truncated at 20)" : ""}`,
     lines,
   );

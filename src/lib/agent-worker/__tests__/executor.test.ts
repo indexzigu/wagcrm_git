@@ -872,7 +872,7 @@ describe("read operations reuse existing calculations inside the granted read sc
     expect(summary.length).toBeLessThanOrEqual(2000);
     const [header, ...lines] = summary.split("\n");
     expect(lines.length).toBeLessThan(20);
-    expect(header).toBe(`search_sellers: showing ${lines.length} of 20 seller(s) — narrow the name and search again`);
+    expect(header).toBe(`search_sellers: showing ${lines.length} of 20 seller(s); narrow the name and search again`);
     lines.forEach((line, index) => expect(line.endsWith(`id=${cuid("se", index)}`)).toBe(true));
   });
 
