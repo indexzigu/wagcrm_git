@@ -36,8 +36,13 @@ describe("restore-drill.sh ↔ status.sh 짝", () => {
     expect(DRILL).toContain('log "완료: $(date \'+%Y%m%d-%H%M%S\') WARN"');
     expect(DRILL).toContain('LOG_FILE="/Users/z9/selfhost/logs/restore-drill.log"');
     expect(STATUS).toMatch(
-      /^\s*backup_item restoreDrill "복원 리허설" "\$LOGS_DIR\/restore-drill\.log" restore-drill 840 1080$/m,
+      /^\s*backup_item restoreDrill "복원 리허설" "\$LOGS_DIR\/restore-drill\.log" restore-drill 840 1080 fail-track$/m,
     );
+  });
+
+  it("FAIL·중단은 EXIT 트랩에서 실패 줄을 남기고 원래 종료코드로 나간다", () => {
+    expect(DRILL).toContain(`printf '[restore-drill] 실패: %s FAIL\\n'`);
+    expect(DRILL).toContain(`trap 'rc=$?; cleanup; mark_failure "$rc"; exit "$rc"' EXIT`);
   });
 
   it("가드 회귀 — 일회용 컨테이너 정리는 라이브 컨테이너 이름과 다를 때만 rm 한다", () => {

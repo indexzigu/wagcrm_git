@@ -50,6 +50,15 @@ abort() { printf '[restore-drill] 중단: %s\n' "$*" | tee -a "$LOG_FILE" >&2; e
 
 mkdir -p "$(dirname "$LOG_FILE")"
 
+# FAIL·중단(abort·set -e 실패 포함)이면 `[restore-drill] 실패: <시각> FAIL` 한 줄을 남긴다 —
+# status.sh 의 restoreDrill 행이 이 줄이 마지막 완료 줄보다 새로우면 빨강을 낸다.
+# 이 줄 쓰기가 실패해도 원래 종료코드를 덮지 않는다(|| true, 트랩이 exit "$rc").
+mark_failure() {
+  [ "$1" -eq 0 ] && return 0
+  { printf '[restore-drill] 실패: %s FAIL\n' "$(date '+%Y%m%d-%H%M%S')" >>"$LOG_FILE"; } 2>/dev/null || true
+}
+trap 'rc=$?; mark_failure "$rc"; exit "$rc"' EXIT
+
 # ── launchd 기본 PATH 대응 (backup.sh 와 동일 원인 — 그 파일 상단 주석에
 # 실사고 기록) ── launchd GUI 에이전트의 기본 PATH 는
 # /usr/bin:/bin:/usr/sbin:/sbin 뿐이라 Homebrew 로 설치된 rclone·docker
@@ -89,7 +98,7 @@ cleanup() {
   destroy_throwaway
   rm -rf "$TMPDIR"
 }
-trap cleanup EXIT
+trap 'rc=$?; cleanup; mark_failure "$rc"; exit "$rc"' EXIT
 
 log "=== 복원 리허설 시작 $(date '+%Y-%m-%d %H:%M:%S') ==="
 
@@ -186,11 +195,12 @@ fi
 # _prisma_migrations 은 위 상단 주석대로 정상적으로 값이 다르므로 대조에서 뺀다.
 TABLES="$(psql_live "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' and table_name <> '_prisma_migrations' order by 1;")"
 # 대조 상대가 **지금의** 라이브 DB 라, 백업 뒤에 들어온 정상 쓰기도 "라이브 > 복원" 으로
-# 보인다(월 1회 예약 실행이면 거의 매번). 그 표만 백업 시각 이전에 생성된 행으로 다시
+# 보일 수 있다(백업과 리허설 사이에 쓰기가 있었다면). 그 표만 백업 시각 이전에 생성된 행으로 다시
 # 세어 같으면 WARN(백업 뒤 쓰기)으로 내린다. 생성 시각 열("createdAt")이 없거나 다시 세도
 # 다르면 FAIL. 테이블 수 불일치 · 복원 > 라이브 · 복원 0행은 그대로 FAIL 이다.
-# ⚠️ 백업 디렉터리 이름(backup.sh 의 TS)은 덤프 **시작 전** 시각이라, 그 사이 몇 초에 생성된
-#    행이 있으면 다시 센 값이 모자라 FAIL 로 남는다(보수적 방향이라 두었다).
+# ⚠️ 백업 디렉터리 이름(backup.sh 의 TS)은 전체 덤프가 돌기 **전에** 찍힌 시각이다. 덤프가
+#    도는 동안 생성돼 백업에 들어간 행은 이 기준으로 다시 세면 빠지므로, 그런 행이 있으면
+#    다시 센 값이 모자라 FAIL 로 남는다(거짓 PASS 가 아니라 거짓 FAIL 쪽이라 그대로 둔다).
 BACKUP_EPOCH=""
 if [[ "$LATEST" =~ ^[0-9]{8}-[0-9]{6}$ ]]; then
   BACKUP_EPOCH="$(perl -e 'use Time::Local; my ($d,$t) = split /-/, $ARGV[0];

@@ -208,11 +208,20 @@ if [ "$MODE" = "full" ]; then
     *) emit prodExternal ok "메인 서버(외부)" "바깥에서도 잘 열립니다" ;;
   esac
 
-  backup_item() { # key title logfile tag warnH errH
-    local key="$1" title="$2" logfile="$3" tag="$4" warn_h="$5" err_h="$6"
-    local line stamp epoch age_h when
+  backup_item() { # key title logfile tag warnH errH [fail-track]
+    local key="$1" title="$2" logfile="$3" tag="$4" warn_h="$5" err_h="$6" fail_track="${7:-}"
+    local line stamp epoch age_h when fail_stamp
     line="$(grep "\[$tag\] 완료:" "$logfile" 2>/dev/null | tail -1 || true)"
     stamp="$(printf '%s' "$line" | grep -oE '[0-9]{8}-[0-9]{6}' | tail -1 || true)"
+    # 7번째 인자를 준 행만(지금은 restoreDrill) `[tag] 실패:` 줄을 본다 — 마지막 실패가 마지막
+    # 완료보다 새로우면(완료가 아예 없어도) 빨강. 스탬프가 YYYYMMDD-HHMMSS 라 문자열 비교로 순서가 맞다.
+    if [ -n "$fail_track" ]; then
+      fail_stamp="$(grep "\[$tag\] 실패:" "$logfile" 2>/dev/null | tail -1 | grep -oE '[0-9]{8}-[0-9]{6}' | tail -1 || true)"
+      if [ -n "$fail_stamp" ] && { [ -z "$stamp" ] || [[ "$fail_stamp" > "$stamp" ]]; }; then
+        emit "$key" error "$title" "${fail_stamp:4:2}/${fail_stamp:6:2} ${fail_stamp:9:2}시 실행이 실패했습니다 — 리허설 기록 확인 필요"
+        return
+      fi
+    fi
     if [ -z "$stamp" ]; then
       emit "$key" unknown "$title" "성공 기록을 찾지 못했습니다 — 확인 불가"
       return
@@ -252,10 +261,10 @@ if [ "$MODE" = "full" ]; then
   backup_item botBackup "봇 코드 백업" "$HOME/.hermes/logs/backup-push.log" bot-backup 26 50
   # 복원 리허설(restore-drill.sh, launchd 월 1회 — 매월 1일 04:30). 문턱 840h(35일) =
   # 한 달 주기 + 여유, 1080h(45일) = 한 번을 확실히 놓친 것. 실패(FAIL·중단)는 완료 줄을
-  # 남기지 않으므로 마지막 성공이 낡아 가는 것으로 드러난다.
+  # 남기지 않고 대신 `실패:` 줄을 남겨, 그 줄이 마지막 완료보다 새로우면 바로 빨강이다.
   # ⛔ UNKNOWN_ESCALATABLE_KEYS 에 넣지 않았다 — 첫 예약 실행 전(최대 한 달)엔 기록이 없어
   #    「확인 불가」가 정상이라, 승격하면 그 기간 내내 빨강·알림이 된다.
-  backup_item restoreDrill "복원 리허설" "$LOGS_DIR/restore-drill.log" restore-drill 840 1080
+  backup_item restoreDrill "복원 리허설" "$LOGS_DIR/restore-drill.log" restore-drill 840 1080 fail-track
 
   # ── 자동 작업(크론) 지연·실패 ────────────────────────────────────────────
   # 설계 정본: docs/private/specs/2026-08-19-cron-staleness-alert-design.md

@@ -1097,7 +1097,7 @@ R2 는 이 배포의 터널·DNS 도 쥔 벤더 계정이다 — 그 계정 하�
 `~/selfhost/logs/restore-drill.log` 에도 누적 기록한다(수동 실행이 잦아
 launchd 로그만으로는 이력을 놓치기 쉬워서).
 
-### 복원 리허설 (`restore-drill.sh`) — 정기적으로 수동 실행할 것
+### 복원 리허설 (`restore-drill.sh`) — 매월 1일 04:30 launchd 예약 실행
 
 "아무도 복원해본 적 없는 백업은 백업이 아니다." R2 의 최신 백업을 받아
 **일회용(throwaway) 컨테이너**에 실제로 복원하고, 라이브 DB 와 테이블
@@ -1106,6 +1106,21 @@ launchd 로그만으로는 이력을 놓치기 쉬워서).
 SELECT 로 행 수만 센다) — 이름 충돌 방지·정리 함수의 이중 확인 등 안전
 설계는 스크립트 상단 주석 참고. 성공·실패 관계없이 일회용 컨테이너와
 로컬 임시 파일을 항상 정리한다.
+
+**무엇이 언제 도는가:** `kr.ygrd.wagcrm.restore-drill.plist` 가 **매월 1일
+KST 04:30**(04:00 일간 백업 직후)에 1회 실행한다. 결과는
+`~/selfhost/logs/restore-drill.log` 끝에 `[restore-drill] 완료: <시각> PASS|WARN`
+또는 `[restore-drill] 실패: <시각> FAIL` 한 줄로 남고, 메뉴바 「복원 리허설」 행이
+그 줄을 읽는다(실패가 마지막 완료보다 새로우면 빨강, WARN 이면 노랑). 등록 방식은
+다른 launchd 서비스와 동일하다:
+
+```bash
+cp infra/selfhost/launchd/kr.ygrd.wagcrm.restore-drill.plist ~/Library/LaunchAgents/
+launchctl load ~/Library/LaunchAgents/kr.ygrd.wagcrm.restore-drill.plist
+```
+
+**배포 뒤 1회 수동 실행으로 첫 완료 줄을 만든다** — 완료·실패 줄이 하나도 없으면
+메뉴바 행은 다음 달 1일까지 회색(확인 불가)으로 남는다:
 
 ```bash
 ./infra/selfhost/restore-drill.sh
