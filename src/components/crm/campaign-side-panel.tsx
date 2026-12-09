@@ -862,8 +862,9 @@ export function CampaignSidePanel({
         )}
 
         {/* [빠진 것] 자동 판정한 빈칸 — 진행 단계 위에서 「지금 채울 것」을 말한다. 「오픈 준비」가 이미
-            보여 주는 세팅 항목은 뺀다(같은 일이 두 번 보이지 않게). 체크리스트를 그리는 자리(정산진행 단계·
-            정산 단계에는 판정할 빈칸이 없어 아무것도 그리지 않는다. 없으면 구역을 그리지 않는다. */}
+            보여 주는 세팅 항목은 뺀다(같은 일이 두 번 보이지 않게). 정산 단계(정산진행·정산완료)에서는
+            `getCampaignGaps` 가 빈 목록을 돌려주므로 아무것도 그리지 않는다 — 그 단계는 아래 「정산처리」가 맡는다.
+            빠진 것이 없으면 구역을 그리지 않는다. */}
         <CampaignGapList
           campaign={campaign}
           omit={showLaunchReadiness ? GAPS_OWNED_BY_LAUNCH_READINESS : undefined}
