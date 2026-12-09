@@ -69,7 +69,7 @@ import { AssetManager } from "./asset-manager";
 import { ContentOrderTimeline } from "./content-order-timeline";
 import { ExternalOrderUploadSection } from "./external-order-upload-section";
 import { CampaignRepurchaseCard } from "./campaign-repurchase-card";
-import { ChecklistToggleRejected, CampaignTaskChecklist, type CampaignTaskChecklistItem } from "./campaign-task-checklist";
+import { SettlementProgressList } from "./settlement-progress-list";
 import { StatusStepper } from "./status-stepper";
 import { CampaignGroupSection } from "./campaign-group-section";
 import { DealLinkSection } from "./deal-link-section";
@@ -449,16 +449,6 @@ export function CampaignSidePanel({
     notes: [],
   });
   const noteInputRef = useRef<HTMLTextAreaElement>(null);
-  const [checklistItems, setChecklistItems] = useState<CampaignTaskChecklistItem[]>([]);
-  const [checklistSummary, setChecklistSummary] = useState<{
-    checkedCount: number;
-    totalCount: number;
-    requiredCheckedCount: number;
-    requiredTotalCount: number;
-    nextItemLabel: string | null;
-    isComplete: boolean;
-  } | null>(null);
-  const [localCampaignStatus, setLocalCampaignStatus] = useState<CampaignStatus | null>(null);
   // CG-1 표면 ⓑ: 날짜 수정 이벤트마다 증가. 그룹 섹션은 이 값이 오를 때만 합류 제안을 재조회.
   const [groupSuggestNonce, setGroupSuggestNonce] = useState(0);
 
@@ -490,43 +480,6 @@ export function CampaignSidePanel({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onOpenChange]);
-
-  useEffect(() => {
-    if (!campaign || !open) return;
-    let cancelled = false;
-    const activeCampaign = campaign;
-
-    async function fetchChecklist() {
-      try {
-        const response = await fetch(`/api/campaigns/${activeCampaign.id}/checklist`);
-        if (response.ok) {
-          const data = await response.json();
-          if (!cancelled) {
-            setLocalCampaignStatus(data.status);
-            setChecklistSummary(data.summary ?? null);
-            setChecklistItems(data.items ?? []);
-          }
-        } else {
-          if (!cancelled) {
-            setLocalCampaignStatus(activeCampaign.status);
-            setChecklistSummary(null);
-            setChecklistItems([]);
-          }
-        }
-      } catch {
-        if (!cancelled) {
-          setLocalCampaignStatus(activeCampaign.status);
-          setChecklistSummary(null);
-          setChecklistItems([]);
-        }
-      }
-    }
-
-    void fetchChecklist();
-    return () => {
-      cancelled = true;
-    };
-  }, [campaign, open]);
 
   // 열 때 재조회 — 패널을 열 때(형제 이동 포함) 그 캠페인 한 건을 서버에서 다시 읽는다.
   // 부모가 넘긴 행은 페이지 캐시에서 온 것이라 저장 직후엔 **옛 값**일 수 있다
@@ -573,11 +526,11 @@ export function CampaignSidePanel({
 
   if (!campaign) return null;
   const action = getCampaignAction(campaign);
-  // 토글 응답으로 바뀐 단계를 서버 재조회 전에도 반영한 「지금 단계」.
-  const effectiveStatus = localCampaignStatus ?? campaign.status;
   // 「오픈 준비」 구역 노출과 「빠진 것」의 세팅 항목 생략은 같은 조건이어야 한다(어긋나면 두 번 보이거나 사라진다).
   const showLaunchReadiness = !settlementWorkspace;
-  const showStageChecklist = settlementWorkspace || effectiveStatus === "SETTLEMENT_IN_PROGRESS";
+  // 정산진행 단계는 수동 체크리스트 대신 자동 판정한 「정산 처리」 목록을 보인다(오너 요청 2026-12-09,
+  // 근거 `settlement-progress.ts`). 정산 관리 패널은 「정산 및 회계 일정」 칸이 같은 정보를 기록·표시하므로 두지 않는다.
+  const showSettlementProgress = !settlementWorkspace && campaign.status === "SETTLEMENT_IN_PROGRESS";
   const providerLogs = (logs ?? [])
     .filter((log) => log.provider === campaign.snsType || log.provider === "NAVER")
     .slice(0, 5);
@@ -619,22 +572,6 @@ export function CampaignSidePanel({
   const panelDescription = isProgressWorkspace
     ? "현재 단계 작업, 매출 입력, 링크와 운영 메모를 관리합니다."
     : description ?? "수수료, 링크, 팔로워 지표와 API 로그를 확인합니다.";
-
-  async function refreshCampaignSnapshot(campaignId: string) {
-    const response = await fetch(`/api/campaigns/${campaignId}`, { cache: "no-store" });
-    if (!response.ok) {
-      throw new Error("Campaign refresh failed");
-    }
-    return (await response.json()) as CampaignRow;
-  }
-
-  async function refreshChecklistSnapshot(campaignId: string) {
-    const response = await fetch(`/api/campaigns/${campaignId}/checklist`);
-    if (!response.ok) {
-      throw new Error("Checklist refresh failed");
-    }
-    return await response.json();
-  }
 
   async function submitNote() {
     if (!campaign || !noteContent.trim() || isSubmittingNote) return;
@@ -756,63 +693,6 @@ export function CampaignSidePanel({
 
 
 
-
-  async function handleChecklistToggle(itemId: string, checked: boolean) {
-    const response = await fetch(`/api/campaign-checklist/items/${itemId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isChecked: checked }),
-    });
-
-    if (!response.ok) {
-      // 서버가 거절 사유를 주면 그대로 올린다(예: 월정산 공급사 계산서는 계산서 칸에서 — T-244).
-      const payload = await response.json().catch(() => null);
-      if (typeof payload?.error === "string") throw new ChecklistToggleRejected(payload.error);
-      throw new Error("Toggle failed");
-    }
-
-    const data = await response.json();
-    const checklistSnapshot = await refreshChecklistSnapshot(campaign!.id);
-    setLocalCampaignStatus(checklistSnapshot.status);
-    setChecklistSummary(checklistSnapshot.summary ?? null);
-    setChecklistItems(checklistSnapshot.items ?? []);
-
-    // 토글이 성공하면 **매번** 상위에 알린다 — 카드의 진행 막대·다음 항목은 행의
-    // `checklistSummary` 를 읽고, 계산서 발행일·그룹 형제 항목도 토글로 바뀐다.
-    // 종전엔 status 가 전이할 때만 알려서 그 밖의 토글은 카드가 낡은 채 남았다.
-    try {
-      const refreshed = await refreshCampaignSnapshot(campaign!.id);
-      onCampaignUpdated(refreshed);
-    } catch {
-      // 행 재조회가 실패하면 방금 읽은 체크리스트 스냅샷으로 접어 알린다(쓰기는 이미 끝났다).
-      onCampaignUpdated({
-        ...campaign!,
-        status: data.campaignStatus ?? checklistSnapshot.status ?? campaign!.status,
-        checklistSummary: checklistSnapshot.summary ?? campaign!.checklistSummary,
-      });
-    }
-  }
-
-  async function handleChecklistAddItem(label: string) {
-    const response = await fetch(`/api/campaigns/${campaign!.id}/checklist/items`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        label,
-        status: localCampaignStatus ?? campaign!.status,
-        isRequired: false,
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error("Add item failed");
-    }
-
-    const checklistSnapshot = await refreshChecklistSnapshot(campaign!.id);
-    setLocalCampaignStatus(checklistSnapshot.status);
-    setChecklistSummary(checklistSnapshot.summary ?? null);
-    setChecklistItems(checklistSnapshot.items ?? []);
-  }
 
   const body = (
     /* Radix ScrollArea 대신 네이티브 스크롤 — Radix 는 네이티브 스크롤바를 숨겨
@@ -983,13 +863,11 @@ export function CampaignSidePanel({
 
         {/* [빠진 것] 자동 판정한 빈칸 — 진행 단계 위에서 「지금 채울 것」을 말한다. 「오픈 준비」가 이미
             보여 주는 세팅 항목은 뺀다(같은 일이 두 번 보이지 않게). 체크리스트를 그리는 자리(정산진행 단계·
-            정산 워크스페이스)에는 두지 않는다. 없으면 구역을 그리지 않는다. */}
-        {!showStageChecklist ? (
-          <CampaignGapList
-            campaign={{ ...campaign, status: effectiveStatus }}
-            omit={showLaunchReadiness ? GAPS_OWNED_BY_LAUNCH_READINESS : undefined}
-          />
-        ) : null}
+            정산 단계에는 판정할 빈칸이 없어 아무것도 그리지 않는다. 없으면 구역을 그리지 않는다. */}
+        <CampaignGapList
+          campaign={campaign}
+          omit={showLaunchReadiness ? GAPS_OWNED_BY_LAUNCH_READINESS : undefined}
+        />
 
         {/* [진행단계] 프로세스 */}
         <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
@@ -1198,19 +1076,9 @@ export function CampaignSidePanel({
           </>
         )}
 
-        {/* [체크리스트] 판매 관리 패널에서는 정산진행 단계에만 둔다 — 체크가 계산서 발행일 기록·원천세
-            신고 창과 연결된 유일한 단계다. 그 밖의 단계는 체크리스트를 걷어내고 위 「빠진 것」이 대신한다
-            (오너 A안 2026-12-06, 근거 `campaign-gaps.ts`). 정산 워크스페이스는 이 변경의 범위 밖이라
-            종전처럼 모든 단계에서 그린다. */}
-        {showStageChecklist ? (
-          <CampaignTaskChecklist
-            items={checklistItems}
-            summary={checklistSummary}
-            onToggle={handleChecklistToggle}
-            onAddItem={handleChecklistAddItem}
-            campaignStatus={effectiveStatus}
-          />
-        ) : null}
+        {/* [정산 처리] 수동 체크리스트를 걷어내고 기록된 데이터로 자동 판정한다(오너 요청 2026-12-09 —
+            #351 A안을 정산진행 단계까지). 체크가 하던 계산서 발행일 기록은 정산 구역 날짜 칸이 직접 쓴다. */}
+        {showSettlementProgress ? <SettlementProgressList campaign={campaign} /> : null}
 
         {settlementWorkspace && (
           <>

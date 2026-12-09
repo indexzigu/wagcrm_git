@@ -22,8 +22,8 @@ import {
  * 기각했다(대부분 비어 있거나 스토어 맨 도메인이라 오탐; 근거는 `campaign-setup.ts` doc).
  * 「정산 착수 지연」은 대시보드 데이터 점검(`data-integrity.ts`)이 이미 보여 주므로 여기 중복하지 않는다.
  *
- * ⚠️ 정산진행(SETTLEMENT_IN_PROGRESS) 단계의 체크리스트는 남는다 — 체크가 계산서 발행일 기록·
- * 원천세 신고 창과 연결된 유일한 단계라서다(`setChecklistItemChecked`).
+ * ⚠️ 정산진행(SETTLEMENT_IN_PROGRESS) 단계는 이 목록이 아니라 `settlement-progress.ts` 가 맡는다 — 그 단계의
+ * 수동 체크리스트도 2026-12-09 오너 요청으로 걷어내고 기록된 계산서·대금 데이터로 자동 판정한다.
  */
 
 export type CampaignGapKey = "CHANNEL_UNSET" | "ORDER_UNREGISTERED" | "SALES_MISSING";

@@ -32,6 +32,7 @@ import {
   type CampaignActionTone,
 } from "@/lib/campaign-actions";
 import { GAPS_OWNED_BY_LAUNCH_READINESS, getCampaignGaps } from "@/lib/campaign-gaps";
+import { getSettlementProgress } from "@/lib/settlement-progress";
 import { formatDateRange, getDateUrgency, type DateUrgency } from "@/lib/date-utils";
 
 // ---------------------------------------------------------------------------
@@ -214,13 +215,13 @@ export function CampaignCard({
   const salesGap = gaps.find((gap) => gap.key === "SALES_MISSING") ?? null;
   const showDue = Boolean(action.dueDate) && action.tone !== "done";
   const showStagnant = !setupGap && action.isStagnant && Boolean(action.stagnantDays);
-  // 정산진행 단계만 체크리스트가 남는다(체크가 계산서 발행일·원천세 신고와 연결된 유일한 단계) —
-  // 그 단계 카드에는 다음 항목과 진행 막대를 계속 보인다(단계 보드의 정산 구역).
-  const settlementChecklist =
-    campaign.status === "SETTLEMENT_IN_PROGRESS" ? (campaign.checklistSummary ?? null) : null;
+  // 정산진행 단계 카드는 다음 할 일과 진행 막대를 보인다 — 수동 체크가 아니라 이미 기록된 계산서
+  // 수취·발행일과 입금·지급 완료에서 자동 판정한다(오너 요청 2026-12-09, 근거 `settlement-progress.ts`).
   const settlementProgress =
-    settlementChecklist && settlementChecklist.requiredTotalCount > 0
-      ? Math.round((settlementChecklist.requiredCheckedCount / settlementChecklist.requiredTotalCount) * 100)
+    campaign.status === "SETTLEMENT_IN_PROGRESS" ? getSettlementProgress(campaign) : null;
+  const settlementPercent =
+    settlementProgress && settlementProgress.totalCount > 0
+      ? Math.round((settlementProgress.doneCount / settlementProgress.totalCount) * 100)
       : 0;
   const hasSignals = showDue || gaps.length > 0 || showStagnant;
   const dateLabel =
@@ -414,7 +415,7 @@ export function CampaignCard({
             <span className="truncate">{dateLabel}</span>
           </span>
         </div>
-        {hasSignals || settlementChecklist ? (
+        {hasSignals || settlementProgress ? (
           <div className="mt-2 rounded-lg bg-slate-50 px-2 py-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {/* 기한 배지 — 지연·오늘을 틴트 색만으로 말하지 않는다(WCAG 1.4.1). 문구가 같은 신호를
@@ -448,27 +449,27 @@ export function CampaignCard({
                 {salesGap.label}
               </span>
             ) : null}
-            {settlementChecklist ? (
+            {settlementProgress ? (
               <div className="min-w-0 flex-1 truncate text-right text-[10px] font-medium text-foreground">
-                {settlementChecklist.nextItemLabel ?? "현재 단계 체크 완료"}
+                {settlementProgress.next?.label ?? "정산 단계 완료"}
               </div>
             ) : null}
           </div>
-          {settlementChecklist ? (
+          {settlementProgress ? (
             <div className="mt-1.5 flex items-center justify-between gap-2">
-              {/* 트랙 = 필수 체크 전체(100%) — slate-50 박스 위 slate-200 은 1.18:1 로 흐려 slate-300(1.42)으로.
+              {/* 트랙 = 정산 단계 전체(100%) — slate-50 박스 위 slate-200 은 1.18:1 로 흐려 slate-300(1.42)으로.
                   채움 slate-900 은 트랙 대비 12.02 그대로. */}
               <div className="flex-1 h-1 overflow-hidden rounded-full bg-slate-300">
                 <div
                   className="h-full rounded-full bg-slate-900 transition-[width]"
-                  style={{ width: `${settlementProgress}%` }}
+                  style={{ width: `${settlementPercent}%` }}
                 />
               </div>
               <div className="shrink-0 flex items-center gap-1 text-[10px]">
                 <span className="text-muted-foreground">
-                  체크 {settlementChecklist.checkedCount}/{settlementChecklist.totalCount}
+                  {settlementProgress.doneCount}/{settlementProgress.totalCount}
                 </span>
-                <span className="font-semibold text-foreground">{settlementProgress}%</span>
+                <span className="font-semibold text-foreground">{settlementPercent}%</span>
               </div>
             </div>
           ) : null}
