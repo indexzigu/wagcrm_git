@@ -897,6 +897,6 @@ describe("update_campaign_items preview", () => {
     expect(screen.queryByText(/총수수료율 − 20%p/)).toBeNull();
     expect(screen.getByText("정산 차감 · 유상샘플")).toBeTruthy();
     expect(screen.getByText("−700원")).toBeTruthy();
-    expect(screen.getByText(/브랜드 정산 합계에서 빠집니다/)).toBeTruthy();
+    expect(screen.getByText(/브랜드 정산 합계와 브랜드에 발행할 매출계산서 예상 금액에서 함께 빠집니다/)).toBeTruthy();
   });
 });

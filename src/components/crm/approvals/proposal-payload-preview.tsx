@@ -1032,7 +1032,7 @@ function UpdateCampaignItemsPreview({
       />
       {deductions.length > 0 && (
         <CautionLine>
-          차감 줄은 재무 카드의 정산 부가 항목(매출계산서 발행 · 브랜드)에 음수로 더해져 브랜드 정산 합계에서 빠집니다. 셀러 정산 기준은 바뀌지 않습니다.
+          차감 줄은 재무 카드의 정산 부가 항목(매출계산서 발행 · 브랜드)에 음수로 더해져 브랜드 정산 합계와 브랜드에 발행할 매출계산서 예상 금액에서 함께 빠집니다. 셀러 정산 기준은 바뀌지 않습니다.
         </CautionLine>
       )}
       {decision === "KEEP" && (
