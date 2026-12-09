@@ -433,6 +433,20 @@ describe("판매캠페인 품목 수정 — 정산서 판매가 · 셀러 수수
     if (!duplicate.ok) expect(duplicate.message).toContain("이미 있습니다");
   });
 
+  it("정산서 판매가를 줬을 때 기안 뒤 지금 판매가가 바뀌었으면 실행하지 않는다(카드에 보인 「지금」 값 재확인)", async () => {
+    const f = await fixture();
+    const { id } = await draftAndPropose({ campaignId: f.campaignId, items: sheetWithPrice(f) });
+    // 바뀔 값은 정산서 판매가(12,000원)로 같으므로 재계산 대조로는 안 잡힌다 — 지금 판매가 대조가 잡아야 한다.
+    await realPrisma.campaignDeal.update({
+      where: { campaignId_dealId: { campaignId: f.campaignId, dealId: f.optionA } },
+      data: { sellingPrice: 11_000 },
+    });
+
+    expect((await approveProposal(id, APPROVER)).ok).toBe(false);
+    expect(JSON.stringify(await proposal(id))).toMatch(/판매가가 기안 때와 달라/);
+    expect((await rowOf(f.campaignId, f.optionA)).quantity).toBe(0);
+  });
+
   it("기안 뒤 정산 부가 항목이 바뀌었으면 실행하지 않는다", async () => {
     const f = await fixture();
     const { id } = await draftAndPropose({

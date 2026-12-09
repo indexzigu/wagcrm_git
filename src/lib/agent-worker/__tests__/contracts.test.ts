@@ -1100,6 +1100,46 @@ describe("create_action_proposal — update_campaign_items (판매캠페인 품�
     expect(stored(true)).toBe(false);
     expect(stored(false, "RELEASE")).toBe(false);
   });
+
+  it("takes sheet salePrice, explicit sellerMarginRate and brandDeductions within bounds (2026-12-09)", () => {
+    const row = { dealId: "d1", quantity: 3, commissionPerUnit: 3_000 };
+    const deduction = { note: "유상샘플", amount: 700 };
+    expect(accepts({ action, campaignId: "c1", items: [{ ...row, salePrice: 12_000, sellerMarginRate: 15 }] })).toBe(true);
+    expect(accepts({ action, campaignId: "c1", items: [{ ...row, sellerMarginRate: 0 }] })).toBe(true);
+    expect(accepts({ action, campaignId: "c1", items: [row], brandDeductions: [deduction] })).toBe(true);
+    expect(accepts({ action, campaignId: "c1", items: [{ ...row, salePrice: 0 }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [{ ...row, salePrice: 1.5 }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [{ ...row, sellerMarginRate: -1 }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [{ ...row, sellerMarginRate: 100 }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [row], brandDeductions: [] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [row], brandDeductions: [deduction, { ...deduction, amount: 1 }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [row], brandDeductions: [{ ...deduction, note: "  " }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [row], brandDeductions: [{ ...deduction, amount: 0 }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [row], brandDeductions: [{ ...deduction, invoiceMode: "SALES_ISSUE" }] })).toBe(false);
+    expect(accepts({ action, campaignId: "c1", items: [row], brandDeductions: Array.from({ length: 6 }, (_, i) => ({ note: `n${i}`, amount: 1 })) })).toBe(false);
+  });
+
+  it("stored args with brandDeductions require the settlement-item baseline", () => {
+    const values = { quantity: 3, actualSales: 36_000, feeRate: 25, sellerMarginRate: 15, costPrice: 9_000 };
+    const stored = (baseline: boolean) =>
+      updateCampaignItemsArgsSchema.safeParse({
+        campaignId: "c1",
+        items: [{ dealId: "d1", quantity: 3, commissionPerUnit: 3_000, dealName: "가상 품목", sellingPrice: 12_000, previousSellingPrice: 10_000, expected: { ...values, quantity: 0, actualSales: 0 }, next: values }],
+        expectedCampaign: {
+          itemCount: 1,
+          quantity: 0,
+          actualSales: 0,
+          isManualSellerExpense: false,
+          isManualSettlementSales: false,
+          hasSellerFeeBasisOverride: false,
+          ...(baseline ? { settlementItemCount: 0, settlementItemsTotal: 0 } : {}),
+        },
+        nextCampaign: { quantity: 3, actualSales: 36_000 },
+        brandDeductions: [{ note: "유상샘플", amount: 700 }],
+      }).success;
+    expect(stored(true)).toBe(true);
+    expect(stored(false)).toBe(false);
+  });
 });
 
 describe("search_sellers (2026-12-09)", () => {

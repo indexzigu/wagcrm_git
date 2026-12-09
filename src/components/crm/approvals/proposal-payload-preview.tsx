@@ -28,6 +28,7 @@ import { displayLabel } from "@/lib/display-label";
 import { plannedOptionDealName } from "@/lib/deal-display";
 import { campaignStatusLabels, partnerTypeLabels, salesChannelLabels } from "@/lib/crm-types";
 import { FIELD_LABELS } from "@/lib/field-labels";
+import { SETTLEMENT_COUNTERPARTY_LABEL, SETTLEMENT_INVOICE_MODE_LABEL } from "@/lib/settlement-items";
 import { readCalendarInboundRef, type CalendarInboundRef } from "@/lib/calendar-inbound/ref";
 import type { ProposalArgLabels } from "@/lib/agent/resolve-entity-label";
 import { AlertTriangleIcon, ExternalLinkIcon } from "lucide-react";
@@ -1032,7 +1033,8 @@ function UpdateCampaignItemsPreview({
       />
       {deductions.length > 0 && (
         <CautionLine>
-          차감 줄은 재무 카드의 정산 부가 항목(매출계산서 발행 · 브랜드)에 음수로 더해져 브랜드 정산 합계와 브랜드에 발행할 매출계산서 예상 금액에서 함께 빠집니다. 셀러 정산 기준은 바뀌지 않습니다.
+          차감 줄은 재무 카드의 정산 부가 항목({SETTLEMENT_INVOICE_MODE_LABEL.SALES_ISSUE} ·{" "}
+          {SETTLEMENT_COUNTERPARTY_LABEL.BRAND})에 음수로 더해져 브랜드 정산 합계와 브랜드에 발행할 매출계산서 예상 금액에서 함께 빠집니다. 셀러 정산 기준은 바뀌지 않습니다.
         </CautionLine>
       )}
       {decision === "KEEP" && (

@@ -9,7 +9,12 @@ import {
   settlementItemsTotal,
 } from "@/lib/agent-internal/campaign-items-update-draft";
 import type { SettlementItemWriteInput } from "@/services/campaignService";
-import type { SettlementCounterparty, SettlementInvoiceMode } from "@/lib/settlement-items";
+import {
+  isSettlementCounterparty,
+  isSettlementInvoiceMode,
+  type SettlementCounterparty,
+  type SettlementInvoiceMode,
+} from "@/lib/settlement-items";
 import { sameItemValues } from "@/lib/campaign-items-update-plan";
 import { recordActivityMemo } from "@/lib/activity-log";
 import { CAMPAIGN_INVALIDATION_TAGS } from "@/lib/cache-tags";
@@ -23,6 +28,19 @@ export type { UpdateCampaignItemsArgs } from "@/lib/agent-worker/contracts";
 
 /** 금액 대조 허용 오차(원) — Decimal 을 number 로 옮겨 더할 때의 부동소수 찌꺼기만 흡수한다. */
 const SUM_TOLERANCE = 0.005;
+
+// The settlement-item columns are plain strings; the full-replace write below
+// re-saves every existing row, so an unknown legacy value stops the write
+// instead of being re-saved unchecked.
+function knownInvoiceMode(value: string): SettlementInvoiceMode {
+  if (!isSettlementInvoiceMode(value)) throw new Error(`정산 부가 항목의 계산서 구분 값(${value})을 알 수 없어 반영하지 않았습니다.`);
+  return value;
+}
+
+function knownCounterparty(value: string): SettlementCounterparty {
+  if (!isSettlementCounterparty(value)) throw new Error(`정산 부가 항목의 거래 상대 값(${value})을 알 수 없어 반영하지 않았습니다.`);
+  return value;
+}
 
 const CHANGED_SINCE_PROPOSAL = "기안 뒤 캠페인 품목이 바뀌었습니다. 다시 조회해 올려 주세요.";
 
@@ -127,7 +145,12 @@ async function handleUpdateCampaignItems(
   const redraftByDeal = new Map(redraft.data.items.map((row) => [row.dealId, row]));
   for (const item of args.items) {
     const again = redraftByDeal.get(item.dealId);
-    if (!again || again.sellingPrice !== item.sellingPrice || !sameItemValues(again.next, item.next)) {
+    // With salePrice both sides equal salePrice, so the card's "now" price
+    // (previousSellingPrice) must be re-checked separately. Older proposals
+    // lack the field and keep the prior check.
+    const previousMoved =
+      item.previousSellingPrice !== undefined && again?.previousSellingPrice !== item.previousSellingPrice;
+    if (!again || previousMoved || again.sellingPrice !== item.sellingPrice || !sameItemValues(again.next, item.next)) {
       throw new Error(`「${item.dealName}」의 판매가가 기안 때와 달라 바뀔 값이 다릅니다. 다시 조회해 올려 주세요.`);
     }
   }
@@ -152,8 +175,8 @@ async function handleUpdateCampaignItems(
       ? undefined
       : [
           ...campaign.settlementItems.map((row) => ({
-            invoiceMode: row.invoiceMode as SettlementInvoiceMode,
-            counterparty: row.counterparty as SettlementCounterparty,
+            invoiceMode: knownInvoiceMode(row.invoiceMode),
+            counterparty: knownCounterparty(row.counterparty),
             amount: Number(row.amount),
             note: row.note,
           })),
