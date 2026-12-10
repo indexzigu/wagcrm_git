@@ -189,6 +189,11 @@ describe("readCampaignItems", () => {
       expect(dealTerms).toEqual(words.slice(0, MAX_QUERY_WORDS));
     });
 
+    it("a single word that matches nothing returns nothing without querying campaigns", async () => {
+      expect(await readCampaignItems({ query: "없는말" }, client)).toEqual({ campaigns: [], truncated: false });
+      expect(m.salesCampaignFindMany).not.toHaveBeenCalled();
+    });
+
     it("returns nothing without querying campaigns when any word matches no deal or seller", async () => {
       const result = await readCampaignItems({ query: "가짜브랜드 없는말" }, client);
 

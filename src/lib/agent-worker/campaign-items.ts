@@ -25,7 +25,8 @@ export const MAX_CAMPAIGN_ITEMS_MATCHES = 5;
 export const MAX_OPTIONS_PER_CAMPAIGN = 40;
 /**
  * `query` 를 낱말로 나눴을 때 쓰는 낱말 수 상한 — 낱말마다 질의 2개라 상한이 없으면 긴 검색어가 질의를 수십 개 띄운다.
- * 넘는 낱말은 버린다(낱말은 결과를 좁히기만 하므로 버리면 결과가 넓어질 뿐이고, 봇은 `좁혀서 다시 조회` 안내를 받는다).
+ * 넘는 낱말은 버린다 — 낱말은 결과를 좁히기만 하므로 버리면 결과가 넓어질 수 있다(찾던 캠페인이 빠지지는 않는다).
+ * 넓어진 결과가 `MAX_CAMPAIGN_ITEMS_MATCHES` 를 넘으면 `truncated` 로 봇이 `좁혀서 다시 조회` 안내를 받는다.
  */
 export const MAX_QUERY_WORDS = 5;
 /** `query` 가 맞힌 판매 조건·셀러 후보 상한 — 너무 넓은 검색어가 캠페인 조회의 IN 목록을 키우지 않게 한다. */
@@ -121,8 +122,8 @@ export async function readCampaignItems(input: CampaignItemsInput, client: Clien
     const words = queryWords(input.query ?? "");
     const clauses = await Promise.all(words.map((word) => campaignClauseForWord(word, client)));
     // 어느 낱말이든 맞는 판매 조건·셀러가 없으면 그 낱말을 모두 만족하는 캠페인도 없다.
-    if (clauses.some((clause) => clause === null)) return { campaigns: [], truncated: false };
-    const wordClauses = clauses as CampaignWordClause[];
+    const wordClauses = clauses.filter((clause): clause is CampaignWordClause => clause !== null);
+    if (wordClauses.length < clauses.length) return { campaigns: [], truncated: false };
     const rows = await client.salesCampaign.findMany({
       where: wordClauses.length === 1 ? wordClauses[0] : { AND: wordClauses },
       select: campaignSelect,
