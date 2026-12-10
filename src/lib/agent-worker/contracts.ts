@@ -532,6 +532,21 @@ export const upsertProductMappingsArgsSchema = upsertProductMappingsInputSchema
   .superRefine(refineProductMappingRows);
 
 /**
+ * 봇이 보내는 수수료율(%) 칸 — 화면과 같은 % 숫자(15% → 15)만 받는다. 0 초과 1 미만은 소수 비율(0.15)로 적은 것으로
+ * 보고 거부한다: 범위 검사(0~99.99)만으로는 0.15 가 「0.15%」로 통과해, 셀러 정산·공급가가 백 배 어긋난 채 저장됐다.
+ * 0 은 「수수료 없음」으로 받는다.
+ */
+export const PERCENT_RATE_FRACTION_MESSAGE =
+  "수수료율은 % 숫자로 적는다(15% → 15, 23.5% → 23.5). 0 초과 1 미만은 소수 비율로 적은 것으로 보고 받지 않는다.";
+
+export const botPercentRateSchema = z
+  .number()
+  .finite()
+  .min(0)
+  .max(99.99)
+  .refine((value) => value === 0 || value >= 1, { message: PERCENT_RATE_FRACTION_MESSAGE });
+
+/**
  * 「판매캠페인 품목 추가」(`add_campaign_items`, 2026-10-27 · T-271) — 새 상품 구성·옵션이 생겼을 때 봇이 판매캠페인
  * 하나의 품목(매출 상세내역 줄)에 하위품목을 덧붙이는 기안. 화면의 두 손 작업(판매 조건 화면에서 하위품목 만들기 →
  * 판매캠페인 품목 표에 「+ 옵션 품목 추가」 → 저장)을 한 건으로 묶는다. 줄마다 둘 중 하나다:
@@ -551,7 +566,7 @@ export const campaignItemRowSchema = z
     dealName: z.string().trim().min(1).max(MAX_CAMPAIGN_ITEM_NAME_CHARS).optional(),
     sellingPrice: z.number().int().min(0).max(MAX_CAMPAIGN_ITEM_PRICE).optional(),
     // 수수료율(%) — 화면의 하위품목 만들기 칸과 같은 단위. 없으면 상위 판매 조건의 수수료율을 물려받는다.
-    totalCommissionRate: z.number().finite().min(0).max(99.99).optional(),
+    totalCommissionRate: botPercentRateSchema.optional(),
     unitQuantity: z.number().int().min(1).max(100_000).optional(),
     // 보충 정보 — 판매 조건 화면 「하위품목 추가」의 보충 정보 칸과 같다. 단위가 있는 판매 조건이면 이름 괄호 안에 들어간다
     // (「이름 - 6통 (6개월분 + 케일 1박스)」, `plannedOptionDealName`). 없는 판매 조건이면 이름에는 안 들어가고 칸에만 저장된다.
@@ -711,11 +726,11 @@ export const campaignItemUpdateRowSchema = z
     quantity: z.number().int().min(0).max(MAX_CAMPAIGN_ITEM_QUANTITY),
     supplyPrice: z.number().int().min(0).max(MAX_CAMPAIGN_ITEM_PRICE).optional(),
     commissionPerUnit: z.number().int().min(0).max(MAX_CAMPAIGN_ITEM_PRICE).optional(),
-    feeRate: z.number().finite().min(0).max(99.99).optional(),
+    feeRate: botPercentRateSchema.optional(),
     /** 정산서 판매가 — 품목 줄 판매가를 이 값으로 바꾸고 계산한다(없으면 지금 판매가). */
     salePrice: z.number().int().min(1).max(MAX_CAMPAIGN_ITEM_PRICE).optional(),
     /** 셀러 수수료율 직접 지정 — 없으면 수수료율 − 우리 고정 몫. */
-    sellerMarginRate: z.number().finite().min(0).max(99.99).optional(),
+    sellerMarginRate: botPercentRateSchema.optional(),
   })
   .strict();
 

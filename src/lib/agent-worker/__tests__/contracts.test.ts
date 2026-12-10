@@ -1142,6 +1142,42 @@ describe("create_action_proposal — update_campaign_items (판매캠페인 품�
   });
 });
 
+describe("봇 수수료율 칸은 % 숫자만 받는다 (2026-12-10)", () => {
+  const accepts = (input: unknown) => createActionProposalInputSchema.safeParse(input).success;
+  const update = (row: Record<string, unknown>) => ({
+    action: "update_campaign_items",
+    campaignId: "c1",
+    items: [{ dealId: "d1", quantity: 3, ...row }],
+  });
+  const add = (row: Record<string, unknown>) => ({
+    action: "add_campaign_items",
+    campaignId: "c1",
+    items: [{ dealName: "3개입", sellingPrice: 10_000, ...row }],
+  });
+
+  it("rejects a fraction (0 < rate < 1) in sellerMarginRate, feeRate and totalCommissionRate", () => {
+    // 실사고: 셀러 15% 를 0.15 로, 수수료율 23.5% 를 0.235 로 보내 범위 검사(0~99.99)를 통과했다.
+    expect(accepts(update({ commissionPerUnit: 7_000, sellerMarginRate: 0.15 }))).toBe(false);
+    expect(accepts(update({ feeRate: 0.235 }))).toBe(false);
+    expect(accepts(add({ totalCommissionRate: 0.235 }))).toBe(false);
+  });
+
+  it("accepts percent numbers, 0 and the 1% boundary", () => {
+    expect(accepts(update({ commissionPerUnit: 7_000, sellerMarginRate: 15 }))).toBe(true);
+    expect(accepts(update({ commissionPerUnit: 7_000, sellerMarginRate: 0 }))).toBe(true);
+    expect(accepts(update({ feeRate: 23.5 }))).toBe(true);
+    expect(accepts(update({ feeRate: 1 }))).toBe(true);
+    expect(accepts(add({ totalCommissionRate: 23.5 }))).toBe(true);
+    expect(accepts(add({ totalCommissionRate: 0 }))).toBe(true);
+  });
+
+  it("tells the bot which unit to use", () => {
+    const result = createActionProposalInputSchema.safeParse(update({ commissionPerUnit: 7_000, sellerMarginRate: 0.15 }));
+    expect(result.success).toBe(false);
+    expect(JSON.stringify(result.error?.issues)).toContain("15% → 15");
+  });
+});
+
 describe("search_sellers (2026-12-09)", () => {
   const base = {
     schemaVersion: 1,
