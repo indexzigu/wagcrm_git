@@ -66,7 +66,8 @@ export const addCampaignItemsTool: AgentTool<AddCampaignItemsArgs, AddCampaignIt
   description:
     "판매캠페인 하나의 품목(매출 상세내역 줄)에 하위품목을 덧붙이는 기안을 올립니다. campaignId 는 get_campaign_items 결과 첫 줄의 " +
     "campaign= 값입니다. mainDealId 는 생략하면 CRM 이 캠페인의 지금 판매 조건으로 채웁니다. 줄마다 이미 있는 하위품목이면 " +
-    "dealId, 새 하위품목이면 dealName·sellingPrice(선택: totalCommissionRate %, unitQuantity, supplementaryInfo)를 넣습니다. " +
+    "dealId, 새 하위품목이면 dealName·sellingPrice(선택: totalCommissionRate, unitQuantity, supplementaryInfo)를 넣습니다. " +
+    "totalCommissionRate 는 % 숫자입니다(23.5% → 23.5, 0.235 아님 — 0 초과 1 미만은 거부합니다). " +
     "dealName 은 옵션 이름(예: 3개입)만 넣어도 CRM 이 「판매 조건 이름 - 옵션 이름」으로 저장합니다. 판매 조건에 단위가 있으면 " +
     "unitQuantity 가 필수이고 이름은 「판매 조건 이름 - 6통 (보충 정보)」처럼 수량과 supplementaryInfo(예: 6개월분 + 케일 1박스)로 " +
     "만들어집니다. 같은 이름 하위품목이 이미 있으면 CRM 이 기안 시점에 그 하위품목 연결 줄로 바꿔 올립니다. " +
