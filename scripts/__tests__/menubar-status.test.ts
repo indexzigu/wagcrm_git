@@ -51,6 +51,9 @@ interface RunOpts {
   weeklyAgeH?: number;
   /** 봇 코드 오프머신 백업의 마지막 성공이 몇 시간 전인가(미지정 = 성공 기록 없음). */
   botBackupAgeH?: number;
+  /** 복원 리허설 로그. ageH 가 있으면 그 나이의 완료 줄(verdict, 기본 PASS)을, failAgeH 가
+   *  있으면 그 나이의 실패 줄을 쓴다(둘 다 주면 오래된 것이 먼저). */
+  restoreDrill?: { ageH?: number; verdict?: "PASS" | "WARN"; failAgeH?: number };
   plistUp?: boolean;
   fast?: boolean;
   /** crontab 픽스처에 넣을 잡. "<job>" = 매일, "<job>@weekly" = 요일 고정(매주),
@@ -224,6 +227,17 @@ esac`,
       `2026-01-01 00:00:00 [bot-backup] 완료: ${stampHoursAgo(opts.botBackupAgeH)} (main abc1234)\n`,
     );
   }
+  if (opts.restoreDrill) {
+    const { ageH, verdict = "PASS", failAgeH } = opts.restoreDrill;
+    const entries: Array<[number, string]> = [];
+    if (ageH !== undefined) entries.push([ageH, `[restore-drill] 완료: ${stampHoursAgo(ageH)} ${verdict}`]);
+    if (failAgeH !== undefined) entries.push([failAgeH, `[restore-drill] 실패: ${stampHoursAgo(failAgeH)} FAIL`]);
+    const lines = [
+      "[restore-drill] 다운로드 완료: 123 bytes (압축)",
+      ...entries.sort((a, b) => b[0] - a[0]).map(([, l]) => l),
+    ];
+    writeFileSync(path.join(home, "selfhost", "logs", "restore-drill.log"), lines.join("\n") + "\n");
+  }
   if (opts.plistUp) {
     writeFileSync(path.join(home, "Library", "LaunchAgents", "kr.ygrd.wagcrm.preview.plist"), "<plist/>");
     mkdirSync(path.join(home, "selfhost", "wagcrm-preview"), { recursive: true });
@@ -384,6 +398,27 @@ describe("status.sh 행위 계약", () => {
     expect(byKey(runStatus({ botBackupAgeH: 30 }), "botBackup").level).toBe("warn");
     expect(byKey(runStatus({ botBackupAgeH: 60 }), "botBackup").level).toBe("error");
     expect(byKey(runStatus({}), "botBackup").level).toBe("unknown");
+  });
+
+  it("복원 리허설: 나이로 ok/warn/error, WARN 판정은 노랑, 완료 줄 없으면 unknown", () => {
+    expect(byKey(runStatus({ restoreDrill: { ageH: 240 } }), "restoreDrill").level).toBe("ok");
+    expect(byKey(runStatus({ restoreDrill: { ageH: 960 } }), "restoreDrill").level).toBe("warn");
+    expect(byKey(runStatus({ restoreDrill: { ageH: 1100 } }), "restoreDrill").level).toBe("error");
+    // 판정 낱말 WARN(백업 뒤 쓰기)은 나이가 어려도 노랑 — 그 결정은 status.sh backup_item 한 곳.
+    expect(byKey(runStatus({ restoreDrill: { ageH: 240, verdict: "WARN" } }), "restoreDrill").level).toBe(
+      "warn",
+    );
+    // 「다운로드 완료:」 같은 중간 줄은 완료 줄로 오인하지 않는다 — 완료·실패 줄이 없으면 확인 불가.
+    expect(byKey(runStatus({ restoreDrill: {} }), "restoreDrill").level).toBe("unknown");
+    expect(byKey(runStatus({}), "restoreDrill").level).toBe("unknown");
+  });
+
+  it("복원 리허설 실패 줄: 마지막 완료보다 새로우면 error, 더 오래됐으면 무시", () => {
+    const level = (rd: { ageH?: number; failAgeH?: number }) =>
+      byKey(runStatus({ restoreDrill: rd }), "restoreDrill").level;
+    expect(level({ ageH: 240, failAgeH: 24 })).toBe("error"); // 완료 뒤에 실패
+    expect(level({ ageH: 24, failAgeH: 240 })).toBe("ok"); // 실패 뒤에 완료
+    expect(level({ failAgeH: 24 })).toBe("error"); // 실패만
   });
 
   it("DB 상태: running ok / exited error / 컨테이너 없음 error", () => {

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	 - 복원 리허설(restore-drill.sh) 월 1회 예약 — 매월 1일 04:30 KST.
+	   04:00 일간 백업 직후라 대개 그날 새벽 백업을 복원해 본다.
+	 - 경로는 backup-weekly.plist 와 같이 운영 체크아웃(~/selfhost/wagcrm,
+	   홈 /Users/z9)에 고정된 절대경로다(launchd 는 ~ 를 전개하지 않는다).
+	 - ⚠️ KeepAlive 를 쓰지 않는다 — 실패(FAIL·중단)마다 즉시 재기동하는
+	   크래시루프가 된다(backup.plist 와 같은 이유). 실패는 다음 달까지 기다리고,
+	   메뉴바 「복원 리허설」 행이 스크립트의 실패 줄을 보고 빨강으로 알린다.
+	 - 판정 기록은 스크립트가 ~/selfhost/logs/restore-drill.log 에 직접 남긴다
+	   (status.sh 가 읽는 곳). 아래 out/err 로그는 launchd 실행 흔적용이다.
+	-->
+	<key>Label</key>
+	<string>kr.ygrd.wagcrm.restore-drill</string>
+
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/bash</string>
+		<string>/Users/z9/selfhost/wagcrm/infra/selfhost/restore-drill.sh</string>
+	</array>
+
+	<key>WorkingDirectory</key>
+	<string>/Users/z9/selfhost/wagcrm</string>
+
+	<key>StartCalendarInterval</key>
+	<dict>
+		<key>Day</key>
+		<integer>1</integer>
+		<key>Hour</key>
+		<integer>4</integer>
+		<key>Minute</key>
+		<integer>30</integer>
+	</dict>
+
+	<key>StandardOutPath</key>
+	<string>/Users/z9/selfhost/logs/restore-drill.out.log</string>
+
+	<key>StandardErrorPath</key>
+	<string>/Users/z9/selfhost/logs/restore-drill.err.log</string>
+</dict>
+</plist>
