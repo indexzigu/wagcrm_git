@@ -23,6 +23,11 @@ export type CampaignItemsInput = { campaignId?: string; query?: string };
 export const MAX_CAMPAIGN_ITEMS_MATCHES = 5;
 /** 판매 조건 하나에 싣는 하위품목 수 상한 — 넘으면 정렬 순서 앞쪽을 남기고 `optionsTruncated` 를 켠다. */
 export const MAX_OPTIONS_PER_CAMPAIGN = 40;
+/**
+ * `query` 를 낱말로 나눴을 때 쓰는 낱말 수 상한 — 낱말마다 질의 2개라 상한이 없으면 긴 검색어가 질의를 수십 개 띄운다.
+ * 넘는 낱말은 버린다(낱말은 결과를 좁히기만 하므로 버리면 결과가 넓어질 뿐이고, 봇은 `좁혀서 다시 조회` 안내를 받는다).
+ */
+export const MAX_QUERY_WORDS = 5;
 /** `query` 가 맞힌 판매 조건·셀러 후보 상한 — 너무 넓은 검색어가 캠페인 조회의 IN 목록을 키우지 않게 한다. */
 const MAX_QUERY_CANDIDATES = 200;
 
@@ -54,6 +59,41 @@ type Client = Pick<PrismaClient, "salesCampaign" | "deal" | "seller" | "campaign
 
 const toPrice = (value: unknown): number => Number(value ?? 0);
 
+/** 검색어를 공백으로 나눈 낱말(중복 제거, 앞에서부터 `MAX_QUERY_WORDS` 개). 빈 검색어는 낱말 하나("")로 둔다 — 종전 동작(전부 맞음) 그대로. */
+function queryWords(query: string): string[] {
+  const words = [...new Set(query.trim().split(/\s+/).filter((word) => word.length > 0))].slice(0, MAX_QUERY_WORDS);
+  return words.length > 0 ? words : [""];
+}
+
+type CampaignWordClause = { OR: Array<{ dealId: { in: string[] } } | { sellerId: { in: string[] } }> };
+
+/** 낱말 하나가 맞힌 판매 조건·셀러로 캠페인 조건(OR)을 만든다. 아무것도 안 맞으면 null. */
+async function campaignClauseForWord(word: string, client: Client): Promise<CampaignWordClause | null> {
+  const forms = normalizedForms(word);
+  const [deals, sellers] = await Promise.all([
+    client.deal.findMany({
+      where: { OR: forms.map((form) => ({ dealName: containsSearch(form) })) },
+      select: { id: true, parentDealId: true },
+      take: MAX_QUERY_CANDIDATES,
+    }),
+    client.seller.findMany({
+      where: { OR: forms.flatMap((form) => [{ name: containsSearch(form) }, { alias: containsSearch(form) }]) },
+      select: { id: true },
+      take: MAX_QUERY_CANDIDATES,
+    }),
+  ]);
+  // 하위품목 이름으로 찾았으면 그 상위 판매 조건의 캠페인이 대상이다(캠페인은 상위 판매 조건에 걸린다).
+  const dealIds = [...new Set(deals.map((deal) => deal.parentDealId ?? deal.id))];
+  const sellerIds = sellers.map((seller) => seller.id);
+  if (dealIds.length === 0 && sellerIds.length === 0) return null;
+  return {
+    OR: [
+      ...(dealIds.length > 0 ? [{ dealId: { in: dealIds } }] : []),
+      ...(sellerIds.length > 0 ? [{ sellerId: { in: sellerIds } }] : []),
+    ],
+  };
+}
+
 export async function readCampaignItems(input: CampaignItemsInput, client: Client): Promise<CampaignItemsResult> {
   const campaignSelect = {
     id: true,
@@ -74,30 +114,17 @@ export async function readCampaignItems(input: CampaignItemsInput, client: Clien
     // 판매 조건 이름·셀러 이름(별칭 포함) 일부로 찾는다. 관계 필터 대신 id 를 먼저 모은다 — 관계 select 를 쓰지 않는
     // 이 모듈의 규칙과 같은 이유(위 머리 주석). 한글이 조합형(NFD)으로 저장된 이름도 맞도록 두 정규화 형태를 OR 로 묶는다
     // (`order-campaign-mappings.ts` 와 같은 규칙).
-    const forms = normalizedForms((input.query ?? "").trim());
-    const [deals, sellers] = await Promise.all([
-      client.deal.findMany({
-        where: { OR: forms.map((form) => ({ dealName: containsSearch(form) })) },
-        select: { id: true, parentDealId: true },
-        take: MAX_QUERY_CANDIDATES,
-      }),
-      client.seller.findMany({
-        where: { OR: forms.flatMap((form) => [{ name: containsSearch(form) }, { alias: containsSearch(form) }]) },
-        select: { id: true },
-        take: MAX_QUERY_CANDIDATES,
-      }),
-    ]);
-    // 하위품목 이름으로 찾았으면 그 상위 판매 조건의 캠페인이 대상이다(캠페인은 상위 판매 조건에 걸린다).
-    const dealIds = [...new Set(deals.map((deal) => deal.parentDealId ?? deal.id))];
-    const sellerIds = sellers.map((seller) => seller.id);
-    if (dealIds.length === 0 && sellerIds.length === 0) return { campaigns: [], truncated: false };
+    // 여러 낱말(「브랜드 셀러별칭」)은 낱말마다 따로 맞춘다 — 캠페인은 **모든 낱말**이 각각 그 판매 조건 이름 또는 셀러
+    // 이름·별칭에 들어 있을 때 맞는다(낱말끼리 AND, 칸끼리 OR). 전체 문자열 하나로 맞추면 두 칸에 걸친 검색어가 0건이 된다.
+    // ⚠️ 낱말마다 후보 상한(MAX_QUERY_CANDIDATES)이 걸린다 — 아주 흔한 낱말이 상한을 넘으면 잘린 후보 밖의 캠페인은
+    //    교집합에서 빠질 수 있다(낱말 하나일 때는 합집합만 줄던 같은 상한이다).
+    const words = queryWords(input.query ?? "");
+    const clauses = await Promise.all(words.map((word) => campaignClauseForWord(word, client)));
+    // 어느 낱말이든 맞는 판매 조건·셀러가 없으면 그 낱말을 모두 만족하는 캠페인도 없다.
+    if (clauses.some((clause) => clause === null)) return { campaigns: [], truncated: false };
+    const wordClauses = clauses as CampaignWordClause[];
     const rows = await client.salesCampaign.findMany({
-      where: {
-        OR: [
-          ...(dealIds.length > 0 ? [{ dealId: { in: dealIds } }] : []),
-          ...(sellerIds.length > 0 ? [{ sellerId: { in: sellerIds } }] : []),
-        ],
-      },
+      where: wordClauses.length === 1 ? wordClauses[0] : { AND: wordClauses },
       select: campaignSelect,
       orderBy: [{ startDate: "desc" }, { id: "asc" }],
       take: MAX_CAMPAIGN_ITEMS_MATCHES + 1,
