@@ -1524,7 +1524,8 @@ export const applyProductMappingsInputSchema = z
 /**
  * 판매캠페인 품목 조회(`get_campaign_items`, 2026-10-27 · T-271) — 봇이 `add_campaign_items` 기안을 올리기 전에 대상
  * 판매캠페인, 그 상위 판매 조건, 판매 조건 밑 하위품목, 각 하위품목이 이미 품목에 있는지를 본다. `campaignId` 로 하나를
- * 집거나, `query`(판매 조건 이름·셀러 이름 일부)로 최근 캠페인 몇 건을 찾는다.
+ * 집거나, `query`(판매 조건 이름·셀러 이름 일부)로 최근 캠페인 몇 건을 찾는다. 공백으로 나뉜 여러 낱말은 낱말마다 판매
+ * 조건 이름 또는 셀러 이름·별칭 중 하나에 들어 있어야 맞는다(`campaign-items.ts`).
  */
 const campaignItemsInputSchema = z
   .object({

@@ -46,7 +46,7 @@ vi.mock("@/lib/prisma", () => ({
 vi.mock("@/lib/prisma-client", () => ({ isSqliteDatabaseUrl: () => false }));
 
 import { executeAgentJob, type ExecutionDeps } from "../executor";
-import { buildCampaignItemsSummary, readCampaignItems, MAX_OPTIONS_PER_CAMPAIGN } from "../campaign-items";
+import { buildCampaignItemsSummary, readCampaignItems, MAX_OPTIONS_PER_CAMPAIGN, MAX_QUERY_WORDS } from "../campaign-items";
 import { AgentJobPayloadSchema, createActionProposalInputSchema } from "../contracts";
 import { describeCampaignItemsProposal } from "@/lib/agent/tools/add-campaign-items";
 
@@ -136,17 +136,70 @@ describe("readCampaignItems", () => {
     expectCampaignDealCallsWithinGrant();
   });
 
-  it("query matches deal or seller names in both Hangul forms, and an option name finds its main deal's campaign", async () => {
-    await readCampaignItems({ query: " 샘플 공구 " }, client);
+  it("a one-word query matches deal or seller names in both Hangul forms, and an option name finds its main deal's campaign", async () => {
+    await readCampaignItems({ query: " 샘플공구 " }, client);
 
     const dealQuery = m.dealFindMany.mock.calls[0][0] as { where: { OR: unknown[] } };
     expect(dealQuery.where.OR).toEqual([
-      { dealName: { contains: "샘플 공구".normalize("NFC"), mode: "insensitive" } },
-      { dealName: { contains: "샘플 공구".normalize("NFD"), mode: "insensitive" } },
+      { dealName: { contains: "샘플공구".normalize("NFC"), mode: "insensitive" } },
+      { dealName: { contains: "샘플공구".normalize("NFD"), mode: "insensitive" } },
     ]);
-    const campaignQuery = m.salesCampaignFindMany.mock.calls[0][0] as { where: { OR: unknown[] } };
+    const campaignQuery = m.salesCampaignFindMany.mock.calls[0][0] as { where: unknown };
+    // 낱말 하나면 조건 모양이 종전 그대로다(AND 로 감싸지 않는다).
     // 하위품목(opt-2)이 맞으면 그 상위 판매 조건(main-1)의 캠페인을 찾는다.
-    expect(campaignQuery.where.OR).toEqual([{ dealId: { in: ["main-1"] } }, { sellerId: { in: ["slr-1"] } }]);
+    expect(campaignQuery.where).toEqual({ OR: [{ dealId: { in: ["main-1"] } }, { sellerId: { in: ["slr-1"] } }] });
+  });
+
+  describe("multi-word query — every word must match the deal name or the seller name/alias", () => {
+    /** 이름 검색 호출이면 그 검색어(NFC), 아니면 null. */
+    const searchTerm = (where: Record<string, unknown>): string | null => {
+      const first = (where.OR as Array<Record<string, { contains: string }>> | undefined)?.[0];
+      return first ? Object.values(first)[0].contains.normalize("NFC") : null;
+    };
+
+    beforeEach(() => {
+      const defaultDeals = m.dealFindMany.getMockImplementation()!;
+      m.dealFindMany.mockImplementation(async (args: { where: Record<string, unknown> }) => {
+        const term = searchTerm(args.where);
+        if (term === null) return defaultDeals(args);
+        return term === "가짜브랜드" ? [{ id: "main-1", parentDealId: null }] : [];
+      });
+      m.sellerFindMany.mockImplementation(async (args: { where: Record<string, unknown> }) => {
+        const term = searchTerm(args.where);
+        if (term === null) return [{ id: "slr-1", name: "가짜셀러", alias: "가짜별칭" }];
+        return term === "가짜별칭" ? [{ id: "slr-1" }] : [];
+      });
+    });
+
+    it("finds the campaign when one word hits the deal name and the other the seller alias", async () => {
+      const result = await readCampaignItems({ query: "가짜브랜드  가짜별칭" }, client);
+
+      const campaignQuery = m.salesCampaignFindMany.mock.calls[0][0] as { where: unknown };
+      expect(campaignQuery.where).toEqual({
+        AND: [{ OR: [{ dealId: { in: ["main-1"] } }] }, { OR: [{ sellerId: { in: ["slr-1"] } }] }],
+      });
+      expect(result.campaigns.map((campaign) => campaign.id)).toEqual(["sc-1"]);
+    });
+
+    it("uses at most MAX_QUERY_WORDS distinct words (two name searches per word)", async () => {
+      const words = Array.from({ length: MAX_QUERY_WORDS + 2 }, (_, index) => `낱말${index}`);
+      await readCampaignItems({ query: [...words, words[0]].join(" ") }, client);
+
+      const dealTerms = m.dealFindMany.mock.calls.map(([args]) => searchTerm(args.where)).filter(Boolean);
+      expect(dealTerms).toEqual(words.slice(0, MAX_QUERY_WORDS));
+    });
+
+    it("a single word that matches nothing returns nothing without querying campaigns", async () => {
+      expect(await readCampaignItems({ query: "없는말" }, client)).toEqual({ campaigns: [], truncated: false });
+      expect(m.salesCampaignFindMany).not.toHaveBeenCalled();
+    });
+
+    it("returns nothing without querying campaigns when any word matches no deal or seller", async () => {
+      const result = await readCampaignItems({ query: "가짜브랜드 없는말" }, client);
+
+      expect(result).toEqual({ campaigns: [], truncated: false });
+      expect(m.salesCampaignFindMany).not.toHaveBeenCalled();
+    });
   });
 
   it("caps options per campaign and marks the cut", async () => {
