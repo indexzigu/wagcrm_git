@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import type { z } from "zod";
 import { recordActivityChange } from "@/lib/activity-log";
 import { updateSettlementAmountArgsSchema } from "@/lib/agent-worker/contracts";
