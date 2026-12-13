@@ -23,6 +23,7 @@ const productMappingFindManyMock = vi.fn();
 const snapshotFindManyMock = vi.fn();
 const transactionMock = vi.fn();
 const settlementMock = vi.fn();
+const campaignDealCountMock = vi.fn();
 
 const tx = {
   actionProposal: { create: proposalCreateMock, updateMany: vi.fn(), update: vi.fn() },
@@ -33,6 +34,7 @@ const tx = {
   seller: { findUnique: sellerFindUniqueMock },
   orderCampaign: { findUnique: orderCampaignFindUniqueMock },
   productMapping: { findMany: productMappingFindManyMock },
+  campaignDeal: { count: campaignDealCountMock },
 };
 
 vi.mock("@/lib/agent/tools/pipeline-status", async (importOriginal) => {
@@ -93,6 +95,8 @@ import {
 import { EMPTY_SHADOW_VALIDATORS, type LocalModelClient, type LocalModelRequest, type ShadowValidator } from "../shadow";
 import { calculateDerivedCampaignFinancials } from "@/lib/campaign-financials";
 import { SETTLEMENT_AMOUNT_FIELD_LABELS } from "@/lib/settlement-amount-fields";
+import { expectedMismatchRejection, lineItemGrossSalesRejection } from "@/lib/agent/settlement-amount-guards";
+import { Prisma } from "@prisma/client";
 
 type Operation = AgentJobPayload["operation"];
 
@@ -197,6 +201,7 @@ beforeEach(() => {
     snapshotFindManyMock,
     transactionMock,
     settlementMock,
+    campaignDealCountMock,
   ]) {
     mock.mockReset();
   }
@@ -1079,8 +1084,69 @@ describe("create_action_proposal", () => {
     });
   });
 
+  describe("update_settlement_amount 기안 시점 사전 점검 — 승인해도 실패할 기안은 결재함에 올리지 않는다", () => {
+    const amountRequest = (overrides: Record<string, unknown> = {}) => ({
+      action: "update_settlement_amount",
+      campaignId: "camp-amt",
+      field: "settlementSales",
+      expectedCurrentKrw: 1_000_000,
+      newAmountKrw: 1_200_000,
+      ...overrides,
+    });
+
+    it("저장값이 기안자가 본 값과 다르면 기안 0건이고 승인 실행기와 같은 거절 문구를 돌려준다", async () => {
+      const current = new Prisma.Decimal("900000");
+      campaignFindUniqueMock.mockResolvedValue({ id: "camp-amt", settlementSales: current });
+      const outcome = await executeAgentJob(job("create_action_proposal", amountRequest()), deps(accepted("python")));
+      expect(outcome).toMatchObject({
+        kind: "terminal",
+        toStatus: "FAILED_FINAL",
+        errorClass: "TARGET_NOT_FOUND",
+        result: { resultSummary: expect.stringContaining(expectedMismatchRejection("settlementSales", current, 1_000_000) as string) },
+      });
+      expect(proposalCreateMock).not.toHaveBeenCalled();
+      expect(proposalEventCreateMock).not.toHaveBeenCalled();
+    });
+
+    it("비어 있음(null)을 0원으로 본 기안은 기안 0건이다", async () => {
+      campaignFindUniqueMock.mockResolvedValue({ id: "camp-amt", settlementGoodsCost: null });
+      const outcome = await executeAgentJob(
+        job("create_action_proposal", amountRequest({ field: "settlementGoodsCost", expectedCurrentKrw: 0 })),
+        deps(accepted("python")),
+      );
+      expect(outcome).toMatchObject({ kind: "terminal", toStatus: "FAILED_FINAL", errorClass: "TARGET_NOT_FOUND" });
+      expect(proposalCreateMock).not.toHaveBeenCalled();
+    });
+
+    it("품목이 있는 캠페인의 총 거래액 수정은 값이 맞아도 기안 0건이다", async () => {
+      campaignFindUniqueMock.mockResolvedValue({ id: "camp-amt", actualSales: new Prisma.Decimal("5000000") });
+      campaignDealCountMock.mockResolvedValue(3);
+      const outcome = await executeAgentJob(
+        job("create_action_proposal", amountRequest({ field: "actualSales", expectedCurrentKrw: 5_000_000 })),
+        deps(accepted("python")),
+      );
+      expect(outcome).toMatchObject({
+        kind: "terminal",
+        toStatus: "FAILED_FINAL",
+        errorClass: "TARGET_NOT_FOUND",
+        result: { resultSummary: expect.stringContaining(lineItemGrossSalesRejection("actualSales", 3) as string) },
+      });
+      expect(proposalCreateMock).not.toHaveBeenCalled();
+    });
+
+    it("저장값이 같으면 기안 1건을 만든다", async () => {
+      campaignFindUniqueMock.mockResolvedValue({ id: "camp-amt", settlementSales: new Prisma.Decimal("1000000") });
+      proposalCreateMock.mockResolvedValue({ id: "proposal-amt" });
+      proposalEventCreateMock.mockResolvedValue({ id: "event-amt" });
+      const outcome = await executeAgentJob(job("create_action_proposal", amountRequest()), deps(accepted("python")));
+      expect(outcome).toMatchObject({ kind: "terminal", toStatus: "NEEDS_APPROVAL" });
+      expect(proposalCreateMock).toHaveBeenCalledTimes(1);
+      expect(campaignDealCountMock).not.toHaveBeenCalled();
+    });
+  });
+
   it("update_settlement_amount is proposed against its campaign as an always-manual settlement_amount_update with a readable title", async () => {
-    campaignFindUniqueMock.mockResolvedValue({ id: "camp-1" });
+    campaignFindUniqueMock.mockResolvedValue({ id: "camp-1", settlementGoodsCost: null });
     proposalCreateMock.mockResolvedValue({ id: "proposal-amount" });
     proposalEventCreateMock.mockResolvedValue({ id: "event-amount" });
 
@@ -2080,6 +2146,8 @@ describe("proposal source (sourceRef) and executor identity (executedBy)", () =>
     expectedCurrentKrw: 1_000_000,
     newAmountKrw: 1_200_000,
   } as const;
+  // 기안 시점 사전 점검(`settlement-amount-draft-precheck.ts`)을 통과하도록 저장값 = 기안자가 본 값.
+  const amountCampaign = { id: "camp-1", settlementSales: new Prisma.Decimal("1000000") };
   const withSlack = (record: AgentJobRecord): AgentJobRecord => ({
     ...record,
     payload: { ...record.payload, origin: { ...record.payload.origin, slack } },
@@ -2087,7 +2155,7 @@ describe("proposal source (sourceRef) and executor identity (executedBy)", () =>
   const createdData = () => (proposalCreateMock.mock.calls[0][0] as { data: Record<string, unknown> }).data;
 
   it("copies origin.slack into sourceRef as { slack } when the job carries it — INSERT only", async () => {
-    campaignFindUniqueMock.mockResolvedValue({ id: "camp-1" });
+    campaignFindUniqueMock.mockResolvedValue(amountCampaign);
     proposalCreateMock.mockResolvedValue({ id: "proposal-src" });
 
     const outcome = await executeAgentJob(withSlack(job("create_action_proposal", amountInput)), deps(accepted("python")));
@@ -2101,7 +2169,7 @@ describe("proposal source (sourceRef) and executor identity (executedBy)", () =>
   });
 
   it("copies only the four contract keys even if an extra key reached the job at runtime", async () => {
-    campaignFindUniqueMock.mockResolvedValue({ id: "camp-1" });
+    campaignFindUniqueMock.mockResolvedValue(amountCampaign);
     proposalCreateMock.mockResolvedValue({ id: "proposal-extra" });
     const record = job("create_action_proposal", amountInput);
     const smuggled = {
@@ -2115,7 +2183,7 @@ describe("proposal source (sourceRef) and executor identity (executedBy)", () =>
   });
 
   it("leaves sourceRef out (DB NULL) when the job has no slack location", async () => {
-    campaignFindUniqueMock.mockResolvedValue({ id: "camp-1" });
+    campaignFindUniqueMock.mockResolvedValue(amountCampaign);
     proposalCreateMock.mockResolvedValue({ id: "proposal-nosrc" });
 
     await executeAgentJob(job("create_action_proposal", amountInput), deps(accepted("python")));

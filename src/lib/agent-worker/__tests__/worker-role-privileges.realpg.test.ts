@@ -507,4 +507,49 @@ describe.skipIf(!enabled)("wag_agent_worker least-privilege (ephemeral PostgreSQ
     const byName = await executeAgentJob(jobFor("get_order_campaign_mappings", { query: "PRIVILEGE ORDER" }), python);
     expect(byName).toMatchObject({ kind: "terminal", toStatus: "SUCCEEDED", result: { evidenceRefs: ["priv-oc-1"] } });
   }, 60_000);
+
+  // update_settlement_amount draft-time precheck (settlement-amount-draft-precheck.ts): reads the campaign amount
+  // columns and counts CampaignDeal through the granted columns only (id · campaignId). A permission error here
+  // would kill every settlement-amount proposal at draft time while the mocked tests stay green.
+  it("runs the settlement-amount draft precheck as the worker role", async () => {
+    const { executeAgentJob } = await import("@/lib/agent-worker/executor");
+    const amountJob = (suffix: string, input: Record<string, unknown>) => ({
+      ...jobFor("create_action_proposal", { action: "update_settlement_amount", campaignId: "priv-camp-1", ...input } as AgentJobPayload["input"]),
+      id: `priv-exec-amount-${suffix}`,
+      idempotencyKey: `priv-exec-amount-${suffix}`,
+    });
+
+    // No line items yet and the stored total matches what the drafter saw -> one proposal.
+    const matching = await executeAgentJob(
+      amountJob("match", { field: "actualSales", expectedCurrentKrw: 1_000_000, newAmountKrw: 1_200_000 }),
+      python,
+    );
+    expect(matching).toMatchObject({ kind: "terminal", toStatus: "NEEDS_APPROVAL" });
+
+    // Stored value differs from what the drafter saw -> refused before INSERT.
+    const stale = await executeAgentJob(
+      amountJob("stale", { field: "settlementSupplyCost", expectedCurrentKrw: 0, newAmountKrw: 500_000 }),
+      python,
+    );
+    expect(stale).toMatchObject({ kind: "terminal", toStatus: "FAILED_FINAL", errorClass: "TARGET_NOT_FOUND" });
+    if (stale.kind !== "terminal") throw new Error("expected terminal");
+    expect(stale.result.resultSummary).toContain("현재 값이 기안 때와 다릅니다");
+
+    // With a line item the gross total is owned by the items -> refused even though the value matches.
+    await admin.$executeRawUnsafe(
+      `INSERT INTO "CampaignDeal" ("id","campaignId","dealId","updatedAt") VALUES ('priv-cd-1','priv-camp-1','priv-deal-1',now()) ON CONFLICT DO NOTHING`,
+    );
+    const withItems = await executeAgentJob(
+      amountJob("items", { field: "actualSales", expectedCurrentKrw: 1_000_000, newAmountKrw: 1_200_000 }),
+      python,
+    );
+    expect(withItems).toMatchObject({ kind: "terminal", toStatus: "FAILED_FINAL", errorClass: "TARGET_NOT_FOUND" });
+    if (withItems.kind !== "terminal") throw new Error("expected terminal");
+    expect(withItems.result.resultSummary).toContain("품목이 1개");
+
+    const proposals = await admin.$queryRawUnsafe<Array<{ count: bigint }>>(
+      `SELECT count(*)::bigint AS count FROM "ActionProposal" WHERE "requestType" = 'settlement_amount_update'`,
+    );
+    expect(Number(proposals[0].count)).toBe(1);
+  }, 60_000);
 });
