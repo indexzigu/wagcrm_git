@@ -157,10 +157,14 @@ describe("expansion-merge signature", () => {
 });
 
 describe("expansion-merge forbidden paths", () => {
-  it.each(["prisma/schema.prisma", "Prisma/migrations/x/migration.sql", ".env", "apps/.ENV.local",
-    "src/lib/Settlement/x.ts", "ygrd-link/a.ts", "Infra/selfhost/expansion-merge.mjs", "pri\u017fma/migrations/x.sql", "src/\uD55C.ts"])("%s is guarded", (p) =>
+  it.each([".env", "apps/.ENV.local", "ygrd-link/a.ts", "Infra/selfhost/expansion-merge.mjs",
+    "infra/selfhost/expansion-loop.sh", "infra/selfhost/launchd/kr.ygrd.wagcrm.expansion-merge.plist",
+    "pri\u017fma/migrations/x.sql", "src/\uD55C.ts"])("%s is guarded", (p) =>
     expect(M.isForbiddenPath(p)).toBe(true));
-  it("ordinary app code is not", () => expect(M.isForbiddenPath("src/app/outreach/page.tsx")).toBe(false));
+  // Owner standing instruction (2026-12-13): expansion PRs ship these without a human session.
+  it.each(["src/app/outreach/page.tsx", "prisma/schema.prisma", "Prisma/migrations/x/migration.sql",
+    "src/lib/Settlement/x.ts", "infra/selfhost/release-deploy.sh", "infra/selfhost/menubar/Sources/Models.swift"])(
+    "%s is not guarded", (p) => expect(M.isForbiddenPath(p)).toBe(false));
 });
 
 describe("expansion-merge checks verdict", () => {
@@ -264,7 +268,7 @@ describe("expansion-merge run", () => {
 
   it("guarded path found by git (beyond gh's 100-file cap, any case) rejects", async () => {
     const many = Array.from({ length: 150 }, (_, i) => `src/f${i}.ts`);
-    const h = harness({ decisions: [signed()], prFiles: [...many, "Prisma/schema.prisma"] });
+    const h = harness({ decisions: [signed()], prFiles: [...many, ".ENV/schema.prisma"] });
     expect(await M.run(h.deps)).toBe("rejected");
     expect(h.merged).toBe(false);
   });
@@ -276,7 +280,7 @@ describe("expansion-merge run", () => {
   });
 
   it("guarded paths already in the deploy range: wait, notify once", async () => {
-    const h = harness({ decisions: [signed()], range: ["src/a.ts", "prisma/migrations/x/migration.sql"] });
+    const h = harness({ decisions: [signed()], range: ["src/a.ts", ".env/migrations/x/migration.sql"] });
     expect(await M.run(h.deps)).toBe("range-guarded");
     expect(await M.run(h.deps)).toBe("range-guarded");
     expect(h.merged).toBe(false);
@@ -290,7 +294,7 @@ describe("expansion-merge run", () => {
   });
 
   it("guarded paths entering the range between check and merge: merged but halted before deploy", async () => {
-    const h = harness({ decisions: [signed()], rangeAfter: ["prisma/x.sql"] });
+    const h = harness({ decisions: [signed()], rangeAfter: [".env/x.sql"] });
     expect(await M.run(h.deps)).toBe("deploy-failed");
     expect(h.deployed).toBe(0);
     expect(h.stop).toBe(true);
@@ -391,7 +395,7 @@ describe("expansion-merge run", () => {
   });
 
   it("guarded paths that shipped because main moved before the deploy halt afterwards", async () => {
-    const h = harness({ decisions: [signed()], shippedExtra: ["prisma/x.sql"] });
+    const h = harness({ decisions: [signed()], shippedExtra: [".env/x.sql"] });
     expect(await M.run(h.deps)).toBe("deploy-failed");
     expect(h.deployed).toBe(1);
     expect(h.stop).toBe(true);
@@ -432,7 +436,7 @@ describe("expansion-merge deploy signature", () => {
 
 describe("expansion-merge deploy card payload", () => {
   it("deploy card keeps its own date and full id; notes get the date prefix", () => {
-    const built = M.buildDeployCard({ date: "2026-11-24", from: DEPLOYED, tip: TIP, marker: MARKER, hits: ["prisma/x.sql"], commits: [] });
+    const built = M.buildDeployCard({ date: "2026-11-24", from: DEPLOYED, tip: TIP, marker: MARKER, hits: [".env/x.sql"], commits: [] });
     const p = M.cardsPayload(built.card, NOW);
     expect(p.date).toBe("2026-11-24");
     expect(p.cards).toHaveLength(1);
@@ -445,7 +449,7 @@ describe("expansion-merge deploy card payload", () => {
 });
 
 describe("expansion-merge deploy card (merge path)", () => {
-  const prisma = ["src/a.ts", "prisma/migrations/x/migration.sql"];
+  const prisma = ["src/a.ts", ".env/migrations/x/migration.sql"];
   const deployCards = (h: ReturnType<typeof harness>) => h.posts.filter((c) => c.kind === "deploy");
 
   it("posts one deploy card per (from, tip, marker) triple and keeps the merge waiting", async () => {
@@ -459,8 +463,7 @@ describe("expansion-merge deploy card (merge path)", () => {
     const id = `${M.localDate(NOW).replaceAll("-", "")}-deploy-${TIP.slice(0, 8)}-${DEPLOYED.slice(0, 8)}`;
     expect(card).toMatchObject({ id, kind: "deploy", from: DEPLOYED, tip: TIP, marker: MARKER });
     expect(card.id).toMatch(DEPLOY_ID_RE);
-    expect(card.body).toContain("prisma/migrations/x/migration.sql");
-    expect(card.body).toContain("운영 DB 에 자동 적용, 되돌릴 수 없음");
+    expect(card.body).toContain(".env/migrations/x/migration.sql");
     expect(card.body).toContain("def5678 fix: migration");
     expect(card.body).toContain(DEPLOYED);
     expect(card.body).toContain(TIP);
@@ -493,7 +496,7 @@ describe("expansion-merge deploy card (merge path)", () => {
 
   it("caps commits at 20 with a remainder line and escapes non-ASCII paths", async () => {
     const commits = Array.from({ length: 25 }, (_, i) => `c${String(i).padStart(6, "0")} feat: ${i}`);
-    const h = harness({ decisions: [signed()], range: ["src/\uD55C.ts", "infra/selfhost/release-deploy.sh"], commits });
+    const h = harness({ decisions: [signed()], range: ["src/\uD55C.ts", "infra/selfhost/expansion-loop.sh"], commits });
     expect(await M.run(h.deps)).toBe("range-guarded");
     const [card] = deployCards(h);
     expect(card.body).toContain("src/\\ud55c.ts");
@@ -501,18 +504,17 @@ describe("expansion-merge deploy card (merge path)", () => {
     expect(card.body).toContain("c000019 feat: 19");
     expect(card.body).not.toContain("c000020 feat: 20");
     expect(card.body).toContain("외 5건");
-    expect(card.body).toContain("새 동작은 다음 배포부터");
   });
 
   it("fits the body under MAX_BODY measured after &<> escaping by trimming commits, never paths", async () => {
     const commits = Array.from({ length: 20 }, (_, i) => `c${String(i).padStart(6, "0")} ${"&<>".repeat(30)}`);
-    const h = harness({ decisions: [signed()], range: ["prisma/a&b.sql", "prisma/<x>.sql"], commits });
+    const h = harness({ decisions: [signed()], range: [".env/a&b.sql", ".env/<x>.sql"], commits });
     expect(await M.run(h.deps)).toBe("range-guarded");
     const [card] = deployCards(h);
     const escaped = card.body.trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     expect(escaped.length).toBeLessThanOrEqual(M.MAX_BODY);
-    expect(card.body).toContain("prisma/a&b.sql");
-    expect(card.body).toContain("prisma/<x>.sql");
+    expect(card.body).toContain(".env/a&b.sql");
+    expect(card.body).toContain(".env/<x>.sql");
     expect(card.body).toMatch(/… 외 \d+건/);
     expect(card.title.length).toBeLessThanOrEqual(120);
   });
@@ -531,8 +533,8 @@ describe("expansion-merge deploy card (merge path)", () => {
     ["missing link-server marker", { workerMarker: "" }],
     ["executor itself changed", { range: ["infra/selfhost/expansion-merge.mjs"] }],
     ["executor itself changed (case)", { range: ["Infra/Selfhost/Expansion-Merge.mjs"] }],
-    ["more than 30 guarded paths", { range: Array.from({ length: 31 }, (_, i) => `prisma/m${i}.sql`) }],
-    ["paths do not fit the card body", { range: Array.from({ length: 30 }, (_, i) => `prisma/${"a".repeat(80)}${i}.sql`) }],
+    ["more than 30 guarded paths", { range: Array.from({ length: 31 }, (_, i) => `.env/m${i}.sql`) }],
+    ["paths do not fit the card body", { range: Array.from({ length: 30 }, (_, i) => `.env/${"a".repeat(80)}${i}.sql`) }],
   ])("menubar only: %s → note without a button, no deploy-card line", async (_n, over) => {
     const h = harness({ decisions: [signed()], ...over });
     expect(await M.run(h.deps)).toBe("range-guarded");
@@ -582,15 +584,15 @@ describe("expansion-merge deploy card (merge path)", () => {
   });
 
   it("exactly 30 short guarded paths still get a card", async () => {
-    const h = harness({ decisions: [signed()], range: Array.from({ length: 30 }, (_, i) => `prisma/m${i}.sql`) });
+    const h = harness({ decisions: [signed()], range: Array.from({ length: 30 }, (_, i) => `.env/m${i}.sql`) });
     expect(await M.run(h.deps)).toBe("range-guarded");
     expect(deployCards(h)).toHaveLength(1);
-    for (let i = 0; i < 30; i++) expect(deployCards(h)[0].body).toContain(`prisma/m${i}.sql`);
+    for (let i = 0; i < 30; i++) expect(deployCards(h)[0].body).toContain(`.env/m${i}.sql`);
   });
 });
 
 describe("expansion-merge deploy decision", () => {
-  const range = ["prisma/x.sql"];
+  const range = [".env/x.sql"];
 
   it("accepted: signed, owner, latest card, ≤24h, unchanged SHAs → release deploy → deployed", async () => {
     const h = harness({ decisions: [signedDeploy()], done: [cardLine()], range, deployTo: TIP });
@@ -834,7 +836,7 @@ describe("expansion-merge unknown link-server marker (T-343)", () => {
   });
 
   it("a deploy click stuck in transient for over 2h notifies once", async () => {
-    const h = harness({ decisions: [signedDeploy({ at: "2026-11-24T09:00:00Z" })], done: [cardLine()], range: ["prisma/schema.prisma"], deployTo: TIP });
+    const h = harness({ decisions: [signedDeploy({ at: "2026-11-24T09:00:00Z" })], done: [cardLine()], range: [".env/schema.prisma"], deployTo: TIP });
     const git = h.deps.git;
     h.deps.git = (args: string[]) => (args[0] === "fetch" ? { rc: 1, out: "" } : git(args));
     expect(await M.run(h.deps)).toBe("transient");

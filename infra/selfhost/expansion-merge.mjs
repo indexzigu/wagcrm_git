@@ -101,19 +101,20 @@ export function verifyDeploySignature(d, key) {
   return hmacMatches(deploySignatureMessage(d ?? {}), d?.sig, key);
 }
 
-// Paths that must never ship without a human session (deployment.md exception ③, stricter: no
-// expansion-loop.sh carve-out). Case-folded: the host filesystem is case-insensitive. Any path outside printable
-// ASCII is guarded outright — Unicode case folding (e.g. U+017F «ſ» → s) lets `priſma/…` land in `prisma/`.
+// Paths that must never ship without a human session. Owner standing instruction (2026-12-13): expansion PRs
+// merge and deploy automatically, prisma/ · settlement · infra/ included — so only what keeps that automation
+// honest stays guarded: secrets (.env), ygrd-link/ (no rollback, wrangler login), and the expansion chain itself
+// (executor, loop wrapper, their launchd agents) so a bot PR cannot rewrite its own gate. Case-folded: the host
+// filesystem is case-insensitive. Any path outside printable ASCII is guarded outright — Unicode case folding
+// (e.g. U+017F «ſ» → s) lets a look-alike land on a guarded name.
 export function isForbiddenPath(p) {
   const raw = String(p);
   if (/[^\x20-\x7e]/.test(raw)) return true;
   const s = raw.toLowerCase();
   return (
-    s.startsWith("prisma/") ||
     /(^|\/)\.env/.test(s) ||
-    s.includes("settlement") ||
     s.startsWith("ygrd-link/") ||
-    s.startsWith("infra/")
+    (s.startsWith("infra/selfhost/") && s.includes("expansion"))
   );
 }
 
@@ -257,14 +258,9 @@ export function localDate(ms) {
 // Builds the 「배포 승인」 card. Every guarded path is always listed; commits are trimmed first to fit MAX_BODY.
 // Returns { card } or { reason } (body cannot fit with all paths → menubar only).
 export function buildDeployCard({ date, from, tip, marker, hits, commits }) {
-  const f = hits.map(fold);
-  const warnings = [];
-  if (f.some((p) => p.startsWith("prisma/"))) warnings.push("⚠ prisma/ 변경: 배포 중 운영 DB 에 자동 적용, 되돌릴 수 없음");
-  if (f.includes("infra/selfhost/deploy.sh") || f.includes("infra/selfhost/release-deploy.sh"))
-    warnings.push("⚠ 배포 스크립트 변경: 이번 배포는 옛 스크립트로 돌고, 새 동작은 다음 배포부터");
+  // prisma/ and deploy-script warnings were dropped with those paths' guard (2026-12-13): they never reach a card.
   const head = [
     "운영에 아직 반영되지 않은 앞선 머지분에 사람 확인이 필요한 경로가 있어 확장 봇 PR 머지를 멈췄습니다. 이 구간을 지금 배포할지 정해 주세요.",
-    ...warnings,
     `운영 sha: ${from}`,
     `대상 sha(main): ${tip}`,
     `링크 서버 배포 기록 sha: ${marker}`,
