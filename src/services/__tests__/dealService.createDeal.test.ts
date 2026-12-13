@@ -248,6 +248,9 @@ describe("dealService.createDeal — createDealSchema 전 필드 저장 계약",
     const data = (createMock.mock.calls[0][0] as { data: Record<string, unknown> }).data;
     const expected = parsed as Record<string, unknown>;
     for (const key of Object.keys(createDealSchema.shape)) {
+      // A new schema field must also be added to the input above, otherwise
+      // undefined === undefined would hide a dropped field.
+      expect({ key, inputProvided: expected[key] !== undefined }).toEqual({ key, inputProvided: true });
       if (key === "baseMarginPolicy") {
         expect(data.baseMarginPolicy).toBe(JSON.stringify(expected.baseMarginPolicy));
         continue;

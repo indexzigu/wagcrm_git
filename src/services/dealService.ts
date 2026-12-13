@@ -369,9 +369,8 @@ export const dealService = {
         sellingPrice: rest.sellingPrice,
         listPrice: rest.listPrice ?? null,
         floorPrice: rest.floorPrice ?? null,
-        // These five were accepted by createDealSchema but silently dropped here
-        // (same bug class as C2-1). The schema-shape contract test in
-        // dealService.createDeal.test.ts now fails if a schema field is not saved.
+        // Every createDealSchema field must be saved here — enforced by the
+        // schema-shape contract test in dealService.createDeal.test.ts.
         supplyPrice: rest.supplyPrice ?? null,
         discountRate: rest.discountRate ?? null,
         partnerCompanyName: rest.partnerCompanyName ?? null,
