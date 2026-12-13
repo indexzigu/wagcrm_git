@@ -159,11 +159,14 @@ describe("expansion-merge signature", () => {
 describe("expansion-merge forbidden paths", () => {
   it.each([".env", "apps/.ENV.local", "ygrd-link/a.ts", "Infra/selfhost/expansion-merge.mjs",
     "infra/selfhost/expansion-loop.sh", "infra/selfhost/launchd/kr.ygrd.wagcrm.expansion-merge.plist",
-    "pri\u017fma/migrations/x.sql", "src/\uD55C.ts"])("%s is guarded", (p) =>
+    "pri\u017fma/migrations/x.sql", "src/\uD55C.ts", "AGENTS.md", "claude.md", "docs/agents/deployment.md",
+    ".claude/agents/expansion/x.md", ".github/workflows/ci.yml", ".githooks/pre-push", "scripts/expansion-prepush-check.mjs",
+    "scripts/commit-guard.mjs"])("%s is guarded", (p) =>
     expect(M.isForbiddenPath(p)).toBe(true));
   // Owner standing instruction (2026-12-13): expansion PRs ship these without a human session.
   it.each(["src/app/outreach/page.tsx", "prisma/schema.prisma", "Prisma/migrations/x/migration.sql",
-    "src/lib/Settlement/x.ts", "infra/selfhost/release-deploy.sh", "infra/selfhost/menubar/Sources/Models.swift"])(
+    "src/lib/Settlement/x.ts", "infra/selfhost/release-deploy.sh", "infra/selfhost/menubar/Sources/Models.swift",
+    "docs/handoff/x.md", "src/agents.md", "scripts/foo.mjs"])(
     "%s is not guarded", (p) => expect(M.isForbiddenPath(p)).toBe(false));
 });
 

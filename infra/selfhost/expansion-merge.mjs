@@ -117,7 +117,17 @@ export function isForbiddenPath(p) {
   return (
     /(^|\/)\.env/.test(s) ||
     s.startsWith("ygrd-link/") ||
-    (s.startsWith("infra/selfhost/") && s.includes("expansion"))
+    (s.startsWith("infra/selfhost/") && s.includes("expansion")) ||
+    // Rule docs (owner approval gate), CI/hook config, agent definitions and the public-repo push guards: a bot
+    // PR changing these would bypass a gate other than this file's (security review 2026-12-13).
+    s === "agents.md" ||
+    s === "claude.md" ||
+    s.startsWith("docs/agents/") ||
+    s.startsWith(".claude/") ||
+    s.startsWith(".github/") ||
+    s.startsWith(".githooks/") ||
+    s.startsWith("scripts/expansion-") ||
+    s.startsWith("scripts/commit-guard")
   );
 }
 
