@@ -50,8 +50,12 @@
   ② 작성 세션이 아닌 리뷰어가 심각(HIGH 이상) 지적 0건으로 판정하고 「삭제 동작 변경 없음」을 명시
      확인했다. 머지하는 세션은 리뷰어의 심각도를 다시 분류하지 않는다.
   ③ 이번 반영 구간(`~/selfhost/logs/deployed.sha`..origin/main) 전체에 `prisma/` · `.env*` ·
-     경로에 `settlement` 가 든 파일(정산) · `ygrd-link/`(링크 서버 — 되돌리는 절차가 없음) · `infra/` 변경이
-     없다 — 이 PR 만이 아니라 함께 나가는 앞선 머지분까지 `git diff --stat` 으로 본다.
+     경로에 `settlement` 가 든 파일(정산) · `ygrd-link/`(링크 서버 — 되돌리는 절차가 없음) · `infra/` ·
+     규칙 문서(`AGENTS.md`·`CLAUDE.md`·`docs/agents/`·`.claude/`·`.github/`·`.githooks/`·`scripts/commit-guard*` —
+     이 기준을 스스로 넓히지 못하게) 변경이 없다 — 이 PR 만이 아니라 함께 나가는 앞선 머지분까지
+     `git diff --stat` 으로 본다. 단 운영 상태를 읽기만 하는 파일 — `infra/selfhost/` 의 `restore-drill.sh` ·
+     `status.sh` · `release-status.sh` · `metrics.sh` · `repo-footprint.sh` · `menubar/` — 은 `infra/` 에서 뺀다
+     (허용 목록 — 목록에 없는 새 파일은 막힌 채로 둔다; 근거: log 2026-12-13#05).
      단 `infra/selfhost/expansion-loop.sh` 한 파일은 `infra/` 에서 뺀다(배포 경로 밖의 크론 래퍼). 이 단서는
      ⓐ 반영 구간에서 그 파일을 바꾼 커밋이 이번 PR 것 하나뿐이고(`git log --oneline <deployed.sha>..origin/main -- infra/selfhost/expansion-loop.sh`)
      ⓑ 리뷰어가 「확장 회차의 권한 방식·`--add-dir` 범위·모델·타임아웃·잠금을 넓히는 변경 없음」을 명시한 때만 쓴다
@@ -544,10 +548,12 @@
   edited를 안 잡음) — 본문 수정 후에는 커밋을 하나 push해 synchronize
   이벤트로 재실행시킨다.
 
-- **Merge & Promote — 오너가 지목해 지시하면 실행한다 (2026-08-01 실측으로 정정):**
-  기본값은 그대로다 — 에이전트는 **스스로 판단해 머지·승격하지 않는다.** 대상을
-  직접 고르는 것이 금지의 핵심이다. 리뷰 반영·검증·PR 본문까지 실행 직전 상태로
-  준비해 두고 인계하는 것이 평상시 동작이다.
+- **Merge & Promote — 기준을 채우면 스스로, 못 채우면 오너에게 (근거: log 2026-12-13#05):**
+  기본값: 에이전트는 **자기 세션이 만든 PR** 이 위 「에이전트 머지·운영 반영 예외」 ①~⑥ 을 모두
+  채우면 오너에게 묻지 않고 머지하고 `release-deploy.sh` 로 반영한 뒤 결과와 되돌리는 절차를 보고한다.
+  하나라도 못 채우면 리뷰 반영·검증·PR 본문까지 실행 직전 상태로 준비해 `[오너]` 머지 요청으로 넘긴다.
+  다른 세션이 만든 PR 을 스스로 골라 머지하거나 승격 레인을 쓰지는 않는다. 실행 절차(확인 3가지·
+  deploy-guard)는 아래 항목을 따른다.
   - **오너가 그 PR 을 지목해 지시하면 실행한다**("체크 통과하면 #213 머지해줘"
     같은 조건부 지시 포함). 오너가 지시했는데 규칙을 들어 되돌려보내지 않는다.
   - **실행 전 확인 3가지:** ① required 체크(`guard`·`preflight`·`test`)가 전부
