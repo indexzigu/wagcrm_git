@@ -1,9 +1,8 @@
-import { Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import type { z } from "zod";
 import { recordActivityChange } from "@/lib/activity-log";
 import { updateSettlementAmountArgsSchema } from "@/lib/agent-worker/contracts";
 import { CAMPAIGN_INVALIDATION_TAGS } from "@/lib/cache-tags";
-import type { DecimalLike } from "@/lib/campaign-row";
 import {
   SETTLEMENT_AMOUNT_FIELD_LABELS,
   formatSettlementAmountKrw,
@@ -16,6 +15,7 @@ import {
   type FinancialDerivationData,
 } from "@/services/campaignFinancialDerivation";
 import { lockCampaignGroup } from "@/services/campaignGroupService";
+import { expectedMismatchRejection, lineItemGrossSalesRejection, toAmount } from "../settlement-amount-guards";
 import { assertEntityExists, type WriteActionDefinition, type WriteActionResult } from "./types";
 
 export type UpdateSettlementAmountArgs = z.infer<typeof updateSettlementAmountArgsSchema>;
@@ -68,24 +68,6 @@ function manualFlagFor(field: SettlementAmountField): ManualFlag | null {
   return Object.hasOwn(MANUAL_FLAG_BY_FIELD, field)
     ? MANUAL_FLAG_BY_FIELD[field as keyof typeof MANUAL_FLAG_BY_FIELD]
     : null;
-}
-
-/**
- * 저장값과 기안자가 본 값이 같은가 — **Decimal 로** 비교한다.
- *
- * ⛔ `Number(current) === expected` 로 바꾸지 말 것: 그러면 `null` 이 0 으로 접혀(`Number(null)`
- * 은 0) 「비어 있음」을 0원으로 본 기안이 통과한다. 물품대금의 0 은 「다른 캠페인 계산서에
- * 합산됨」 표시라 null 과 뜻이 반대다(`goods-cost.ts` 3-상태).
- */
-/** 저장값과 원 단위 금액이 같은가(Decimal 비교, null ≠ 0). 「이미 반영됨」 판정도 이것을 쓴다. */
-export function matchesExpected(current: DecimalLike, expected: number | null): boolean {
-  if (current == null) return expected === null;
-  if (expected === null) return false;
-  return new Prisma.Decimal(current.toString()).equals(expected);
-}
-
-function toAmount(value: DecimalLike): number | null {
-  return value == null ? null : Number(value.toString());
 }
 
 /**
@@ -161,18 +143,11 @@ async function handleUpdateSettlementAmount(
   }
   const group = campaign.groupId ? campaign.group : null;
 
-  // 총 거래액은 품목이 있으면 **품목 합계가 정본**이다 — 정본 PATCH 는 품목을 저장할 때 이 칸을
-  // 품목 합으로 덮어쓰고(재무 카드도 이 칸을 읽기 전용으로 보여 준다), 파생 계산의 품목 보정
-  // 루프는 이 칸이 아니라 품목 행을 읽는다. 품목을 그대로 둔 채 이 칸만 바꾸면 총 거래액과
-  // 품목 합이 갈리고 손익은 움직이지 않는 조용한 어긋남이 생기므로 거부한다.
+  // 총 거래액은 품목이 있으면 품목 합계가 정본이다(판정·문구는 기안 시점 점검과 공유 — `settlement-amount-guards.ts`).
   if (field === "actualSales") {
     const dealCount = await tx.campaignDeal.count({ where: { campaignId: campaign.id } });
-    if (dealCount > 0) {
-      throw new Error(
-        `정산 금액 수정 불가: 품목이 ${dealCount}개 있는 캠페인의 총거래액은 품목 합계에서 정해집니다. ` +
-          "재무 카드에서 품목 금액을 고치세요.",
-      );
-    }
+    const rejection = lineItemGrossSalesRejection(field, dealCount);
+    if (rejection) throw new Error(rejection);
   }
 
   // ① 정산 확정 거부 — 시스템 실행자만.
@@ -188,13 +163,8 @@ async function handleUpdateSettlementAmount(
 
   // ② 현재 값 대조.
   const current = campaign[field];
-  if (!matchesExpected(current, args.expectedCurrentKrw)) {
-    throw new Error(
-      `정산 금액 수정 불가: ${label}의 현재 값이 기안 때와 다릅니다 ` +
-        `(기안: ${formatSettlementAmountKrw(args.expectedCurrentKrw)} · 현재: ${formatSettlementAmountKrw(toAmount(current))}). ` +
-        "최신 값을 확인한 뒤 다시 기안하세요.",
-    );
-  }
+  const mismatch = expectedMismatchRejection(field, current, args.expectedCurrentKrw);
+  if (mismatch) throw new Error(mismatch);
 
   // 파생 재계산 — 정본 PATCH 와 **같은 함수**(`campaignService.updateCampaign` 도 이것을 부른다).
   const manualFlag = manualFlagFor(field);
