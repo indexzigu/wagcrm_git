@@ -205,3 +205,68 @@ describe("dealService.createDeal (C2-1 — 데이터 위생)", () => {
     await createPromise;
   });
 });
+
+// Contract: every field POST /api/deals accepts (createDealSchema) must reach the
+// create data. The same "zod accepts, service drops" bug happened twice (C2-1 for
+// unit fields, then discountRate/supplyPrice/partnerCompanyName/sourcingMemo/
+// candidateSellers). Iterating the schema shape catches the next added field too.
+describe("dealService.createDeal — createDealSchema 전 필드 저장 계약", () => {
+  beforeEach(() => {
+    createMock.mockReset();
+    findFirstMock.mockReset();
+    createMock.mockResolvedValue({ id: "deal-new", dealName: "x", brandName: null });
+  });
+
+  it("스키마가 받는 모든 칸을 create data 에 넣는다", async () => {
+    const { createDealSchema } = await import("@/lib/validations/deal");
+    const parsed = createDealSchema.parse({
+      dealName: "듀얼샷 - 1박스",
+      partnerId: "partner-1",
+      costPrice: 11750,
+      sellingPrice: 23500,
+      brandName: "브랜드",
+      partnerCompanyName: "거래처명",
+      listPrice: 53000,
+      floorPrice: 20000,
+      supplyPrice: 11000,
+      discountRate: 56,
+      totalCommissionRate: 50,
+      brokerageCommissionRate: 5,
+      sourcingMemo: "메모",
+      candidateSellers: "후보",
+      baseMarginPolicy: { byChannel: {} },
+      parentDealId: "parent-1",
+      dealType: "OPTION",
+      optionSortOrder: 0,
+      unit: "박스",
+      unitQuantity: 1,
+      supplementaryInfo: "혼합 20포",
+    });
+
+    await dealService.createDeal(parsed, "actor@example.com");
+
+    const data = (createMock.mock.calls[0][0] as { data: Record<string, unknown> }).data;
+    const expected = parsed as Record<string, unknown>;
+    for (const key of Object.keys(createDealSchema.shape)) {
+      // A new schema field must also be added to the input above, otherwise
+      // undefined === undefined would hide a dropped field.
+      expect({ key, inputProvided: expected[key] !== undefined }).toEqual({ key, inputProvided: true });
+      if (key === "baseMarginPolicy") {
+        expect(data.baseMarginPolicy).toBe(JSON.stringify(expected.baseMarginPolicy));
+        continue;
+      }
+      expect({ key, value: data[key] }).toEqual({ key, value: expected[key] });
+    }
+  });
+
+  it("선택 칸을 안 보내면 null 로 저장한다", async () => {
+    await dealService.createDeal(
+      { dealName: "딜", partnerId: "partner-1", costPrice: 0, sellingPrice: 0 },
+      "actor@example.com"
+    );
+    const data = (createMock.mock.calls[0][0] as { data: Record<string, unknown> }).data;
+    for (const key of ["discountRate", "supplyPrice", "partnerCompanyName", "sourcingMemo", "candidateSellers"]) {
+      expect({ key, value: data[key] }).toEqual({ key, value: null });
+    }
+  });
+});

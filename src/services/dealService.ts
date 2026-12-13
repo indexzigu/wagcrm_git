@@ -301,6 +301,11 @@ export const dealService = {
       sellingPrice: number;
       listPrice?: number | null;
       floorPrice?: number | null;
+      supplyPrice?: number | null;
+      discountRate?: number | null;
+      partnerCompanyName?: string | null;
+      sourcingMemo?: string | null;
+      candidateSellers?: string | null;
       brokerageCommissionRate?: number | null;
       totalCommissionRate?: number | null;
       dealType?: string | null;
@@ -364,6 +369,13 @@ export const dealService = {
         sellingPrice: rest.sellingPrice,
         listPrice: rest.listPrice ?? null,
         floorPrice: rest.floorPrice ?? null,
+        // Every createDealSchema field must be saved here — enforced by the
+        // schema-shape contract test in dealService.createDeal.test.ts.
+        supplyPrice: rest.supplyPrice ?? null,
+        discountRate: rest.discountRate ?? null,
+        partnerCompanyName: rest.partnerCompanyName ?? null,
+        sourcingMemo: rest.sourcingMemo ?? null,
+        candidateSellers: rest.candidateSellers ?? null,
         brokerageCommissionRate: rest.brokerageCommissionRate ?? null,
         totalCommissionRate: rest.totalCommissionRate ?? null,
         dealType: rest.dealType ?? "MAIN",
