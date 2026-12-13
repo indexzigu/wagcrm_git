@@ -31,7 +31,7 @@
 - **Deploy Path Is PR-Merge Only:** 프로덕션 배포 경로는 `origin/main에서
   분기한 격리 워크트리 → push → PR → 머지(main 통합 — 오너, 또는 아래
   「에이전트 머지·운영 반영 예외」를 충족하면 에이전트, 확장 봇 PR 은 아래
-  「확장 봇 PR 오너 버튼 머지」 실행기 — 보호 경로가 섞인 구간은 같은 항목의 「배포 승인」 카드) →
+  「확장 봇 PR 자동 머지·배포」 실행기 — 보호 경로가 섞인 구간은 같은 항목의 「배포 승인」 카드) →
   scripts/promote-prod.sh 승격(main→release fast-forward) → Vercel Git 자동
   배포`가 유일하다. 로컬 `vercel --prod` 직배포는 로컬 트리 전체로 프로덕션을
   덮어 타 세션 작업을 드롭한(last-writer-wins) 실사고가 있어 금지한다.
@@ -59,30 +59,35 @@
   ④ 보고에 되돌리는 절차를 적는다(릴리스 연결 교체 → 서비스 재시작 → 반영 기록 갱신). `rollback.sh`
      (클라우드 전환 되돌리기)는 이 절차가 아니다.
   ⑤ 승격 레인(`promote-prod.sh`)은 이 예외에 들지 않는다.
-  ⑥ head 브랜치가 `exp/` 로 시작하는 PR(확장 회차가 만든 PR)은 이 예외에 들지 않는다 — 회차가 자기 산출물을
-     스스로 통합·반영하지 못하게 오너 머지로 넘긴다. `gh pr view <N> --json headRefName` 으로 확인한다
+  ⑥ head 브랜치가 `exp/` 로 시작하는 PR(확장 회차가 만든 PR)은 이 예외에 들지 않는다 — 에이전트 세션의
+     직접 머지를 막는다 — 확장 봇 PR 은 아래 「확장 봇 PR 자동 머지·배포」 실행기로만 머지한다. `gh pr view <N> --json headRefName` 으로 확인한다
      (근거: log 2026-11-19#03).
   **효력 정지:** 되돌리기 실행·반영 후 상태 점검 실패·오너의 회귀 신고 중 하나라도 생기면 이 항은 그
   즉시 효력이 없다. 재개는 오너 승인으로만 한다. 권한 판정기 허용 문장(`~/.claude/settings.json`
   `autoMode.allow`)은 오너가 넣는다 — 이 문서만으로는 작동하지 않는다.
 
-- **확장 봇 PR 오너 버튼 머지:** `exp/` PR(⑥으로 위 예외에서 빠짐)은 오너가 슬랙 「머지 요청」 카드의
-  「머지·배포」 버튼을 누르면 `infra/selfhost/expansion-merge.mjs`(LLM 없는 실행기, 오너 gh 신원, 배포 사본
-  `~/selfhost/wagcrm` 의 launchd 사용자 에이전트 10분 — cron 은 키체인을 못 읽는다)가 머지·반영한다 — 오너 머지이며 회차의 자기 반영이 아니다. 오너 클릭이 ② 의
-  리뷰어 판정을 대신한다. 실행기는 Claude Code 훅(deploy-guard·pr-review-gate)을 거치지 않으므로 다음을 스스로 확인한다:
-  승인 기록의 서명(hermes 슬랙 핸들러만 서명)·승인자·72시간 이내 · 작성자 `app/wag-expansion-bot`·대상 `main`·head `exp/`·
-  head SHA 가 승인한 SHA 와 같음(머지도 그 SHA 조건부) · 필수 체크 guard·preflight·test 성공·충돌 없음 · ③ 의 경로(대소문자
-  무시, 영문·숫자 밖 글자가 든 경로 포함)가 그 PR 에 없음(`expansion-loop.sh` 단서 없음) — 봇 PR 자신이 ③ 의 경로를 건드리면
-  거부한다. 반영 구간에 앞선 머지분의 ③ 경로가 있으면 머지하지 않고 「배포 승인」 카드를 올린다 — 운영 sha·대상 sha·링크 서버
-  배포 기록 sha·걸린 경로 전부·구간 커밋을 적는다. 오너가 「배포」를 누르면 hermes 핸들러가 세 sha 에 묶어 서명하고(머지와 다른
-  접두어), 실행기는 자기가 올린 카드와 세 sha 가 그대로이고 24시간 이내일 때만 `release-deploy.sh` 로 반영한다. 반영 뒤 운영 sha 가
+- **확장 봇 PR 자동 머지·배포:** `exp/` PR(⑥으로 위 예외에서 빠짐)은 슬랙 「머지 요청」 카드가 올라오면 게시 단계
+  (hermes `expansion_cards.py post`)가 곧바로 승인을 서명·기록하고(승인 기록에 `auto` 표시, 버튼 대신 「자동 승인됨」 안내 —
+  `WAG_EXPANSION_AUTO_APPROVE=0` 이면 종전처럼 버튼을 기다린다. 서명 키·승인자 ID 가 없으면 버튼을 남기고 게시가 실패한다)
+  `infra/selfhost/expansion-merge.mjs`(LLM 없는 실행기, 오너 gh 신원, 배포 사본
+  `~/selfhost/wagcrm` 의 launchd 사용자 에이전트 10분 — cron 은 키체인을 못 읽는다)가 머지·반영한다 — 건별 오너 결정 없이 상시 지시로 머지·반영한다. 이 경로는 ② 의
+  리뷰어 판정을 요구하지 않는다. 실행기는 Claude Code 훅(deploy-guard·pr-review-gate)을 거치지 않으므로 다음을 스스로 확인한다:
+  승인 기록의 서명(hermes 게시 단계·슬랙 핸들러만 서명)·승인자·72시간 이내 · 작성자 `app/wag-expansion-bot`·대상 `main`·head `exp/`·
+  head SHA 가 승인한 SHA 와 같음(머지도 그 SHA 조건부) · 필수 체크 guard·preflight·test 성공·충돌 없음 · 보호 경로 —
+  `.env`·`ygrd-link/`·`infra/selfhost/` 아래 이름에 `expansion` 이 든 경로(실행기·회차 래퍼·그 launchd), 대소문자 무시, 영문·숫자
+  밖 글자가 든 경로 포함 — 가 그 PR 에 없음. ③ 의 나머지 경로(`prisma/`·정산·그 밖의 `infra/`)는 이 실행기에서는 막지 않는다
+  (DB 구조 변경은 배포 때 운영 DB 에 되돌릴 수 없이 적용된다). 반영 구간의 앞선 머지분(다른 세션이 머지한 변경 포함)도 함께
+  운영에 나간다. 봇 PR 자신이 보호 경로를 건드리면 거부한다. 반영 구간에 앞선 머지분의 보호 경로가 있으면 머지하지 않고 「배포 승인」 카드를 올린다 — 운영 sha·대상 sha·링크 서버
+  배포 기록 sha·걸린 경로 전부·구간 커밋을 적는다. 이 카드도 게시 단계가 곧바로 세 sha 에 묶어 서명하고(머지와 다른
+  접두어 — 자동 승인이면 이 카드는 알림이다), 실행기는 자기가 올린 카드와 세 sha 가 그대로이고 24시간 이내일 때만 `release-deploy.sh` 로 반영한다. 반영 뒤 운영 sha 가
   대상 sha 와 다르면 정지하고, 하나라도 바뀌면 거부 후 새 카드를 올린다. 구간에 `ygrd-link/`(되돌리는 절차 없음)·링크 서버 배포
   기록 없음·`infra/selfhost/expansion-merge.mjs` 변경·보호 경로 30개 초과·카드 본문 길이 초과가 있으면 버튼 없이 메뉴바
-  「배포하기」로만 넘긴다. 오너 배포이며 회차의 자기 반영이 아니다.
+  「배포하기」로만 넘긴다 — 사람 확인이 걸리는 것은 이 구간뿐이다.
   배포 실패·반영 확인 실패면 정지 표지 `~/selfhost/expansion-merge.STOP` 을 만들고 멈춘다. 실행기는 이 표지를 만들기만 하고
   지우지 않는다 — 오너가 지우기 전에는 돌지 않으며, 위 「효력 정지」 사유가 생기면 사람이 만든다. 결과 카드에 ④ 의 되돌리는
   절차를 적는다. 서명 키 `~/selfhost/expansion-merge.key` 는 같은 macOS 사용자가 읽을 수 있어 완전한 경계가 아니다 — 확장
-  회차가 키를 읽거나 승인 기록(`decisions.jsonl` 의 merge·deploy 줄)을 쓰는 것은 금지다. (근거: log 2026-11-24#02, 2026-11-26#04)
+  회차(LLM)가 키를 읽거나 승인 기록(`decisions.jsonl` 의 merge·deploy 줄)을 직접 쓰는 것은 금지다 — 자동 승인 줄은 게시
+  단계 코드만 쓴다. (근거: log 2026-11-24#02, 2026-11-26#04, 2026-12-13#01)
 
 - **Two Projects, Three Branches (통합 main · 운영 release · 데모 demo):**
   ⛔ **절 이름의 「Two Projects」는 더 이상 사실이 아니다 — Vercel 프로젝트는 `wag-crm`
