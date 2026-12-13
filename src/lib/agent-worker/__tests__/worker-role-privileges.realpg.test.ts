@@ -221,9 +221,20 @@ describe.skipIf(!enabled)("wag_agent_worker least-privilege (ephemeral PostgreSQ
 
   it("cannot read tables outside the granted scope", async () => {
     await expectDenied(worker!.$queryRawUnsafe(`SELECT count(*) FROM "_prisma_migrations"`), "SELECT _prisma_migrations");
-    for (const table of ["CampaignDeal", "CampaignChecklistItem", "CampaignNote", "CampaignActivity", "SellersHistory"]) {
+    for (const table of ["CampaignChecklistItem", "CampaignNote", "CampaignActivity", "SellersHistory"]) {
       await expectDenied(worker!.$queryRawUnsafe(`SELECT count(*) FROM "${table}"`), `SELECT ${table}`);
     }
+  });
+
+  // CampaignDeal is opened column by column (migration 20261027120000): id · campaignId · dealId only.
+  // count(*) is NOT a useful probe here — PostgreSQL allows it with any column-level SELECT — so the
+  // closed money/quantity columns are probed one by one instead.
+  it("reads CampaignDeal only through the granted columns", async () => {
+    await expect(worker!.$queryRawUnsafe(`SELECT "id","campaignId","dealId" FROM "CampaignDeal"`)).resolves.toBeDefined();
+    for (const column of ["orderCount", "actualSales", "feeRate", "sellerMarginRate", "costPrice", "sellingPrice", "createdAt", "updatedAt"]) {
+      await expectDenied(worker!.$queryRawUnsafe(`SELECT "${column}" FROM "CampaignDeal"`), `SELECT CampaignDeal.${column}`);
+    }
+    await expectDenied(worker!.$queryRawUnsafe(`SELECT * FROM "CampaignDeal"`), "SELECT * CampaignDeal");
   });
 
   // Phase 3 ⑧(2026-10-09, migration 20261009150000): the two Kakao tables are opened column by
@@ -499,7 +510,10 @@ describe.skipIf(!enabled)("wag_agent_worker least-privilege (ephemeral PostgreSQ
     const byId = await executeAgentJob(jobFor("get_order_campaign_mappings", { orderCampaignId: "priv-oc-1" }), python);
     expect(byId).toMatchObject({ kind: "terminal", toStatus: "SUCCEEDED", result: { evidenceRefs: ["priv-oc-1"] } });
     if (byId.kind !== "terminal") throw new Error("expected terminal");
-    expect(byId.result.resultSummary).toMatch(/^get_order_campaign_mappings campaigns=1 mappings=1 truncated=false /);
+    // First line is the bot-router line (buildFirstLine), the counts header follows on the second line.
+    expect(byId.result.resultSummary).toMatch(
+      /^get_order_campaign_mappings campaigns=1 first=priv-oc-1 name=privilege order campaign\nget_order_campaign_mappings campaigns=1 mappings=1 truncated=false /,
+    );
     expect(byId.result.resultSummary).toContain("salesCampaignIds=priv-camp-oc mappings=1");
     expect(byId.result.resultSummary).toContain("privilege product | 1 unit | code=PRIV-001 | price=19900 | linkedToDeal=no");
     expect(byId.result.resultSummary).not.toContain("priv-closed-email-value");
