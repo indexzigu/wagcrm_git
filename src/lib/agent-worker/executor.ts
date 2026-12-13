@@ -12,6 +12,7 @@ import { toKstYmd } from "@/lib/date-utils";
 import { plannedOptionDealName } from "@/lib/deal-display";
 import type { SettlementAmountField } from "@/lib/settlement-amount-fields";
 import type { SettlementTarget } from "@/lib/settlement-status";
+import { precheckSettlementAmountDraft } from "@/lib/agent/settlement-amount-draft-precheck";
 import { precheckSettlementDraft } from "@/lib/agent/settlement-draft-precheck";
 import {
   aggregateCoversCampaigns,
@@ -1517,6 +1518,8 @@ type ProposalTxOutcome =
   | { kind: "UNUSABLE_CAMPAIGN_ITEMS"; detail: string }
   // 정산 확정 기안이 지금 상태기계로는 승인해도 적용될 수 없다(선행 칸 미완료 · 이미 완료) — 기안을 만들지 않는다.
   | { kind: "SETTLEMENT_NOT_APPLICABLE"; detail: string }
+  // 정산 금액 수정 기안이 지금 값으로는 승인해도 적용될 수 없다(기안자가 본 값과 다름 · 품목 있는 캠페인의 총 거래액).
+  | { kind: "SETTLEMENT_AMOUNT_NOT_APPLICABLE"; detail: string }
   | { kind: "INTENT_FAILED"; result: Extract<ToolResult, { ok: false }> };
 
 type IntentTool = (typeof WRITE_INTENT_TOOLS)[keyof typeof WRITE_INTENT_TOOLS];
@@ -1749,6 +1752,16 @@ async function createActionProposal(
         const precheck = await precheckSettlementDraft(tx, settlementArgs);
         if (!precheck.ok) return { kind: "SETTLEMENT_NOT_APPLICABLE", detail: precheck.detail };
       }
+      // 정산 금액 수정도 같다 — 승인 실행기와 같은 판정 함수(`settlement-amount-guards.ts`)로 기안 시점에 한 번 본다.
+      if (intent.action === "update_settlement_amount") {
+        const amountArgs = parsedArgs.data as {
+          campaignId: string;
+          field: SettlementAmountField;
+          expectedCurrentKrw: number | null;
+        };
+        const precheck = await precheckSettlementAmountDraft(tx, amountArgs);
+        if (!precheck.ok) return { kind: "SETTLEMENT_AMOUNT_NOT_APPLICABLE", detail: precheck.detail };
+      }
     } else if (fillsMainDeal) {
       const filled = await fillCampaignItemsMainDeal(parsedArgs.data as AddCampaignItemsRequestArgs, tx);
       if (filled.kind === "NOT_FOUND") return { kind: "NOT_FOUND" };
@@ -1793,6 +1806,8 @@ async function createActionProposal(
       return failure("TARGET_NOT_FOUND", "campaign items proposal does not match the campaign", outcome.detail);
     case "SETTLEMENT_NOT_APPLICABLE":
       return failure("TARGET_NOT_FOUND", "settlement confirm cannot be applied in the current state", outcome.detail);
+    case "SETTLEMENT_AMOUNT_NOT_APPLICABLE":
+      return failure("TARGET_NOT_FOUND", "settlement amount update cannot be applied to the current values", outcome.detail);
     case "INTENT_FAILED":
       return toolFailure(outcome.result);
     case "CREATED":

@@ -8,8 +8,8 @@ import {
 
 /**
  * 정산 금액 수정(`update_settlement_amount`)의 **실행자와 무관한** 거절 판정 — 승인 시점 실행기
- * (`write-actions/update-settlement-amount.ts`)가 이 함수들로 판정한다. 기안 시점 사전 점검은 후속 변경에서
- * **같은 함수**를 재사용할 예정이다. ⛔ 판정·문구를 두 곳에 따로 적지 말 것 — 갈리면 「기안은 됐는데 승인하면 실패」가 재발한다.
+ * (`write-actions/update-settlement-amount.ts`)와 봇 기안 시점 사전 점검(`settlement-amount-draft-precheck.ts`)이
+ * **같은 함수**로 판정한다(`settlement-amount-draft-precheck.contract.test.ts` 가 두 호출을 잠근다). ⛔ 판정·문구를 두 곳에 따로 적지 말 것 — 갈리면 「기안은 됐는데 승인하면 실패」가 재발한다.
  * Prisma Decimal 을 쓰므로 서버 전용이다 — 클라이언트 번들이 읽는 `settlement-amount-fields.ts` 에 넣지 말 것.
  */
 
