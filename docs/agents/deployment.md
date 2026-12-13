@@ -74,8 +74,9 @@
   리뷰어 판정을 요구하지 않는다. 실행기는 Claude Code 훅(deploy-guard·pr-review-gate)을 거치지 않으므로 다음을 스스로 확인한다:
   승인 기록의 서명(hermes 게시 단계·슬랙 핸들러만 서명)·승인자·72시간 이내 · 작성자 `app/wag-expansion-bot`·대상 `main`·head `exp/`·
   head SHA 가 승인한 SHA 와 같음(머지도 그 SHA 조건부) · 필수 체크 guard·preflight·test 성공·충돌 없음 · 보호 경로 —
-  `.env`·`ygrd-link/`·`infra/selfhost/` 아래 이름에 `expansion` 이 든 경로(실행기·회차 래퍼·그 launchd), 대소문자 무시, 영문·숫자
-  밖 글자가 든 경로 포함 — 가 그 PR 에 없음. ③ 의 나머지 경로(`prisma/`·정산·그 밖의 `infra/`)는 이 실행기에서는 막지 않는다
+  `.env`·`ygrd-link/`·`infra/selfhost/` 아래 이름에 `expansion` 이 든 경로(실행기·회차 래퍼·그 launchd)·규칙 문서(`AGENTS.md`·
+  `CLAUDE.md`·`docs/agents/`)·`.claude/`·`.github/`·`.githooks/`·공개 노출 점검(`scripts/expansion-*`·`scripts/commit-guard*`),
+  대소문자 무시, 영문·숫자 밖 글자가 든 경로 포함 — 가 그 PR 에 없음. ③ 의 나머지 경로(`prisma/`·정산·그 밖의 `infra/`)는 이 실행기에서는 막지 않는다
   (DB 구조 변경은 배포 때 운영 DB 에 되돌릴 수 없이 적용된다). 반영 구간의 앞선 머지분(다른 세션이 머지한 변경 포함)도 함께
   운영에 나간다. 봇 PR 자신이 보호 경로를 건드리면 거부한다. 반영 구간에 앞선 머지분의 보호 경로가 있으면 머지하지 않고 「배포 승인」 카드를 올린다 — 운영 sha·대상 sha·링크 서버
   배포 기록 sha·걸린 경로 전부·구간 커밋을 적는다. 이 카드도 게시 단계가 곧바로 세 sha 에 묶어 서명하고(머지와 다른
