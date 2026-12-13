@@ -185,6 +185,16 @@ describe("expansion-merge run", () => {
     expect(h.gh).toEqual([]);
   });
 
+  // Owner standing instruction (2026-12-13): DB-structure, settlement and server-config paths ship without a stop.
+  it("prisma/ · settlement · infra/ in the PR and the range: merged and deployed, no card, no wait", async () => {
+    const paths = ["prisma/migrations/x/migration.sql", "src/lib/settlement-statement.ts", "infra/selfhost/release-deploy.sh"];
+    const h = harness({ decisions: [signed()], prFiles: paths, range: paths });
+    expect(await M.run(h.deps)).toBe("deployed");
+    expect(h.merged).toBe(true);
+    expect(h.deployed).toBe(1);
+    expect(h.posts.filter((c) => c.kind === "deploy")).toEqual([]);
+  });
+
   it("happy path: ready, merge bound to the approved SHA, deploy, clear STOP, record, notify", async () => {
     const h = harness({ decisions: [signed()] });
     expect(await M.run(h.deps)).toBe("deployed");
@@ -449,11 +459,11 @@ describe("expansion-merge deploy card payload", () => {
 });
 
 describe("expansion-merge deploy card (merge path)", () => {
-  const prisma = ["src/a.ts", ".env/migrations/x/migration.sql"];
+  const guarded = ["src/a.ts", ".env/migrations/x/migration.sql"];
   const deployCards = (h: ReturnType<typeof harness>) => h.posts.filter((c) => c.kind === "deploy");
 
   it("posts one deploy card per (from, tip, marker) triple and keeps the merge waiting", async () => {
-    const h = harness({ decisions: [signed()], range: prisma, commits: ["abc1234 feat: earlier", "def5678 fix: migration"] });
+    const h = harness({ decisions: [signed()], range: guarded, commits: ["abc1234 feat: earlier", "def5678 fix: migration"] });
     expect(await M.run(h.deps)).toBe("range-guarded");
     expect(await M.run(h.deps)).toBe("range-guarded");
     expect(h.merged).toBe(false);
@@ -479,7 +489,7 @@ describe("expansion-merge deploy card (merge path)", () => {
     const d = signed();
     const old = "6".repeat(40);
     const h = harness({
-      decisions: [d], range: prisma,
+      decisions: [d], range: guarded,
       done: [{ status: "range-wait", sig: d.sig, pr: 309 }, cardLine({ tip: old, cardId: `20261124-deploy-${old.slice(0, 8)}-${DEPLOYED.slice(0, 8)}` })],
     });
     expect(await M.run(h.deps)).toBe("range-guarded");
@@ -488,7 +498,7 @@ describe("expansion-merge deploy card (merge path)", () => {
   });
 
   it("a failed post is retried next run and not recorded", async () => {
-    const h = harness({ decisions: [signed()], range: prisma });
+    const h = harness({ decisions: [signed()], range: guarded });
     h.deps.post = () => false;
     expect(await M.run(h.deps)).toBe("range-guarded");
     expect(h.files.done).not.toContain("deploy-card");
@@ -520,7 +530,7 @@ describe("expansion-merge deploy card (merge path)", () => {
   });
 
   it("strips control and bidi-override characters from commit subjects", async () => {
-    const h = harness({ decisions: [signed()], range: prisma, commits: ["abc1234 feat: a\u202Eb\u0007c"] });
+    const h = harness({ decisions: [signed()], range: guarded, commits: ["abc1234 feat: a\u202Eb\u0007c"] });
     expect(await M.run(h.deps)).toBe("range-guarded");
     const [card] = deployCards(h);
     expect(card.body).toContain("abc1234 feat: a b c");
@@ -575,7 +585,7 @@ describe("expansion-merge deploy card (merge path)", () => {
 
   it("commit subjects are capped by code points (no split surrogate pair)", async () => {
     const subject = `abc1234 ${"x".repeat(91)}\u{1F600}tail`;
-    const h = harness({ decisions: [signed()], range: prisma, commits: [subject] });
+    const h = harness({ decisions: [signed()], range: guarded, commits: [subject] });
     expect(await M.run(h.deps)).toBe("range-guarded");
     const [card] = deployCards(h);
     expect(card.body).toContain(`${"x".repeat(91)}\u{1F600}`);

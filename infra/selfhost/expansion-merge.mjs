@@ -1,7 +1,7 @@
 // Expansion-bot PR merge executor — merges and deploys a bot PR (exp/* → main) only on a signed approval for that
-// exact head SHA. Since 2026-12-13 the approval is written at card-post time by the hermes poster (owner standing
-// instruction, row marked `auto`); with WAG_EXPANSION_AUTO_APPROVE=0 it is the owner's Slack 「머지·배포」 click. Deterministic: no LLM. Runs every 10 min as the launchd user
-// agent kr.ygrd.wagcrm.expansion-merge (infra/selfhost/launchd/; cron cannot read the login keychain) via
+// exact head SHA. The signer lives in the hermes repo (see "Signer" below); as of 2026-12-13 it signs at card-post
+// time (rows marked `auto`) unless switched back to the owner's Slack 「머지·배포」 click — this file treats both
+// alike. Deterministic: no LLM. Runs every 10 min as the launchd user agent kr.ygrd.wagcrm.expansion-merge (infra/selfhost/launchd/; cron cannot read the login keychain) via
 // expansion-merge.sh, under the owner's gh identity, from the production checkout (~/selfhost/wagcrm).
 //
 // Deploy card: when the range between what runs in production (deployed.sha) and origin/main already holds
@@ -105,7 +105,9 @@ export function verifyDeploySignature(d, key) {
 // Paths that must never ship without a human session. Owner standing instruction (2026-12-13): expansion PRs
 // merge and deploy automatically, prisma/ · settlement · infra/ included — so only what keeps that automation
 // honest stays guarded: secrets (.env), ygrd-link/ (no rollback, wrangler login), and the expansion chain itself
-// (executor, loop wrapper, their launchd agents) so a bot PR cannot rewrite its own gate. Case-folded: the host
+// (executor, loop wrapper, their launchd agents) so a bot PR cannot rewrite this gate or the loop. Not guarded,
+// by the owner's choice: the deploy scripts this file calls (release-deploy.sh, deploy.sh) and the rest of infra/
+// — a bot PR changing them runs on the next deploy, as any app change does. Case-folded: the host
 // filesystem is case-insensitive. Any path outside printable ASCII is guarded outright — Unicode case folding
 // (e.g. U+017F «ſ» → s) lets a look-alike land on a guarded name.
 export function isForbiddenPath(p) {
