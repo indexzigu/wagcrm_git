@@ -1,5 +1,6 @@
-// Expansion-bot PR merge executor — merges and deploys a bot PR (exp/* → main) only after the owner clicked the
-// Slack 「머지·배포」 button for that exact head SHA. Deterministic: no LLM. Runs every 10 min as the launchd user
+// Expansion-bot PR merge executor — merges and deploys a bot PR (exp/* → main) only on a signed approval for that
+// exact head SHA. Since 2026-12-13 the approval is written at card-post time by the hermes poster (owner standing
+// instruction, row marked `auto`); with WAG_EXPANSION_AUTO_APPROVE=0 it is the owner's Slack 「머지·배포」 click. Deterministic: no LLM. Runs every 10 min as the launchd user
 // agent kr.ygrd.wagcrm.expansion-merge (infra/selfhost/launchd/; cron cannot read the login keychain) via
 // expansion-merge.sh, under the owner's gh identity, from the production checkout (~/selfhost/wagcrm).
 //
@@ -15,7 +16,7 @@
 //
 // Why: deployment.md clause ⑥ keeps exp/* PRs out of agent self-merge so the expansion loop cannot integrate
 // its own output. The owner's click (HMAC-signed by the hermes Slack handler) is the owner's merge decision;
-// this file re-checks gates and carries it out. Rule text: deployment.md 「확장 봇 PR 오너 버튼 머지」.
+// this file re-checks gates and carries it out. Rule text: deployment.md 「확장 봇 PR 자동 머지·배포」.
 // Contract (field names, HMAC message, key file): docs/private/specs/2026-11-24-expansion-pr-merge-button.md
 // §「구현 계약 v1」 (local, untracked). Signer: ~/.hermes/hermes-agent plugins/wag-operator/expansion_cards.py
 // `merge_message` — change both together.
