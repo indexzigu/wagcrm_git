@@ -195,9 +195,10 @@ fi
 # _prisma_migrations 은 위 상단 주석대로 정상적으로 값이 다르므로 대조에서 뺀다.
 TABLES="$(psql_live "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' and table_name <> '_prisma_migrations' order by 1;")"
 # 대조 상대가 **지금의** 라이브 DB 라, 백업 뒤에 들어온 정상 쓰기도 "라이브 > 복원" 으로
-# 보일 수 있다(백업과 리허설 사이에 쓰기가 있었다면). 그 표만 백업 시각 이전에 생성된 행으로 다시
-# 세어 같으면 WARN(백업 뒤 쓰기)으로 내린다. 생성 시각 열("createdAt")이 없거나 다시 세도
-# 다르면 FAIL. 테이블 수 불일치 · 복원 > 라이브 · 복원 0행은 그대로 FAIL 이다.
+# 보인다. 백업(04:00)과 예약 리허설(04:30) 사이에도 조회 기록 표에 매일 쓰기가 있다 — 그래서
+# 그 표만 백업 이전 구간으로 다시 세어(written_after_explained) 차이가 전부 백업 뒤 쓰기로
+# 설명되면 PASS 로 두고 기록에 표 이름만 남긴다. 설명이 안 되면(기준 열이 없거나 다시 세도
+# 다르면) FAIL. 테이블 수 불일치 · 복원 > 라이브 · 복원 0행은 그대로 FAIL 이다.
 # ⚠️ 백업 디렉터리 이름(backup.sh 의 TS)은 전체 덤프가 돌기 **전에** 찍힌 시각이다. 덤프가
 #    도는 동안 생성돼 백업에 들어간 행은 이 기준으로 다시 세면 빠지므로, 그런 행이 있으면
 #    다시 센 값이 모자라 FAIL 로 남는다(거짓 PASS 가 아니라 거짓 FAIL 쪽이라 그대로 둔다).
@@ -207,6 +208,37 @@ if [[ "$LATEST" =~ ^[0-9]{8}-[0-9]{6}$ ]]; then
     my ($y,$mo,$da) = unpack("A4 A2 A2", $d); my ($h,$mi,$s) = unpack("A2 A2 A2", $t);
     print timelocal($s,$mi,$h,$da,$mo-1,$y);' "$LATEST" 2>/dev/null || true)"
 fi
+# 라이브 > 복원인 표 하나($1)가 백업 뒤 쓰기만으로 설명되면 0, 아니면 1.
+#  ① 생성 시각 열(createdAt, 없으면 calledAt — ApiCallLog)이 있으면: 라이브에서 백업 시각
+#     이전에 생성된 행 수가 복원본 전체 행 수와 같아야 한다.
+#  ② 없고 KST 날짜 문자열 열 day(YYYY-MM-DD — ProxyRequestDaily 같은 일별 집계)가 있으면:
+#     백업 날짜 **이전** 날짜의 행 수가 라이브·복원 양쪽에서 같아야 한다(그날 이후 행만 늘어남).
+#     백업 당일 행은 백업 전에도 있을 수 있어 경계에서 뺀다 — 이전 날짜는 백업 뒤 새로 생기지 않는다.
+# Prisma DateTime 은 timestamp(3)(시간대 없음, UTC 저장)이다 — 그 경우 UTC 로 바꿔 비교한다.
+written_after_explained() {
+  local t="$1" col="" ctype="" cutoff="" before="" day_type="" bday="" lb="" tb=""
+  for col in createdAt calledAt; do
+    ctype="$(psql_live "select data_type from information_schema.columns where table_schema='public' and table_name='$t' and column_name='$col';")"
+    [ -n "$ctype" ] && break
+  done
+  case "$ctype" in
+    "timestamp without time zone") cutoff="(to_timestamp($BACKUP_EPOCH) at time zone 'UTC')" ;;
+    "timestamp with time zone")    cutoff="to_timestamp($BACKUP_EPOCH)" ;;
+  esac
+  if [ -n "$cutoff" ]; then
+    before="$(psql_live "select count(*) from \"$t\" where \"$col\" < $cutoff;" | tr -d ' ')"
+    [ "$before" = "$THROWAWAY_N" ] && return 0
+    return 1
+  fi
+  day_type="$(psql_live "select data_type from information_schema.columns where table_schema='public' and table_name='$t' and column_name='day';")"
+  case "$day_type" in "text"|"character varying") ;; *) return 1 ;; esac
+  bday="$(perl -MPOSIX -e '$ENV{TZ}="Asia/Seoul"; POSIX::tzset(); print strftime("%Y-%m-%d", localtime($ARGV[0]));' "$BACKUP_EPOCH" 2>/dev/null || true)"
+  [[ "$bday" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || return 1
+  lb="$(psql_live "select count(*) from \"$t\" where \"day\" < '$bday';" | tr -d ' ')"
+  tb="$(psql_throwaway "select count(*) from \"$t\" where \"day\" < '$bday';" | tr -d ' ')"
+  [ -n "$lb" ] && [ "$lb" = "$tb" ]
+}
+
 MISMATCH_COUNT=0
 CHECKED_COUNT=0
 WRITTEN_AFTER=""
@@ -216,21 +248,10 @@ while IFS= read -r T; do
   LIVE_N="$(psql_live "select count(*) from \"$T\";" | tr -d ' ')"
   THROWAWAY_N="$(psql_throwaway "select count(*) from \"$T\";" | tr -d ' ')"
   [ "$LIVE_N" = "$THROWAWAY_N" ] && continue
-  if [ "$THROWAWAY_N" -gt 0 ] && [ "$LIVE_N" -gt "$THROWAWAY_N" ] && [ -n "$BACKUP_EPOCH" ]; then
-    # Prisma DateTime 은 timestamp(3)(시간대 없음, UTC 저장)이다 — 그 경우 UTC 로 바꿔 비교한다.
-    CREATED_TYPE="$(psql_live "select data_type from information_schema.columns where table_schema='public' and table_name='$T' and column_name='createdAt';")"
-    CUTOFF=""
-    case "$CREATED_TYPE" in
-      "timestamp without time zone") CUTOFF="(to_timestamp($BACKUP_EPOCH) at time zone 'UTC')" ;;
-      "timestamp with time zone")    CUTOFF="to_timestamp($BACKUP_EPOCH)" ;;
-    esac
-    if [ -n "$CUTOFF" ]; then
-      BEFORE_N="$(psql_live "select count(*) from \"$T\" where \"createdAt\" < $CUTOFF;" | tr -d ' ')"
-      if [ "$BEFORE_N" = "$THROWAWAY_N" ]; then
-        WRITTEN_AFTER="${WRITTEN_AFTER:+$WRITTEN_AFTER, }$T"
-        continue
-      fi
-    fi
+  if [ "$THROWAWAY_N" -gt 0 ] && [ "$LIVE_N" -gt "$THROWAWAY_N" ] && [ -n "$BACKUP_EPOCH" ] \
+    && written_after_explained "$T"; then
+    WRITTEN_AFTER="${WRITTEN_AFTER:+$WRITTEN_AFTER, }$T"
+    continue
   fi
   log "FAIL: $T 행 수 불일치 (live=$LIVE_N throwaway=$THROWAWAY_N)"
   MISMATCH_COUNT=$((MISMATCH_COUNT + 1))
@@ -244,15 +265,14 @@ if [ "$FAIL" -eq 1 ]; then
   exit 1
 fi
 
-# ⚠️ 마지막 줄 `[restore-drill] 완료: <리허설 끝 시각> PASS|WARN` 은 status.sh 의 restoreDrill
+# ⚠️ 마지막 줄 `[restore-drill] 완료: <리허설 끝 시각> PASS` 은 status.sh 의 restoreDrill
 #    행과 **짝**이다(형식을 바꾸면 그 행이 조용히 「확인 불가」로 굳는다). FAIL 은 이 줄을
 #    쓰지 않으므로 메뉴바에서는 마지막 성공이 낡아 가는 것으로 드러난다.
+# 백업 뒤 쓰기로 전부 설명된 차이는 매일 생기는 정상 상태라 PASS 다(노랑으로 올리면 매달
+# 거짓 경보가 된다 — 2026-12-13 첫 예약 경로 실행에서 실측). 어느 표였는지만 기록에 남긴다.
 if [ -n "$WRITTEN_AFTER" ]; then
-  log "WARN(백업 뒤 쓰기): 백업 이후 생성된 행만큼 라이브가 많은 테이블 — $WRITTEN_AFTER"
-  log "=== 결과: WARN — 백업($LATEST) 복원은 성공, 백업 뒤 쓰기 외 불일치 없음 ==="
-  log "완료: $(date '+%Y%m%d-%H%M%S') WARN"
-  exit 0
+  log "참고(백업 뒤 쓰기로 설명됨): 백업 이후 쓰기만큼 라이브가 많은 테이블 — $WRITTEN_AFTER"
 fi
-log "=== 결과: PASS — 백업($LATEST) 복원 검증 성공 (테이블 ${LIVE_TABLE_COUNT}개, 행 수 대조 ${CHECKED_COUNT}개 테이블 전부 일치) ==="
+log "=== 결과: PASS — 백업($LATEST) 복원 검증 성공 (테이블 ${LIVE_TABLE_COUNT}개, 행 수 대조 ${CHECKED_COUNT}개 테이블 일치${WRITTEN_AFTER:+ — 백업 뒤 쓰기 표 포함}) ==="
 log "완료: $(date '+%Y%m%d-%H%M%S') PASS"
 exit 0
