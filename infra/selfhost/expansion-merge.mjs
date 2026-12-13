@@ -1,22 +1,24 @@
 // Expansion-bot PR merge executor — merges and deploys a bot PR (exp/* → main) only on a signed approval for that
 // exact head SHA. The signer lives in the hermes repo (see "Signer" below); as of 2026-12-13 it signs at card-post
 // time (rows marked `auto`) unless switched back to the owner's Slack 「머지·배포」 click — this file treats both
-// alike. Deterministic: no LLM. Runs every 10 min as the launchd user agent kr.ygrd.wagcrm.expansion-merge (infra/selfhost/launchd/; cron cannot read the login keychain) via
+// alike, and below "approval" means either. Deterministic: no LLM. Runs every 10 min as the launchd user agent
+// kr.ygrd.wagcrm.expansion-merge (infra/selfhost/launchd/; cron cannot read the login keychain) via
 // expansion-merge.sh, under the owner's gh identity, from the production checkout (~/selfhost/wagcrm).
 //
 // Deploy card: when the range between what runs in production (deployed.sha) and origin/main already holds
 // guarded paths from earlier merges, the merge waits and this file posts one 「배포 승인」 card per exact
 // (from = deployed.sha, tip = origin/main, marker = link-server deploy marker) triple, listing every guarded path
-// and the range commits. The owner's 「배포」 click (HMAC-signed by the hermes handler with the deploy prefix) is
-// the owner's deploy decision: it runs release-deploy.sh only while all three SHAs are unchanged, the card is
-// the latest one posted, and the click is ≤ 24 h old; the deploy must then land exactly on tip or the executor
-// halts. Ranges touching ygrd-link/ (no rollback procedure), lacking a link-server marker, changing this file,
+// and the range commits. The deploy approval (HMAC-signed by hermes with the deploy prefix — at post time, or on
+// the owner's 「배포」 click when auto-approval is off) runs release-deploy.sh only while all three SHAs are
+// unchanged, the card is the latest one posted, and the approval is ≤ 24 h old; the deploy must then land exactly
+// on tip or the executor halts. Ranges touching ygrd-link/ (no rollback procedure), lacking a link-server marker, changing this file,
 // or holding > 30 guarded paths get no button — a plain note sends the owner to the menubar 「배포하기」.
 // Contract: side-session note t340-contract.md v1 (card payload, decision row, deploy signature message).
 //
 // Why: deployment.md clause ⑥ keeps exp/* PRs out of agent self-merge so the expansion loop cannot integrate
-// its own output. The owner's click (HMAC-signed by the hermes Slack handler) is the owner's merge decision;
-// this file re-checks gates and carries it out. Rule text: deployment.md 「확장 봇 PR 자동 머지·배포」.
+// its own output. The merge approval (HMAC-signed by hermes under the owner's standing instruction, or by the
+// owner's click when auto-approval is off) stands in for that decision; this file re-checks gates and carries it
+// out. Rule text: deployment.md 「확장 봇 PR 자동 머지·배포」.
 // Contract (field names, HMAC message, key file): docs/private/specs/2026-11-24-expansion-pr-merge-button.md
 // §「구현 계약 v1」 (local, untracked). Signer: ~/.hermes/hermes-agent plugins/wag-operator/expansion_cards.py
 // `merge_message` — change both together.
@@ -55,7 +57,7 @@ const TS_RE = /^\d{6,12}\.\d{1,9}$/;
 const ROLLBACK_NOTE =
   "되돌리기(사람 세션): 릴리스 연결 교체 → 서비스 재시작 → 반영 기록 갱신. rollback.sh 는 이 절차가 아님.";
 
-// Statuses that close one signed click (by its sig). Once a PR+SHA is merged, every later click on it is moot.
+// Statuses that close one signed approval (by its sig). Once a PR+SHA is merged, every later approval on it is moot.
 // "range-wait" is a notice marker only.
 export const TERMINAL = new Set(["rejected", "expired", "failed", "merged", "deployed", "deploy-failed"]);
 const MERGED_STATES = new Set(["merged", "deployed", "deploy-failed"]);
@@ -64,7 +66,7 @@ const MERGED_STATES = new Set(["merged", "deployed", "deploy-failed"]);
 // signature can never verify as a deploy decision or the other way round.
 export const DEPLOY_SIG_PREFIX = "wag-expansion-deploy-v1";
 export const DEPLOY_MAX_AGE_MS = 24 * 3600 * 1000;
-// An approval still "transient" this long after the click is stuck, not flaky: tell the owner once (T-343).
+// An approval still "transient" this long after it was signed is stuck, not flaky: tell the owner once (T-343).
 export const STUCK_NOTICE_MS = 2 * 3600 * 1000;
 // After a squash merge GitHub can take a while to link the merge commit to its PR; deploy.sh's CI gate (T-069)
 // fails closed until it does. Poll for the link before deploying (T-341).
@@ -168,7 +170,7 @@ export function parseJsonl(text) {
 }
 
 // Classify every merge line. Returns { queue, invalid }:
-//   queue   — signed, approver-matching, well-formed clicks not closed yet, oldest first
+//   queue   — signed, approver-matching, well-formed approvals not closed yet, oldest first
 //   invalid — merge lines failing shape/signature/approver not reported yet (each identified by sig or raw text)
 export function selectWork(decisions, doneLines, key, approver) {
   const closedSig = new Set(doneLines.filter((x) => TERMINAL.has(x.status) && x.sig).map((x) => x.sig));
@@ -215,7 +217,7 @@ export function isWellFormedDeploy(d) {
   );
 }
 
-// Same shape as selectWork, for deploy clicks: { queue (verified, unclosed, oldest first), invalid }.
+// Same shape as selectWork, for deploy approvals: { queue (verified, unclosed, oldest first), invalid }.
 export function selectDeploy(decisions, doneLines, key, approver) {
   const closedSig = new Set(doneLines.filter((x) => TERMINAL.has(x.status) && x.sig).map((x) => x.sig));
   const reported = new Set(doneLines.filter((x) => x.status === "invalid").map((x) => x.mark));
@@ -435,14 +437,14 @@ export async function run(deps) {
     note("note-deploy-invalid", "배포 거부 — 승인 기록 서명 불일치",
       `서명이 맞지 않는 배포 승인 기록 ${deploys.invalid.length}건을 처리하지 않았습니다. 「배포」 버튼을 누른 적이 없다면 확장 회차 점검이 필요합니다.`);
   }
-  // Once per approval: a click that has been "transient" for STUCK_NOTICE_MS is stuck, so say so (T-343).
+  // Once per approval: an approval that has been "transient" for STUCK_NOTICE_MS is stuck, so say so (T-343).
   const noticeStuck = (d, post) => {
     const age = deps.now() - Date.parse(d.at);
     if (!(age > STUCK_NOTICE_MS) || doneLines.some((x) => x.status === "stuck-notice" && x.sig === d.sig)) return;
     if (post()) deps.appendLine(paths.done, { status: "stuck-notice", sig: d.sig, at: nowIso() });
   };
   const STUCK_BODY = "승인을 받았지만 실행기가 같은 일시 오류로 계속 다시 시도하고 있어 자동으로 진행되지 않고 있습니다. 실행기 로그(~/selfhost/logs/cron.log 의 expansion-merge 줄)를 사람 세션에서 확인해 주세요. 운영은 바뀌지 않았습니다.";
-  // A deploy click goes first and is the only decision handled this run.
+  // A deploy approval goes first and is the only decision handled this run.
   if (deploys.queue.length) {
     const d = deploys.queue[0];
     const r = deployOne(deps, d, doneLines, nowIso, note);
@@ -461,7 +463,7 @@ export async function run(deps) {
   return queue.length ? "waiting" : invalid.length || deploys.invalid.length ? "invalid" : "idle";
 }
 
-// Owner's 「배포」 click on a deploy card. Everything is re-derived from git and the ledger; the click only says
+// Deploy approval for a deploy card. Everything is re-derived from git and the ledger; the approval only says
 // "this exact (from, tip, marker) triple, as shown on the latest card".
 function deployOne(deps, d, doneLines, nowIso, note) {
   const { paths } = deps;
@@ -525,7 +527,7 @@ function deployOne(deps, d, doneLines, nowIso, note) {
   if (menubarOnlyReason(hits)) return changed("버튼으로 배포할 수 없는 구간");
 
   // Point of no return: claim the in-progress marker (exclusive) and re-check STOP — the fetch above can take a
-  // while and an owner may have created STOP meanwhile. The click stays open: it runs once the marker is gone.
+  // while and an owner may have created STOP meanwhile. The approval stays open: it runs once the marker is gone.
   if (!claimInProgress(deps, `deploy from=${d.from} tip=${d.tip} at=${nowIso()}\n`)) {
     deps.log("SKIP", `${tag} halted (stop or in-progress marker present) — not deployed`);
     return "stopped";
@@ -539,7 +541,7 @@ function deployOne(deps, d, doneLines, nowIso, note) {
   // Benign only when the pin really tripped: 75, production unchanged, AND main verifiably moved off the tip.
   // A stray 75 from anything else (main unmoved or unreadable) falls through to deploy-failed + STOP.
   if (deployRc === DEPLOY_PIN_MISMATCH && deployedAfter === d.from && SHA_RE.test(tipNow2) && tipNow2 !== d.tip) {
-    // main moved between our check and the deploy's own fetch; nothing shipped. Not a failure: close the click.
+    // main moved between our check and the deploy's own fetch; nothing shipped. Not a failure: close the approval.
     deps.remove(paths.inprogress);
     const next = nextFor(d.from, tipNow2, (deps.readText(paths.workerMarker) ?? "").trim());
     return reject("배포 직전 main 이 움직임 — 범위가 바뀌어 배포하지 않음", next);
