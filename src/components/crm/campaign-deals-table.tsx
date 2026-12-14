@@ -1,19 +1,20 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { ClipboardList, Trash2, Loader2, Info } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/format";
 import type { CampaignRow, CampaignDealRow } from "@/lib/crm-types";
-import { getDisplayDealName } from "@/lib/deal-display";
 import { sortDealRowsByName } from "@/lib/deal-sort";
 import {
-  buildSearchQuery,
-  parseSearchKeywordFromSupplementaryInfo,
-  parseModelNameFromSupplementaryInfo,
-  inferQuantityFromName,
-} from "@/lib/price-monitor/query-builder";
+  buildDealPickOptions,
+  computeSupplyPrice,
+  groupDealPickOptions,
+  selectDealRowsToAdd,
+  type DealDetailForPick,
+  type DealPickOption,
+} from "@/lib/campaign-deal-pick-options";
 import { cn } from "@/lib/utils";
 import {
   allocateByWeight,
@@ -45,27 +46,8 @@ type CampaignDealsTableProps = {
   isFreshnessPending?: boolean;
 };
 
-type DealOption = {
-  id: string;
-  dealName: string;
-  searchQuery: string;
-  costPrice: number;
-  sellingPrice: number;
-  totalCommissionRate: number | null;
-  unit?: string | null;
-  expectedQuantity?: number | null;
-  /** AI가 추출한 모델명/모델코드(P3-2, UX1-B) — 자식(하위품목) supplementaryInfo에서 우선 파싱하고, 없으면 메인 딜로 폴백한다. */
-  modelName?: string | null;
-  /** 판매 조건 브랜드명(옵션은 부모 것) — 최저가 감시의 브랜드·회사 축 기본 이름. */
-  brandName?: string | null;
-};
-
-function computeSupplyPrice(sellingPrice: number | null | undefined, commissionRate: number | null | undefined) {
-  if (sellingPrice == null || commissionRate == null) return null;
-  if (!Number.isFinite(sellingPrice) || !Number.isFinite(commissionRate)) return null;
-  if (sellingPrice < 0 || commissionRate < 0 || commissionRate >= 100) return null;
-  return Math.round(sellingPrice * (1 - commissionRate / 100));
-}
+/** 같은 거래처의 다른 대표 딜(「다른 딜 품목 추가」 목록). */
+type PartnerDealItem = { id: string; dealName: string };
 
 /**
  * 정산 단계 편집 안내 — **상시 표시가 아니라 설명 팝오버 안에 있다**(오너 지시 2026-08-28).
@@ -82,8 +64,17 @@ export function CampaignDealsTable({
   onCampaignUpdated,
   isFreshnessPending = false,
 }: CampaignDealsTableProps) {
-  const [dealOptions, setDealOptions] = useState<DealOption[]>([]);
+  const [dealOptions, setDealOptions] = useState<DealPickOption[]>([]);
   const [loadingOptions, setLoadingOptions] = useState(false);
+  const [partnerDeals, setPartnerDeals] = useState<PartnerDealItem[]>([]);
+  const [loadingPartnerDealId, setLoadingPartnerDealId] = useState<string | null>(null);
+  // 패널은 캠페인을 바꿔도 이 표를 다시 만들지 않는다 — 늦게 도착한 응답이 다른 캠페인의 표에
+  // 끼어들지 않도록 「지금 보고 있는 캠페인」을 들고 있다가 응답이 오면 대조한다.
+  const currentCampaignIdRef = useRef(campaign.id);
+  useEffect(() => {
+    currentCampaignIdRef.current = campaign.id;
+  }, [campaign.id]);
+  const optionsCampaignIdRef = useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
@@ -107,7 +98,7 @@ export function CampaignDealsTable({
     };
   }, [campaign.campaignDeals]);
 
-  // 메인 딜의 전체 상세 정보(하위 옵션 포함) 조회
+  // 메인 딜의 전체 상세 정보(하위 옵션 포함) 조회 + 같은 거래처의 다른 대표 딜 목록
   useEffect(() => {
     let active = true;
 
@@ -116,6 +107,7 @@ export function CampaignDealsTable({
         await Promise.resolve();
         if (active) {
           setDealOptions([]);
+          setPartnerDeals([]);
         }
       };
       void runEmpty();
@@ -131,116 +123,55 @@ export function CampaignDealsTable({
       try {
         const response = await fetch(`/api/deals/${campaign.dealId}`);
         if (!response.ok) throw new Error("판매 조건 상세 정보를 불러오지 못했습니다.");
-        const data = await response.json();
-        
+        const data = (await response.json()) as DealDetailForPick & { partnerId?: string | null };
+
         if (active) {
-          const options: DealOption[] = [];
-          
-          const mainBrandName = data.brandName || "";
-          const mainDealName = data.dealName || "";
-          // 버그② 복구: AI가 추출한 searchKeyword(supplementaryInfo JSON)를 검색쿼리의 core로
-          // 사용한다. 메인 딜에서 1회 추출되며 수량을 포함하지 않는 것이 설계 의도(청사진 §설계).
-          const mainSearchKeyword = parseSearchKeywordFromSupplementaryInfo(data.supplementaryInfo);
-          // P3-2 + UX1-B: 모델명은 메인 딜 supplementaryInfo에서도 파싱하되, 실제로는 하위품목
-          // (자식 옵션)에 붙는 경우가 대부분이라 자식 자신의 modelName을 우선 사용하고 이 값은
-          // 자식에 modelName이 없을 때의 폴백으로만 쓰인다(아래 childModelName ?? mainModelName).
-          const mainModelName = parseModelNameFromSupplementaryInfo(data.supplementaryInfo);
+          const mainOptions = buildDealPickOptions(data, campaign.totalMarginRate);
+          const sameCampaign = optionsCampaignIdRef.current === campaign.id;
+          optionsCampaignIdRef.current = campaign.id;
+          // 같은 캠페인에서 다시 읽을 때(수수료율 변경 등)는 이미 불러온 다른 판매 조건 묶음을 지키고,
+          // 다른 캠페인으로 넘어왔으면 통째로 바꾼다.
+          setDealOptions((prev) =>
+            sameCampaign
+              ? [...mainOptions, ...prev.filter((option) => option.groupDealId !== data.id)]
+              : mainOptions,
+          );
+        }
 
-          // Major 4: 정규식 특수문자가 unit에 섞여 있어도(예: "개[") 크래시 없이 안전하게
-          // 처리하도록 query-builder의 inferQuantityFromName(이미 escapeRegExp 처리됨)을 재사용한다.
-          let mainParsedQuantity = data.unitQuantity;
-          if (!mainParsedQuantity && data.unit) {
-            const inferred = inferQuantityFromName(mainDealName, data.unit);
-            if (inferred != null) {
-              mainParsedQuantity = inferred;
+        // 기획전처럼 한 거래처의 여러 상품을 한 캠페인으로 파는 경우를 위해 같은 거래처의 다른
+        // 대표 딜을 고를 수 있게 한다. 목록 실패는 품목 편집을 막지 않는다(조용히 빈 목록).
+        if (data.partnerId) {
+          try {
+            const listResponse = await fetch(
+              `/api/deals?partnerId=${encodeURIComponent(data.partnerId)}`,
+            );
+            const listData = listResponse.ok ? await listResponse.json() : null;
+            const deals: unknown[] = Array.isArray(listData?.deals) ? listData.deals : [];
+            if (active) {
+              setPartnerDeals(
+                deals
+                  .filter(
+                    (deal): deal is { id: string; dealName: string; parentDealId?: string | null } =>
+                      typeof deal === "object" &&
+                      deal !== null &&
+                      typeof (deal as { id?: unknown }).id === "string" &&
+                      typeof (deal as { dealName?: unknown }).dealName === "string",
+                  )
+                  // 드랍한 판매 조건은 고를 일이 없다. 종료한 판매 조건은 같은 상품을 다시 파는 경우라 남긴다.
+                  .filter(
+                    (deal) =>
+                      deal.id !== campaign.dealId &&
+                      !deal.parentDealId &&
+                      (deal as { status?: unknown }).status !== "DROPPED",
+                  )
+                  .map((deal) => ({ id: deal.id, dealName: deal.dealName })),
+              );
             }
+          } catch (listError) {
+            console.error("Failed to fetch partner deals:", listError);
           }
-
-          // 메인 딜 자체도 옵션으로 추가할 수 있도록 포함
-          options.push({
-            id: data.id,
-            dealName: getDisplayDealName(data),
-            searchQuery: buildSearchQuery({
-              searchKeyword: mainSearchKeyword,
-              brandName: mainBrandName,
-              dealName: mainDealName,
-              unitQuantity: mainParsedQuantity,
-              unit: data.unit,
-            }),
-            sellingPrice: Number(data.sellingPrice || 0),
-            totalCommissionRate: data.totalCommissionRate ? Number(data.totalCommissionRate) : null,
-            costPrice: computeSupplyPrice(
-              Number(data.sellingPrice || 0),
-              data.totalCommissionRate ? Number(data.totalCommissionRate) : campaign.totalMarginRate,
-            ) ?? Number(data.costPrice || 0),
-            unit: data.unit,
-            expectedQuantity: mainParsedQuantity,
-            modelName: mainModelName,
-            brandName: mainBrandName || null,
-          });
-
-          // 하위 자식 옵션들 추가
-          if (data.options && Array.isArray(data.options)) {
-            data.options.forEach((opt: {
-              id: string;
-              dealName: string;
-              unit?: string | null;
-              unitQuantity?: number | null;
-              supplementaryInfo?: string | null;
-              costPrice?: number | string | null;
-              sellingPrice?: number | string | null;
-              totalCommissionRate?: number | string | null;
-            }) => {
-              const combinedName = opt.dealName;
-              // C1-2: 자식 자신의 unit이 null이면 부모 unit으로 폴백한다(기존 데이터 구제 —
-              // 자식 unit이 비어 있어도 부모 unit 기준으로 dealName에서 수량을 역추출할 수 있다).
-              const resolvedUnit = opt.unit ?? data.unit;
-
-              // Major 4 회귀 수정: resolvedUnit을 이스케이프 없이 직접 new RegExp에 넣으면
-              // 정규식 특수문자가 섞인 단위(예: "개[")에서 파싱 자체가 던진다. query-builder의
-              // inferQuantityFromName(escapeRegExp 처리됨)을 재사용해 안전하게 역추출한다.
-              let parsedQuantity = opt.unitQuantity;
-              if (!parsedQuantity && resolvedUnit) {
-                const inferred = inferQuantityFromName(combinedName, resolvedUnit);
-                if (inferred != null) {
-                  parsedQuantity = inferred;
-                }
-              }
-
-              // 버그③ 복구 + C1-1 쿼리 규칙 통일: core는 메인 딜의 searchKeyword(없으면
-              // brandName+mainDealName 폴백 — searchKeyword는 메인딜에서만 1회 추출되므로)를
-              // 그대로 쓰고, childDealName/parentDealName을 전달해 옵션 자신의 차별화 요소
-              // (색상/맛/구성 등)를 쿼리에 포함시킨다. 수량 토큰은 이 옵션 자신의
-              // unitQuantity+resolvedUnit으로 파생한다.
-              // UX1-B 도메인 교정: 모델명은 하위품목명에 붙는 경우가 대부분이므로 자식
-              // supplementaryInfo의 modelName을 우선(자식 ?? 부모)으로 해소한다.
-              const childModelName = parseModelNameFromSupplementaryInfo(opt.supplementaryInfo);
-              options.push({
-                id: opt.id,
-                dealName: combinedName,
-                searchQuery: buildSearchQuery({
-                  searchKeyword: mainSearchKeyword,
-                  brandName: mainBrandName,
-                  dealName: mainDealName,
-                  unitQuantity: parsedQuantity,
-                  unit: resolvedUnit,
-                  childDealName: opt.dealName,
-                  parentDealName: mainDealName,
-                }),
-                sellingPrice: Number(opt.sellingPrice || 0),
-                totalCommissionRate: opt.totalCommissionRate ? Number(opt.totalCommissionRate) : null,
-                costPrice: computeSupplyPrice(
-                  Number(opt.sellingPrice || 0),
-                  opt.totalCommissionRate ? Number(opt.totalCommissionRate) : campaign.totalMarginRate,
-                ) ?? Number(opt.costPrice || 0),
-                unit: resolvedUnit,
-                expectedQuantity: parsedQuantity,
-                modelName: childModelName ?? mainModelName,
-                brandName: mainBrandName || null,
-              });
-            });
-          }
-          setDealOptions(options);
+        } else if (active) {
+          setPartnerDeals([]);
         }
       } catch (err) {
         console.error("Failed to fetch deal options:", err);
@@ -253,7 +184,7 @@ export function CampaignDealsTable({
     return () => {
       active = false;
     };
-  }, [campaign.dealId, campaign.totalMarginRate]);
+  }, [campaign.id, campaign.dealId, campaign.totalMarginRate]);
 
   // 로컬 행 데이터 수정 핸들러
   const handleFieldChange = useCallback(
@@ -333,6 +264,64 @@ export function CampaignDealsTable({
       toast.success(`"${option.dealName}"이(가) 추가되었습니다.`);
     },
     [dealOptions, localDeals, campaign.id, campaign.sellerMarginRate, campaign.totalMarginRate]
+  );
+
+  // 「다른 판매 조건 추가」 — 같은 거래처의 다른 대표 딜을 불러와 그 딜의 구성을 한 번에 담는다.
+  // 이번에 팔지 않는 구성은 행에서 지우면 되고, 지운 구성은 「옵션 품목 추가」에서 다시 고를 수 있다.
+  const handleAddPartnerDeal = useCallback(
+    async (partnerDealId: string) => {
+      const partnerDeal = partnerDeals.find((deal) => deal.id === partnerDealId);
+      if (!partnerDeal) return;
+      const requestCampaignId = campaign.id;
+      setLoadingPartnerDealId(partnerDealId);
+      try {
+        const response = await fetch(`/api/deals/${partnerDealId}`);
+        if (!response.ok) throw new Error("판매 조건 상세 정보를 불러오지 못했습니다.");
+        const data = (await response.json()) as DealDetailForPick;
+        const loaded = buildDealPickOptions(data, campaign.totalMarginRate);
+        // 기다리는 사이 다른 캠페인으로 넘어갔으면 버린다(그 캠페인 표에 행이 끼면 저장 때 그리로 간다).
+        if (currentCampaignIdRef.current !== requestCampaignId) return;
+
+        setDealOptions((prev) => {
+          const known = new Set(prev.map((option) => option.id));
+          return [...prev, ...loaded.filter((option) => !known.has(option.id))];
+        });
+
+        const toAdd = selectDealRowsToAdd(loaded, new Set(localDeals.map((row) => row.dealId)));
+        if (toAdd.length === 0) {
+          toast.warning(`"${partnerDeal.dealName}"의 구성은 이미 모두 등록되어 있습니다.`);
+          return;
+        }
+        const newRows: CampaignDealRow[] = toAdd.map((option) => ({
+          id: "", // 신규 생성
+          campaignId: campaign.id,
+          dealId: option.id,
+          dealName: option.dealName,
+          quantity: 0,
+          actualSales: 0,
+          feeRate: option.totalCommissionRate ?? campaign.totalMarginRate,
+          sellerMarginRate: campaign.sellerMarginRate,
+          sellingPrice: option.sellingPrice,
+          costPrice:
+            computeSupplyPrice(
+              option.sellingPrice,
+              option.totalCommissionRate ?? campaign.totalMarginRate,
+            ) ?? option.costPrice,
+        }));
+        setLocalDeals((prev) => {
+          const present = new Set(prev.map((row) => row.dealId));
+          return sortDealRowsByName([...prev, ...newRows.filter((row) => !present.has(row.dealId))]);
+        });
+        toast.success(
+          `"${partnerDeal.dealName}" 구성 ${newRows.length}개를 추가했습니다. 저장해야 반영됩니다.`,
+        );
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "판매 조건을 불러오지 못했습니다.");
+      } finally {
+        setLoadingPartnerDealId(null);
+      }
+    },
+    [partnerDeals, localDeals, campaign.id, campaign.sellerMarginRate, campaign.totalMarginRate],
   );
 
   // 품목 제거 핸들러
@@ -446,6 +435,10 @@ export function CampaignDealsTable({
   const availableOptions = dealOptions.filter(
     (opt) => !localDeals.some((ld) => ld.dealId === opt.id)
   );
+  const availableOptionGroups = groupDealPickOptions(availableOptions);
+  // 이미 구성을 불러온 딜은 다시 고를 필요가 없다 — 남은 구성은 「옵션 품목 추가」에 있다.
+  const loadedGroupDealIds = new Set(dealOptions.map((option) => option.groupDealId));
+  const addablePartnerDeals = partnerDeals.filter((deal) => !loadedGroupDealIds.has(deal.id));
 
   return (
     <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-soft-sm">
@@ -488,9 +481,44 @@ export function CampaignDealsTable({
               <option value="" disabled>
                 {loadingOptions ? "판매 조건 목록 로딩 중..." : "+ 옵션 품목 추가"}
               </option>
-              {availableOptions.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.dealName} ({formatCurrency(opt.sellingPrice)}원)
+              {availableOptionGroups.length > 1
+                ? availableOptionGroups.map((group) => (
+                    <optgroup key={group.groupDealId} label={group.groupLabel}>
+                      {group.options.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.dealName} ({formatCurrency(opt.sellingPrice)}원)
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))
+                : availableOptions.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.dealName} ({formatCurrency(opt.sellingPrice)}원)
+                    </option>
+                  ))}
+            </select>
+          )}
+          {/* 다른 딜 품목 추가 — 같은 거래처의 여러 상품을 한 캠페인·한 정산으로 파는 기획전용.
+              고르면 그 딜의 구성이 한 번에 행으로 들어간다(저장 전까지는 화면에만). */}
+          {addablePartnerDeals.length > 0 && (
+            <select
+              aria-label="같은 거래처의 다른 판매 조건 추가"
+              onChange={(e) => {
+                if (e.target.value) {
+                  void handleAddPartnerDeal(e.target.value);
+                  e.target.value = "";
+                }
+              }}
+              defaultValue=""
+              className="h-8 max-w-[168px] min-w-0 rounded-lg border border-border bg-background px-2.5 py-1 text-xs text-foreground shadow-soft-sm focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              disabled={loadingOptions || loadingPartnerDealId !== null}
+            >
+              <option value="" disabled>
+                {loadingPartnerDealId ? "구성 불러오는 중..." : "+ 다른 판매 조건 추가"}
+              </option>
+              {addablePartnerDeals.map((deal) => (
+                <option key={deal.id} value={deal.id}>
+                  {deal.dealName}
                 </option>
               ))}
             </select>
@@ -498,6 +526,9 @@ export function CampaignDealsTable({
           {localDeals.length > 0 ? (
             <>
               <MarketPriceMonitor 
+                // ⚠️ 알려진 한계: 다른 판매 조건에서 담아 저장한 행은 패널을 다시 열면 그 판매 조건을
+                //    불러오기 전까지 고르기 목록에 없어서, 여기 가격조회는 품목 이름만으로 찾는다
+                //    (단위·모델명·브랜드 없음). 밤 최저가 감시 크론은 행마다 자기 판매 조건을 읽어 영향 없다.
                 items={localDeals.map((deal) => {
                   const originOpt = dealOptions.find(o => o.id === deal.dealId);
                   return {

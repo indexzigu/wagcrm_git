@@ -503,3 +503,123 @@ describe("CampaignDealsTable — 영업이익 판정색(밀집 강도)", () => {
     expect(totalsCell().className).not.toContain("text-money-in-text");
   });
 });
+
+describe("CampaignDealsTable — 같은 거래처의 다른 판매 조건 추가 (다품목 기획전)", () => {
+  beforeEach(() => {
+    marketPriceMonitorPropsSpy.mockReset();
+  });
+
+  function mockDealsApi() {
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      const json = (body: unknown) =>
+        Promise.resolve({ ok: true, json: () => Promise.resolve(body) }) as unknown as Promise<Response>;
+      if (url === "/api/deals/deal-main") {
+        return json({
+          id: "deal-main",
+          partnerId: "partner-1",
+          dealName: "부모딜",
+          brandName: "브랜드",
+          sellingPrice: 10000,
+          costPrice: 5000,
+          totalCommissionRate: 10,
+          options: [
+            { id: "deal-child-1", dealName: "부모딜 - 화이트", sellingPrice: 10000, costPrice: 5000, totalCommissionRate: 10 },
+          ],
+        });
+      }
+      if (url === "/api/deals?partnerId=partner-1") {
+        return json({
+          deals: [
+            { id: "deal-main", dealName: "부모딜", parentDealId: null },
+            { id: "deal-other", dealName: "다른상품", parentDealId: null },
+          ],
+        });
+      }
+      if (url === "/api/deals/deal-other") {
+        return json({
+          id: "deal-other",
+          partnerId: "partner-1",
+          dealName: "다른상품",
+          sellingPrice: 30000,
+          costPrice: 15000,
+          totalCommissionRate: 50,
+          options: [
+            { id: "other-1", dealName: "다른상품 - 1박스", sellingPrice: 17000, costPrice: 8500, totalCommissionRate: 50 },
+            { id: "other-3", dealName: "다른상품 - 3박스", sellingPrice: 49500, costPrice: 24750, totalCommissionRate: 50 },
+          ],
+        });
+      }
+      return json([]);
+    });
+  }
+
+  it("다른 딜을 고르면 그 딜의 구성이 행으로 한꺼번에 들어가고 대표 딜 줄은 빠진다", async () => {
+    mockDealsApi();
+    const { findByLabelText, findByText, queryByText } = render(
+      <CampaignDealsTable campaign={buildCampaign()} onCampaignUpdated={() => {}} />,
+    );
+
+    const picker = (await findByLabelText("같은 거래처의 다른 판매 조건 추가")) as HTMLSelectElement;
+    // 자기 딜은 목록에 없다
+    expect(Array.from(picker.options).map((o) => o.value)).toEqual(["", "deal-other"]);
+
+    fireEvent.change(picker, { target: { value: "deal-other" } });
+
+    expect(await findByText("다른상품 - 1박스")).toBeTruthy();
+    expect(await findByText("다른상품 - 3박스")).toBeTruthy();
+    // 하위 구성이 있는 딜의 대표 딜 줄은 행으로 들어가지 않는다
+    expect(queryByText("다른상품")).toBeNull();
+    // 불러온 딜은 다른 딜 목록에서 빠진다(남은 딜이 없으면 고르기 자체가 사라진다)
+    await waitFor(() => {
+      expect(document.querySelector('select[aria-label="같은 거래처의 다른 판매 조건 추가"]')).toBeNull();
+    });
+  });
+
+  it("구성을 불러오는 사이 다른 캠페인으로 넘어가면 그 캠페인 표에 행을 넣지 않는다", async () => {
+    mockDealsApi();
+    const baseFetch = global.fetch as ReturnType<typeof vi.fn>;
+    let releaseOther: () => void = () => {};
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (url === "/api/deals/deal-other") {
+        return new Promise((resolve) => {
+          releaseOther = () => resolve(baseFetch(url));
+        });
+      }
+      return baseFetch(url);
+    });
+
+    const { findByLabelText, rerender, queryByText } = render(
+      <CampaignDealsTable campaign={buildCampaign()} onCampaignUpdated={() => {}} />,
+    );
+    const picker = (await findByLabelText("같은 거래처의 다른 판매 조건 추가")) as HTMLSelectElement;
+    fireEvent.change(picker, { target: { value: "deal-other" } });
+
+    rerender(
+      <CampaignDealsTable
+        campaign={buildCampaign({ id: "camp-2", campaignDeals: [] })}
+        onCampaignUpdated={() => {}}
+      />,
+    );
+    releaseOther();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(queryByText("다른상품 - 1박스")).toBeNull();
+  });
+
+  it("거래처가 없는 딜이면 다른 딜 고르기를 띄우지 않는다", async () => {
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (url === "/api/deals/deal-main") {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ id: "deal-main", dealName: "부모딜", sellingPrice: 10000, options: [] }),
+        }) as unknown as Promise<Response>;
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve([]) }) as unknown as Promise<Response>;
+    });
+    render(<CampaignDealsTable campaign={buildCampaign()} onCampaignUpdated={() => {}} />);
+    await waitFor(() => expect(marketPriceMonitorPropsSpy).toHaveBeenCalled());
+    expect(document.querySelector('select[aria-label="같은 거래처의 다른 판매 조건 추가"]')).toBeNull();
+    expect(
+      (global.fetch as ReturnType<typeof vi.fn>).mock.calls.some(([url]) => String(url).startsWith("/api/deals?")),
+    ).toBe(false);
+  });
+});
