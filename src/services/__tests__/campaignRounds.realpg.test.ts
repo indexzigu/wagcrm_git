@@ -141,9 +141,9 @@ describe.skipIf(!enabled)("recalculateCampaignRounds against a real unique index
   });
 
   let seq = 0;
-  async function insert(id: string, day: number, roundNumber: number | null) {
+  async function insert(id: string, day: number, roundNumber: number | null, exec: PrismaClient = db) {
     seq += 1;
-    await db.$executeRawUnsafe(
+    await exec.$executeRawUnsafe(
       `INSERT INTO "SalesCampaign" ("id","dealId","sellerId","startDate","createdAt","roundNumber")
        VALUES ($1,$2,$3, TIMESTAMP '2030-01-01' + ($4 || ' days')::interval, TIMESTAMP '2030-01-01' + ($5 || ' seconds')::interval, $6)`,
       id,
@@ -155,9 +155,9 @@ describe.skipIf(!enabled)("recalculateCampaignRounds against a real unique index
     );
   }
 
-  async function recalcInTx(mutate?: () => Promise<void>) {
+  async function recalcInTx(mutate?: (tx: PrismaClient) => Promise<void>) {
     await db.$transaction(async (tx) => {
-      if (mutate) await mutate();
+      if (mutate) await mutate(tx as PrismaClient);
       await recalculateCampaignRounds(DEAL, SELLER, sqlTx(tx as PrismaClient));
     });
   }
@@ -187,7 +187,7 @@ describe.skipIf(!enabled)("recalculateCampaignRounds against a real unique index
   it("(a) inserts a new campaign between rounds 1 and 2", async () => {
     await insert("c1", 1, 1);
     await insert("c2", 10, 2);
-    await recalcInTx(() => insert("mid", 5, null));
+    await recalcInTx((tx) => insert("mid", 5, null, tx));
     expect(await snapshot()).toEqual([
       { id: "c1", roundNumber: 1 },
       { id: "mid", roundNumber: 2 },
@@ -199,7 +199,7 @@ describe.skipIf(!enabled)("recalculateCampaignRounds against a real unique index
     await insert("c1", 5, 1);
     await insert("c2", 10, 2);
     await insert("c3", 15, 3);
-    await recalcInTx(() => insert("front", 1, null));
+    await recalcInTx((tx) => insert("front", 1, null, tx));
     expect(await snapshot()).toEqual([
       { id: "front", roundNumber: 1 },
       { id: "c1", roundNumber: 2 },
@@ -212,8 +212,8 @@ describe.skipIf(!enabled)("recalculateCampaignRounds against a real unique index
     await insert("c1", 5, 1);
     await insert("c2", 10, 2);
     await insert("c3", 15, 3);
-    await recalcInTx(async () => {
-      await db.$executeRawUnsafe(`UPDATE "SalesCampaign" SET "startDate" = TIMESTAMP '2029-12-01' WHERE "id" = 'c3'`);
+    await recalcInTx(async (tx) => {
+      await tx.$executeRawUnsafe(`UPDATE "SalesCampaign" SET "startDate" = TIMESTAMP '2029-12-01' WHERE "id" = 'c3'`);
     });
     expect(await snapshot()).toEqual([
       { id: "c3", roundNumber: 1 },
@@ -226,8 +226,8 @@ describe.skipIf(!enabled)("recalculateCampaignRounds against a real unique index
     await insert("c1", 5, 1);
     await insert("c2", 10, 2);
     await insert("c3", 15, 3);
-    await recalcInTx(async () => {
-      await db.$executeRawUnsafe(`DELETE FROM "SalesCampaign" WHERE "id" = 'c2'`);
+    await recalcInTx(async (tx) => {
+      await tx.$executeRawUnsafe(`DELETE FROM "SalesCampaign" WHERE "id" = 'c2'`);
     });
     expect(await snapshot()).toEqual([
       { id: "c1", roundNumber: 1 },
