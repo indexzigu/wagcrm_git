@@ -260,4 +260,18 @@ describe("recalculateCampaignRounds 중간 삽입", () => {
       ["new", 1],
     ]);
   });
+
+  it("번호가 서로 뒤바뀐 두 회차도 충돌 없이 날짜 순으로 바로잡는다", async () => {
+    const { tx, store } = strictTx([
+      { id: "a", startDate: "2026-12-01", roundNumber: 2, campaignName: "비타민 - 가온 2차" },
+      { id: "b", startDate: "2026-12-10", roundNumber: 1, campaignName: "비타민 - 가온 1차" },
+    ]);
+
+    await recalculateCampaignRounds("deal-1", "seller-1", tx);
+
+    expect(store.map((row) => [row.id, row.roundNumber, row.campaignName])).toEqual([
+      ["a", 1, "비타민 - 가온 1차"],
+      ["b", 2, "비타민 - 가온 2차"],
+    ]);
+  });
 });
