@@ -304,8 +304,8 @@ model SalesCampaign {
   externalOrderLines      ExternalOrderLine[]
   buyerIdentities         BuyerIdentity[]
 
-  // DB에는 DEFERRABLE INITIALLY DEFERRED 제약으로 생성됨(recalculateCampaignRounds의
-  // 차수 재배열 중간 스왑 허용, 커밋 시점 검사) — 마이그 20260720000000 직접 실행.
+  // DB 유일 제약은 지연(DEFERRABLE) 제약이 아니라 행마다 즉시 검사되는 일반 유일 인덱스다 —
+  // 그래서 recalculateCampaignRounds 는 회차를 두 단계로 나눠 재번호한다.
   @@unique([dealId, sellerId, roundNumber])
   @@index([status])
   @@index([dealId])
