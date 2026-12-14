@@ -191,3 +191,73 @@ describe("recalculateCampaignRounds 동시성", () => {
     expect(calls).toEqual(["lock", "read"]);
   });
 });
+
+// 유니크 인덱스(dealId, sellerId, roundNumber)는 지연 제약이 아니라 행마다 즉시 검사된다.
+// 그 검사를 흉내 내는 가짜 tx 로, 기존 회차 사이에 새 회차가 끼는 재번호가 중간에 부딪히지 않는지 본다.
+describe("recalculateCampaignRounds 중간 삽입", () => {
+  function strictTx(rows: Array<{ id: string; startDate: string; roundNumber: number | null; campaignName: string | null }>) {
+    const store = rows.map((row) => ({
+      ...row,
+      dealId: "deal-1",
+      sellerId: "seller-1",
+      start: new Date(row.startDate),
+      deal: { dealName: "비타민" },
+      seller: { name: "김본명", alias: "가온" },
+    }));
+    const tx = {
+      $executeRaw: vi.fn(async () => []),
+      salesCampaign: {
+        findMany: vi.fn(async () =>
+          [...store]
+            .sort((a, b) => a.start.getTime() - b.start.getTime())
+            .map((row) => ({ ...row, startDate: row.start, createdAt: row.start })),
+        ),
+        update: vi.fn(async ({ where, data }: { where: { id: string }; data: { roundNumber?: number | null; campaignName?: string } }) => {
+          const target = store.find((row) => row.id === where.id)!;
+          const next = data.roundNumber === undefined ? target.roundNumber : data.roundNumber;
+          if (next !== null && store.some((row) => row.id !== target.id && row.roundNumber === next)) {
+            throw new Error("Unique constraint failed on the fields: (`dealId`,`sellerId`,`roundNumber`)");
+          }
+          target.roundNumber = next;
+          if (data.campaignName !== undefined) target.campaignName = data.campaignName;
+        }),
+      },
+    };
+    return { tx, store };
+  }
+
+  it("1·2차 사이에 새 회차가 끼면 충돌 없이 1·2·3차로 다시 매긴다", async () => {
+    const { tx, store } = strictTx([
+      { id: "c1", startDate: "2026-12-01", roundNumber: 1, campaignName: "비타민 - 가온 1차" },
+      { id: "c2", startDate: "2026-12-28", roundNumber: 2, campaignName: "비타민 - 가온 2차" },
+      { id: "new", startDate: "2026-12-21", roundNumber: null, campaignName: null },
+    ]);
+
+    await recalculateCampaignRounds("deal-1", "seller-1", tx);
+
+    const byId = Object.fromEntries(store.map((row) => [row.id, [row.roundNumber, row.campaignName]]));
+    expect(byId).toEqual({
+      c1: [1, "비타민 - 가온 1차"],
+      new: [2, "비타민 - 가온 2차"],
+      c2: [3, "비타민 - 가온 3차"],
+    });
+  });
+
+  it("맨 앞에 끼어 모든 회차가 밀려도 충돌하지 않는다", async () => {
+    const { tx, store } = strictTx([
+      { id: "c1", startDate: "2026-12-10", roundNumber: 1, campaignName: "비타민 - 가온 1차" },
+      { id: "c2", startDate: "2026-12-20", roundNumber: 2, campaignName: "비타민 - 가온 2차" },
+      { id: "c3", startDate: "2026-12-30", roundNumber: 3, campaignName: "비타민 - 가온 3차" },
+      { id: "new", startDate: "2026-12-01", roundNumber: null, campaignName: null },
+    ]);
+
+    await recalculateCampaignRounds("deal-1", "seller-1", tx);
+
+    expect(store.map((row) => [row.id, row.roundNumber])).toEqual([
+      ["c1", 2],
+      ["c2", 3],
+      ["c3", 4],
+      ["new", 1],
+    ]);
+  });
+});
