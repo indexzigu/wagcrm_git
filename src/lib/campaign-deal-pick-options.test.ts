@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildDealPickOptions,
+  formatPartnerDealLabel,
+  listExtraRootDealIds,
   groupDealPickOptions,
   selectDealRowsToAdd,
 } from "./campaign-deal-pick-options";
@@ -53,5 +55,29 @@ describe("groupDealPickOptions", () => {
       ["d1", 3],
       ["d2", 1],
     ]);
+  });
+});
+
+describe("listExtraRootDealIds", () => {
+  it("대표 판매 조건과 중복을 빼고 처음 등장 순으로 돌려준다", () => {
+    expect(
+      listExtraRootDealIds("main", [
+        { rootDealId: "main" },
+        { rootDealId: "b" },
+        { rootDealId: "a" },
+        { rootDealId: "b" },
+        {},
+      ]),
+    ).toEqual(["b", "a"]);
+  });
+  it("품목이 없으면 빈 목록", () => {
+    expect(listExtraRootDealIds("main", undefined)).toEqual([]);
+  });
+});
+
+describe("formatPartnerDealLabel", () => {
+  it("브랜드가 있으면 괄호로 붙이고 없으면 이름만", () => {
+    expect(formatPartnerDealLabel("저분자 콜라겐", "브랜드A")).toBe("저분자 콜라겐 (브랜드A)");
+    expect(formatPartnerDealLabel("저분자 콜라겐", "  ")).toBe("저분자 콜라겐");
   });
 });

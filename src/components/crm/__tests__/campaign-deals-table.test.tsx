@@ -531,7 +531,7 @@ describe("CampaignDealsTable — 같은 거래처의 다른 판매 조건 추가
         return json({
           deals: [
             { id: "deal-main", dealName: "부모딜", parentDealId: null },
-            { id: "deal-other", dealName: "다른상품", parentDealId: null },
+            { id: "deal-other", dealName: "다른상품", brandName: "다른브랜드", parentDealId: null },
           ],
         });
       }
@@ -562,6 +562,8 @@ describe("CampaignDealsTable — 같은 거래처의 다른 판매 조건 추가
     const picker = (await findByLabelText("같은 거래처의 다른 판매 조건 추가")) as HTMLSelectElement;
     // 자기 딜은 목록에 없다
     expect(Array.from(picker.options).map((o) => o.value)).toEqual(["", "deal-other"]);
+    // 이름이 비슷한 상품을 가를 수 있게 브랜드를 함께 보인다
+    expect(picker.options[1].textContent).toBe("다른상품 (다른브랜드)");
 
     fireEvent.change(picker, { target: { value: "deal-other" } });
 
@@ -577,7 +579,7 @@ describe("CampaignDealsTable — 같은 거래처의 다른 판매 조건 추가
 
   it("구성을 불러오는 사이 다른 캠페인으로 넘어가면 그 캠페인 표에 행을 넣지 않는다", async () => {
     mockDealsApi();
-    const baseFetch = global.fetch as ReturnType<typeof vi.fn>;
+    const baseFetch = global.fetch as unknown as (url: string) => Promise<Response>;
     let releaseOther: () => void = () => {};
     global.fetch = vi.fn().mockImplementation((url: string) => {
       if (url === "/api/deals/deal-other") {

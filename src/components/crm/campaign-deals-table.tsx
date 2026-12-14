@@ -10,6 +10,7 @@ import { sortDealRowsByName } from "@/lib/deal-sort";
 import {
   buildDealPickOptions,
   computeSupplyPrice,
+  formatPartnerDealLabel,
   groupDealPickOptions,
   selectDealRowsToAdd,
   type DealDetailForPick,
@@ -47,7 +48,7 @@ type CampaignDealsTableProps = {
 };
 
 /** 같은 거래처의 다른 대표 딜(「다른 딜 품목 추가」 목록). */
-type PartnerDealItem = { id: string; dealName: string };
+type PartnerDealItem = { id: string; dealName: string; brandName: string | null };
 
 /**
  * 정산 단계 편집 안내 — **상시 표시가 아니라 설명 팝오버 안에 있다**(오너 지시 2026-08-28).
@@ -151,7 +152,14 @@ export function CampaignDealsTable({
               setPartnerDeals(
                 deals
                   .filter(
-                    (deal): deal is { id: string; dealName: string; parentDealId?: string | null } =>
+                    (
+                      deal,
+                    ): deal is {
+                      id: string;
+                      dealName: string;
+                      brandName?: string | null;
+                      parentDealId?: string | null;
+                    } =>
                       typeof deal === "object" &&
                       deal !== null &&
                       typeof (deal as { id?: unknown }).id === "string" &&
@@ -164,7 +172,11 @@ export function CampaignDealsTable({
                       !deal.parentDealId &&
                       (deal as { status?: unknown }).status !== "DROPPED",
                   )
-                  .map((deal) => ({ id: deal.id, dealName: deal.dealName })),
+                  .map((deal) => ({
+                    id: deal.id,
+                    dealName: deal.dealName,
+                    brandName: typeof deal.brandName === "string" ? deal.brandName : null,
+                  })),
               );
             }
           } catch (listError) {
@@ -249,6 +261,7 @@ export function CampaignDealsTable({
         campaignId: campaign.id,
         dealId: option.id,
         dealName: option.dealName,
+        rootDealId: option.groupDealId,
         quantity: 0,
         actualSales: 0,
         feeRate: option.totalCommissionRate ?? campaign.totalMarginRate,
@@ -297,6 +310,7 @@ export function CampaignDealsTable({
           campaignId: campaign.id,
           dealId: option.id,
           dealName: option.dealName,
+          rootDealId: option.groupDealId,
           quantity: 0,
           actualSales: 0,
           feeRate: option.totalCommissionRate ?? campaign.totalMarginRate,
@@ -518,7 +532,7 @@ export function CampaignDealsTable({
               </option>
               {addablePartnerDeals.map((deal) => (
                 <option key={deal.id} value={deal.id}>
-                  {deal.dealName}
+                  {formatPartnerDealLabel(deal.dealName, deal.brandName)}
                 </option>
               ))}
             </select>

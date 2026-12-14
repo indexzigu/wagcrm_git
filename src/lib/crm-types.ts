@@ -228,6 +228,8 @@ export type CampaignDealRow = {
   campaignId: string;
   dealId: string;
   dealName: string;
+  /** 이 품목이 속한 대표 판매 조건 id(구성이면 부모, 아니면 자기). 캠페인 대표와 다르면 다른 판매 조건에서 담은 품목이다. */
+  rootDealId?: string;
   quantity: number;
   actualSales: number;
   feeRate?: number | null;
