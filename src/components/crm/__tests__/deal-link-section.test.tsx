@@ -44,6 +44,19 @@ describe("DealLinkSection — 품목으로 함께 파는 판매 조건", () => {
     expect(await findByText("상품E")).toBeTruthy();
   });
 
+  it("다른 캠페인으로 넘어가면 앞 캠페인의 판매 조건을 보이지 않는다", async () => {
+    mockDeals({ b: { dealName: "상품B" } });
+    const { findByText, rerender, queryByText } = render(
+      <DealLinkSection dealId="a" dealName="상품A" brandName={null} dealStatus={null} extraDealIds={["b"]} />,
+    );
+    expect(await findByText("상품B")).toBeTruthy();
+    global.fetch = vi.fn().mockReturnValue(new Promise(() => {})) as unknown as typeof fetch;
+    rerender(
+      <DealLinkSection dealId="x" dealName="상품X" brandName={null} dealStatus={null} extraDealIds={["y"]} />,
+    );
+    expect(queryByText("상품B")).toBeNull();
+  });
+
   it("다른 판매 조건이 없으면 종전처럼 1건이고 요청도 없다", () => {
     global.fetch = vi.fn() as unknown as typeof fetch;
     const { getByText } = render(

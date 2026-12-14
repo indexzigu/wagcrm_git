@@ -32,12 +32,13 @@ type ExtraDeal = { id: string; dealName: string; brandName: string | null };
 /** 다른 판매 조건의 이름·브랜드를 읽는다. 읽지 못한 것은 조용히 빠진다(건수는 id 기준이라 그대로다). */
 function useExtraDeals(ids: readonly string[]): ExtraDeal[] {
   const key = ids.join(",");
-  const [deals, setDeals] = useState<ExtraDeal[]>([]);
+  // 결과를 요청한 목록(key)과 함께 둔다 — 패널이 다른 캠페인으로 넘어가면 앞 캠페인 목록을 보이지 않는다.
+  const [loaded, setLoaded] = useState<{ key: string; deals: ExtraDeal[] }>({ key: "", deals: [] });
   useEffect(() => {
     let active = true;
     const targetIds = key ? key.split(",") : [];
     const run = async () => {
-      const loaded = await Promise.all(
+      const results = await Promise.all(
         targetIds.map(async (id) => {
           try {
             const response = await fetch(`/api/deals/${id}`);
@@ -54,14 +55,16 @@ function useExtraDeals(ids: readonly string[]): ExtraDeal[] {
           }
         }),
       );
-      if (active) setDeals(loaded.filter((deal): deal is ExtraDeal => deal !== null));
+      if (active) {
+        setLoaded({ key, deals: results.filter((deal): deal is ExtraDeal => deal !== null) });
+      }
     };
     void run();
     return () => {
       active = false;
     };
   }, [key]);
-  return key ? deals : [];
+  return key && loaded.key === key ? loaded.deals : [];
 }
 
 // ---------------------------------------------------------------------------
@@ -78,7 +81,11 @@ export function DealLinkSection({
   extraDealIds = [],
 }: DealLinkSectionProps) {
   const extraDeals = useExtraDeals(dealId ? extraDealIds : []);
-  const [showAllExtras, setShowAllExtras] = useState(false);
+  // 펼침 상태도 목록에 묶는다 — 다른 캠페인으로 넘어가면 다시 접힌 상태로 시작한다.
+  const extraKey = extraDealIds.join(",");
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const showAllExtras = expandedKey === extraKey;
+  const setShowAllExtras = (next: boolean) => setExpandedKey(next ? extraKey : null);
   // 옆 셀러 칸과 한 줄에 놓여 있어 열 줄씩 늘어나면 패널이 길어진다 — 처음엔 몇 개만 보인다.
   const visibleExtras = showAllExtras ? extraDeals : extraDeals.slice(0, EXTRA_DEALS_PREVIEW);
   const hiddenExtraCount = extraDeals.length - visibleExtras.length;
@@ -159,7 +166,7 @@ export function DealLinkSection({
             <li>
               <button
                 type="button"
-                onClick={() => setShowAllExtras((prev) => !prev)}
+                onClick={() => setShowAllExtras(!showAllExtras)}
                 className="rounded px-1 text-[11px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 {showAllExtras ? "접기" : `외 ${hiddenExtraCount}건 더 보기`}
