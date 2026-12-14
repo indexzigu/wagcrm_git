@@ -73,6 +73,7 @@ import { SettlementProgressList } from "./settlement-progress-list";
 import { StatusStepper } from "./status-stepper";
 import { CampaignGroupSection } from "./campaign-group-section";
 import { DealLinkSection } from "./deal-link-section";
+import { listExtraRootDealIds } from "@/lib/campaign-deal-pick-options";
 import { SellerLinkSection } from "./seller-link-section";
 import { LinkSearchDialog } from "./link-search-dialog";
 import { CampaignDealsTable } from "./campaign-deals-table";
@@ -781,6 +782,7 @@ export function CampaignSidePanel({
               brandName={campaign.deal?.brandName ?? null}
               dealStatus={campaign.deal?.status ?? null}
               onLinkDeal={() => setIsDealSearchOpen(true)}
+              extraDealIds={listExtraRootDealIds(campaign.dealId, campaign.campaignDeals)}
             />
             <SellerLinkSection
               sellerId={campaign.sellerId}

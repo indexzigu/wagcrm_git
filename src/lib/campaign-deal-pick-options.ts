@@ -211,3 +211,29 @@ export function groupDealPickOptions(
   }
   return groups;
 }
+
+/**
+ * 캠페인 품목에 담긴 **다른** 대표 판매 조건 id(처음 등장 순, 중복 없음). 캠페인 정보의
+ * 「연결된 판매 조건」이 대표 판매 조건 하나만 보이면 여러 상품을 파는 캠페인이 한 상품짜리로
+ * 읽히므로, 품목에서 이 목록을 뽑아 함께 보인다. 저장된 품목(`rootDealId` 가 있는 행)만 센다.
+ */
+export function listExtraRootDealIds(
+  mainDealId: string | null | undefined,
+  rows: ReadonlyArray<{ rootDealId?: string | null }> | null | undefined,
+): string[] {
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const row of rows ?? []) {
+    const id = row.rootDealId;
+    if (!id || id === mainDealId || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
+/** 「다른 판매 조건 추가」 목록 한 줄의 글자 — 이름이 비슷한 상품을 브랜드로 가른다. */
+export function formatPartnerDealLabel(dealName: string, brandName: string | null | undefined): string {
+  const brand = brandName?.trim();
+  return brand ? `${dealName} (${brand})` : dealName;
+}

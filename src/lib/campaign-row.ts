@@ -474,6 +474,7 @@ export function toCampaignRow(
         campaignId: cd.campaignId,
         dealId: cd.dealId,
         dealName: getDisplayDealName(cd.deal),
+        rootDealId: cd.deal.parentDealId ?? cd.dealId,
         quantity: cd.quantity,
         actualSales: numberFromDecimal(cd.actualSales),
         ...resolveCampaignDealPrices(cd),
