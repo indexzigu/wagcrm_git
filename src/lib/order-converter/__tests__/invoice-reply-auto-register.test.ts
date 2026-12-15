@@ -81,12 +81,14 @@ describe('formatAutoRegisterSlackReport', () => {
       { campaignName: '캠페인A', outcome: { kind: 'dispatched', successCount: 3, failCount: 0, skipCount: 0, excludedCount: 0 } },
       { campaignName: '캠페인B', outcome: { kind: 'dispatched', successCount: 2, failCount: 1, skipCount: 0, excludedCount: 0 } },
       { campaignName: '캠페인C', outcome: { kind: 'blocked', reason: '택배사를 인식하지 못했습니다' } },
+      { campaignName: '캠페인<D>', outcome: { kind: 'dispatched', successCount: 0, failCount: 0, skipCount: 2, excludedCount: 0 } },
     ])!;
     expect(text.split('\n')).toEqual([
       '*송장 회신 자동 등록 결과*',
       ':white_check_mark: *캠페인A* 송장 3건 네이버 발송처리 완료',
-      ':warning: *캠페인B* 송장 2건 네이버 발송처리 완료 (실패 1건. 남은 건은 「송장회신」 버튼으로 처리해 주세요)',
+      ':warning: *캠페인B* 송장 2건 네이버 발송처리 완료 (실패 1건). 남은 건은 「송장회신」 버튼으로 확인해 주세요',
       ':no_entry: *캠페인C* 송장 자동 등록 멈춤: 택배사를 인식하지 못했습니다. 「송장회신」 버튼으로 직접 처리해 주세요',
+      ':warning: *캠페인&lt;D&gt;* 송장 0건 네이버 발송처리 완료 (네이버가 건너뛴 주문 2건(이미 발송됨 등)). 남은 건은 「송장회신」 버튼으로 확인해 주세요',
     ]);
     expect(formatAutoRegisterSlackReport([])).toBeNull();
   });

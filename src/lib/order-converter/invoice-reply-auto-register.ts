@@ -249,7 +249,8 @@ export async function autoRegisterInvoiceReplies(
 
 /**
  * 오너 슬랙 보고 한 통(오너 요청 2026-12-15: 「슬랙에도 처리 완료 보고」). 회신이 없으면 null.
- * 받는 사람은 오너 한 명(DM)이라 캠페인 이름을 싣는다 — 송장번호·주문번호는 싣지 않는다.
+ * 받는 사람은 오너 한 명(DM)이라 캠페인 이름을 싣는다. 송장번호는 싣지 않는다 — 단 멈춤·실패 사유는
+ * 네이버 오류 문구를 그대로 옮기므로 주문번호가 섞일 수 있다(오너 본인만 받는 DM 이라 허용).
  */
 export function formatAutoRegisterSlackReport(
   reports: ReadonlyArray<{ campaignName: string; outcome: AutoRegisterOutcome }>,
@@ -259,14 +260,22 @@ export function formatAutoRegisterSlackReport(
     if (outcome.kind === 'dispatched') {
       const extra = [
         outcome.failCount > 0 ? `실패 ${outcome.failCount}건` : '',
+        outcome.skipCount > 0 ? `네이버가 건너뛴 주문 ${outcome.skipCount}건(이미 발송됨 등)` : '',
         outcome.excludedCount > 0 ? `이 캠페인 발주 기록에 없어 뺀 주문 ${outcome.excludedCount}건` : '',
       ].filter(Boolean);
-      const icon = extra.length > 0 ? ':warning:' : ':white_check_mark:';
-      const tail = extra.length > 0 ? ` (${extra.join(', ')}. 남은 건은 「송장회신」 버튼으로 처리해 주세요)` : '';
-      return `${icon} *${campaignName}* 송장 ${outcome.successCount}건 네이버 발송처리 완료${tail}`;
+      const needsHand = outcome.successCount === 0 || outcome.failCount > 0 || outcome.excludedCount > 0;
+      const icon = needsHand ? ':warning:' : ':white_check_mark:';
+      const detail = extra.length > 0 ? ` (${extra.join(', ')})` : '';
+      const ask = needsHand ? '. 남은 건은 「송장회신」 버튼으로 확인해 주세요' : '';
+      return `${icon} *${slackEscape(campaignName)}* 송장 ${outcome.successCount}건 네이버 발송처리 완료${detail}${ask}`;
     }
     const verb = outcome.kind === 'blocked' ? '멈춤' : '실패';
-    return `:no_entry: *${campaignName}* 송장 자동 등록 ${verb}: ${outcome.reason}. 「송장회신」 버튼으로 직접 처리해 주세요`;
+    return `:no_entry: *${slackEscape(campaignName)}* 송장 자동 등록 ${verb}: ${slackEscape(outcome.reason)}. 「송장회신」 버튼으로 직접 처리해 주세요`;
   });
   return ['*송장 회신 자동 등록 결과*', ...lines].join('\n');
+}
+
+/** 슬랙 mrkdwn 제어 문자(`&`·`<`·`>`)를 이스케이프한다 — 이름에 섞여도 링크·멘션으로 읽히지 않게. */
+function slackEscape(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
