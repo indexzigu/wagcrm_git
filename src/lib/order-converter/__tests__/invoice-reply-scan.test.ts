@@ -188,6 +188,7 @@ describe('selectInvoiceReplyTargets — 발주요청은 했고 송장 등록이 
 
 const target = (id: string, over: Partial<InvoiceReplyTarget> = {}) => ({
   orderCampaignId: id,
+  campaignName: `캠페인 ${id}`,
   template: 'brand-a',
   sellerName: '테스트셀러',
   toEmail: 'orders@brand-a.example.com',

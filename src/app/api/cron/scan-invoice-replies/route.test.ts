@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
   imap: null as any,
   connectCalls: 0,
   naverCalls: 0,
+  dispatchCalls: [] as any[][],
+  dispatchResult: null as any,
 }));
 
 vi.mock("@/lib/prisma", () => ({ getPrisma: () => state.db }));
@@ -27,13 +29,23 @@ vi.mock("@/lib/order-converter/order-brand", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/order-converter/order-brand")>()),
   resolveOrderBrand: async () => null,
 }));
-// 네이버 경로 — 불리면 계약 위반(1단계는 네이버 요청 0건).
-vi.mock("@/lib/order-converter/naver-commerce-api", () =>
-  new Proxy({}, { get: () => () => { state.naverCalls += 1; throw new Error("naver must not be called"); } }),
-);
-vi.mock("@/lib/order-converter/naver-order-sync", () =>
-  new Proxy({}, { get: () => () => { state.naverCalls += 1; throw new Error("naver must not be called"); } }),
-);
+// 네이버 경로 — 자동 등록이 꺼진 양식에서 불리면 계약 위반. 발송처리 본체는 호출만 기록하는 가짜다.
+const naverForbidden = () => {
+  state.naverCalls += 1;
+  throw new Error("naver must not be called");
+};
+vi.mock("@/lib/order-converter/naver-commerce-client", () => ({ apiRequest: vi.fn(naverForbidden) }));
+vi.mock("@/lib/order-converter/naver-order-sync", () => ({
+  runSync: vi.fn(naverForbidden),
+  syncOrdersByIds: vi.fn(naverForbidden),
+}));
+vi.mock("@/lib/order-converter/naver-dispatch-core", () => ({
+  dispatchNaverProductOrders: vi.fn(async (requests: any[]) => {
+    state.naverCalls += 1;
+    state.dispatchCalls.push(requests);
+    return state.dispatchResult;
+  }),
+}));
 
 import { GET } from "./route";
 
@@ -41,7 +53,7 @@ const SECRET = "test-cron-secret";
 const NOW = Date.now();
 const ago = (hours: number) => new Date(NOW - hours * 3600_000);
 
-function makeDb(withTarget: boolean) {
+function makeDb(withTarget: boolean, template = "brand-a", stampedCampaignId: string | null = "oc-1") {
   const rows: Array<Record<string, unknown>> = [];
   return {
     rows,
@@ -53,17 +65,21 @@ function makeDb(withTarget: boolean) {
           ? [{ campaignId: "oc-1", _count: { _all: 2 }, _min: { poRequestedAt: ago(4) }, _max: { poRequestedAt: ago(4) } }]
           : [],
       ),
+      findMany: vi.fn(async ({ where }: any) =>
+        (where.productOrderId.in as string[]).map((productOrderId) => ({ productOrderId, campaignId: stampedCampaignId })),
+      ),
       update: vi.fn(),
       upsert: vi.fn(),
       updateMany: vi.fn(),
     },
-    orderActionLog: { findMany: vi.fn(async () => []), create: vi.fn() },
+    orderActionLog: { findMany: vi.fn(async () => []), create: vi.fn(async () => ({})) },
     orderCampaign: {
       findMany: vi.fn(async () => [
         {
           id: "oc-1",
+          name: "테스트 캠페인",
           isActive: true,
-          template: "brand-a",
+          template,
           sellerName: "테스트셀러",
           toEmail: "orders@brand-a.example.com",
           tasks: [],
@@ -111,6 +127,8 @@ beforeEach(() => {
   vi.stubEnv("SMTP_PASS", "test-app-password");
   state.connectCalls = 0;
   state.naverCalls = 0;
+  state.dispatchCalls = [];
+  state.dispatchResult = { ok: true, successCount: 1, failCount: 0, skipCount: 0, skipped: [], failed: [], firstFailReason: null, dispatchResponse: null };
   state.imap = null;
 });
 
@@ -194,5 +212,73 @@ describe("scan-invoice-replies 크론 라우트", () => {
     expect(body.failed).toBe(true);
     const last = state.db.systemTaskStatus.upsert.mock.calls.at(-1)[0];
     expect(last.update.status).toBe("ERROR");
+  });
+
+  describe("자동 등록(켜진 거래처 양식 — 뉴트리원)", () => {
+    it("처음 감지된 회신을 네이버 발송처리하고 자동 actor 로 작업 기록을 남긴다", async () => {
+      state.db = makeDb(true, "nutrione");
+      state.imap = createFakeReplyImap({ INBOX: [replyMail] }).connection;
+
+      const body = await (await call()).json();
+
+      expect(body.failed).toBeUndefined();
+      expect(body.autoRegister).toMatchObject({ attempted: 1, dispatchedReplies: 1, successCount: 1 });
+      expect(state.dispatchCalls).toHaveLength(1);
+      expect(state.dispatchCalls[0]).toEqual([
+        expect.objectContaining({
+          productOrderId: "2026100633333333",
+          deliveryMethod: "DELIVERY",
+          deliveryCompanyCode: "CJGLS",
+          trackingNumber: "700000000001",
+        }),
+      ]);
+      expect(state.db.orderActionLog.create).toHaveBeenCalledTimes(1);
+      const log = state.db.orderActionLog.create.mock.calls[0][0].data;
+      expect(log).toMatchObject({ action: "REGISTER_INVOICE", status: "OK", successCount: 1, actor: "AUTO:scan-invoice-replies", campaignId: "oc-1" });
+      // 감지 기록에는 여전히 송장번호를 싣지 않는다.
+      expect(JSON.stringify(state.db.rows)).not.toContain("700000000001");
+    });
+
+    it("같은 메일은 두 번 등록하지 않는다(재실행 = 이미 아는 감지)", async () => {
+      state.db = makeDb(true, "nutrione");
+      state.imap = createFakeReplyImap({ INBOX: [replyMail] }).connection;
+      await call();
+      const second = await (await call()).json();
+      expect(second).toMatchObject({ created: 0, alreadyKnown: 1 });
+      expect(state.dispatchCalls).toHaveLength(1);
+    });
+
+    it("이 캠페인 발주요청 기록이 없는 주문은 보내지 않고, 실패로 기록해 레이더를 빨강으로 만든다", async () => {
+      state.db = makeDb(true, "nutrione", "other-campaign");
+      state.imap = createFakeReplyImap({ INBOX: [replyMail] }).connection;
+
+      const body = await (await call()).json();
+
+      expect(state.dispatchCalls).toHaveLength(0);
+      expect(body.failed).toBe(true);
+      expect(body.autoRegister).toMatchObject({ blockedReplies: 1 });
+      const log = state.db.orderActionLog.create.mock.calls[0][0].data;
+      expect(log).toMatchObject({ action: "REGISTER_INVOICE", status: "ERROR", successCount: 0 });
+      const last = state.db.systemTaskStatus.upsert.mock.calls.at(-1)[0];
+      expect(last.update.status).toBe("ERROR");
+    });
+
+    it("네이버가 일부를 거절하면 레이더를 빨강으로 만든다(무인 경로의 부분 실패 신호)", async () => {
+      state.db = makeDb(true, "nutrione");
+      state.dispatchResult = { ...state.dispatchResult, successCount: 0, failCount: 1, failed: [{ productOrderId: "x", reason: "r" }], firstFailReason: "r" };
+      state.imap = createFakeReplyImap({ INBOX: [{ ...replyMail, attachmentRows: [...replyMail.attachmentRows, { orderId: "2026100644444444", tracking: "700000000002" }] }] }).connection;
+      const body = await (await call()).json();
+      expect(body.failed).toBe(true);
+      const last = state.db.systemTaskStatus.upsert.mock.calls.at(-1)[0];
+      expect(last.update.status).toBe("ERROR");
+    });
+
+    it("택배사를 못 읽으면 아무것도 보내지 않는다", async () => {
+      state.db = makeDb(true, "nutrione");
+      state.imap = createFakeReplyImap({ INBOX: [{ ...replyMail, courier: "모르는택배" }] }).connection;
+      const body = await (await call()).json();
+      expect(state.dispatchCalls).toHaveLength(0);
+      expect(body.autoRegister).toMatchObject({ blockedReplies: 1 });
+    });
   });
 });

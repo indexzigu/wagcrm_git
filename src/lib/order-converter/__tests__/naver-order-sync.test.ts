@@ -934,7 +934,7 @@ describe('queryOrderDetails 청크 크기', () => {
     vi.restoreAllMocks();
   });
 
-  // 300 은 `src/app/order-converter/api/naver/dispatch/route.ts` 가 같은 엔드포인트에 매일
+  // 300 은 `src/lib/order-converter/naver-dispatch-core.ts` 가 같은 엔드포인트에 매일
   // 프로덕션에서 보내는 청크 크기다(레포 안 유일한 성공 증거). 종전 100 은 query 호출을
   // 3배로 늘려 프록시 한도(하루 요청 수)를 그만큼 더 태웠다.
   // ⛔ 300 을 넘기는 방향으로 이 계약을 고치지 말 것 — 그 위는 성공 증거가 없다.
