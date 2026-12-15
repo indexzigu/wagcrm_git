@@ -8,7 +8,8 @@ import { join } from 'path';
  * ① 메일함 무흔적: 크론 본체에 쓰기 계열 IMAP 호출·`markSeen:true`·read-write openBox 가 없다.
  *    선례인 수동 버튼(`fetch-emails`)은 `\Seen` 을 찍으므로, 그 코드를 복사해 오는 것이 가장
  *    그럴듯한 회귀 경로다(세금계산서 스캔 계약 `mail-scan.contract.test.ts` 와 같은 이유).
- * ② 감지만: 네이버·발송·작업기록 경로를 import 하지 않는다(1단계 = 네이버 요청 0건).
+ * ② 감지만: 감지 본체는 네이버·발송·작업기록 경로를 import 하지 않는다. 자동 등록(2단계)은
+ *    별도 모듈 하나(⑤)에만 있고, 켜진 거래처 양식에서만 돈다.
  * ③ 매칭 SSOT: 수동 버튼과 크론이 `invoice-reply-match.ts` 를 함께 쓰고, 규칙 사본이 없다.
  *
  * 주석은 걷어내고 본다 — 금지 심볼을 **설명하려고** 인용한 주석이 자기 자신을 위반으로 잡는다.
@@ -113,8 +114,10 @@ describe('① 메일함 무흔적(크론)', () => {
   });
 });
 
-describe('② 감지만 — 네이버·발송·작업기록 경로를 타지 않는다', () => {
-  for (const path of [SCAN, ROUTE]) {
+describe('② 감지 본체는 감지만 — 네이버·발송·작업기록 경로를 타지 않는다', () => {
+  // 2단계(자동 등록, 오너 요청 2026-12-15)부터 라우트는 자동 등록 모듈을 부른다 — 네이버 쓰기는
+  // 그 모듈(아래 ⑤)에만 있고, 감지 본체(SCAN)는 여전히 네이버를 모른다.
+  for (const path of [SCAN]) {
     it(`${path}`, () => {
       const src = strip(read(path));
       expect(src.length).toBeGreaterThan(200); // 앵커
@@ -188,5 +191,48 @@ describe('④ 표시 — 「처리됨」은 이행 상태에서 파생한다', (
   it('주문 관리 카드가 그 값을 그린다', () => {
     const src = strip(read('src/components/crm/order-dashboard.tsx'));
     expect(src).toContain('<InvoiceReplyLine reply={(camp as CampaignPayload).invoiceReply} />');
+  });
+});
+
+const AUTO = 'src/lib/order-converter/invoice-reply-auto-register.ts';
+
+describe('⑤ 자동 등록(2단계) — 켜진 거래처만, 사람이 하던 방벽을 그대로', () => {
+  it('켜진 거래처 양식은 뉴트리원 하나다 — 늘리면 이 테스트를 함께 고친다(오너 확인 대상)', async () => {
+    const mod = await import('../invoice-reply-auto-register');
+    expect([...mod.AUTO_REGISTER_TEMPLATES]).toEqual(['nutrione']);
+    expect(mod.isAutoRegisterTemplate('nutrione')).toBe(true);
+    expect(mod.isAutoRegisterTemplate('brand-a')).toBe(false);
+    expect(mod.isAutoRegisterTemplate(null)).toBe(false);
+  });
+
+  it('라우트는 켜진 양식에서만 송장 전체를 싣고, 네이버 호출은 공용 본체로만 한다', () => {
+    const src = strip(read(ROUTE));
+    expect(src).toContain('keepTrackingMap: (target) => isAutoRegisterTemplate(target.template)');
+    expect(src).toContain('dispatch: dispatchNaverProductOrders');
+    for (const forbidden of ['nodemailer', 'send-email', 'stampPoRequested', 'apiRequest', 'proxyFetch', 'orderActionLog.create']) {
+      expect({ forbidden, found: src.includes(forbidden) }).toEqual({ forbidden, found: false });
+    }
+  });
+
+  it('자동 등록 모듈은 택배사 SSOT(기본값 없음)·사은품 판별·캠페인 대조를 거치고, 메일은 보내지 않는다', () => {
+    const src = strip(read(AUTO));
+    expect(src).toContain('buildNaverDispatchRequests(');
+    expect(src).toContain('isNaverProductOrderId(');
+    expect(src).toContain('orderFulfillmentState.findMany(');
+    expect(src).not.toMatch(/CJGLS|HYUNDAI|EPOST|HANJIN|KGB/); // 택배사 코드를 손으로 쓰지 않는다
+    for (const forbidden of ['nodemailer', 'send-email', 'apiRequest', 'imap']) {
+      expect({ forbidden, found: src.includes(forbidden) }).toEqual({ forbidden, found: false });
+    }
+    const writes = [...src.matchAll(/db\.(\w+)\.(create|update|upsert|delete|createMany|updateMany|deleteMany)\(/g)].map(
+      (m) => `${m[1]}.${m[2]}`,
+    );
+    expect(writes).toEqual(['orderActionLog.create']);
+  });
+
+  it('화면 라우트와 자동 등록이 같은 발송처리 본체를 쓴다(사본 없음)', () => {
+    const manual = strip(read('src/app/order-converter/api/naver/dispatch/route.ts'));
+    expect(manual).toContain('dispatchNaverProductOrders(');
+    expect(manual).not.toContain('/v1/pay-order/seller/product-orders/dispatch');
+    expect(strip(read('src/lib/order-converter/naver-dispatch-core.ts'))).toContain('/v1/pay-order/seller/product-orders/dispatch');
   });
 });

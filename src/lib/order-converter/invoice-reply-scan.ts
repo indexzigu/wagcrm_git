@@ -56,6 +56,7 @@ import {
   type ReplyMatchCriteria,
 } from './invoice-reply-match';
 import { deriveReplySentDates } from './invoice-reply-status';
+import type { TrackingData } from './order-parser';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -104,6 +105,8 @@ export interface InvoiceReplyScanDb {
 
 export interface InvoiceReplyTarget {
   orderCampaignId: string;
+  /** 주문캠페인 이름 — 자동 등록의 작업 기록에 쓴다(화면 버튼 기록과 같은 값). */
+  campaignName: string;
   template: string | null;
   sellerName: string;
   toEmail: string | null;
@@ -215,6 +218,7 @@ export async function selectInvoiceReplyTargets(
 
   const campaigns: Array<{
     id: string;
+    name: string;
     isActive: boolean;
     template: string | null;
     sellerName: string;
@@ -225,6 +229,7 @@ export async function selectInvoiceReplyTargets(
         where: { id: { in: openIds } },
         select: {
           id: true,
+          name: true,
           isActive: true,
           template: true,
           sellerName: true,
@@ -244,6 +249,7 @@ export async function selectInvoiceReplyTargets(
     }
     eligible.push({
       orderCampaignId: campaign.id,
+      campaignName: campaign.name,
       template: campaign.template,
       sellerName: campaign.sellerName,
       toEmail: campaign.toEmail,
@@ -276,6 +282,11 @@ export interface DetectedInvoiceReply {
   trackingOrderKeys: string[];
   /** 첨부는 찾았지만 브랜드 회신 규칙으로 못 읽었다(수동 버튼에서도 「송장번호를 찾지 못했습니다」). */
   parseFailed: boolean;
+  /**
+   * 읽은 송장 전체(주문번호 → 택배사·송장번호). **자동 등록을 켠 거래처 양식일 때만** 채운다 —
+   * 메모리에서만 쓰고 DB 에는 넣지 않는다(감지 기록은 여전히 키 목록뿐이다).
+   */
+  trackingMap?: Record<string, TrackingData>;
 }
 
 export interface MailboxScanResult {
@@ -354,7 +365,13 @@ export function openMailboxReadOnly(connection: ImapSimple, boxName: string): Pr
 export async function scanInvoiceRepliesReadOnly(
   connection: ImapSimple,
   targets: ReadonlyArray<InvoiceReplyTarget & { brand: OrderBrand | null }>,
-  options: { loginUser: string; now: Date; maxBodies?: number },
+  options: {
+    loginUser: string;
+    now: Date;
+    maxBodies?: number;
+    /** 이 캠페인의 송장 전체를 감지 결과에 실어 줄 것인가(자동 등록 대상). 기본: 아무것도 싣지 않는다. */
+    keepTrackingMap?: (target: InvoiceReplyTarget) => boolean;
+  },
 ): Promise<MailboxScanResult> {
   const maxBodies = options.maxBodies ?? MAX_BODY_FETCH_PER_RUN;
   const since = replyScanSince(options.now);
@@ -442,9 +459,12 @@ export async function scanInvoiceRepliesReadOnly(
           if (verdict.kind !== 'match') continue;
 
           let trackingOrderKeys: string[] = [];
+          let trackingMap: Record<string, TrackingData> | undefined;
           let parseFailed = false;
           try {
-            trackingOrderKeys = Object.keys(parseReplyTracking(verdict.attachment.content, entry.target.brand));
+            const parsedMap = parseReplyTracking(verdict.attachment.content, entry.target.brand);
+            trackingOrderKeys = Object.keys(parsedMap);
+            if (options.keepTrackingMap?.(entry.target)) trackingMap = parsedMap;
           } catch {
             // 첨부는 왔다 — 감지는 남기되 건수 0 으로. 사유(파일 내용)는 로그에 싣지 않는다.
             parseFailed = true;
@@ -458,6 +478,7 @@ export async function scanInvoiceRepliesReadOnly(
             parsedTrackingCount: trackingOrderKeys.length,
             trackingOrderKeys: trackingOrderKeys.slice(0, MAX_STORED_ORDER_KEYS),
             parseFailed,
+            ...(trackingMap ? { trackingMap } : {}),
           });
           pending.delete(campaignId);
           break;
@@ -501,17 +522,27 @@ export interface InvoiceReplyRunSummary {
   writeFailures: number;
   /** 새로 감지된 캠페인 id(개수 확인용). 이름·주소는 싣지 않는다. */
   newDetectionCampaignIds: string[];
+  /** 자동 등록 결과(호출부가 `afterPersist` 를 줬을 때만). 개수만 싣는다. */
+  autoRegister?: Record<string, number>;
 }
 
 /** 같은 메일을 다시 감지하면 건너뛴다 — 유니크 키 (주문캠페인, messageId). */
 export async function persistInvoiceReplyDetections(
   db: InvoiceReplyScanDb,
   detections: readonly DetectedInvoiceReply[],
-): Promise<{ created: number; alreadyKnown: number; writeFailures: number; createdCampaignIds: string[] }> {
+): Promise<{
+  created: number;
+  alreadyKnown: number;
+  writeFailures: number;
+  createdCampaignIds: string[];
+  /** 이번에 **처음** 기록된 감지 — 자동 등록은 이것만 받는다(같은 메일 두 번 등록 금지). */
+  createdDetections: DetectedInvoiceReply[];
+}> {
   let created = 0;
   let alreadyKnown = 0;
   let writeFailures = 0;
   const createdCampaignIds: string[] = [];
+  const createdDetections: DetectedInvoiceReply[] = [];
   for (const detection of detections) {
     const key = { orderCampaignId: detection.orderCampaignId, messageId: detection.messageId };
     try {
@@ -535,6 +566,7 @@ export async function persistInvoiceReplyDetections(
       });
       created += 1;
       createdCampaignIds.push(detection.orderCampaignId);
+      createdDetections.push(detection);
     } catch (error) {
       // 동시 실행(수동 실행 버튼 + 스케줄)이 같은 메일을 먼저 넣었다 — 실패가 아니다.
       if ((error as { code?: string })?.code === 'P2002') {
@@ -545,7 +577,7 @@ export async function persistInvoiceReplyDetections(
       console.warn('[scan-invoice-replies] 감지 기록 실패:', error instanceof Error ? error.message : String(error));
     }
   }
-  return { created, alreadyKnown, writeFailures, createdCampaignIds };
+  return { created, alreadyKnown, writeFailures, createdCampaignIds, createdDetections };
 }
 
 export interface InvoiceReplyRunDeps {
@@ -556,6 +588,15 @@ export interface InvoiceReplyRunDeps {
   resolveBrand?: (template: string | null) => Promise<OrderBrand | null>;
   /** 테스트 주입용. 기본 {@link RUN_DEADLINE_MS}. */
   deadlineMs?: number;
+  /**
+   * 자동 등록 대상 캠페인 판정. 주면 그 캠페인의 감지에 송장 전체가 실린다(메모리 한정).
+   * 이 모듈은 네이버를 모른다 — 실제 등록은 `afterPersist` 를 주는 호출부(크론 라우트)가 한다.
+   */
+  keepTrackingMap?: (target: InvoiceReplyTarget) => boolean;
+  /** 감지 기록 저장 뒤, 처음 기록된 감지를 받아 후속 작업(자동 등록)을 한다. 결과 개수는 요약에 실린다. */
+  afterPersist?: (
+    created: ReadonlyArray<DetectedInvoiceReply & { target: InvoiceReplyTarget }>,
+  ) => Promise<{ failed?: boolean; failureReason?: string; counts: Record<string, number> }>;
 }
 
 class RunDeadlineError extends Error {
@@ -671,7 +712,11 @@ export async function runInvoiceReplyScan(deps: InvoiceReplyRunDeps): Promise<In
 
     let scan: MailboxScanResult;
     try {
-      const scanning = scanInvoiceRepliesReadOnly(connection, targets, { loginUser: credentials.user, now });
+      const scanning = scanInvoiceRepliesReadOnly(connection, targets, {
+        loginUser: credentials.user,
+        now,
+        keepTrackingMap: deps.keepTrackingMap,
+      });
       scanning.catch(() => {});
       scan = await Promise.race([scanning, deadline, socketFailure]);
     } catch (error) {
@@ -715,6 +760,22 @@ export async function runInvoiceReplyScan(deps: InvoiceReplyRunDeps): Promise<In
     }
     if (persisted.writeFailures > 0 && persisted.created === 0 && persisted.alreadyKnown === 0) {
       return { ...out, failed: true, failureReason: `감지 기록 ${persisted.writeFailures}건 저장 실패` };
+    }
+
+    if (deps.afterPersist) {
+      const targetById = new Map(targets.map((t) => [t.orderCampaignId, t] as const));
+      const created = persisted.createdDetections.flatMap((d) => {
+        const target = targetById.get(d.orderCampaignId);
+        return target ? [{ ...d, target }] : [];
+      });
+      try {
+        const after = await deps.afterPersist(created);
+        out.autoRegister = after.counts;
+        if (after.failed) return { ...out, failed: true, failureReason: after.failureReason };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return { ...out, failed: true, failureReason: `자동 송장등록 실패: ${message}` };
+      }
     }
     return out;
   } finally {

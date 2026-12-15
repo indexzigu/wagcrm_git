@@ -20,11 +20,13 @@ export interface FakeMail {
   /** 첨부 엑셀의 (주문번호, 송장번호) 행. 없으면 첨부 없음. */
   attachmentRows?: Array<{ orderId: string; tracking: string }>;
   attachmentName?: string;
+  /** 첨부 엑셀의 택배사 칸(모든 행 공통). 기본 CJ대한통운. */
+  courier?: string;
 }
 
-function xlsxBase64(rows: Array<{ orderId: string; tracking: string }>): string {
+function xlsxBase64(rows: Array<{ orderId: string; tracking: string }>, courier = 'CJ대한통운'): string {
   const sheet = XLSX.utils.json_to_sheet(
-    rows.map((row) => ({ 상품주문번호: row.orderId, 택배사: 'CJ대한통운', 송장번호: row.tracking })),
+    rows.map((row) => ({ 상품주문번호: row.orderId, 택배사: courier, 송장번호: row.tracking })),
   );
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, 'Sheet1');
@@ -59,7 +61,7 @@ export function rawMime(mail: FakeMail): string {
     `Content-Disposition: attachment; filename*=UTF-8''${encoded}`,
     'Content-Transfer-Encoding: base64',
     '',
-    xlsxBase64(mail.attachmentRows),
+    xlsxBase64(mail.attachmentRows, mail.courier),
     '--BOUNDARY--',
     '',
   ].join('\r\n');
