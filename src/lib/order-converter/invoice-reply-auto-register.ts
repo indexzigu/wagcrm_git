@@ -201,6 +201,11 @@ export interface AutoRegisterRunSummary {
   failCount: number;
   /** 이 캠페인 발주요청 기록이 없어 보내지 않은 주문 수(사람 확인 대상). */
   excludedCount: number;
+  /**
+   * 회신별 결과 — 오너 슬랙 보고용({@link formatAutoRegisterSlackReport}). 캠페인 이름이 들어 있으므로
+   * ⛔ 크론 응답·레이더 기록·로그에 싣지 말 것(호출부가 개수만 꺼내 쓴다).
+   */
+  reports: Array<{ campaignName: string; outcome: AutoRegisterOutcome }>;
 }
 
 /** 새로 감지된 회신 여러 통을 차례로 등록한다(캠페인마다 독립 — 한 통의 실패가 나머지를 막지 않는다). */
@@ -216,6 +221,7 @@ export async function autoRegisterInvoiceReplies(
     successCount: 0,
     failCount: 0,
     excludedCount: 0,
+    reports: [],
   };
   for (const input of inputs) {
     summary.attempted += 1;
@@ -225,6 +231,7 @@ export async function autoRegisterInvoiceReplies(
     } catch (error) {
       outcome = { kind: 'error', reason: error instanceof Error ? error.message : String(error) };
     }
+    summary.reports.push({ campaignName: input.campaignName, outcome });
     if (outcome.kind === 'dispatched') {
       summary.dispatchedReplies += 1;
       summary.successCount += outcome.successCount;
@@ -238,4 +245,28 @@ export async function autoRegisterInvoiceReplies(
     }
   }
   return summary;
+}
+
+/**
+ * 오너 슬랙 보고 한 통(오너 요청 2026-12-15: 「슬랙에도 처리 완료 보고」). 회신이 없으면 null.
+ * 받는 사람은 오너 한 명(DM)이라 캠페인 이름을 싣는다 — 송장번호·주문번호는 싣지 않는다.
+ */
+export function formatAutoRegisterSlackReport(
+  reports: ReadonlyArray<{ campaignName: string; outcome: AutoRegisterOutcome }>,
+): string | null {
+  if (reports.length === 0) return null;
+  const lines = reports.map(({ campaignName, outcome }) => {
+    if (outcome.kind === 'dispatched') {
+      const extra = [
+        outcome.failCount > 0 ? `실패 ${outcome.failCount}건` : '',
+        outcome.excludedCount > 0 ? `이 캠페인 발주 기록에 없어 뺀 주문 ${outcome.excludedCount}건` : '',
+      ].filter(Boolean);
+      const icon = extra.length > 0 ? ':warning:' : ':white_check_mark:';
+      const tail = extra.length > 0 ? ` (${extra.join(', ')}. 남은 건은 「송장회신」 버튼으로 처리해 주세요)` : '';
+      return `${icon} *${campaignName}* 송장 ${outcome.successCount}건 네이버 발송처리 완료${tail}`;
+    }
+    const verb = outcome.kind === 'blocked' ? '멈춤' : '실패';
+    return `:no_entry: *${campaignName}* 송장 자동 등록 ${verb}: ${outcome.reason}. 「송장회신」 버튼으로 직접 처리해 주세요`;
+  });
+  return ['*송장 회신 자동 등록 결과*', ...lines].join('\n');
 }

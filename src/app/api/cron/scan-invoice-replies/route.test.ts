@@ -239,6 +239,39 @@ describe("scan-invoice-replies 크론 라우트", () => {
       expect(JSON.stringify(state.db.rows)).not.toContain("700000000001");
     });
 
+    it("결과를 오너 슬랙으로 한 통 보고하고, 응답·레이더에는 캠페인 이름을 싣지 않는다", async () => {
+      vi.stubEnv("SLACK_NOTIFY_BOT_TOKEN", "test-token");
+      vi.stubEnv("SLACK_NOTIFY_CHANNEL", "U00TEST");
+      const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        state.db = makeDb(true, "nutrione");
+        state.imap = createFakeReplyImap({ INBOX: [replyMail] }).connection;
+        const body = await (await call()).json();
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+        expect(url).toBe("https://slack.com/api/chat.postMessage");
+        const sent = JSON.parse(String(init.body));
+        expect(sent.channel).toBe("U00TEST");
+        expect(sent.text).toContain("테스트 캠페인");
+        expect(sent.text).toContain("1건 네이버 발송처리 완료");
+        expect(sent.text).not.toContain("700000000001");
+        expect(body.autoRegister).toMatchObject({ slackReported: 1 });
+        expect(JSON.stringify(body)).not.toContain("테스트 캠페인");
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("슬랙 설정이 없으면 보고를 건너뛰고 등록 결과는 그대로다", async () => {
+      state.db = makeDb(true, "nutrione");
+      state.imap = createFakeReplyImap({ INBOX: [replyMail] }).connection;
+      const body = await (await call()).json();
+      expect(body.failed).toBeUndefined();
+      expect(body.autoRegister).toMatchObject({ dispatchedReplies: 1, slackReported: 0 });
+    });
+
     it("같은 메일은 두 번 등록하지 않는다(재실행 = 이미 아는 감지)", async () => {
       state.db = makeDb(true, "nutrione");
       state.imap = createFakeReplyImap({ INBOX: [replyMail] }).connection;
