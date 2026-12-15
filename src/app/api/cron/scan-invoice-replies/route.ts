@@ -5,11 +5,13 @@ import { getPrisma } from "@/lib/prisma";
 import { runInvoiceReplyScan, type InvoiceReplyScanDb } from "@/lib/order-converter/invoice-reply-scan";
 import {
   autoRegisterInvoiceReplies,
+  formatAutoRegisterSlackReport,
   isAutoRegisterTemplate,
   type AutoRegisterDb,
 } from "@/lib/order-converter/invoice-reply-auto-register";
 import { dispatchNaverProductOrders } from "@/lib/order-converter/naver-dispatch-core";
 import { runWithProxySource } from "@/lib/order-converter/proxy-usage";
+import { postSlackNotification } from "@/lib/slack-notify";
 
 /**
  * **송장 회신 도착 감지 + (켜진 거래처만) 자동 송장등록** — 매시 정각 10:00~20:00 KST(매일).
@@ -53,7 +55,13 @@ async function handler(request: Request): Promise<Response> {
         // 프록시 일 집계에서 화면 송장등록과 같은 dispatch 로 센다(proxy-usage.ts).
         dispatch: (requests) => runWithProxySource("dispatch", () => dispatchNaverProductOrders(requests)),
       });
-      const counts = { ...result };
+      // 오너 슬랙 보고 — 실패해도 등록 결과는 그대로다(개수만 남긴다). 보고에는 캠페인 이름이 있어
+      // 응답·레이더에는 `reports` 를 싣지 않는다.
+      const { reports, ...numbers } = result;
+      const text = formatAutoRegisterSlackReport(reports);
+      const slack = text ? await postSlackNotification(text) : null;
+      if (slack && !slack.sent) console.warn("[scan-invoice-replies] 슬랙 보고 실패:", slack.reason);
+      const counts = { ...numbers, slackReported: slack?.sent ? 1 : 0 };
       // 사람 손이 필요한 회신이 생겼으면 레이더로 알린다(카드 줄도 그대로 남는다). 일부 주문만
       // 실패·제외된 경우도 포함한다 — 화면이라면 토스트가 주던 신호를 무인 크론에서는 레이더가 준다.
       const stopped = result.erroredReplies + result.blockedReplies;
