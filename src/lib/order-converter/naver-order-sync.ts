@@ -232,7 +232,7 @@ export async function fetchChangedProductOrderIds(fromIso: string): Promise<stri
  * `product-orders/query` 한 호출에 실을 productOrderId 개수.
  *
  * 종전 100 은 근거 없는 보수값이었다. 300 이 네이버에 받아들여진다는 레포 안 증거는
- * `src/app/order-converter/api/naver/dispatch/route.ts` — 같은 엔드포인트를 300건 청크로
+ * `src/lib/order-converter/naver-dispatch-core.ts`(발송처리 본체) — 같은 엔드포인트를 300건 청크로
  * 보내고("최대 300건 제한") 그 라우트는 프로덕션에서 매일 돈다(ProxyRequestDaily 의
  * `dispatch` 행). 이 상수를 맞추면 manual-sync · order-execute · dispatch 사후 동기화의
  * query 호출 수가 **÷3** 이 된다 — 그 호출은 전부 프록시(Fixie) 터널을 타고, 한도는

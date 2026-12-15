@@ -208,7 +208,7 @@ describe('⑤ 자동 등록(2단계) — 켜진 거래처만, 사람이 하던 �
   it('라우트는 켜진 양식에서만 송장 전체를 싣고, 네이버 호출은 공용 본체로만 한다', () => {
     const src = strip(read(ROUTE));
     expect(src).toContain('keepTrackingMap: (target) => isAutoRegisterTemplate(target.template)');
-    expect(src).toContain('dispatch: dispatchNaverProductOrders');
+    expect(src).toContain('dispatchNaverProductOrders(requests)');
     for (const forbidden of ['nodemailer', 'send-email', 'stampPoRequested', 'apiRequest', 'proxyFetch', 'orderActionLog.create']) {
       expect({ forbidden, found: src.includes(forbidden) }).toEqual({ forbidden, found: false });
     }

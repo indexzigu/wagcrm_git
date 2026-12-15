@@ -41,7 +41,7 @@ describe('autoRegisterInvoiceReply', () => {
       { orderCampaignId: 'oc-1', campaignName: 'c', trackingMap: map(25, { '2026121500000000_02G': { 택배사: 'CJ대한통운', 송장번호: '1' } }) },
       { db, dispatch },
     );
-    expect(out).toEqual({ kind: 'dispatched', successCount: 25, failCount: 0, skipCount: 0 });
+    expect(out).toEqual({ kind: "dispatched", successCount: 25, failCount: 0, skipCount: 0, excludedCount: 0 });
     expect(dispatch.mock.calls.map((c) => c[0].length)).toEqual([20, 5]);
     const log = (db.orderActionLog.create.mock.calls[0] as any[])[0].data;
     expect(log).toMatchObject({ status: 'OK', successCount: 25, skipCount: 1, actor: 'AUTO:scan-invoice-replies' });

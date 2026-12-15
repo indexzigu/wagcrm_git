@@ -263,6 +263,16 @@ describe("scan-invoice-replies 크론 라우트", () => {
       expect(last.update.status).toBe("ERROR");
     });
 
+    it("네이버가 일부를 거절하면 레이더를 빨강으로 만든다(무인 경로의 부분 실패 신호)", async () => {
+      state.db = makeDb(true, "nutrione");
+      state.dispatchResult = { ...state.dispatchResult, successCount: 0, failCount: 1, failed: [{ productOrderId: "x", reason: "r" }], firstFailReason: "r" };
+      state.imap = createFakeReplyImap({ INBOX: [{ ...replyMail, attachmentRows: [...replyMail.attachmentRows, { orderId: "2026100644444444", tracking: "700000000002" }] }] }).connection;
+      const body = await (await call()).json();
+      expect(body.failed).toBe(true);
+      const last = state.db.systemTaskStatus.upsert.mock.calls.at(-1)[0];
+      expect(last.update.status).toBe("ERROR");
+    });
+
     it("택배사를 못 읽으면 아무것도 보내지 않는다", async () => {
       state.db = makeDb(true, "nutrione");
       state.imap = createFakeReplyImap({ INBOX: [{ ...replyMail, courier: "모르는택배" }] }).connection;

@@ -9,6 +9,7 @@ import {
   type AutoRegisterDb,
 } from "@/lib/order-converter/invoice-reply-auto-register";
 import { dispatchNaverProductOrders } from "@/lib/order-converter/naver-dispatch-core";
+import { runWithProxySource } from "@/lib/order-converter/proxy-usage";
 
 /**
  * **송장 회신 도착 감지 + (켜진 거래처만) 자동 송장등록** — 매시 정각 10:00~20:00 KST(매일).
@@ -49,14 +50,17 @@ async function handler(request: Request): Promise<Response> {
       if (inputs.length === 0) return { counts: {} };
       const result = await autoRegisterInvoiceReplies(inputs, {
         db: db as unknown as AutoRegisterDb,
-        dispatch: dispatchNaverProductOrders,
+        // 프록시 일 집계에서 화면 송장등록과 같은 dispatch 로 센다(proxy-usage.ts).
+        dispatch: (requests) => runWithProxySource("dispatch", () => dispatchNaverProductOrders(requests)),
       });
       const counts = { ...result };
-      // 사람 손이 필요한 회신이 생겼으면 레이더로 알린다(카드 줄도 그대로 남는다).
-      if (result.erroredReplies > 0 || result.blockedReplies > 0) {
+      // 사람 손이 필요한 회신이 생겼으면 레이더로 알린다(카드 줄도 그대로 남는다). 일부 주문만
+      // 실패·제외된 경우도 포함한다 — 화면이라면 토스트가 주던 신호를 무인 크론에서는 레이더가 준다.
+      const stopped = result.erroredReplies + result.blockedReplies;
+      if (stopped > 0 || result.failCount > 0 || result.excludedCount > 0) {
         return {
           failed: true,
-          failureReason: `자동 송장등록 ${result.erroredReplies + result.blockedReplies}건이 멈춰 사람 확인이 필요합니다(작업 기록 참조)`,
+          failureReason: `자동 송장등록에 사람 확인이 필요합니다(멈춘 회신 ${stopped}건 · 실패 ${result.failCount}건 · 제외 ${result.excludedCount}건, 작업 기록 참조)`,
           counts,
         };
       }

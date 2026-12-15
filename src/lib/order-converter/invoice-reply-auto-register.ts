@@ -22,6 +22,10 @@
  *
  * ## 기록
  *
+ * ⚠️ 감지 기록을 먼저 저장한 뒤 보낸다 — 보내는 도중 서버가 죽으면 그 메일은 다시 자동 등록되지 않는다
+ *    (중복 발송보다 낫다는 선택). 그때도 주문은 배송대기로 남아 카드의 「송장 회신 도착」 줄이 보이므로
+ *    「송장회신」 버튼으로 마저 처리한다.
+ *
  * 결과는 화면 버튼과 같은 `REGISTER_INVOICE` 작업 기록으로 남는다(actor = {@link AUTO_REGISTER_ACTOR}).
  * 로그·응답에는 주소·제목·송장번호·셀러명을 싣지 않는다(P0) — 개수와 캠페인 id 뿐이다.
  */
@@ -64,7 +68,7 @@ export interface AutoRegisterInput {
 }
 
 export type AutoRegisterOutcome =
-  | { kind: 'dispatched'; successCount: number; failCount: number; skipCount: number }
+  | { kind: 'dispatched'; successCount: number; failCount: number; skipCount: number; excludedCount: number }
   | { kind: 'blocked'; reason: string }
   | { kind: 'error'; reason: string };
 
@@ -185,7 +189,7 @@ export async function autoRegisterInvoiceReply(input: AutoRegisterInput, deps: A
   });
 
   if (successCount === 0 && failCount > 0) return { kind: 'error', reason: firstFailReason ?? '송장등록 실패' };
-  return { kind: 'dispatched', successCount, failCount, skipCount };
+  return { kind: 'dispatched', successCount, failCount, skipCount, excludedCount: naverRecords.length - sendRecords.length };
 }
 
 export interface AutoRegisterRunSummary {
@@ -195,6 +199,8 @@ export interface AutoRegisterRunSummary {
   erroredReplies: number;
   successCount: number;
   failCount: number;
+  /** 이 캠페인 발주요청 기록이 없어 보내지 않은 주문 수(사람 확인 대상). */
+  excludedCount: number;
 }
 
 /** 새로 감지된 회신 여러 통을 차례로 등록한다(캠페인마다 독립 — 한 통의 실패가 나머지를 막지 않는다). */
@@ -209,6 +215,7 @@ export async function autoRegisterInvoiceReplies(
     erroredReplies: 0,
     successCount: 0,
     failCount: 0,
+    excludedCount: 0,
   };
   for (const input of inputs) {
     summary.attempted += 1;
@@ -222,6 +229,7 @@ export async function autoRegisterInvoiceReplies(
       summary.dispatchedReplies += 1;
       summary.successCount += outcome.successCount;
       summary.failCount += outcome.failCount;
+      summary.excludedCount += outcome.excludedCount;
     } else if (outcome.kind === 'blocked') {
       summary.blockedReplies += 1;
     } else {
