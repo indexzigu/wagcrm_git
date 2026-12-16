@@ -39,8 +39,22 @@ import type { NaverDispatchResult } from './naver-dispatch-core';
 /** 자동 등록을 켠 거래처 양식 키. 뉴트리원 = `nutrione`(오너 요청 2026-12-15). */
 export const AUTO_REGISTER_TEMPLATES: ReadonlySet<string> = new Set(['nutrione']);
 
+/**
+ * 긴급 끄기 — 환경변수 `INVOICE_AUTO_REGISTER_DISABLED` 가 **정의돼 있으면**(빈 문자열 포함) 자동 등록이 꺼진다.
+ * 서버 env 에 더하고 앱을 재시작하면 코드 배포 없이 멈춘다. 호출마다 읽는다(모듈 상수 아님).
+ * 꺼진 동안 도착한 회신은 감지만 기록되고 나중에 켜도 자동 처리되지 않는다 — 화면의 「송장회신」 버튼으로 처리한다.
+ */
+export function isAutoRegisterDisabled(): boolean {
+  return process.env.INVOICE_AUTO_REGISTER_DISABLED !== undefined;
+}
+
 export function isAutoRegisterTemplate(template: string | null | undefined): boolean {
-  return !!template && AUTO_REGISTER_TEMPLATES.has(template);
+  return !isAutoRegisterDisabled() && !!template && AUTO_REGISTER_TEMPLATES.has(template);
+}
+
+/** 꺼진 동안 도착한, 켜진 거래처 양식 회신의 수 — 레이더 지표용(실패가 아니다). */
+export function countReplyDetectedWhileDisabled(created: ReadonlyArray<{ target: { template?: string | null } }>): number {
+  return created.filter((d) => !!d.target.template && AUTO_REGISTER_TEMPLATES.has(d.target.template)).length;
 }
 
 /** 작업 기록의 actor — 사람(이메일)과 구분된다. */

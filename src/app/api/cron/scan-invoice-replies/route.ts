@@ -6,7 +6,9 @@ import { runInvoiceReplyScan, type InvoiceReplyScanDb } from "@/lib/order-conver
 import {
   autoRegisterInvoiceReplies,
   formatAutoRegisterSlackReport,
+  isAutoRegisterDisabled,
   isAutoRegisterTemplate,
+  countReplyDetectedWhileDisabled,
   type AutoRegisterDb,
 } from "@/lib/order-converter/invoice-reply-auto-register";
 import { dispatchNaverProductOrders } from "@/lib/order-converter/naver-dispatch-core";
@@ -42,6 +44,10 @@ async function handler(request: Request): Promise<Response> {
     db: db as unknown as InvoiceReplyScanDb,
     keepTrackingMap: (target) => isAutoRegisterTemplate(target.template),
     afterPersist: async (created) => {
+      // 긴급 끄기(INVOICE_AUTO_REGISTER_DISABLED) — 송장 정보를 싣지 않았으므로 감지만 하고, 지표로만 알린다(실패 아님).
+      if (isAutoRegisterDisabled()) {
+        return { counts: { autoRegisterDisabled: 1, detectedWhileDisabled: countReplyDetectedWhileDisabled(created) } };
+      }
       const inputs = created
         .filter((d) => d.trackingMap && !d.parseFailed && Object.keys(d.trackingMap).length > 0)
         .map((d) => ({
@@ -49,7 +55,7 @@ async function handler(request: Request): Promise<Response> {
           campaignName: d.target.campaignName,
           trackingMap: d.trackingMap!,
         }));
-      if (inputs.length === 0) return { counts: {} };
+      if (inputs.length === 0) return { counts: {} as Record<string, number> };
       const result = await autoRegisterInvoiceReplies(inputs, {
         db: db as unknown as AutoRegisterDb,
         // 프록시 일 집계에서 화면 송장등록과 같은 dispatch 로 센다(proxy-usage.ts).
