@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
@@ -283,11 +283,20 @@ describe('⑥ 자동 등록 긴급 끄기 — INVOICE_AUTO_REGISTER_DISABLED (�
     expect(mod.countReplyDetectedWhileDisabled([mk('nutrione'), mk('brand-a'), mk('nutrione')])).toBe(2);
   });
 
-  it('라우트는 꺼짐을 실패가 아닌 지표(autoRegisterDisabled)로 싣는다', () => {
-    const src = strip(read(ROUTE));
-    expect(src).toContain('isAutoRegisterDisabled()');
-    expect(src).toContain('autoRegisterDisabled: 1');
-    expect(src).toMatch(/isAutoRegisterDisabled\(\)[\s\S]{0,200}return \{ counts:/);
+  it('꺼져 있으면 autoRegisterInvoiceReplies 는 아무것도 쓰지 않는다(이중 방어)', async () => {
+    process.env[ENV] = '';
+    const mod = await import('../invoice-reply-auto-register');
+    const create = vi.fn();
+    const findMany = vi.fn();
+    const dispatch = vi.fn();
+    const out = await mod.autoRegisterInvoiceReplies(
+      [{ orderCampaignId: 'oc-1', campaignName: 'x', trackingMap: {} }],
+      { db: { orderFulfillmentState: { findMany }, orderActionLog: { create } } as any, dispatch },
+    );
+    expect(out).toMatchObject({ attempted: 0, dispatchedReplies: 0, successCount: 0, reports: [] });
+    expect(create).not.toHaveBeenCalled();
+    expect(findMany).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it('레이더 설명은 옛 문장을 버리고 끄는 방법(환경변수 이름)을 알려 준다', async () => {
@@ -295,5 +304,7 @@ describe('⑥ 자동 등록 긴급 끄기 — INVOICE_AUTO_REGISTER_DISABLED (�
     const desc = KNOWN_JOBS.find((j) => j.key === 'scan-invoice-replies')!.desc;
     expect(desc).not.toContain('발송처리는 하지 않습니다');
     expect(desc).toContain(ENV);
+    expect(desc).toContain('통째로 지우세요');
+    expect(desc).toContain('사람 확인');
   });
 });

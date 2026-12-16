@@ -281,6 +281,31 @@ describe("scan-invoice-replies 크론 라우트", () => {
       expect(state.dispatchCalls).toHaveLength(1);
     });
 
+    it("긴급 끄기(INVOICE_AUTO_REGISTER_DISABLED, 빈 값 포함) — 감지만 하고 네이버·작업기록 0, 실패 아님", async () => {
+      vi.stubEnv("INVOICE_AUTO_REGISTER_DISABLED", "");
+      state.db = makeDb(true, "nutrione");
+      state.imap = createFakeReplyImap({ INBOX: [replyMail] }).connection;
+
+      const body = await (await call()).json();
+
+      expect(state.dispatchCalls).toHaveLength(0);
+      expect(state.naverCalls).toBe(0);
+      expect(state.db.orderActionLog.create).not.toHaveBeenCalled();
+      expect(body.failed).toBeUndefined();
+      expect(body.autoRegister).toEqual({ autoRegisterDisabled: 1, detectedWhileDisabled: 1 });
+      expect(state.db.systemTaskStatus.upsert.mock.calls.at(-1)[0].update.status).toBe("SUCCESS");
+      expect(state.db.rows).toHaveLength(1);
+
+      // 다시 켜도 꺼진 동안 감지된 회신은 자동 처리되지 않는다(이미 아는 감지).
+      vi.unstubAllEnvs();
+      vi.stubEnv("CRON_SECRET", SECRET);
+      vi.stubEnv("SMTP_USER", "me@example.com");
+      vi.stubEnv("SMTP_PASS", "test-app-password");
+      const second = await (await call()).json();
+      expect(second).toMatchObject({ created: 0, alreadyKnown: 1 });
+      expect(state.dispatchCalls).toHaveLength(0);
+    });
+
     it("이 캠페인 발주요청 기록이 없는 주문은 보내지 않고, 실패로 기록해 레이더를 빨강으로 만든다", async () => {
       state.db = makeDb(true, "nutrione", "other-campaign");
       state.imap = createFakeReplyImap({ INBOX: [replyMail] }).connection;

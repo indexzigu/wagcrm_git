@@ -237,6 +237,8 @@ export async function autoRegisterInvoiceReplies(
     excludedCount: 0,
     reports: [],
   };
+  // 이중 방어 — 호출부가 걸러도, 꺼져 있으면 여기서도 아무것도 쓰지 않는다.
+  if (isAutoRegisterDisabled()) return summary;
   for (const input of inputs) {
     summary.attempted += 1;
     let outcome: AutoRegisterOutcome;
