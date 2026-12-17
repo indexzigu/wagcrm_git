@@ -21,7 +21,7 @@ const EXPECTED_POLICY: Record<string, { max: 1 | 2 } | "never"> = {
   "price-monitoring": { max: 1 },
   "capture-stories": { max: 2 },
   "collect-campaign-posts": { max: 2 },
-  "refresh-instagram-token": { max: 1 },
+  "refresh-instagram-token": { max: 2 },
   "collect-instagram": { max: 1 },
   "collect-youtube": "never",
   "recampaign-auto-propose": { max: 1 },
