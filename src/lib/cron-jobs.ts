@@ -97,7 +97,11 @@ export const KNOWN_JOBS: readonly KnownJob[] = [
   { key: "price-monitoring", name: "최저가 모니터링", cycle: "매일", timeKst: "13:00", lane: "vercel", desc: "캠페인 상품의 최저가를 판매기간 ±7일 창에서 수집하고 가격 위반을 감지합니다.", output: null, retry: { max: 1 } },
   { key: "capture-stories", name: "스토리 스냅샷 수집", cycle: "매일", timeKst: "00:00", lane: "vercel", desc: "행사 수집창(시작 7일 전~마감 1일 후) 캠페인의 인스타 셀러 스토리를 익명 뷰어로 전량 스냅샷 수집합니다. 태그·멘션과 무관하게 다 담고, 우리 캠페인 홍보인지는 나중에 썸네일로 분류합니다. ⚠️ 스토리는 24시간 뒤 사라지므로 거른 회차는 소급이 불가능합니다. 이 줄이 지연으로 뜨면 그날 밤 수집이 통째로 빠졌다는 뜻이니 맥이 꺼져 있었는지부터 확인하세요. 아직 같은 날 안이라면 지금 실행 버튼으로 만회할 수 있습니다.", output: null, retry: { max: 2 } },
   { key: "collect-campaign-posts", name: "캠페인 게시물 수집", cycle: "매일", timeKst: "00:00", lane: "vercel", desc: "캠페인 관련 셀러 게시물 후보를 수집합니다.", output: { label: "캠페인 게시물", zeroRunsToFlag: 2 }, retry: { max: 2 } },
-  { key: "refresh-instagram-token", name: "Instagram 토큰 갱신", cycle: "매주 월", timeKst: "11:00", lane: "vercel", desc: "인스타그램 장기 액세스 토큰을 만료 전에 갱신합니다.", output: null, retry: { max: 1 } },
+  // refresh-instagram-token 은 주 1회라 회차를 놓치면 다음 월요일까지 7일 내내 「지연」 빨강이 남는다.
+  // 그래서 매일 도는 작업(1회)보다 한 번 더(총 2회, 10분·30분 뒤) 기다린다. 교환은 멱등이고(같은 토큰을
+  // 다시 교환해 유효기간만 리셋) 실패해도 기존 토큰을 지우지 않는다(src/lib/instagram-token.ts).
+  // 실사고: 맥 쪽 네트워크가 잠깐 끊긴 11:00 회차가 graph.facebook.com 연결 시간 초과로 두 번 다 실패했다.
+  { key: "refresh-instagram-token", name: "Instagram 토큰 갱신", cycle: "매주 월", timeKst: "11:00", lane: "vercel", desc: "인스타그램 장기 액세스 토큰을 만료 전에 갱신합니다.", output: null, retry: { max: 2 } },
   { key: "collect-instagram", name: "Instagram 셀러 분석", cycle: "매일", timeKst: "12:00", lane: "vercel", desc: "감시 셀러의 인스타그램 프로필·성과 지표를 수집합니다. 매일 돌면서 마지막 갱신에서 7일이 지난 셀러만 골라 수집합니다.", output: { label: "인스타 지표", zeroRunsToFlag: 2 }, retry: { max: 1 } },
   { key: "collect-youtube", name: "YouTube 셀러 분석", cycle: "매일", timeKst: "12:00", lane: "vercel", desc: "감시 셀러의 유튜브 채널 지표를 수집합니다. 매일 돌면서 마지막 갱신에서 7일이 지난 셀러만 골라 수집합니다.", output: { label: "유튜브 지표", zeroRunsToFlag: 2 }, retry: "never" },
   { key: "recampaign-auto-propose", name: "재진행 적기 자동 기안", cycle: "매일", timeKst: "09:00", lane: "vercel", desc: "재진행 시점이 온 (셀러×판매 조건) 조합을 승인 대기 기안으로 올립니다. 매출 D3 문턱을 넘는 조합만 자동 발화하고(화면에는 문턱 미만도 전부 보입니다), 같은 조합은 쿨다운 3개월 안에 다시 올리지 않습니다. 승인하면 셀러에 재접촉 결정이 메모로 남습니다. 셀러에게 나가는 것은 없습니다.", output: null, retry: { max: 1 } },
