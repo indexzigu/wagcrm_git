@@ -151,6 +151,40 @@ describe("computeRecampaignAlerts", () => {
       expect(alerts).toHaveLength(0);
     });
 
+    it("기간 미정(시작=종료=표식, 과거) PREPARATION 은 여전히 제외한다", () => {
+      const placeholder = "2026-05-01T00:00:00.000Z";
+      const alerts = computeRecampaignAlerts(
+        [
+          ...runs,
+          campaign({
+            startDate: placeholder,
+            endDate: placeholder,
+            periodPlaceholderAt: placeholder,
+            status: "PREPARATION",
+          }),
+        ],
+        REF
+      );
+      expect(alerts).toHaveLength(0);
+    });
+
+    it("기간 미정이어도 DROPPED 는 제외 사유가 아니다", () => {
+      const placeholder = "2026-05-01T00:00:00.000Z";
+      const alerts = computeRecampaignAlerts(
+        [
+          ...runs,
+          campaign({
+            startDate: placeholder,
+            endDate: placeholder,
+            periodPlaceholderAt: placeholder,
+            status: "DROPPED",
+          }),
+        ],
+        REF
+      );
+      expect(alerts).toHaveLength(1);
+    });
+
     it("종료일이 지난 DROPPED 는 인게이지 사유도 실행 표본도 아니다", () => {
       const alerts = computeRecampaignAlerts(
         [
