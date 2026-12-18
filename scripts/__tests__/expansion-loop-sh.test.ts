@@ -991,11 +991,11 @@ describe("expansion-loop.sh 사용량 단계", () => {
     expect(tier(dry())).toBe("normal");
   });
 
-  it("창 안에서 이미 높게 기록됨 → 낡았어도 부족, 예산 6", () => {
+  it("창 안에서 이미 높게 기록됨 → 낡았어도 부족, 예산 8", () => {
     writeUsage({ week: 82, weekResetIn: 86400, ageH: 60 });
     const r = dry();
     expect(tier(r)).toBe("low");
-    expect(r.stdout).toMatch(/--max-budget-usd 6 /);
+    expect(r.stdout).toMatch(/--max-budget-usd 8 /);
     expect(r.stdout).toContain("【사용량 단계: 부족】");
   });
 
@@ -1010,6 +1010,17 @@ describe("expansion-loop.sh 사용량 단계", () => {
     const stamp = new Date(Date.now() - 86400 * 1000).toLocaleString("sv-SE").slice(0, 19);
     writeFileSync(join(home, "selfhost/logs/cron.log"), `[${stamp}] FAIL expansion-loop cost=0.1 단계 B: claude exit=1 Claude AI usage limit reached\n`);
     expect(tier(dry())).toBe("low");
+  });
+
+  it("한도 실패 뒤 성공한 회차가 있으면 풀린다 · 비용 숫자 속 429 는 한도 실패가 아니다", () => {
+    writeUsage({ week: 7, h5: 2, weekResetIn: 4 * 86400, ageH: 1 });
+    mkdirSync(join(home, "selfhost/logs"), { recursive: true });
+    const st = (h: number) => new Date(Date.now() - h * 3600 * 1000).toLocaleString("sv-SE").slice(0, 19);
+    const log = join(home, "selfhost/logs/cron.log");
+    writeFileSync(log, `[${st(30)}] FAIL expansion-loop cost=0.1 claude exit=1 HTTP 429\n[${st(5)}] OK expansion-loop cost=3 post=ok\n`);
+    expect(tier(dry({ EXPANSION_LOG: log }))).toBe("plenty");
+    writeFileSync(log, `[${st(5)}] FAIL expansion-loop cost=3.4291 단계 B: boom\n`);
+    expect(tier(dry({ EXPANSION_LOG: log }))).toBe("plenty");
   });
 
   it("EXPANSION_USAGE_TIER=normal 은 끄는 스위치, 예산 직접 지정은 단계 기본값을 이긴다", () => {

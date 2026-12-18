@@ -7,7 +7,7 @@ set -euo pipefail
 # 실패(종료코드≠0 · 타임아웃 · 결과 JSON is_error · 결과 JSON 파손)면 cron.log 에 FAIL 줄을 쓰고
 # 「오늘은 건너뜀」 카드 1장을 hermes 게시 CLI 로 올린 뒤 exit 1 한다.
 #
-# env: EXPANSION_REPO · EXPANSION_OPS_WT(운영 트리, none=끔) · EXPANSION_CLAUDE_BIN · EXPANSION_TIMEOUT_S(3600) · EXPANSION_MAX_BUDGET_USD(12) · EXPANSION_DRY(1=claude 미호출)
+# env: EXPANSION_REPO · EXPANSION_OPS_WT(운영 트리, none=끔) · EXPANSION_CLAUDE_BIN · EXPANSION_TIMEOUT_S(3600) · EXPANSION_MAX_BUDGET_USD(기본 = 사용량 단계별 20·12·8) · EXPANSION_DRY(1=claude 미호출)
 #      EXPANSION_PHASES(fork=공통 준비 1회 + 분기 3갈래 · single=예전처럼 한 번에, 되돌림 스위치; 그 밖의 값은 fork)
 #      EXPANSION_LOG · EXPANSION_PROMPT(레포 기준 상대경로 가능; 기본 daily-run.md, 첫 회차는 명시 지정 — 지정하면 EXPANSION_PHASES 와 무관하게 single)
 #      EXPANSION_HERMES_DIR · EXPANSION_POST_BIN · EXPANSION_POST_TIMEOUT_S(120)
@@ -64,15 +64,19 @@ const [file,log]=process.argv.slice(1);
 const now=Date.now()/1000;
 const num=v=>typeof v==="number"&&Number.isFinite(v)?v:null;
 // 최근 3일 안에 한도 초과로 실패한 회차 — 파일을 못 읽으면 없는 것으로 본다(판정을 막지 않는다).
+// 그 뒤에 성공(OK)한 회차가 있으면 풀린 것으로 본다.
 let limitHit=false;
 try{
   const txt=fs.readFileSync(log,"utf8").split("\n").slice(-2000);
+  let lastLimit=0,lastOk=0;
   for(const l of txt){
-    const m=/^\[(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\] FAIL expansion-loop (.*)$/.exec(l);
+    const m=/^\[(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\] (OK|FAIL) expansion-loop (.*)$/.exec(l);
     if(!m)continue;
     const t=Date.parse(m[1]+"T"+m[2])/1000;
-    if(now-t<=3*86400&&/usage limit|rate.?limit|limit reached|\b429\b|한도/i.test(m[3].replace(/^cost=\S+ /,"")))limitHit=true;
+    if(m[3]==="OK"&&!/ dry=1 /.test(" "+m[4]+" "))lastOk=Math.max(lastOk,t);
+    else if(m[3]==="FAIL"&&/usage limit|rate.?limit|limit reached|\b429\b/i.test(m[4].replace(/^cost=\S+ /,"")))lastLimit=Math.max(lastLimit,t);
   }
+  limitHit=lastLimit>lastOk&&now-lastLimit<=3*86400;
 }catch(e){}
 let j=null;
 try{j=JSON.parse(fs.readFileSync(file,"utf8"));}catch(e){}
@@ -95,7 +99,7 @@ console.log(tier+"\t"+why.join(","));' "$USAGE_FILE" "$LOG" 2>/dev/null)" || USA
 esac
 # 단계별 기본 상한 — EXPANSION_MAX_BUDGET_USD 를 직접 주면 그 값이 이긴다. 시간 상한(TIMEOUT_S)은 단계와 무관하다
 # (앱 토큰 수명 1시간을 넘길 수 없다 — 아래 검사).
-case "$USAGE_TIER" in plenty) BUDGET_DEFAULT=20 ;; low) BUDGET_DEFAULT=6 ;; *) BUDGET_DEFAULT=12 ;; esac
+case "$USAGE_TIER" in plenty) BUDGET_DEFAULT=20 ;; low) BUDGET_DEFAULT=8 ;; *) BUDGET_DEFAULT=12 ;; esac
 USAGE_LINE=""
 [ "$USAGE_TIER" = "plenty" ] && USAGE_LINE='【사용량 단계: 넉넉】 래퍼가 Claude 사용량 여유가 크다고 판정했다. 이번 회차는 daily-run.md 「사용량 단계」 절의 넉넉 행을 따른다.'
 [ "$USAGE_TIER" = "low" ] && USAGE_LINE='【사용량 단계: 부족】 래퍼가 Claude 사용량이 빠듯하다고 판정했다. 이번 회차는 daily-run.md 「사용량 단계」 절의 부족 행을 따른다.'
