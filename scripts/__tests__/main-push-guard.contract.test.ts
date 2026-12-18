@@ -182,6 +182,51 @@ describe("문② deploy.sh 배포 직전 CI 게이트(안전장치 ⑦)", () => 
     expect(src).toContain("머지된 PR 로 들어온 커밋이 아닙니다");
   });
 
+  // 머지 직후 GitHub 의 커밋→PR 연결이 잠깐 비어 보여 확장 실행기가 두 번 정지했다(11-26·12-15).
+  // 실제 deploy.sh 의 재시도 구간을 잘라 가짜 gh 로 돌린다 — 늦게 보이는 연결은 통과, 끝까지 비면 그대로 빈 값.
+  describe("연결 PR 조회 재시도", () => {
+    const loop = () => {
+      const start = src.indexOf('GATE_LINK_TRIES="${CI_GATE_LINK_TRIES:-4}"');
+      const end = src.indexOf('if [ -z "$GATE_PR" ]; then', start);
+      expect(start).toBeGreaterThan(0);
+      expect(end).toBeGreaterThan(start);
+      return src.slice(start, end);
+    };
+    const runLoop = (emptyAnswers: number) => {
+      const script = [
+        "set -euo pipefail",
+        // gh 는 $(…) 안에서 불리므로(하위 셸) 호출 수는 파일로 센다.
+        'cnt=$(mktemp); echo 0 > "$cnt"',
+        `gh() { n=$(( $(cat "$cnt") + 1 )); echo "$n" > "$cnt"; if [ "$n" -le ${emptyAnswers} ]; then echo ""; else echo "377 abc"; fi; }`,
+        "GATE_REPO=o/r; GATE_SHA=3ab9cfc30c86f1a60c0bfb9141a6a1fb25d76692",
+        loop(),
+        'echo "PR=[$GATE_PR] calls=$(cat "$cnt")"',
+      ].join("\n");
+      return spawnSync("/bin/bash", ["-c", script], {
+        encoding: "utf8",
+        env: { PATH: process.env.PATH ?? "", CI_GATE_LINK_SLEEP_S: "0" },
+      });
+    };
+    it("처음 몇 번 빈 답이어도 연결이 보이면 그 PR 로 판정한다", () => {
+      const r = runLoop(2);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain("PR=[377 abc] calls=3");
+    });
+    it("끝까지 비면 4번 묻고 빈 값으로 남긴다(뒤의 「직접 push」 판정이 그대로 멈춘다)", () => {
+      const r = runLoop(99);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain("PR=[] calls=4");
+    });
+    it("첫 답에 연결이 있으면 다시 묻지 않는다", () => {
+      expect(runLoop(0).stdout).toContain("PR=[377 abc] calls=1");
+    });
+  });
+
+  it("확장 실행기는 배포를 부를 때 자기 연결 확인과 같은 GitHub 신원(GH_TOKEN)을 넘긴다", () => {
+    const mjs = readFileSync(path.resolve(__dirname, "../../infra/selfhost/expansion-merge.mjs"), "utf8");
+    expect(mjs).toMatch(/const env = \{ \.\.\.baseEnv, GH_TOKEN: token\(\)/);
+  });
+
   it("우회는 SKIP_CI_GATE=1 명시뿐이고, 판정 불능은 fail-closed 다", () => {
     expect(src).toContain("SKIP_CI_GATE");
     expect(src).toContain("fail-closed");
