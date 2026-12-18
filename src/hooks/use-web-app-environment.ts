@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { isMobileUserAgent } from "@/lib/mobile-user-agent";
 
 type WebAppEnvironment = {
   isReady: boolean;
@@ -12,8 +13,8 @@ type WebAppEnvironment = {
 function detectEnvironment(): Omit<WebAppEnvironment, "isReady"> {
   const userAgent = window.navigator.userAgent;
   const isIos = /iPad|iPhone|iPod/.test(userAgent);
-  const isMobile =
-    /Android|iPhone|iPad|iPod|Mobile|BlackBerry|IEMobile|Opera Mini/i.test(userAgent);
+  // 폰만 모바일 — 태블릿 브라우저는 PC 화면·스탠드얼론 게이트 미적용(서버 분기와 같은 정본).
+  const isMobile = isMobileUserAgent(userAgent);
   const standaloneMedia = window.matchMedia("(display-mode: standalone)").matches;
   const navigatorStandalone =
     "standalone" in window.navigator &&
