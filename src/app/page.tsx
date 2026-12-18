@@ -5,13 +5,9 @@ import {
   getCachedMobileSettlementCampaigns,
 } from "@/lib/cached-crm-data";
 import { headers } from "next/headers";
+import { isMobileUserAgent } from "@/lib/mobile-user-agent";
 import { getAuthContext } from "@/lib/auth-context";
 import { LandingLogin } from "@/components/auth/landing-login";
-
-function isMobileUserAgent(userAgent: string | null) {
-  if (!userAgent) return false;
-  return /Android|iPhone|iPad|iPod|Mobile|BlackBerry|IEMobile|Opera Mini/i.test(userAgent);
-}
 
 export default async function Home() {
   const auth = await getAuthContext();

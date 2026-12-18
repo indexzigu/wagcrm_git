@@ -2,14 +2,10 @@ import { MobileCalendarHome } from "@/components/mobile/mobile-calendar-home";
 import { getScheduleGapBriefing } from "@/lib/schedule-gap-briefing";
 import { getCalendarMonthCampaigns } from "@/lib/mobile-calendar-data";
 import { headers } from "next/headers";
+import { isMobileUserAgent } from "@/lib/mobile-user-agent";
 import { redirect } from "next/navigation";
 import { getAuthContext } from "@/lib/auth-context";
 import { LandingLogin } from "@/components/auth/landing-login";
-
-function isMobileUserAgent(userAgent: string | null) {
-  if (!userAgent) return false;
-  return /Android|iPhone|iPad|iPod|Mobile|BlackBerry|IEMobile|Opera Mini/i.test(userAgent);
-}
 
 export default async function SchedulePage() {
   const auth = await getAuthContext();
