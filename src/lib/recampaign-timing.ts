@@ -6,7 +6,9 @@
 //
 // 설계 근거:
 // - PROPOSAL/PREPARATION은 아직 실행 전이라 케이던스 표본에서 제외.
-// - 진행·예정 캠페인이 있는 셀러는 이미 인게이지 상태라 알림 제외.
+// - 진행·예정 캠페인이 있는 셀러는 이미 인게이지 상태라 알림 제외. 진행·예정 =
+//   ACTIVE(종료일 무관) 또는 종료일이 기준일 이후인 캠페인. 종료일이 지난
+//   PROPOSAL/PREPARATION(방치된 제안)은 인게이지 사유가 아니다.
 // - 간격 0일(같은 날 여러 행 — 임포트 산출물)은 표본에서 제외, 중앙값은 최소 7일로
 //   클램프해 데이터 결함이 상시 알림으로 번지는 것을 막는다.
 
@@ -29,7 +31,8 @@ export const RUN_STATUSES = new Set([
   "SETTLEMENT_IN_PROGRESS",
   "COMPLETED",
 ]);
-const ENGAGED_STATUSES = new Set(["PROPOSAL", "PREPARATION", "ACTIVE"]);
+/** 종료일과 무관하게 진행 중으로 보는 상태 (PROPOSAL/PREPARATION 은 종료일 이전일 때만 인게이지) */
+const ALWAYS_ENGAGED_STATUSES = new Set(["ACTIVE"]);
 
 export type RecampaignCampaignInput = {
   sellerId: string;
@@ -79,9 +82,10 @@ export function computeRecampaignAlerts(
   const alerts: RecampaignAlert[] = [];
 
   for (const [sellerId, list] of bySeller) {
-    // 진행·예정 캠페인이 있으면 이미 인게이지 — 알림 불필요
+    // 진행·예정 캠페인(ACTIVE 이거나 종료일이 기준일 이후)이 있으면 이미 인게이지 — 알림 불필요.
+    // 종료일이 지난 PROPOSAL/PREPARATION 은 방치된 제안이라 사유가 되지 못한다.
     const engaged = list.some(
-      (c) => ENGAGED_STATUSES.has(c.status) || toDate(c.endDate).getTime() >= ref
+      (c) => ALWAYS_ENGAGED_STATUSES.has(c.status) || toDate(c.endDate).getTime() >= ref
     );
     if (engaged) continue;
 
