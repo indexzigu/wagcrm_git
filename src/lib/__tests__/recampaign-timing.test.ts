@@ -78,6 +78,131 @@ describe("computeRecampaignAlerts", () => {
     expect(ongoing).toHaveLength(0);
   });
 
+  describe("종료가 지난 비실행 캠페인의 인게이지 판정", () => {
+    const runs = [
+      campaign({ startDate: "2026-03-01T00:00:00.000Z" }),
+      campaign({ startDate: "2026-04-01T00:00:00.000Z" }),
+    ];
+
+    it.each(["PROPOSAL", "PREPARATION"])(
+      "종료일이 기준일 이전인 %s 만 남은 셀러는 알림에 포함한다",
+      (status) => {
+        const alerts = computeRecampaignAlerts(
+          [
+            ...runs,
+            campaign({
+              startDate: "2026-05-01T00:00:00.000Z",
+              endDate: "2026-05-08T00:00:00.000Z",
+              status,
+            }),
+          ],
+          REF
+        );
+        expect(alerts).toHaveLength(1);
+        expect(alerts[0].sellerId).toBe("s1");
+      }
+    );
+
+    it.each(["PROPOSAL", "PREPARATION"])(
+      "종료일이 기준일 이후인 %s 는 여전히 제외한다",
+      (status) => {
+        const alerts = computeRecampaignAlerts(
+          [
+            ...runs,
+            campaign({
+              startDate: "2026-07-01T00:00:00.000Z",
+              endDate: "2026-07-20T00:00:00.000Z",
+              status,
+            }),
+          ],
+          REF
+        );
+        expect(alerts).toHaveLength(0);
+      }
+    );
+
+    it("종료일이 기준일 이전이어도 ACTIVE 는 여전히 제외한다", () => {
+      const alerts = computeRecampaignAlerts(
+        [
+          ...runs,
+          campaign({
+            startDate: "2026-05-01T00:00:00.000Z",
+            endDate: "2026-05-08T00:00:00.000Z",
+            status: "ACTIVE",
+          }),
+        ],
+        REF
+      );
+      expect(alerts).toHaveLength(0);
+    });
+
+    it("종료일이 기준일과 정확히 같은 PROPOSAL 은 제외한다 (>= 비교 고정)", () => {
+      const alerts = computeRecampaignAlerts(
+        [
+          ...runs,
+          campaign({
+            startDate: "2026-06-01T00:00:00.000Z",
+            endDate: REF.toISOString(),
+            status: "PROPOSAL",
+          }),
+        ],
+        REF
+      );
+      expect(alerts).toHaveLength(0);
+    });
+
+    it("기간 미정(시작=종료=표식, 과거) PREPARATION 은 여전히 제외한다", () => {
+      const placeholder = "2026-05-01T00:00:00.000Z";
+      const alerts = computeRecampaignAlerts(
+        [
+          ...runs,
+          campaign({
+            startDate: placeholder,
+            endDate: placeholder,
+            periodPlaceholderAt: placeholder,
+            status: "PREPARATION",
+          }),
+        ],
+        REF
+      );
+      expect(alerts).toHaveLength(0);
+    });
+
+    it("기간 미정이어도 DROPPED 는 제외 사유가 아니다", () => {
+      const placeholder = "2026-05-01T00:00:00.000Z";
+      const alerts = computeRecampaignAlerts(
+        [
+          ...runs,
+          campaign({
+            startDate: placeholder,
+            endDate: placeholder,
+            periodPlaceholderAt: placeholder,
+            status: "DROPPED",
+          }),
+        ],
+        REF
+      );
+      expect(alerts).toHaveLength(1);
+    });
+
+    it("종료일이 지난 DROPPED 는 인게이지 사유도 실행 표본도 아니다", () => {
+      const alerts = computeRecampaignAlerts(
+        [
+          ...runs,
+          campaign({
+            startDate: "2026-05-01T00:00:00.000Z",
+            endDate: "2026-05-08T00:00:00.000Z",
+            status: "DROPPED",
+          }),
+        ],
+        REF
+      );
+      expect(alerts).toHaveLength(1);
+      // DROPPED 는 실행 표본에 들지 않는다
+      expect(alerts[0].runCount).toBe(2);
+    });
+  });
+
   it("실행 캠페인 2개 미만이면 케이던스를 추정하지 않는다", () => {
     const alerts = computeRecampaignAlerts(
       [

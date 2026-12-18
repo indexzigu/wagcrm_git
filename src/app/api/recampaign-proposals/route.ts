@@ -99,6 +99,7 @@ export async function POST(request: Request) {
         startDate: true,
         endDate: true,
         status: true,
+        periodPlaceholderAt: true,
         seller: { select: { name: true, alias: true, availabilityNote: true } },
       },
     });
@@ -108,6 +109,7 @@ export async function POST(request: Request) {
         startDate: c.startDate,
         endDate: c.endDate,
         status: c.status,
+        periodPlaceholderAt: c.periodPlaceholderAt,
         sellerName: c.seller.name,
         sellerAlias: c.seller.alias,
         availabilityNote: c.seller.availabilityNote,
