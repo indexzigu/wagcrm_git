@@ -6,7 +6,9 @@ import { runInvoiceReplyScan, type InvoiceReplyScanDb } from "@/lib/order-conver
 import {
   autoRegisterInvoiceReplies,
   formatAutoRegisterSlackReport,
+  isAutoRegisterDisabled,
   isAutoRegisterTemplate,
+  countReplyDetectedWhileDisabled,
   type AutoRegisterDb,
 } from "@/lib/order-converter/invoice-reply-auto-register";
 import { dispatchNaverProductOrders } from "@/lib/order-converter/naver-dispatch-core";
@@ -41,7 +43,11 @@ async function handler(request: Request): Promise<Response> {
   const summary = await runInvoiceReplyScan({
     db: db as unknown as InvoiceReplyScanDb,
     keepTrackingMap: (target) => isAutoRegisterTemplate(target.template),
-    afterPersist: async (created) => {
+    afterPersist: async (created): Promise<{ failed?: boolean; failureReason?: string; counts: Record<string, number> }> => {
+      // 긴급 끄기(INVOICE_AUTO_REGISTER_DISABLED) — 송장 정보를 싣지 않았으므로 감지만 하고, 지표로만 알린다(실패 아님).
+      if (isAutoRegisterDisabled()) {
+        return { counts: { autoRegisterDisabled: 1, detectedWhileDisabled: countReplyDetectedWhileDisabled(created) } };
+      }
       const inputs = created
         .filter((d) => d.trackingMap && !d.parseFailed && Object.keys(d.trackingMap).length > 0)
         .map((d) => ({

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
@@ -234,5 +234,77 @@ describe('⑤ 자동 등록(2단계) — 켜진 거래처만, 사람이 하던 �
     expect(manual).toContain('dispatchNaverProductOrders(');
     expect(manual).not.toContain('/v1/pay-order/seller/product-orders/dispatch');
     expect(strip(read('src/lib/order-converter/naver-dispatch-core.ts'))).toContain('/v1/pay-order/seller/product-orders/dispatch');
+  });
+});
+
+describe('⑥ 자동 등록 긴급 끄기 — INVOICE_AUTO_REGISTER_DISABLED (정의만 돼 있으면 꺼짐, 빈 문자열 포함)', () => {
+  const ENV = 'INVOICE_AUTO_REGISTER_DISABLED';
+  const saved = process.env[ENV];
+  afterEach(() => {
+    if (saved === undefined) delete process.env[ENV];
+    else process.env[ENV] = saved;
+  });
+
+  it('정의 안 됨 → 지금과 같다(켜진 양식만 자동 등록)', async () => {
+    delete process.env[ENV];
+    const mod = await import('../invoice-reply-auto-register');
+    expect(mod.isAutoRegisterDisabled()).toBe(false);
+    expect(mod.isAutoRegisterTemplate('nutrione')).toBe(true);
+    expect(mod.isAutoRegisterTemplate('brand-a')).toBe(false);
+  });
+
+  it('값 "1" 로 정의 → 꺼짐', async () => {
+    process.env[ENV] = '1';
+    const mod = await import('../invoice-reply-auto-register');
+    expect(mod.isAutoRegisterDisabled()).toBe(true);
+    expect(mod.isAutoRegisterTemplate('nutrione')).toBe(false);
+  });
+
+  it('빈 문자열로 정의돼도 꺼짐', async () => {
+    process.env[ENV] = '';
+    const mod = await import('../invoice-reply-auto-register');
+    expect(mod.isAutoRegisterDisabled()).toBe(true);
+    expect(mod.isAutoRegisterTemplate('nutrione')).toBe(false);
+  });
+
+  it('호출마다 읽는다 — 같은 모듈에서 켜고 끄면 결과가 바뀐다', async () => {
+    const mod = await import('../invoice-reply-auto-register');
+    delete process.env[ENV];
+    expect(mod.isAutoRegisterTemplate('nutrione')).toBe(true);
+    process.env[ENV] = '';
+    expect(mod.isAutoRegisterTemplate('nutrione')).toBe(false);
+    delete process.env[ENV];
+    expect(mod.isAutoRegisterTemplate('nutrione')).toBe(true);
+  });
+
+  it('꺼진 동안 켜진 양식 회신 수를 센다(꺼진 양식·다른 양식은 세지 않는다)', async () => {
+    const mod = await import('../invoice-reply-auto-register');
+    const mk = (template: string) => ({ target: { template } }) as any;
+    expect(mod.countReplyDetectedWhileDisabled([mk('nutrione'), mk('brand-a'), mk('nutrione')])).toBe(2);
+  });
+
+  it('꺼져 있으면 autoRegisterInvoiceReplies 는 아무것도 쓰지 않는다(이중 방어)', async () => {
+    process.env[ENV] = '';
+    const mod = await import('../invoice-reply-auto-register');
+    const create = vi.fn();
+    const findMany = vi.fn();
+    const dispatch = vi.fn();
+    const out = await mod.autoRegisterInvoiceReplies(
+      [{ orderCampaignId: 'oc-1', campaignName: 'x', trackingMap: {} }],
+      { db: { orderFulfillmentState: { findMany }, orderActionLog: { create } } as any, dispatch },
+    );
+    expect(out).toMatchObject({ attempted: 0, dispatchedReplies: 0, successCount: 0, reports: [] });
+    expect(create).not.toHaveBeenCalled();
+    expect(findMany).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('레이더 설명은 옛 문장을 버리고 끄는 방법(환경변수 이름)을 알려 준다', async () => {
+    const { KNOWN_JOBS } = await import('@/lib/cron-jobs');
+    const desc = KNOWN_JOBS.find((j) => j.key === 'scan-invoice-replies')!.desc;
+    expect(desc).not.toContain('발송처리는 하지 않습니다');
+    expect(desc).toContain(ENV);
+    expect(desc).toContain('통째로 지우세요');
+    expect(desc).toContain('사람 확인');
   });
 });
