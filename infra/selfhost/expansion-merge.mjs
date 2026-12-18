@@ -818,7 +818,10 @@ function realDeps() {
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     // expectSha pins the deploy (DEPLOY_EXPECT_SHA → deploy.sh); the merge path calls it without one.
     deploy: (opts = {}) => {
-      const env = opts.expectSha ? { ...baseEnv, DEPLOY_EXPECT_SHA: opts.expectSha } : baseEnv;
+      // deploy.sh's T-069 gate asks GitHub the same commit→PR question prLinks just answered. Give it the same
+      // identity (GH_TOKEN): with whatever gh account happens to be active, the gate got an empty answer seconds
+      // after prLinks saw the link and halted the executor (2026-11-26 pr=326, 2026-12-15 pr=377).
+      const env = { ...baseEnv, GH_TOKEN: token(), ...(opts.expectSha ? { DEPLOY_EXPECT_SHA: opts.expectSha } : {}) };
       const r = sh("bash", [join(repo, "infra/selfhost/release-deploy.sh")], { timeout: 45 * 60 * 1000, env });
       mkdirSync(logs, { recursive: true });
       appendFileSync(join(logs, "expansion-merge-deploy.log"), `[${stamp()}] rc=${r.rc}\n${r.out}${r.err}\n`);

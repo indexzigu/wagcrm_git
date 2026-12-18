@@ -211,9 +211,24 @@ if [ "$APP_LAUNCHD_LABEL" = "kr.ygrd.wagcrm.app" ]; then
         echo "[deploy] CI 게이트 건너뜀: ${GATE_SHA:0:8} 는 루트 커밋(부모 없음) — PR 이 존재할 수 없다"
         continue
       fi
-      GATE_PR="$(gh api "repos/$GATE_REPO/commits/$GATE_SHA/pulls" \
-        --jq '[.[] | select(.merged_at != null)][0] // empty | "\(.number) \(.head.sha)"')" \
-        || { echo "중단: CI 게이트 조회 실패(커밋 ${GATE_SHA:0:8} 의 PR 조회). 네트워크·gh 인증을 확인하세요 — 판정 불능은 fail-closed 입니다." >&2; exit 1; }
+      # GitHub 의 커밋→PR 연결은 머지 직후 잠깐 비어 보일 수 있다 — 같은 순간에 다른 신원으로 물으면 한쪽은
+      # 연결을 보고 한쪽은 빈 답을 받는다(2026-11-26·12-15 확장 실행기 정지 2건: 실행기는 연결을 확인했는데
+      # 몇 초 뒤 이 게이트는 빈 답). 빈 답은 바로 「직접 push」로 판정하지 않고 몇 번 더 묻는다.
+      # 판정 기준은 그대로다 — 끝까지 비면 아래에서 똑같이 멈춘다(재시도는 늦게 맞춰지는 답만 기다린다).
+      GATE_LINK_TRIES="${CI_GATE_LINK_TRIES:-4}"
+      GATE_LINK_SLEEP_S="${CI_GATE_LINK_SLEEP_S:-20}"
+      case "$GATE_LINK_TRIES" in ''|*[!0-9]*|0) GATE_LINK_TRIES=4 ;; esac
+      case "$GATE_LINK_SLEEP_S" in ''|*[!0-9]*) GATE_LINK_SLEEP_S=20 ;; esac
+      GATE_TRY=1
+      while :; do
+        GATE_PR="$(gh api "repos/$GATE_REPO/commits/$GATE_SHA/pulls" \
+          --jq '[.[] | select(.merged_at != null)][0] // empty | "\(.number) \(.head.sha)"')" \
+          || { echo "중단: CI 게이트 조회 실패(커밋 ${GATE_SHA:0:8} 의 PR 조회). 네트워크·gh 인증을 확인하세요 — 판정 불능은 fail-closed 입니다." >&2; exit 1; }
+        [ -z "$GATE_PR" ] && [ "$GATE_TRY" -lt "$GATE_LINK_TRIES" ] || break
+        echo "[deploy] CI 게이트: ${GATE_SHA:0:8} 의 연결 PR 이 아직 안 보입니다 — ${GATE_LINK_SLEEP_S}초 뒤 다시 묻습니다(${GATE_TRY}/${GATE_LINK_TRIES})"
+        sleep "$GATE_LINK_SLEEP_S"
+        GATE_TRY=$((GATE_TRY + 1))
+      done
       if [ -z "$GATE_PR" ]; then
         echo "중단: 커밋 ${GATE_SHA:0:8} 는 머지된 PR 로 들어온 커밋이 아닙니다(main 직접 push 의심 — T-069). PR 경로로 다시 태우거나, 조사 후 비상시에만 SKIP_CI_GATE=1 로 우회하세요." >&2
         exit 1
