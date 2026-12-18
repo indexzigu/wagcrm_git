@@ -794,12 +794,12 @@ describe("expansion-loop.sh 단계 분기(fork)", () => {
       const r = run(null, { EXPANSION_DRY: "1", EXPANSION_PHASES: v });
       expect(r.status).toBe(0);
       const dry = r.stdout.trim().split("\n");
-      expect(dry.map((l) => l.slice(0, 10))).toEqual(["DRY: 단계 A:", "DRY: 단계 B:", "DRY: 단계 C:", "DRY: 단계 D:"]);
+      expect(dry.map((l) => l.slice(0, 10))).toEqual(["DRY: 단계 A:", "DRY: 단계 B:", "DRY: 단계 C:", "DRY: 단계 D:", "DRY: usage"]);
       expect(dry[0]).toMatch(/--max-budget-usd 12 .*daily-run\.md/);
-      for (const l of dry.slice(1)) expect(l).toMatch(/--resume <A session_id> --fork-session /);
+      for (const l of dry.slice(1, 4)) expect(l).toMatch(/--resume <A session_id> --fork-session /);
     }
     expect(cronLog()).toMatch(/OK expansion-loop cost=0 dry=1 phases=fork/);
-    expect(run(null, { EXPANSION_DRY: "1", EXPANSION_PHASES: "single" }).stdout.trim().split("\n")).toHaveLength(1);
+    expect(run(null, { EXPANSION_DRY: "1", EXPANSION_PHASES: "single" }).stdout.trim().split("\n")).toHaveLength(2);
   });
 
   it("갈래 도중 실패해도 건너뜀 카드 게시에는 앱 토큰을 넘기지 않는다", () => {
@@ -937,5 +937,97 @@ describe("expansion-readonly-sql.sh", () => {
   it("requires exactly one argument", () => {
     const r = spawnSync("/bin/bash", [SQL], { env: { PATH: process.env.PATH ?? "", HOME: home }, encoding: "utf8" });
     expect(r.status).toBe(2);
+  });
+});
+
+// 사용량 단계: 래퍼가 ~/.gemini/.claude-ratelimits.json 으로 넉넉·보통·부족을 가린다(보수적 — 낡은 값으로 넉넉 금지).
+describe("expansion-loop.sh 사용량 단계", () => {
+  const now = () => Math.floor(Date.now() / 1000);
+  const usageFile = () => join(root, "usage.json");
+  const writeUsage = (o: { week?: number; weekResetIn?: number; h5?: number; h5ResetIn?: number; ageH?: number } | string) => {
+    if (typeof o === "string") return writeFileSync(usageFile(), o);
+    const rl: Record<string, unknown> = {};
+    if (o.week !== undefined) rl.seven_day = { used_percentage: o.week, resets_at: now() + (o.weekResetIn ?? 2 * 86400) };
+    if (o.h5 !== undefined) rl.five_hour = { used_percentage: o.h5, resets_at: now() + (o.h5ResetIn ?? 3600) };
+    writeFileSync(usageFile(), JSON.stringify({ recorded_at: now() - (o.ageH ?? 1) * 3600, rate_limits: rl, source: "session-wrapup" }));
+  };
+  const dry = (extra: Record<string, string> = {}) =>
+    run(null, { EXPANSION_DRY: "1", EXPANSION_USAGE_FILE: usageFile(), EXPANSION_USAGE_TIER: UNSET_ENV, EXPANSION_MAX_BUDGET_USD: UNSET_ENV, ...extra });
+  const tier = (r: ReturnType<typeof run>) => /DRY: usage=(\w+)/.exec(r.stdout)?.[1];
+
+  it("파일 없음 → 보통, 예산 12, 입력 줄 없음", () => {
+    const r = dry();
+    expect(tier(r)).toBe("normal");
+    expect(r.stdout).toMatch(/--max-budget-usd 12 /);
+    expect(r.stdout).not.toContain("【사용량 단계");
+    expect(cronLog()).toMatch(/OK expansion-loop cost=0 dry=1 phases=\w+ usage=normal/);
+  });
+
+  it("깨진 파일 → 보통", () => {
+    writeUsage("{not json");
+    expect(tier(dry())).toBe("normal");
+  });
+
+  it("최근 기록·주간 여유 큼 → 넉넉, 예산 20, 넉넉 줄", () => {
+    writeUsage({ week: 7, h5: 2, weekResetIn: 4 * 86400, ageH: 2 });
+    const r = dry();
+    expect(tier(r)).toBe("plenty");
+    expect(r.stdout).toMatch(/--max-budget-usd 20 /);
+    expect(r.stdout).toContain("【사용량 단계: 넉넉】");
+  });
+
+  it("주 초반엔 같은 %라도 더 엄격하다(남은 % < 남은 날 × 10 → 보통)", () => {
+    writeUsage({ week: 40, h5: 2, weekResetIn: 6.5 * 86400, ageH: 1 });
+    expect(tier(dry())).toBe("normal");
+  });
+
+  it("여유 있어 보여도 기록이 24시간보다 낡았으면 넉넉이 아니다", () => {
+    writeUsage({ week: 7, h5: 2, weekResetIn: 4 * 86400, ageH: 30 });
+    expect(tier(dry())).toBe("normal");
+  });
+
+  it("주간 창이 이미 리셋됐으면(기록 뒤) 보통", () => {
+    writeUsage({ week: 90, h5: 90, weekResetIn: -3600, h5ResetIn: -3600, ageH: 100 });
+    expect(tier(dry())).toBe("normal");
+  });
+
+  it("창 안에서 이미 높게 기록됨 → 낡았어도 부족, 예산 6", () => {
+    writeUsage({ week: 82, weekResetIn: 86400, ageH: 60 });
+    const r = dry();
+    expect(tier(r)).toBe("low");
+    expect(r.stdout).toMatch(/--max-budget-usd 6 /);
+    expect(r.stdout).toContain("【사용량 단계: 부족】");
+  });
+
+  it("5시간 창이 거의 찼으면 부족", () => {
+    writeUsage({ week: 10, h5: 90, ageH: 1 });
+    expect(tier(dry())).toBe("low");
+  });
+
+  it("최근 3일 안에 한도 초과로 실패한 회차가 있으면 부족", () => {
+    writeUsage({ week: 7, h5: 2, weekResetIn: 4 * 86400, ageH: 1 });
+    mkdirSync(join(home, "selfhost/logs"), { recursive: true });
+    const stamp = new Date(Date.now() - 86400 * 1000).toLocaleString("sv-SE").slice(0, 19);
+    writeFileSync(join(home, "selfhost/logs/cron.log"), `[${stamp}] FAIL expansion-loop cost=0.1 단계 B: claude exit=1 Claude AI usage limit reached\n`);
+    expect(tier(dry())).toBe("low");
+  });
+
+  it("EXPANSION_USAGE_TIER=normal 은 끄는 스위치, 예산 직접 지정은 단계 기본값을 이긴다", () => {
+    writeUsage({ week: 7, h5: 2, weekResetIn: 4 * 86400, ageH: 1 });
+    expect(tier(dry({ EXPANSION_USAGE_TIER: "normal" }))).toBe("normal");
+    expect(dry({ EXPANSION_MAX_BUDGET_USD: "9" }).stdout).toMatch(/--max-budget-usd 9 /);
+  });
+
+  it("실제 회차: 넉넉 줄이 입력 끝에 붙고 runs 기록·OK 줄에 단계가 남는다", () => {
+    writeUsage({ week: 7, h5: 2, weekResetIn: 4 * 86400, ageH: 1 });
+    const c = script("claude-capture", cardsSh() + `cat > "${root}/stdin-cap"\necho '{"is_error":false,"total_cost_usd":1.25}'`);
+    const r = run(c, { EXPANSION_USAGE_FILE: usageFile() });
+    expect(r.status).toBe(0);
+    const inp = readFileSync(join(root, "stdin-cap"), "utf8");
+    expect(inp.startsWith("go")).toBe(true);
+    expect(inp.trimEnd().endsWith("「사용량 단계」 절의 넉넉 행을 따른다.")).toBe(true);
+    const rec = JSON.parse(readFileSync(join(repo, "docs/private/expansion/runs", `${today()}.json`), "utf8"));
+    expect(rec.usage_tier).toBe("plenty");
+    expect(cronLog()).toMatch(/OK expansion-loop cost=1\.25 post=ok .*usage=plenty\(week=7/);
   });
 });

@@ -11,6 +11,7 @@ set -euo pipefail
 #      EXPANSION_PHASES(fork=공통 준비 1회 + 분기 3갈래 · single=예전처럼 한 번에, 되돌림 스위치; 그 밖의 값은 fork)
 #      EXPANSION_LOG · EXPANSION_PROMPT(레포 기준 상대경로 가능; 기본 daily-run.md, 첫 회차는 명시 지정 — 지정하면 EXPANSION_PHASES 와 무관하게 single)
 #      EXPANSION_HERMES_DIR · EXPANSION_POST_BIN · EXPANSION_POST_TIMEOUT_S(120)
+#      EXPANSION_USAGE_TIER(auto · plenty · normal · low — normal=끔, 예전 동작) · EXPANSION_USAGE_FILE(사용량 기록 파일)
 #      EXPANSION_APP_KEY(앱 개인키, none=끔) · EXPANSION_APP_ID · EXPANSION_APP_INSTALLATION_ID · EXPANSION_APP_TOKEN_SCRIPT
 #
 # Slack 게시는 이 래퍼만 한다. 운영자는 out/YYYY-MM-DD-cards.json 만 쓰고, 성공 시 래퍼가 그 파일을 게시한다.
@@ -39,10 +40,69 @@ POST_BIN="${EXPANSION_POST_BIN:-$HERMES_DIR/.venv/bin/python}"
 POST_TIMEOUT_S="${EXPANSION_POST_TIMEOUT_S:-120}"
 case "$POST_TIMEOUT_S" in ''|*[!0-9]*) POST_TIMEOUT_S=120 ;; esac
 case "$TIMEOUT_S" in ''|*[!0-9]*) TIMEOUT_S=3600 ;; esac
+# ── 사용량 단계 (2026-12-18 오너 요청: Claude 사용량이 남는 날은 더 많이·과감하게, 빠듯한 날은 버그 수정 몇 개만) ──
+# 회차는 오너의 Claude 구독 한도를 쓴다. 남은 양은 ~/.gemini/.claude-ratelimits.json 에서만 읽는다 — 세션 마감 때
+# get_usage 값을 기록하는 파일이다(handoff.md 「세션 마감」). 크론에서 사용량 조회 지점을 직접 부르지 않는다
+# (앱 옆에서 부르면 429 이고, 이 경로는 권한 분류기가 막는다).
+# 판정은 보수적이다: 이 파일은 며칠씩 낡을 수 있다(실측 5일).
+#   low    — 창이 아직 안 끝났는데 이미 높게 기록된 값(창 안에서 사용량은 오르기만 하므로 낡아도 하한이다),
+#            또는 최근 3일 안에 한도 초과로 실패한 회차가 있다.
+#   plenty — 24시간 안의 기록이고, 주간 창이 그 뒤로 리셋되지 않았고, 주간 사용 ≤50% 이면서
+#            남은 % 가 남은 날 × 10 이상(주 초반일수록 더 엄격), 5시간 창도 60% 이하(또는 이미 리셋).
+#   normal — 나머지 전부(파일 없음·깨짐·낡음·리셋 지남) = 예전과 똑같은 회차.
+# 단계는 운영자 입력 끝의 고정 한 줄로 전한다(normal 은 줄을 넣지 않는다 — 「줄 없음 = 보통」).
+# 무엇을 다르게 하는지는 daily-run.md 「사용량 단계」 절이 정한다(안전 규칙·검토 층·승인 버튼은 단계와 무관).
+USAGE_FILE="${EXPANSION_USAGE_FILE:-$HOME/.gemini/.claude-ratelimits.json}"
+USAGE_TIER="${EXPANSION_USAGE_TIER:-auto}"
+USAGE_WHY="forced"
+case "$USAGE_TIER" in
+  plenty|normal|low) ;;
+  *)
+    USAGE_OUT="$(node -e '
+const fs=require("fs");
+const [file,log]=process.argv.slice(1);
+const now=Date.now()/1000;
+const num=v=>typeof v==="number"&&Number.isFinite(v)?v:null;
+// 최근 3일 안에 한도 초과로 실패한 회차 — 파일을 못 읽으면 없는 것으로 본다(판정을 막지 않는다).
+let limitHit=false;
+try{
+  const txt=fs.readFileSync(log,"utf8").split("\n").slice(-2000);
+  for(const l of txt){
+    const m=/^\[(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\] FAIL expansion-loop (.*)$/.exec(l);
+    if(!m)continue;
+    const t=Date.parse(m[1]+"T"+m[2])/1000;
+    if(now-t<=3*86400&&/usage limit|rate.?limit|limit reached|429|한도/i.test(m[3]))limitHit=true;
+  }
+}catch(e){}
+let j=null;
+try{j=JSON.parse(fs.readFileSync(file,"utf8"));}catch(e){}
+const rl=j&&j.rate_limits&&typeof j.rate_limits==="object"?j.rate_limits:null;
+const rec=j?num(j.recorded_at):null;
+const win=k=>{const w=rl&&rl[k];if(!w||typeof w!=="object")return null;
+  const u=num(w.used_percentage),r=num(w.resets_at);return u===null||r===null?null:{u,r,live:r>now};};
+const wk=win("seven_day"),h5=win("five_hour");
+const age=rec===null?null:Math.round((now-rec)/3600);
+const why=[wk?"week="+wk.u+(wk.live?"":"(reset)"):"week=?",h5?"5h="+h5.u+(h5.live?"":"(reset)"):"5h=?",age===null?"age=?":"age="+age+"h"];
+if(limitHit)why.push("recent-limit-fail");
+let tier="normal";
+if(limitHit||(wk&&wk.live&&wk.u>=80)||(h5&&h5.live&&h5.u>=85))tier="low";
+else if(wk&&wk.live&&age!==null&&age>=0&&age<=24&&wk.u<=50&&(100-wk.u)>=10*((wk.r-now)/86400)&&(!h5||!h5.live||h5.u<=60))tier="plenty";
+console.log(tier+"\t"+why.join(","));' "$USAGE_FILE" "$LOG" 2>/dev/null)" || USAGE_OUT=""
+    USAGE_TIER="$(printf '%s' "$USAGE_OUT" | cut -f1)"
+    USAGE_WHY="$(printf '%s' "$USAGE_OUT" | cut -f2)"
+    case "$USAGE_TIER" in plenty|normal|low) ;; *) USAGE_TIER=normal; USAGE_WHY="judge-failed" ;; esac
+    ;;
+esac
+# 단계별 기본 상한 — EXPANSION_MAX_BUDGET_USD 를 직접 주면 그 값이 이긴다. 시간 상한(TIMEOUT_S)은 단계와 무관하다
+# (앱 토큰 수명 1시간을 넘길 수 없다 — 아래 검사).
+case "$USAGE_TIER" in plenty) BUDGET_DEFAULT=20 ;; low) BUDGET_DEFAULT=6 ;; *) BUDGET_DEFAULT=12 ;; esac
+USAGE_LINE=""
+[ "$USAGE_TIER" = "plenty" ] && USAGE_LINE='【사용량 단계: 넉넉】 래퍼가 Claude 사용량 여유가 크다고 판정했다. 이번 회차는 daily-run.md 「사용량 단계」 절의 넉넉 행을 따른다.'
+[ "$USAGE_TIER" = "low" ] && USAGE_LINE='【사용량 단계: 부족】 래퍼가 Claude 사용량이 빠듯하다고 판정했다. 이번 회차는 daily-run.md 「사용량 단계」 절의 부족 행을 따른다.'
 # Per-run spend cap (claude --max-budget-usd). Main-context growth made cost climb run over run; this bounds it.
 # Invalid values fall back to the default rather than running uncapped.
-MAX_BUDGET_USD="${EXPANSION_MAX_BUDGET_USD:-12}"
-case "$MAX_BUDGET_USD" in ''|*[!0-9.]*|*.*.*|.*|*.) MAX_BUDGET_USD=12 ;; esac
+MAX_BUDGET_USD="${EXPANSION_MAX_BUDGET_USD:-$BUDGET_DEFAULT}"
+case "$MAX_BUDGET_USD" in ''|*[!0-9.]*|*.*.*|.*|*.) MAX_BUDGET_USD=$BUDGET_DEFAULT ;; esac
 # 회차의 GitHub 신원은 오너 계정이 아니라 전용 GitHub App(wag-expansion-bot) 이다 — 저장소 규칙
 # `expansion-bot-exp-only` 가 그 신원에게 exp/** 밖 브랜치 생성·갱신·삭제(= main 반영)를 막는다.
 # 키 파일이 없거나 발급이 실패하면 오너 자격으로 물러서지 않고 회차를 멈춘다. ID 는 비밀이 아니다(키가 비밀).
@@ -154,7 +214,8 @@ if [ "$DRY" = "1" ]; then
       echo "DRY: 단계 $p: cd ${OPS_WT:-$REPO}; $CLAUDE_BIN -p --resume <A session_id> --fork-session --permission-mode auto --output-format json --model opus --max-budget-usd <cost(A)+남은 예산> --add-dir $REPO < 단계 $p 줄 (timeout 남은 시간)"
     done
   fi
-  log_line OK "cost=0 dry=1 phases=$PHASES"
+  echo "DRY: usage=$USAGE_TIER ($USAGE_WHY)${USAGE_LINE:+ + 입력 끝 줄: $USAGE_LINE}"
+  log_line OK "cost=0 dry=1 phases=$PHASES usage=$USAGE_TIER"
   exit 0
 fi
 
@@ -202,8 +263,8 @@ write_run() { # status cost(숫자|unknown) is_error
   local cost_json="$2"
   [ "$cost_json" != "unknown" ] || cost_json=null
   mkdir -p "$RUNS_DIR" 2>/dev/null || return 0
-  printf '{"date":"%s","status":"%s","total_cost_usd":%s,"is_error":%s,"num_turns":%s,"model_cost_usd":%s}\n' \
-    "$RUN_DATE" "$1" "$cost_json" "$3" "$TURNS_JSON" "$MODELS_JSON" > "$RUNS_DIR/$RUN_DATE.json" 2>/dev/null || true
+  printf '{"date":"%s","status":"%s","total_cost_usd":%s,"is_error":%s,"num_turns":%s,"model_cost_usd":%s,"usage_tier":"%s"}\n' \
+    "$RUN_DATE" "$1" "$cost_json" "$3" "$TURNS_JSON" "$MODELS_JSON" "$USAGE_TIER" > "$RUNS_DIR/$RUN_DATE.json" 2>/dev/null || true
 }
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/expansion-loop.XXXXXX")"
@@ -390,12 +451,17 @@ console.log(j.is_error?"1":"0");' "$OUT" 2> "$PARSE_ERR")" \
 
 rm -f "$CARDS_FILE"
 if [ "$PHASES" = "single" ]; then
-  run_phase S "$PROMPT_PATH"
+  if [ -n "$USAGE_LINE" ]; then
+    { cat "$PROMPT_PATH" && printf '\n\n%s\n' "$USAGE_LINE"; } > "$WORK_DIR/in-S.md" || fail "입력 만들기 실패"
+    run_phase S "$WORK_DIR/in-S.md"
+  else
+    run_phase S "$PROMPT_PATH"
+  fi
 else
-  { cat "$PROMPT_PATH" && printf '\n\n%s\n' "$PHASE_LINE_A"; } > "$WORK_DIR/in-A.md" || fail "단계 A: 입력 만들기 실패"
-  printf '%s\n' "$PHASE_LINE_B" > "$WORK_DIR/in-B.md"
-  printf '%s\n' "$PHASE_LINE_C" > "$WORK_DIR/in-C.md"
-  printf '%s\n' "$PHASE_LINE_D" > "$WORK_DIR/in-D.md"
+  { cat "$PROMPT_PATH" && printf '\n\n%s\n' "$PHASE_LINE_A" && { [ -z "$USAGE_LINE" ] || printf '%s\n' "$USAGE_LINE"; }; } > "$WORK_DIR/in-A.md" || fail "단계 A: 입력 만들기 실패"
+  printf '%s\n' "$PHASE_LINE_B" "$USAGE_LINE" | sed '/^$/d' > "$WORK_DIR/in-B.md"
+  printf '%s\n' "$PHASE_LINE_C" "$USAGE_LINE" | sed '/^$/d' > "$WORK_DIR/in-C.md"
+  printf '%s\n' "$PHASE_LINE_D" "$USAGE_LINE" | sed '/^$/d' > "$WORK_DIR/in-D.md"
   run_phase A "$WORK_DIR/in-A.md"
   A_SID="$(node -e '
 const fs=require("fs");
@@ -433,5 +499,5 @@ if [ "$POST_RESULT" != "ok" ]; then
 fi
 
 write_run OK "$COST" false
-log_line OK "cost=$COST post=ok turns=$TURNS_JSON models=$MODELS_TXT phases=$PHASES"
+log_line OK "cost=$COST post=ok turns=$TURNS_JSON models=$MODELS_TXT phases=$PHASES usage=$USAGE_TIER($USAGE_WHY)"
 exit 0
