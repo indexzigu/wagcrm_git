@@ -968,11 +968,11 @@ describe("expansion-loop.sh 사용량 단계", () => {
     expect(tier(dry())).toBe("normal");
   });
 
-  it("최근 기록·주간 여유 큼 → 넉넉, 예산 20, 넉넉 줄", () => {
+  it("최근 기록·주간 여유 큼 → 넉넉, 예산은 12 그대로(회차가 기록 파일로 상한을 올리지 못하게), 넉넉 줄", () => {
     writeUsage({ week: 7, h5: 2, weekResetIn: 4 * 86400, ageH: 2 });
     const r = dry();
     expect(tier(r)).toBe("plenty");
-    expect(r.stdout).toMatch(/--max-budget-usd 20 /);
+    expect(r.stdout).toMatch(/--max-budget-usd 12 /);
     expect(r.stdout).toContain("【사용량 단계: 넉넉】");
   });
 
