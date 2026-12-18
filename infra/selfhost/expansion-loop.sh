@@ -71,7 +71,7 @@ try{
     const m=/^\[(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\] FAIL expansion-loop (.*)$/.exec(l);
     if(!m)continue;
     const t=Date.parse(m[1]+"T"+m[2])/1000;
-    if(now-t<=3*86400&&/usage limit|rate.?limit|limit reached|429|한도/i.test(m[3]))limitHit=true;
+    if(now-t<=3*86400&&/usage limit|rate.?limit|limit reached|\b429\b|한도/i.test(m[3].replace(/^cost=\S+ /,"")))limitHit=true;
   }
 }catch(e){}
 let j=null;
