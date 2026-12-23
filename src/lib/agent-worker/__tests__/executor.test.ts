@@ -1015,14 +1015,17 @@ describe("get_order_snapshot campaign summary", () => {
       { id: "camp-1", startDate: new Date("2026-08-31T00:00:00.000Z"), orderCampaignId: "oc-1" },
       { id: "camp-2", startDate: new Date("2026-09-01T00:00:00.000Z"), orderCampaignId: "oc-1" },
     ]);
-    const oldRow = row("2026-08-31", { "camp-1": leaf("a", [["옵션A", 3, 300]]) });
-    oldRow.dailyAggregate.campaignIds = ["camp-1"];
-    snapshotFindManyMock.mockResolvedValue([oldRow, row("2026-09-01", { "camp-2": leaf("b", [["옵션A", 2, 200]]) })]);
+    // 08-31 은 camp-2 시작 전이라 누락이 아니고, 09-01 은 시작한 camp-2 가 빠져 누락이다.
+    const beforeStart = row("2026-08-31", { "camp-1": leaf("a", [["옵션A", 3, 300]]) });
+    beforeStart.dailyAggregate.campaignIds = ["camp-1"];
+    const afterStart = row("2026-09-01", { "camp-1": leaf("b", [["옵션A", 2, 200]]) });
+    afterStart.dailyAggregate.campaignIds = ["camp-1"];
+    snapshotFindManyMock.mockResolvedValue([beforeStart, afterStart]);
 
     const outcome = await executeAgentJob(job("get_order_snapshot", { campaignId: "oc-1" }), deps(accepted("python")));
 
     if (outcome.kind !== "terminal") throw new Error("expected terminal");
-    expect(outcome.result.resultSummary).toContain("uncoveredRows=1 uncoveredDates=2026-08-31..2026-08-31");
+    expect(outcome.result.resultSummary).toContain("uncoveredRows=1 uncoveredDates=2026-09-01 (");
     expect(outcome.result.resultSummary).toContain("OPTION #1 옵션A | qty=5 | revenue=500");
   });
 

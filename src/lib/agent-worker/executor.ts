@@ -631,7 +631,7 @@ async function pipelineStatus(): Promise<OperationOutcome> {
   };
 }
 
-/** 머리줄에 이름을 적는 판매캠페인 수 — 연결이 많아도 머리줄이 결과 상한을 먹지 않게 한다. */
+/** 머리줄에 적는 판매캠페인 id·누락 날짜 수 — 많아도 머리줄이 결과 상한을 먹지 않게 한다. */
 const MAX_SNAPSHOT_ID_LABELS = 10;
 
 const CAMPAIGN_NOT_FOUND_DETAIL =
@@ -695,9 +695,12 @@ async function campaignOrderSnapshot(campaignId: string, now: Date): Promise<Ope
   const uncoveredDates: string[] = [];
   for (const row of rows) {
     const parsed = parseSnapshotDailyAggregate(row.dailyAggregate);
-    const coveredCount = parsed ? salesCampaignIds.filter((id) => aggregateCoversCampaigns(parsed, new Set([id]))).length : 0;
-    if (parsed && coveredCount > 0) aggregates.push(parsed);
-    if (coveredCount < salesCampaignIds.length) uncoveredDates.push(row.snapshotDate);
+    const missing = campaigns.filter((campaign) => !parsed || !aggregateCoversCampaigns(parsed, new Set([campaign.id])));
+    if (parsed && missing.length < campaigns.length) aggregates.push(parsed);
+    // 그 날짜에 아직 시작하지 않은 회차가 빠진 것은 누락이 아니다.
+    if (missing.some((campaign) => toDateKeyKst(new Date(campaign.startDate)) <= row.snapshotDate)) {
+      uncoveredDates.push(row.snapshotDate);
+    }
   }
   const uncovered = uncoveredDates.length;
   const { detail } = composeSalesDetailFromAggregates(aggregates, window.todayKey, targets);
@@ -731,13 +734,16 @@ async function campaignOrderSnapshot(campaignId: string, now: Date): Promise<Ope
     ),
   ];
   const uncoveredNote =
-    uncovered > 0 ? ` uncoveredDates=${uncoveredDates[0]}..${uncoveredDates[uncovered - 1]} (some sales there may be missing, not zero)` : "";
+    uncovered > 0
+      ? ` uncoveredDates=${uncoveredDates.slice(0, MAX_SNAPSHOT_ID_LABELS).join(",")}` +
+        `${uncovered > MAX_SNAPSHOT_ID_LABELS ? `+${uncovered - MAX_SNAPSHOT_ID_LABELS}more` : ""} (some sales there may be missing, not zero)`
+      : "";
   const { summary } = buildBoundedSummary(
     (shown) =>
-      `get_order_snapshot campaign=${idLabel} window=${window.startKey}..${window.todayKey} truncated=${window.truncated} ` +
+      `get_order_snapshot campaign=${idLabel} window=${window.startKey}..${window.todayKey} truncated=${window.truncated}${window.truncated ? " (sales before the window are not counted)" : ""} ` +
       `uncoveredRows=${uncovered}${uncoveredNote} cumulative=${JSON.stringify(detail.cumulative)} today=${JSON.stringify(detail.today)} ` +
       `claimLines=${JSON.stringify(detail.claims)} days=${detail.daily.length} undatedQty=${undatedQuantity} ` +
-      `shownLines=${shown}/${lines.length}${shown < lines.length ? " (cut from the end: oldest days first)" : ""} ` +
+      `shownLines=${shown}/${lines.length}${shown < lines.length ? " (lines cut from the end; missing lines are not zero sales)" : ""} ` +
       "(KST payment date; unpaid/canceled/returned/exchanged excluded; revenue includes Naver-funded discounts; shipping not itemized)",
     lines,
   );

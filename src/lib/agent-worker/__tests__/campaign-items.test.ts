@@ -237,7 +237,7 @@ describe("buildCampaignItemsSummary — first line is what the bot receives", ()
     m.salesCampaignFindMany.mockResolvedValue([campaignRow, { ...campaignRow, id: "sc-2" }, { ...campaignRow, id: "sc-3" }]);
     const lines = buildCampaignItemsSummary(await readCampaignItems({ query: "가짜" }, client)).summary.split("\n");
     expect(lines.slice(1, 4)).toEqual(
-      ["sc-1", "sc-2", "sc-3"].map((id) => `목록 id=${id} 2차 2026-10-01~2026-10-07`),
+      ["sc-1", "sc-2", "sc-3"].map((id) => `목록 id=${id} 셀러「가짜별칭」 2차 2026-10-01~2026-10-07`),
     );
     expect(lines[4]).toContain("campaign=sc-1 셀러");
   });

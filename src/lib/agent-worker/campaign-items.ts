@@ -216,7 +216,7 @@ export function buildCampaignItemsSummary(result: CampaignItemsResult): { summar
   if (result.campaigns.length > 1) {
     for (const campaign of result.campaigns) {
       const round = campaign.roundNumber != null ? `${campaign.roundNumber}차 ` : "";
-      lines.push(`목록 id=${campaign.id} ${round}${campaign.startDate}~${campaign.endDate}`);
+      lines.push(`목록 id=${campaign.id} 셀러「${campaign.sellerName}」 ${round}${campaign.startDate}~${campaign.endDate}`);
     }
   }
   for (const campaign of result.campaigns) {
