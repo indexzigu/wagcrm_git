@@ -631,43 +631,60 @@ async function pipelineStatus(): Promise<OperationOutcome> {
   };
 }
 
+const CAMPAIGN_NOT_FOUND_DETAIL =
+  "campaignId matched no sales campaign and no order campaign with a linked sales campaign; no order figures were read";
+
+/**
+ * `campaignId` 가 가리키는 판매캠페인들. 봇은 `get_order_campaign_mappings` 첫 줄의 **주문캠페인** id 를 그대로
+ * 넣는 일이 있어 두 종류를 다 받는다. 판매캠페인 id 면 그 하나, 주문캠페인 id 면 연결된 판매캠페인 전부다.
+ */
+async function resolveSnapshotCampaigns(campaignId: string) {
+  const prisma = getPrisma();
+  const select = { id: true, startDate: true, orderCampaignId: true } as const;
+  const campaign = await prisma.salesCampaign.findUnique({ where: { id: campaignId }, select });
+  if (campaign) return [campaign];
+  return prisma.salesCampaign.findMany({ where: { orderCampaignId: campaignId }, select, orderBy: { id: "asc" } });
+}
+
 /**
  * Campaign-scoped snapshot: SalesCampaign (granted) for existence/link/window,
  * NaverOrderSnapshot.dailyAggregate (granted) folded by the pure
  * `composeSalesDetailFromAggregates`. Rows whose aggregate does not cover this
  * campaign are counted as `uncovered` instead of falling back to the orders blob —
  * that fallback would need OrderCampaign/CampaignDeal, which the worker cannot read.
+ *
+ * 요약에는 옵션별(`OPTION #n`)·일자별(`DAY`) 수량을 줄로 싣는다 — 봇은 요약만 읽으므로, 합계만 주면 옵션별
+ * 대조 요청에 답할 근거가 없다. 일자는 결제일(KST)이고 매출·수량은 취소·반품·교환을 뺀 값이다.
  */
 async function campaignOrderSnapshot(campaignId: string, now: Date): Promise<OperationOutcome> {
-  const prisma = getPrisma();
-  const campaign = await prisma.salesCampaign.findUnique({
-    where: { id: campaignId },
-    select: { id: true, startDate: true, orderCampaignId: true },
-  });
-  if (!campaign) return failure("NOT_FOUND", "campaign not found");
-  if (!campaign.orderCampaignId) {
-    const noLinkSummary = `get_order_snapshot campaign=${campaign.id} source=none (no linked order campaign)`;
+  const campaigns = await resolveSnapshotCampaigns(campaignId);
+  if (campaigns.length === 0) return failure("NOT_FOUND", "campaign not found", CAMPAIGN_NOT_FOUND_DETAIL);
+  const salesCampaignIds = campaigns.map((campaign) => campaign.id);
+  const idLabel = salesCampaignIds.join(",");
+  if (campaigns.every((campaign) => !campaign.orderCampaignId)) {
+    const noLinkSummary = `get_order_snapshot campaign=${idLabel} source=none (no linked order campaign)`;
     return {
       status: "SUCCEEDED",
       summary: noLinkSummary,
-      evidenceRefs: boundEvidence([campaign.id]),
+      evidenceRefs: boundEvidence(salesCampaignIds),
       actionProposalId: null,
       record: {
-        title: `캠페인 주문 스냅샷 ${campaign.id} (주문캠페인 연결 없음)`,
+        title: `캠페인 주문 스냅샷 ${campaignId} (주문캠페인 연결 없음)`,
         resultSummary: noLinkSummary,
-        structuredResult: { campaignId: campaign.id, source: "none" },
+        structuredResult: { campaignId, source: "none" },
         dataSources: ["SalesCampaign"],
-        query: { campaignId: campaign.id },
+        query: { campaignId },
       },
     };
   }
-  const window = resolveLiveWindowKeys(new Date(campaign.startDate).getTime(), now, "agent-worker");
-  const rows = await prisma.naverOrderSnapshot.findMany({
+  const earliestStartMs = Math.min(...campaigns.map((campaign) => new Date(campaign.startDate).getTime()));
+  const window = resolveLiveWindowKeys(earliestStartMs, now, "agent-worker");
+  const rows = await getPrisma().naverOrderSnapshot.findMany({
     where: { snapshotDate: { gte: window.startKey, lte: window.todayKey } },
     orderBy: { snapshotDate: "asc" },
     select: { snapshotDate: true, dailyAggregate: true },
   });
-  const targets = new Set([campaign.id]);
+  const targets = new Set(salesCampaignIds);
   const aggregates: SnapshotDailyAggregate[] = [];
   let uncovered = 0;
   for (const row of rows) {
@@ -676,25 +693,52 @@ async function campaignOrderSnapshot(campaignId: string, now: Date): Promise<Ope
     else uncovered += 1;
   }
   const { detail } = composeSalesDetailFromAggregates(aggregates, window.todayKey, targets);
-  const summary = boundSummary(
-    `get_order_snapshot campaign=${campaign.id} window=${window.startKey}..${window.todayKey} truncated=${window.truncated} uncoveredRows=${uncovered} cumulative=${JSON.stringify(detail.cumulative)} today=${JSON.stringify(detail.today)} days=${detail.daily.length}`,
+  const optionTags = new Map(detail.items.map((item, index) => [item.name, `#${index + 1}`]));
+  // 일자별 옵션 수량은 같은 합성 함수를 그 날짜만 남긴 집계에 다시 태워 얻는다(집계 규칙의 사본을 만들지 않는다).
+  const dailyItems = detail.daily.map((point) => {
+    const dayOnly = aggregates.map((aggregate) => ({
+      ...aggregate,
+      days: aggregate.days[point.date] ? { [point.date]: aggregate.days[point.date] } : {},
+    }));
+    const day = composeSalesDetailFromAggregates(dayOnly, window.todayKey, targets).detail;
+    return { date: point.date, orders: point.orders, quantity: day.cumulative.quantity, revenue: point.revenue, items: day.items };
+  });
+  const lines = [
+    ...detail.items.map(
+      (item, index) => `OPTION #${index + 1} ${flattenLineBreaks(item.name)} | qty=${item.quantity} | revenue=${item.revenue}`,
+    ),
+    ...dailyItems.map(
+      (day) =>
+        `DAY ${day.date} orders=${day.orders} qty=${day.quantity} revenue=${day.revenue} | ` +
+        day.items.map((item) => `${optionTags.get(item.name)}:${item.quantity}`).join(" "),
+    ),
+  ];
+  const { summary } = buildBoundedSummary(
+    (shown) =>
+      `get_order_snapshot campaign=${idLabel} window=${window.startKey}..${window.todayKey} truncated=${window.truncated} ` +
+      `uncoveredRows=${uncovered} cumulative=${JSON.stringify(detail.cumulative)} today=${JSON.stringify(detail.today)} ` +
+      `claims=${JSON.stringify(detail.claims)} days=${detail.daily.length} shownLines=${shown}/${lines.length} ` +
+      "(payment date KST; qty/revenue exclude canceled/returned/exchanged; shipping fee not included)",
+    lines,
   );
   return {
     status: "SUCCEEDED",
-    summary,
-    evidenceRefs: boundEvidence([campaign.id, ...detail.daily.map((point) => point.date)]),
+    summary: boundSummary(summary),
+    evidenceRefs: boundEvidence([...salesCampaignIds, ...detail.daily.map((point) => point.date)]),
     actionProposalId: null,
     record: {
-      title: `캠페인 주문 스냅샷 ${campaign.id}`,
-      resultSummary: summary,
+      title: `캠페인 주문 스냅샷 ${campaignId}`,
+      resultSummary: boundSummary(summary),
       structuredResult: {
-        campaignId: campaign.id,
+        campaignId,
+        salesCampaignIds,
         window: { startKey: window.startKey, todayKey: window.todayKey, truncated: window.truncated },
         uncoveredRows: uncovered,
         detail,
+        dailyItems,
       },
       dataSources: ["SalesCampaign", "NaverOrderSnapshot"],
-      query: { campaignId: campaign.id },
+      query: { campaignId },
     },
   };
 }
@@ -730,7 +774,10 @@ async function orderSnapshot(input: OrderSnapshotInput, now: Date): Promise<Oper
       },
     };
   }
-  const summary = boundSummary(`get_order_snapshot days=${result.data.days.length} totals=${JSON.stringify(result.data.totals)}`);
+  const summary = boundSummary(
+    `get_order_snapshot days=${result.data.days.length} totals=${JSON.stringify(result.data.totals)} ` +
+      "(whole store, every campaign and status; use campaignId for one campaign's sales)",
+  );
   return {
     status: "SUCCEEDED",
     summary,
