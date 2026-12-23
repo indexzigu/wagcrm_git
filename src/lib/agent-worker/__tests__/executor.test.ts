@@ -1002,9 +1002,28 @@ describe("get_order_snapshot campaign summary", () => {
     expect(lines.slice(1)).toEqual([
       "OPTION #1 옵션A | qty=5 | revenue=500",
       "OPTION #2 옵션B | qty=1 | revenue=50",
-      "DAY 2026-08-31 orders=2 qty=4 revenue=350 | #1:3 #2:1",
       "DAY 2026-09-01 orders=1 qty=2 revenue=200 | #1:2",
+      "DAY 2026-08-31 orders=2 qty=4 revenue=350 | #1:3 #2:1",
     ]);
+    const data = proposalCreateMock.mock.calls[0][0].data as { structuredResult: { data: { dailyItems: unknown[] } } };
+    expect(data.structuredResult.data.dailyItems[0]).toMatchObject({ date: "2026-08-31", optionQuantities: [3, 1] });
+  });
+
+  it("keeps an older row's sales when a later-linked campaign is missing from it, and says the date is incomplete", async () => {
+    campaignFindUniqueMock.mockResolvedValue(null);
+    campaignFindManyMock.mockResolvedValue([
+      { id: "camp-1", startDate: new Date("2026-08-31T00:00:00.000Z"), orderCampaignId: "oc-1" },
+      { id: "camp-2", startDate: new Date("2026-09-01T00:00:00.000Z"), orderCampaignId: "oc-1" },
+    ]);
+    const oldRow = row("2026-08-31", { "camp-1": leaf("a", [["옵션A", 3, 300]]) });
+    oldRow.dailyAggregate.campaignIds = ["camp-1"];
+    snapshotFindManyMock.mockResolvedValue([oldRow, row("2026-09-01", { "camp-2": leaf("b", [["옵션A", 2, 200]]) })]);
+
+    const outcome = await executeAgentJob(job("get_order_snapshot", { campaignId: "oc-1" }), deps(accepted("python")));
+
+    if (outcome.kind !== "terminal") throw new Error("expected terminal");
+    expect(outcome.result.resultSummary).toContain("uncoveredRows=1 uncoveredDates=2026-08-31..2026-08-31");
+    expect(outcome.result.resultSummary).toContain("OPTION #1 옵션A | qty=5 | revenue=500");
   });
 
   it("drops whole lines and reports shownLines when the summary would overflow", async () => {

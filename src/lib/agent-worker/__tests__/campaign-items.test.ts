@@ -232,6 +232,15 @@ describe("buildCampaignItemsSummary — first line is what the bot receives", ()
     const many = buildCampaignItemsSummary(await readCampaignItems({ query: "가짜" }, client)).summary.split("\n")[0];
     expect(many).toBe("campaigns=2 ids=sc-1,sc-2 좁혀서 다시 조회");
   });
+
+  it("lists every matched campaign before the details, so a long result still shows which round is which", async () => {
+    m.salesCampaignFindMany.mockResolvedValue([campaignRow, { ...campaignRow, id: "sc-2" }, { ...campaignRow, id: "sc-3" }]);
+    const lines = buildCampaignItemsSummary(await readCampaignItems({ query: "가짜" }, client)).summary.split("\n");
+    expect(lines.slice(1, 4)).toEqual(
+      ["sc-1", "sc-2", "sc-3"].map((id) => `목록 id=${id} 2차 2026-10-01~2026-10-07`),
+    );
+    expect(lines[4]).toContain("campaign=sc-1 셀러");
+  });
 });
 
 describe("buildCampaignItemsSummary", () => {

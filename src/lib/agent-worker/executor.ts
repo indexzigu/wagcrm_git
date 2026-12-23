@@ -631,6 +631,9 @@ async function pipelineStatus(): Promise<OperationOutcome> {
   };
 }
 
+/** 머리줄에 이름을 적는 판매캠페인 수 — 연결이 많아도 머리줄이 결과 상한을 먹지 않게 한다. */
+const MAX_SNAPSHOT_ID_LABELS = 10;
+
 const CAMPAIGN_NOT_FOUND_DETAIL =
   "campaignId matched no sales campaign and no order campaign with a linked sales campaign; no order figures were read";
 
@@ -654,13 +657,15 @@ async function resolveSnapshotCampaigns(campaignId: string) {
  * that fallback would need OrderCampaign/CampaignDeal, which the worker cannot read.
  *
  * 요약에는 옵션별(`OPTION #n`)·일자별(`DAY`) 수량을 줄로 싣는다 — 봇은 요약만 읽으므로, 합계만 주면 옵션별
- * 대조 요청에 답할 근거가 없다. 일자는 결제일(KST)이고 매출·수량은 취소·반품·교환을 뺀 값이다.
+ * 대조 요청에 답할 근거가 없다. 일자는 결제일(KST)이고 매출·수량은 유효 주문만 센 값이다.
  */
 async function campaignOrderSnapshot(campaignId: string, now: Date): Promise<OperationOutcome> {
   const campaigns = await resolveSnapshotCampaigns(campaignId);
   if (campaigns.length === 0) return failure("NOT_FOUND", "campaign not found", CAMPAIGN_NOT_FOUND_DETAIL);
   const salesCampaignIds = campaigns.map((campaign) => campaign.id);
-  const idLabel = salesCampaignIds.join(",");
+  const idLabel =
+    salesCampaignIds.slice(0, MAX_SNAPSHOT_ID_LABELS).join(",") +
+    (salesCampaignIds.length > MAX_SNAPSHOT_ID_LABELS ? `+${salesCampaignIds.length - MAX_SNAPSHOT_ID_LABELS}more` : "");
   if (campaigns.every((campaign) => !campaign.orderCampaignId)) {
     const noLinkSummary = `get_order_snapshot campaign=${idLabel} source=none (no linked order campaign)`;
     return {
@@ -686,39 +691,54 @@ async function campaignOrderSnapshot(campaignId: string, now: Date): Promise<Ope
   });
   const targets = new Set(salesCampaignIds);
   const aggregates: SnapshotDailyAggregate[] = [];
-  let uncovered = 0;
+  // 캠페인별로 본다 — 나중에 연결된 회차가 옛 행에 없다고 그 행이 담은 다른 회차 매출까지 버리면 안 된다.
+  const uncoveredDates: string[] = [];
   for (const row of rows) {
     const parsed = parseSnapshotDailyAggregate(row.dailyAggregate);
-    if (parsed && aggregateCoversCampaigns(parsed, targets)) aggregates.push(parsed);
-    else uncovered += 1;
+    const coveredCount = parsed ? salesCampaignIds.filter((id) => aggregateCoversCampaigns(parsed, new Set([id]))).length : 0;
+    if (parsed && coveredCount > 0) aggregates.push(parsed);
+    if (coveredCount < salesCampaignIds.length) uncoveredDates.push(row.snapshotDate);
   }
+  const uncovered = uncoveredDates.length;
   const { detail } = composeSalesDetailFromAggregates(aggregates, window.todayKey, targets);
-  const optionTags = new Map(detail.items.map((item, index) => [item.name, `#${index + 1}`]));
   // 일자별 옵션 수량은 같은 합성 함수를 그 날짜만 남긴 집계에 다시 태워 얻는다(집계 규칙의 사본을 만들지 않는다).
+  // `optionQuantities` 는 `detail.items` 와 같은 순서다 — 이름을 날마다 되풀이하면 결재함 기록 상한을 넘는다.
   const dailyItems = detail.daily.map((point) => {
     const dayOnly = aggregates.map((aggregate) => ({
       ...aggregate,
       days: aggregate.days[point.date] ? { [point.date]: aggregate.days[point.date] } : {},
     }));
     const day = composeSalesDetailFromAggregates(dayOnly, window.todayKey, targets).detail;
-    return { date: point.date, orders: point.orders, quantity: day.cumulative.quantity, revenue: point.revenue, items: day.items };
+    const quantities = new Map(day.items.map((item) => [item.name, item.quantity]));
+    return {
+      date: point.date,
+      orders: point.orders,
+      quantity: day.cumulative.quantity,
+      revenue: point.revenue,
+      optionQuantities: detail.items.map((item) => quantities.get(item.name) ?? 0),
+    };
   });
+  const undatedQuantity = detail.cumulative.quantity - dailyItems.reduce((sum, day) => sum + day.quantity, 0);
+  // 상한을 넘으면 뒤에서부터 덜리므로 최근 날짜를 앞에 둔다.
   const lines = [
     ...detail.items.map(
       (item, index) => `OPTION #${index + 1} ${flattenLineBreaks(item.name)} | qty=${item.quantity} | revenue=${item.revenue}`,
     ),
-    ...dailyItems.map(
+    ...[...dailyItems].reverse().map(
       (day) =>
         `DAY ${day.date} orders=${day.orders} qty=${day.quantity} revenue=${day.revenue} | ` +
-        day.items.map((item) => `${optionTags.get(item.name)}:${item.quantity}`).join(" "),
+        day.optionQuantities.flatMap((quantity, index) => (quantity ? [`#${index + 1}:${quantity}`] : [])).join(" "),
     ),
   ];
+  const uncoveredNote =
+    uncovered > 0 ? ` uncoveredDates=${uncoveredDates[0]}..${uncoveredDates[uncovered - 1]} (some sales there may be missing, not zero)` : "";
   const { summary } = buildBoundedSummary(
     (shown) =>
       `get_order_snapshot campaign=${idLabel} window=${window.startKey}..${window.todayKey} truncated=${window.truncated} ` +
-      `uncoveredRows=${uncovered} cumulative=${JSON.stringify(detail.cumulative)} today=${JSON.stringify(detail.today)} ` +
-      `claims=${JSON.stringify(detail.claims)} days=${detail.daily.length} shownLines=${shown}/${lines.length} ` +
-      "(payment date KST; qty/revenue exclude canceled/returned/exchanged; shipping fee not included)",
+      `uncoveredRows=${uncovered}${uncoveredNote} cumulative=${JSON.stringify(detail.cumulative)} today=${JSON.stringify(detail.today)} ` +
+      `claimLines=${JSON.stringify(detail.claims)} days=${detail.daily.length} undatedQty=${undatedQuantity} ` +
+      `shownLines=${shown}/${lines.length}${shown < lines.length ? " (cut from the end: oldest days first)" : ""} ` +
+      "(KST payment date; unpaid/canceled/returned/exchanged excluded; revenue includes Naver-funded discounts; shipping not itemized)",
     lines,
   );
   return {
@@ -776,7 +796,7 @@ async function orderSnapshot(input: OrderSnapshotInput, now: Date): Promise<Oper
   }
   const summary = boundSummary(
     `get_order_snapshot days=${result.data.days.length} totals=${JSON.stringify(result.data.totals)} ` +
-      "(whole store, every campaign and status; use campaignId for one campaign's sales)",
+      "(whole store: product-order lines of every campaign and status, not order counts; use campaignId for one campaign's sales)",
   );
   return {
     status: "SUCCEEDED",

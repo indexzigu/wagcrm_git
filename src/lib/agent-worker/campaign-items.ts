@@ -206,12 +206,19 @@ const HEADER_DEAL_NAME_CHARS = 16;
  * 캠페인 id 를 몰라 오너에게 되물었다). 그래서 첫 줄에 기안에 필요한 값을 싣는다:
  *  - 1건: `campaign=<id>` + `status=<캠페인 상태>` + 판매 조건 이름 + 하위품목 수 — 봇은 이 id 로 바로 기안한다(판매 조건 id 는
  *    CRM 이 채운다). 상태는 정산 단계로 넘기는 기록 수정 기안(`update_record` 의 `expected.status`)에 쓴다(2026-12-06).
- *  - 여러 건: 앞 두 건의 id 와 「좁혀 다시 조회」 안내 — 어느 캠페인인지는 사람이 골라야 한다.
+ *  - 여러 건: 앞 두 건의 id 와 「좁혀 다시 조회」 안내 — 어느 캠페인인지는 사람이 골라야 한다. 바로 아래에 전 건의 `목록` 줄이 온다.
  * 둘째 줄부터는 사람(첨부 파일·결재함 기록)을 위한 상세다. 이름은 「…」로 감싼다(자유 글이라 값처럼 꾸밀 수 있다).
  */
 export function buildCampaignItemsSummary(result: CampaignItemsResult): { summary: string; optionCount: number } {
   const lines: string[] = [];
   let optionCount = 0;
+  // 여러 건이면 상세보다 먼저 id·차수·기간 목록을 싣는다 — 상세가 길어 상한에 잘려도 어느 회차인지는 전부 고를 수 있어야 한다.
+  if (result.campaigns.length > 1) {
+    for (const campaign of result.campaigns) {
+      const round = campaign.roundNumber != null ? `${campaign.roundNumber}차 ` : "";
+      lines.push(`목록 id=${campaign.id} ${round}${campaign.startDate}~${campaign.endDate}`);
+    }
+  }
   for (const campaign of result.campaigns) {
     const round = campaign.roundNumber != null ? ` ${campaign.roundNumber}차` : "";
     lines.push(
