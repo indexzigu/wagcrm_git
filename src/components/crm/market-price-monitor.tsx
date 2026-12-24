@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 import { Loader2, Search, ExternalLink, RefreshCw, AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import {
@@ -34,6 +34,8 @@ import type { LabelInsights } from "@/lib/price-monitor/label-evidence";
 import { candidateNameKey, candidateUrlKey } from "@/lib/price-monitor/match-axes";
 import { suggestBrandAliases, type AliasSuggestionSource } from "@/lib/price-monitor/alias-suggestions";
 import { toast } from "@/lib/toast";
+import { ChannelPricePanel, ChannelPriceSummary } from "./channel-price-panel";
+import type { ChannelPriceRecordView } from "@/lib/price-monitor/channel-prices";
 
 export type MonitorItem = {
   id: string;
@@ -56,6 +58,12 @@ type LabelState = {
   /** 루트별 거래처 이름 — 판정에는 안 쓰고 「같은 회사로 볼 이름」 제안 재료로만 쓴다. */
   companies: Record<string, string | null>;
   accuracy: (MatchAccuracy & Partial<LabelInsights>) | null;
+};
+
+/** /api/price-monitoring/channel-prices GET 응답 — 판매 조건(옵션)별 채널 가격과 공식몰 연결 주소. */
+type ChannelPriceState = {
+  records: Record<string, ChannelPriceRecordView[]>;
+  officialMallUrls: Record<string, string>;
 };
 
 const EMPTY_LABEL_STATE: LabelState = { roots: {}, labels: {}, aliases: {}, companies: {}, accuracy: null };
@@ -159,6 +167,26 @@ export function MarketPriceMonitor({
   const [aliasDrafts, setAliasDrafts] = useState<Record<string, string>>({});
   const [savingAliasRoot, setSavingAliasRoot] = useState<string | null>(null);
   const dealIdsKey = items.map((item) => item.id).filter(Boolean).join(",");
+
+  const [channelPrices, setChannelPrices] = useState<ChannelPriceState | null>(null);
+  const [channelPriceError, setChannelPriceError] = useState(false);
+  const loadChannelPrices = useCallback(async () => {
+    if (!dealIdsKey) return;
+    try {
+      const res = await fetch(`/api/price-monitoring/channel-prices?dealIds=${encodeURIComponent(dealIdsKey)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as Partial<ChannelPriceState>;
+      setChannelPrices({ records: data.records ?? {}, officialMallUrls: data.officialMallUrls ?? {} });
+      setChannelPriceError(false);
+    } catch (error) {
+      console.error("Channel price fetch error:", error);
+      setChannelPriceError(true);
+    }
+  }, [dealIdsKey]);
+
+  useEffect(() => {
+    if (isOpen) void loadChannelPrices();
+  }, [isOpen, loadChannelPrices]);
 
   useEffect(() => {
     if (!isOpen || !dealIdsKey) return;
@@ -663,6 +691,7 @@ export function MarketPriceMonitor({
                         <span className="text-slate-500"> ({formatCurrency(Math.round(evaluation.ourUnitPrice))}원/{item.unit ?? "단위"})</span>
                       )}
                     </div>
+                    <ChannelPriceSummary records={channelPrices?.records[item.id] ?? []} ourTotalPrice={ourTotalPrice} />
                   </div>
 
                   <div className="flex-1 flex sm:justify-center items-center">
@@ -964,6 +993,17 @@ export function MarketPriceMonitor({
                         </tbody>
                       </table>
                     </div>
+
+                    <ChannelPricePanel
+                      dealId={item.id}
+                      searchQuery={res?.searchedQuery ?? item.searchQuery}
+                      ourTotalPrice={ourTotalPrice}
+                      records={channelPrices?.records[item.id] ?? []}
+                      officialMallUrl={channelPrices?.officialMallUrls[item.id] ?? null}
+                      isLoading={channelPrices === null && !channelPriceError}
+                      hasLoadError={channelPriceError}
+                      onChanged={loadChannelPrices}
+                    />
                   </div>
                 )}
               </div>

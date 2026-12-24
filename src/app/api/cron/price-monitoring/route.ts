@@ -26,6 +26,7 @@ import {
   orderByLastRealDate,
   type SnapshotHistoryRow,
 } from "@/lib/price-monitor/budget-expiry";
+import { checkOfficialMallPrices } from "@/lib/price-monitor/official-mall-check";
 import { priceMatchLabelRepository } from "@/repositories/priceMatchLabelRepository";
 
 // naver-order-sync/route.ts의 verifyCronAuth 패턴을 그대로 복제한다.
@@ -329,6 +330,9 @@ async function handler(request: Request) {
     collectionFailures: 0,
   };
 
+  // 공식몰 확인은 다른 사이트를 읽으므로 아래 수집과 나란히 돌린다(예산을 나눠 쓰지 않게). 실패해도 던지지 않는다.
+  const officialMallCheck = checkOfficialMallPrices(deadlineAt);
+
   try {
     const fetchedTargets = await fetchMonitorTargets();
     summary.total = fetchedTargets.length;
@@ -390,6 +394,7 @@ async function handler(request: Request) {
       }
     }
 
+    const officialMall = await officialMallCheck;
     const failed = summary.failed > 0 || summary.unprocessed > 0 || summary.collectionFailures > 0;
     return NextResponse.json({
       success: !failed,
@@ -401,6 +406,7 @@ async function handler(request: Request) {
         : undefined,
       snapshotDate,
       summary,
+      officialMall,
     });
   } catch (error) {
     console.error("[cron/price-monitoring] Unexpected error:", error);

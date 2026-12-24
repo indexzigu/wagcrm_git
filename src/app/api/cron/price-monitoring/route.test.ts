@@ -7,6 +7,7 @@ const prismaMock = vi.hoisted(() => ({
 const fetchAllMarketPricesMock = vi.hoisted(() => vi.fn());
 const evaluateMarketPriceMock = vi.hoisted(() => vi.fn());
 const upsertDailyMock = vi.hoisted(() => vi.fn());
+const officialMallMock = vi.hoisted(() => vi.fn());
 const findLabelsMock = vi.hoisted(() => vi.fn());
 const buildSearchQueryMock = vi.hoisted(() => vi.fn());
 const resolveMonitorFieldsMock = vi.hoisted(() => vi.fn());
@@ -33,6 +34,9 @@ vi.mock("@/repositories/priceMonitorSnapshotRepository", () => ({
   priceMonitorSnapshotRepository: { upsertDaily: (...args: unknown[]) => upsertDailyMock(...args) },
 }));
 
+vi.mock("@/lib/price-monitor/official-mall-check", () => ({
+  checkOfficialMallPrices: (...args: unknown[]) => officialMallMock(...args),
+}));
 vi.mock("@/repositories/priceMatchLabelRepository", () => ({
   priceMatchLabelRepository: { findByRootDealIds: (...args: unknown[]) => findLabelsMock(...args) },
 }));
@@ -54,6 +58,7 @@ const RESOLVED_FIELDS = {
 describe("GET /api/cron/price-monitoring", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    officialMallMock.mockResolvedValue({ total: 0, saved: 0, failed: 0 });
     prismaMock.campaignDeal.findMany.mockResolvedValue([
       {
         campaign: { id: "campaign-1", shippingFee: null, freeShippingThreshold: null },
@@ -231,6 +236,13 @@ describe("GET /api/cron/price-monitoring", () => {
     } finally {
       nowSpy.mockRestore();
     }
+  });
+
+  it("공식몰 확인 결과는 따로 싣고, 그 실패로 최저가 점검을 실패 처리하지 않는다", async () => {
+    officialMallMock.mockResolvedValue({ total: 2, saved: 1, failed: 1 });
+    const body = await (await GET(new Request("http://localhost/api/cron/price-monitoring"))).json();
+    expect(body.officialMall).toEqual({ total: 2, saved: 1, failed: 1 });
+    expect(body.failed).toBe(false);
   });
 
   it("대상 사이에 고정 300ms 지연을 넣지 않는다", async () => {
