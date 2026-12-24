@@ -265,6 +265,12 @@ describe("HTML 표를 .xls 로 저장한 주문 파일", () => {
     expect(parsed.lines.every((line) => line.quantity === 1200)).toBe(true);
   });
 
+  it("날짜가 아닌 칸은 원문 글자 그대로 읽는다", () => {
+    const texts = ["1:1", "12:30", "- 1", "5 PM", "1:30 PM"];
+    const html = `<table><tr><td>옵션</td></tr>${texts.map((t) => `<tr><td>${t}</td></tr>`).join("")}</table>`;
+    expect(load(Buffer.from(html, "utf8"))[0].rows.slice(1).map(([value]) => value)).toEqual(texts);
+  });
+
   it("HTML 이 아닌 파일은 서식이 붙은 숫자 칸을 바꾸지 않는다", () => {
     const sheet = XLSX.utils.aoa_to_sheet([["주문번호", "상품명", "옵션정보", "수량", "결제일"], ["A-1", "상품", "옵션", 3, "2026-12-24"]]);
     sheet.D2.z = "00000";
