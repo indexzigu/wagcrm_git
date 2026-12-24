@@ -76,6 +76,8 @@ describe("GET /api/price-monitoring/overview", () => {
       latestError: "Apify 요청 시간 제한",
       lastSuccessAt: "2026-11-12T04:00:00.000Z",
     });
+    // 그날 성공한 다른 소스는 마지막 성공 시각도 그날로 올라간다.
+    expect(body.sourceHealth.kakao).toMatchObject({ status: "ok", lastSuccessAt: "2026-11-13T04:00:00.000Z" });
   });
 
   it("저장된 evidence에서 최신 오류와 소스별 최근 성공을 요약한다", async () => {

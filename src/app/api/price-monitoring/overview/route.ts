@@ -291,10 +291,12 @@ export async function GET() {
       const activeDealIds = new Set(activeTargets.map((t) => t.dealId));
       staleCount = [...staleDealIds].filter((id) => activeDealIds.has(id)).length;
     }
-    const sourceSnapshots = snapshots.map((snapshot) => ({
-      snapshotDate: snapshot.snapshotDate,
-      evidence: snapshot.evidence,
-    }));
+    // 판정을 지킨 날에도 성공한 소스는 있다 — 그 흔적까지 넣어야 마지막 성공 시각이 멈추지 않는다.
+    const sourceSnapshots = snapshots.flatMap((snapshot) => {
+      const lastCheck = readLastCheck(snapshot.evidence);
+      const original = { snapshotDate: snapshot.snapshotDate, evidence: snapshot.evidence as unknown };
+      return lastCheck ? [original, { snapshotDate: lastCheck.date, evidence: lastCheck as unknown }] : [original];
+    });
     const sourceHealth = buildSourceHealth(
       [...latestByTarget.values()].map((snapshot) => {
         const lastCheck = readLastCheck(snapshot.evidence);
