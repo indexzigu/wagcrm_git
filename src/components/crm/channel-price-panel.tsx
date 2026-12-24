@@ -8,9 +8,9 @@ import { displayLabel } from "@/lib/display-label";
 import { formatCurrency } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import {
-  CHANNEL_PRICE_FRESH_DAYS,
   SALES_CHANNELS,
   SALES_CHANNEL_LABEL,
+  channelPriceFreshDays,
   compareChannelPrice,
   isFreshChannelPrice,
   type ChannelPriceRecordView,
@@ -48,7 +48,7 @@ export function ChannelPriceSummary({
   records: readonly ChannelPriceRecordView[];
   ourTotalPrice: number;
 }) {
-  const fresh = records.filter((record) => isFreshChannelPrice(record.observedAt));
+  const fresh = records.filter((record) => isFreshChannelPrice(record));
   if (fresh.length === 0) return null;
   const cheaper = fresh.filter((record) => compareChannelPrice(record, ourTotalPrice) === "VIOLATED").length;
   return (
@@ -60,12 +60,12 @@ export function ChannelPriceSummary({
 }
 
 function CompareCell({ record, ourTotalPrice }: { record: ChannelPriceRecordView; ourTotalPrice: number }) {
-  if (!isFreshChannelPrice(record.observedAt)) {
+  if (!isFreshChannelPrice(record)) {
     return (
       <StatusDot
         tone="neutral"
         label="재확인"
-        hint={`본 지 ${CHANNEL_PRICE_FRESH_DAYS}일이 지나 지금 가격과 다를 수 있어 비교하지 않습니다.`}
+        hint={`본 지 ${channelPriceFreshDays(record.source)}일이 지나 지금 가격과 다를 수 있어 비교하지 않습니다.`}
       />
     );
   }
@@ -215,6 +215,11 @@ export function ChannelPricePanel({
         </fieldset>
       </form>
 
+      {hasLoadError && records.length > 0 && (
+        <p role="status" className="mt-3 text-xs text-status-caution-text">
+          최신 목록을 불러오지 못해 이전 목록이 보입니다. 창을 닫았다가 다시 열어 주세요.
+        </p>
+      )}
       <div className="mt-3 overflow-x-auto rounded-lg border bg-white">
         <table className="w-full text-xs text-slate-700">
           <thead>
@@ -296,7 +301,7 @@ export function ChannelPricePanel({
           <span>
             뉴트리원 공식몰{" "}
             <a href={officialMallUrl} target="_blank" rel="noreferrer" className="underline">연결한 상품</a>
-            의 일반 판매가를 매일 자동으로 확인합니다. 회원 혜택가는 넣지 않습니다.
+            의 일반 판매가를 판매 기간과 앞뒤 7일 동안 매일 자동으로 확인합니다. 회원 혜택가는 넣지 않습니다.
           </span>
           <Button
             type="button"

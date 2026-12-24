@@ -22,10 +22,13 @@ export async function checkOfficialMallPrices(
 
     let first = true;
     for (const [url, dealIds] of dealsByUrl) {
+      if (Date.now() >= deadlineAt) {
+        console.error("[price-monitor/official-mall] 점검 시간이 모자라 나머지를 읽지 못했습니다.");
+        break;
+      }
       if (!first) await new Promise((resolve) => setTimeout(resolve, gapMs));
       first = false;
       try {
-        if (Date.now() >= deadlineAt) throw new Error("점검 시간이 모자라 읽지 못했습니다.");
         const product: OfficialMallProduct = await fetchOfficialMallProduct(url);
         for (const dealId of dealIds) {
           await channelPriceRecordRepository.saveOfficial(dealId, url, product);

@@ -40,18 +40,23 @@ describe("채널 가격 비교", () => {
 
   it("7일이 지난 기록은 최신으로 보지 않는다", () => {
     const now = Date.parse("2026-12-24T00:00:00Z");
-    expect(isFreshChannelPrice("2026-12-17T00:00:00Z", now)).toBe(true);
-    expect(isFreshChannelPrice("2026-12-16T23:59:59Z", now)).toBe(false);
+    expect(isFreshChannelPrice({ source: "MANUAL", observedAt: "2026-12-17T00:00:00Z" }, now)).toBe(true);
+    expect(isFreshChannelPrice({ source: "OFFICIAL", observedAt: "2026-12-21T00:00:00Z" }, now)).toBe(false);
+    expect(isFreshChannelPrice({ source: "MANUAL", observedAt: "2026-12-16T23:59:59Z" }, now)).toBe(false);
   });
 
   it("같은 채널·판매처는 최신 한 건만 남긴다", () => {
     const rows = [
-      { id: 1, channel: "coupang", mall: "가" },
-      { id: 2, channel: "coupang", mall: "나" },
-      { id: 3, channel: "coupang", mall: "가" },
-      { id: 4, channel: "11st", mall: null },
+      { id: 1, channel: "coupang", source: "MANUAL", mall: "가", url: null },
+      { id: 2, channel: "coupang", source: "MANUAL", mall: "나", url: null },
+      { id: 3, channel: "coupang", source: "MANUAL", mall: "가", url: "https://a" },
+      { id: 4, channel: "11st", source: "MANUAL", mall: null, url: "https://a" },
+      { id: 5, channel: "11st", source: "MANUAL", mall: null, url: "https://b" },
+      { id: 6, channel: "nutrione", source: "MANUAL", mall: null, url: null },
+      { id: 7, channel: "nutrione", source: "OFFICIAL", mall: null, url: "https://a" },
+      { id: 8, channel: "nutrione", source: "OFFICIAL", mall: null, url: "https://b" },
     ];
-    expect(latestPerSeller(rows).map((r) => r.id)).toEqual([1, 2, 4]);
+    expect(latestPerSeller(rows).map((r) => r.id)).toEqual([1, 2, 4, 5, 6, 7]);
   });
 
   it("검색 주소에 검색어를 안전하게 넣는다", () => {

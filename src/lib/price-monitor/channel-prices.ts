@@ -46,10 +46,19 @@ export type ChannelPriceRecordView = {
 };
 
 /** 이보다 오래된 기록은 지금 가격이라고 볼 수 없어 비교에서 뺀다. */
-export const CHANNEL_PRICE_FRESH_DAYS = 7;
+const MANUAL_FRESH_DAYS = 7;
+/** 매일 읽는 공식몰 값이 이틀 넘게 그대로면 읽기에 실패하고 있거나 점검 기간이 끝난 것이다. */
+const OFFICIAL_FRESH_DAYS = 2;
 
-export function isFreshChannelPrice(observedAt: string, now = Date.now()): boolean {
-  return now - Date.parse(observedAt) <= CHANNEL_PRICE_FRESH_DAYS * 24 * 60 * 60 * 1000;
+export function channelPriceFreshDays(source: string): number {
+  return source === "OFFICIAL" ? OFFICIAL_FRESH_DAYS : MANUAL_FRESH_DAYS;
+}
+
+export function isFreshChannelPrice(
+  record: Pick<ChannelPriceRecordView, "observedAt" | "source">,
+  now = Date.now(),
+): boolean {
+  return now - Date.parse(record.observedAt) <= channelPriceFreshDays(record.source) * 24 * 60 * 60 * 1000;
 }
 
 /** 우리 최종가와 비교한다. 배송비를 모르면 상품가만으로 이미 우리보다 비쌀 때만 확정한다. */
@@ -65,11 +74,11 @@ export function compareChannelPrice(
   return isCertain ? verdict : "REVIEW";
 }
 
-/** 같은 채널·판매처는 가장 최근에 본 기록 하나만 남긴다(입력은 최신순). */
-export function latestPerSeller<T extends Pick<ChannelPriceRecordView, "channel" | "mall">>(records: readonly T[]): T[] {
+/** 같은 채널·판매처(이름이 없으면 상품 주소)는 가장 최근에 본 기록 하나만 남긴다(입력은 최신순). */
+export function latestPerSeller<T extends Pick<ChannelPriceRecordView, "channel" | "source" | "mall" | "url">>(records: readonly T[]): T[] {
   const seen = new Set<string>();
   return records.filter((record) => {
-    const key = JSON.stringify([record.channel, record.mall?.trim() ?? ""]);
+    const key = JSON.stringify([record.channel, record.source, record.mall ? ["mall", record.mall] : ["url", record.source === "OFFICIAL" ? "" : record.url]]);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

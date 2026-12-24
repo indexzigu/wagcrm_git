@@ -59,6 +59,8 @@ export const channelPriceRecordRepository = {
   /** 공식몰 가격은 하루 한 줄 — 같은 날 다시 읽으면 그 줄을 고친다. */
   async saveOfficial(dealId: string, url: string, product: OfficialMallProduct, now = new Date()): Promise<void> {
     const prisma = getPrisma();
+    // 읽는 사이 오너가 연결을 풀거나 바꿨으면 옛 상품 가격을 남기지 않는다.
+    if ((await prisma.deal.count({ where: { id: dealId, officialMallUrl: url } })) === 0) return;
     const data = { price: product.price, shippingFee: product.shippingFee, url, observedAt: now };
     const today = await prisma.channelPriceRecord.findFirst({
       where: { dealId, source: "OFFICIAL", observedAt: { gte: kstDayStart(now) } },
