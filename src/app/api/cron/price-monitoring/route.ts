@@ -20,6 +20,12 @@ import { createMarketSourceState, type MarketSourceStates } from "@/lib/price-mo
 import { verifyCronAuth } from "@/lib/cron-auth";
 import { buildBrandIdentities } from "@/lib/price-monitor/match-context";
 import type { OwnerMatchLabel } from "@/lib/price-monitor/scoring";
+import {
+  BUDGET_EXPIRED_REASON,
+  lastRealDateByDeal,
+  orderByLastRealDate,
+  type SnapshotHistoryRow,
+} from "@/lib/price-monitor/budget-expiry";
 import { priceMatchLabelRepository } from "@/repositories/priceMatchLabelRepository";
 
 // naver-order-sync/route.ts의 verifyCronAuth 패턴을 그대로 복제한다.
@@ -31,6 +37,12 @@ function todayDateKey(): string {
   const m = String(kst.getUTCMonth() + 1).padStart(2, "0");
   const d = String(kst.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
+}
+
+function historySinceKey(dateKey: string): string {
+  const d = new Date(`${dateKey}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - HISTORY_WINDOW_DAYS);
+  return d.toISOString().slice(0, 10);
 }
 
 type MonitorTarget = {
@@ -66,10 +78,14 @@ type ProcessTargetResult = {
   partial: boolean;
   unprocessed: boolean;
   allSourcesFailed: boolean;
+  /** 예산 만료로 못 봤지만 최근 실수집 판정이 있어 그 행을 그대로 둔 경우 */
+  keptPrevious: boolean;
+  /** 예산 만료 행이 아닌 실수집 판정을 오늘 행으로 저장했는가 */
+  savedRealRow: boolean;
 };
 
 const CRON_BUDGET_MS = 240_000;
-const BUDGET_EXPIRED_REASON = "수집 예산이 만료되어 조회하지 못했습니다.";
+const HISTORY_WINDOW_DAYS = 7;
 
 type MarketFetchOutcome = {
   result: SourceAwareMarketFetchResult;
@@ -217,6 +233,7 @@ async function processTarget(
   snapshotDate: string,
   fetchPrices: (query: string) => Promise<MarketFetchOutcome>,
   ownerLabels: readonly OwnerMatchLabel[] = [],
+  hasRecentRealRow = false,
 ): Promise<ProcessTargetResult> {
   // expectedQuantity는 자식 자신의 실제 표시명(target.dealName)에서 역추출한다(수량은 자식
   // 이름 자체에 리터럴로 존재). query의 core 폴백 재료는 청사진 §C1-1 규칙대로 부모
@@ -248,23 +265,31 @@ async function processTarget(
     ownerLabels,
   });
 
-  await priceMonitorSnapshotRepository.upsertDaily({
-    dealId: target.dealId,
-    campaignId: target.campaignId,
-    snapshotDate,
-    searchQuery: query,
-    ourUnitPrice: result.ourUnitPrice,
-    minValidPrice: result.minValidItem?.totalPrice ?? null,
-    verdict: result.verdict,
-    validCount: result.validCount,
-    rawResults: result.allScored as EvaluatedCandidate[],
-    evidence: {
-      sourceErrors: errors,
-      sourceStates: sources,
-      ourTotalPrice,
-      hasSearchKeyword: !!target.searchKeyword,
-    },
-  });
+  // 예산 만료로 "자료 없음"이 된 대상은 최근 실수집 판정을 오늘 행으로 덮지 않는다.
+  // 실수집 이력이 없으면 종전대로 실패 증거 행을 남긴다(#274).
+  // 모든 소스가 답을 준 "자료 없음"은 마감을 넘겨 끝났어도 진짜 결과라 저장한다.
+  const expiredNoData = unprocessed && result.verdict === "NO_DATA" && countSourceFailures(errors, sources) > 0;
+  const keptPrevious = expiredNoData && hasRecentRealRow;
+  if (!keptPrevious) {
+    await priceMonitorSnapshotRepository.upsertDaily({
+      dealId: target.dealId,
+      campaignId: target.campaignId,
+      snapshotDate,
+      searchQuery: query,
+      ourUnitPrice: result.ourUnitPrice,
+      minValidPrice: result.minValidItem?.totalPrice ?? null,
+      verdict: result.verdict,
+      validCount: result.validCount,
+      rawResults: result.allScored as EvaluatedCandidate[],
+      evidence: {
+        sourceErrors: errors,
+        sourceStates: sources,
+        ourTotalPrice,
+        hasSearchKeyword: !!target.searchKeyword,
+        ...(expiredNoData ? { budgetExpired: true } : {}),
+      },
+    });
+  }
 
   // 위반 신호는 별도 알림을 만들지 않는다 — 홈 "최저가 방어" 카드가 이 스냅샷을
   // 직접 읽어 라이브 표시한다(알림센터 해체, 2026-07-24 오너 확정,
@@ -277,6 +302,8 @@ async function processTarget(
     partial: hasPartialSourceResult(errors, sources),
     unprocessed,
     allSourcesFailed: !Object.values(sources).some((source) => source.status === "ok" || source.status === "empty"),
+    keptPrevious,
+    savedRealRow: !expiredNoData,
   };
 }
 
@@ -298,12 +325,21 @@ async function handler(request: Request) {
     sourceFailures: 0,
     partial: 0,
     unprocessed: 0,
+    keptPrevious: 0,
     collectionFailures: 0,
   };
 
   try {
-    const targets = await fetchMonitorTargets();
-    summary.total = targets.length;
+    const fetchedTargets = await fetchMonitorTargets();
+    summary.total = fetchedTargets.length;
+    // 최근 7일 이력 1회 조회 — 마지막 실수집 날짜가 오래된 대상부터 처리해 예산 만료가
+    // 같은 대상만 반복해 굶기지 않게 하고, 만료 시 유지할 이전 판정이 있는지 판별한다.
+    const historyRows = (await getPrisma().priceMonitorSnapshot.findMany({
+      where: { snapshotDate: { gte: historySinceKey(snapshotDate) } },
+      select: { dealId: true, snapshotDate: true, verdict: true, evidence: true },
+    })) as SnapshotHistoryRow[];
+    const lastReal = lastRealDateByDeal(historyRows);
+    const targets = orderByLastRealDate(fetchedTargets, lastReal);
     const fetchCache = new Map<string, Promise<MarketFetchOutcome>>();
     const fetchPrices = (query: string): Promise<MarketFetchOutcome> => {
       if (Date.now() >= deadlineAt) {
@@ -331,9 +367,12 @@ async function handler(request: Request) {
     const settled: PromiseSettledResult<ProcessTargetResult>[] = [];
     for (const target of targets) {
       const outcome = await Promise.allSettled([
-        processTarget(target, snapshotDate, fetchPrices, labelsByRoot.get(target.rootDealId) ?? []),
+        processTarget(target, snapshotDate, fetchPrices, labelsByRoot.get(target.rootDealId) ?? [], lastReal.has(target.dealId)),
       ]);
       settled.push(outcome[0]);
+      // 같은 딜이 여러 캠페인에 걸려 있으면 하루 1행을 함께 쓴다 — 방금 실수집한 오늘 판정을
+      // 뒤에서 예산이 만료된 같은 딜의 대상이 「자료 없음」으로 덮지 않게 이력에 올린다.
+      if (outcome[0].status === "fulfilled" && outcome[0].value.savedRealRow) lastReal.set(target.dealId, snapshotDate);
     }
 
     for (const s of settled) {
@@ -343,6 +382,7 @@ async function handler(request: Request) {
         summary.sourceFailures += s.value.sourceFailures;
         if (s.value.partial) summary.partial += 1;
         if (s.value.unprocessed) summary.unprocessed += 1;
+        if (s.value.keptPrevious) summary.keptPrevious += 1;
         if (s.value.allSourcesFailed) summary.collectionFailures += 1;
       } else {
         summary.failed++;

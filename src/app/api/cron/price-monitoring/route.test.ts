@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const prismaMock = vi.hoisted(() => ({ campaignDeal: { findMany: vi.fn() } }));
+const prismaMock = vi.hoisted(() => ({
+  campaignDeal: { findMany: vi.fn() },
+  priceMonitorSnapshot: { findMany: vi.fn() },
+}));
 const fetchAllMarketPricesMock = vi.hoisted(() => vi.fn());
 const evaluateMarketPriceMock = vi.hoisted(() => vi.fn());
 const upsertDailyMock = vi.hoisted(() => vi.fn());
 const findLabelsMock = vi.hoisted(() => vi.fn());
+const buildSearchQueryMock = vi.hoisted(() => vi.fn());
+const resolveMonitorFieldsMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/prisma", () => ({ getPrisma: () => prismaMock }));
 vi.mock("@/lib/cron-auth", () => ({ verifyCronAuth: () => true }));
@@ -14,19 +19,9 @@ vi.mock("@/lib/system-task-status", () => ({
 vi.mock("@/lib/cron-error-text", () => ({ describeErrorChain: (error: unknown) => String(error) }));
 vi.mock("@/lib/price-monitor/query-builder", () => ({
   buildMonitorWindowWhere: () => ({}),
-  buildSearchQuery: () => "테스트 상품",
+  buildSearchQuery: (...args: unknown[]) => buildSearchQueryMock(...args),
   inferQuantityFromName: () => null,
-  resolveMonitorFields: () => ({
-    dealName: "테스트 딜",
-    coreDealName: "테스트 딜",
-    brandName: "테스트 브랜드",
-    searchKeyword: "테스트 상품",
-    modelName: null,
-    unit: null,
-    unitQuantity: null,
-    childDealName: null,
-    parentDealName: null,
-  }),
+  resolveMonitorFields: (...args: unknown[]) => resolveMonitorFieldsMock(...args),
 }));
 vi.mock("@/lib/price-monitor/pipeline", () => ({
   evaluateMarketPrice: (...args: unknown[]) => evaluateMarketPriceMock(...args),
@@ -43,6 +38,18 @@ vi.mock("@/repositories/priceMatchLabelRepository", () => ({
 }));
 
 import { GET } from "./route";
+
+const RESOLVED_FIELDS = {
+  dealName: "테스트 딜",
+  coreDealName: "테스트 딜",
+  brandName: "테스트 브랜드",
+  searchKeyword: "테스트 상품",
+  modelName: null,
+  unit: null,
+  unitQuantity: null,
+  childDealName: null,
+  parentDealName: null,
+};
 
 describe("GET /api/cron/price-monitoring", () => {
   beforeEach(() => {
@@ -82,8 +89,11 @@ describe("GET /api/cron/price-monitoring", () => {
       validCount: 0,
       allScored: [],
     });
+    prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([]);
     upsertDailyMock.mockResolvedValue(undefined);
     findLabelsMock.mockResolvedValue(new Map());
+    buildSearchQueryMock.mockReturnValue("테스트 상품");
+    resolveMonitorFieldsMock.mockReturnValue(RESOLVED_FIELDS);
   });
 
   it("루트 딜의 오너 표시와 브랜드·회사 이름을 판정에 넘긴다(3축 판정 2026-11-13)", async () => {
@@ -170,7 +180,7 @@ describe("GET /api/cron/price-monitoring", () => {
     }));
   });
 
-  it("전체 budget은 대상 조회 전부터 시작하고 만료된 대상도 네트워크 없이 실패 증거를 저장한다", async () => {
+  it("전체 budget은 대상 조회 전부터 시작하고 최근 실수집 이력이 없는 만료 대상은 네트워크 없이 실패 증거를 저장한다", async () => {
     const target = {
       campaign: { id: "campaign-1", shippingFee: null, freeShippingThreshold: null },
       deal: {
@@ -292,5 +302,254 @@ describe("GET /api/cron/price-monitoring", () => {
     expect(body).toMatchObject({ success: false, failed: true });
     expect(body.summary).toMatchObject({ total: 2, failed: 1, unprocessed: 0 });
     expect(body.summary.OK + body.summary.NO_DATA).toBe(1);
+  });
+
+  describe("예산 만료 시 이전 판정 유지", () => {
+    const mkTarget = (dealId: string, campaignId = "campaign-1") => ({
+      campaign: { id: campaignId, shippingFee: null, freeShippingThreshold: null },
+      deal: {
+        id: dealId,
+        dealName: "테스트 딜",
+        brandName: "테스트 브랜드",
+        unit: null,
+        unitQuantity: null,
+        sellingPrice: 10000,
+        supplementaryInfo: null,
+        monitorEnabled: true,
+        parentDealId: null,
+        parentDeal: null,
+      },
+    });
+    const realRow = (dealId: string, snapshotDate: string) => ({
+      dealId,
+      snapshotDate,
+      verdict: "OK",
+      evidence: JSON.stringify({ sourceErrors: { naver: null, coupang: null, kakao: null } }),
+    });
+    const expiredRow = (dealId: string, snapshotDate: string) => ({
+      dealId,
+      snapshotDate,
+      verdict: "NO_DATA",
+      evidence: {
+        sourceErrors: {
+          naver: "수집 예산이 만료되어 조회하지 못했습니다.",
+          coupang: "수집 예산이 만료되어 조회하지 못했습니다.",
+          kakao: "수집 예산이 만료되어 조회하지 못했습니다.",
+        },
+      },
+    });
+    const callGet = async () => (await GET(new Request("http://localhost/api/cron/price-monitoring"))).json();
+    const expireDuringTargetLookup = () => {
+      const realNow = Date.now();
+      let currentNow = realNow;
+      const spy = vi.spyOn(Date, "now").mockImplementation(() => currentNow);
+      return { spy, expire: () => { currentNow = realNow + 240_001; } };
+    };
+
+    it("만료된 대상에 최근 실수집 행이 있으면 오늘 행을 쓰지 않고 실패는 그대로 선언한다", async () => {
+      const { spy, expire } = expireDuringTargetLookup();
+      prismaMock.campaignDeal.findMany.mockImplementation(async () => {
+        expire();
+        return [mkTarget("deal-1")];
+      });
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([realRow("deal-1", "2026-11-10")]);
+      try {
+        const body = await callGet();
+        expect(fetchAllMarketPricesMock).not.toHaveBeenCalled();
+        expect(upsertDailyMock).not.toHaveBeenCalled();
+        expect(body).toMatchObject({ success: false, failed: true });
+        expect(body.summary).toMatchObject({ unprocessed: 1, keptPrevious: 1 });
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("이력이 만료 행뿐이면 실수집 이력이 없는 것으로 보아 실패 증거 행을 쓴다", async () => {
+      const { spy, expire } = expireDuringTargetLookup();
+      prismaMock.campaignDeal.findMany.mockImplementation(async () => {
+        expire();
+        return [mkTarget("deal-1")];
+      });
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([expiredRow("deal-1", "2026-11-12")]);
+      try {
+        const body = await callGet();
+        expect(upsertDailyMock).toHaveBeenCalledTimes(1);
+        expect(body.summary).toMatchObject({ unprocessed: 1, keptPrevious: 0 });
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("수집 중 만료로 NO_DATA 가 되어도 최근 실수집 행이 있으면 유지한다", async () => {
+      const { spy, expire } = expireDuringTargetLookup();
+      fetchAllMarketPricesMock.mockImplementation(async () => {
+        expire();
+        return {
+          allItems: [],
+          minItem: null,
+          errors: { naver: "Apify 요청 시간 제한", coupang: null, kakao: null },
+          sources: {
+            naver: { status: "error", checkedAt: "2026-11-13T04:00:00.000Z", itemCount: 0 },
+            coupang: { status: "disabled", checkedAt: "2026-11-13T04:00:00.000Z", itemCount: 0 },
+            kakao: { status: "empty", checkedAt: "2026-11-13T04:00:00.000Z", itemCount: 0 },
+          },
+        };
+      });
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([realRow("deal-1", "2026-11-12")]);
+      try {
+        const body = await callGet();
+        expect(upsertDailyMock).not.toHaveBeenCalled();
+        expect(body).toMatchObject({ success: false, failed: true });
+        expect(body.summary).toMatchObject({ unprocessed: 1, keptPrevious: 1 });
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("예산이 남아 일부 소스만 성공해도 오늘 행을 정상 저장한다", async () => {
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([realRow("deal-1", "2026-11-12")]);
+      const body = await callGet();
+      expect(upsertDailyMock).toHaveBeenCalledTimes(1);
+      expect(body.summary).toMatchObject({ keptPrevious: 0, partial: 1 });
+    });
+
+    it("마지막 실수집 날짜 오름차순으로 처리하고 이력 없는 대상이 먼저, 동률은 id 순이다", async () => {
+      prismaMock.campaignDeal.findMany.mockResolvedValue([
+        mkTarget("deal-d"),
+        mkTarget("deal-c"),
+        mkTarget("deal-b"),
+        mkTarget("deal-a"),
+        mkTarget("deal-e"),
+      ]);
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([
+        realRow("deal-d", "2026-11-12"),
+        realRow("deal-c", "2026-11-10"),
+        realRow("deal-b", "2026-11-10"),
+        expiredRow("deal-a", "2026-11-12"),
+        expiredRow("deal-a", "2026-11-11"),
+      ]);
+      await callGet();
+      const order = upsertDailyMock.mock.calls.map(([input]) => (input as { dealId: string }).dealId);
+      expect(order).toEqual(["deal-a", "deal-e", "deal-b", "deal-c", "deal-d"]);
+    });
+
+    it("같은 딜이 두 캠페인에 걸려 있으면 다른 캠페인 이름으로 남은 이력도 그 딜의 이력이다", async () => {
+      const { spy, expire } = expireDuringTargetLookup();
+      prismaMock.campaignDeal.findMany.mockImplementation(async () => {
+        expire();
+        return [mkTarget("deal-1", "campaign-1"), mkTarget("deal-1", "campaign-2")];
+      });
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([
+        { ...realRow("deal-1", "2026-11-12"), campaignId: "campaign-2" },
+      ]);
+      try {
+        const body = await callGet();
+        expect(upsertDailyMock).not.toHaveBeenCalled();
+        expect(body.summary).toMatchObject({ unprocessed: 2, keptPrevious: 2 });
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("오늘 앞 캠페인에서 실수집한 판정을 뒤 캠페인의 예산 만료가 덮지 않는다(이전 이력 없음)", async () => {
+      const { spy, expire } = expireDuringTargetLookup();
+      prismaMock.campaignDeal.findMany.mockResolvedValue([mkTarget("deal-1", "campaign-1"), mkTarget("deal-1", "campaign-2")]);
+      evaluateMarketPriceMock.mockReturnValueOnce({
+        verdict: "VIOLATED", ourUnitPrice: 10000, minValidItem: { totalPrice: 9000 }, validCount: 1, allScored: [],
+      });
+      upsertDailyMock.mockImplementation(async () => { expire(); });
+      try {
+        const body = await callGet();
+        expect(upsertDailyMock).toHaveBeenCalledTimes(1);
+        expect(upsertDailyMock).toHaveBeenCalledWith(expect.objectContaining({ campaignId: "campaign-1", verdict: "VIOLATED" }));
+        expect(body.summary).toMatchObject({ VIOLATED: 1, unprocessed: 1, keptPrevious: 1 });
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("이력은 오늘부터 7일 전까지만 조회한다 — 그보다 오래된 판정은 유지 대상이 아니다", async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-13T04:00:00.000Z") });
+      try {
+        prismaMock.campaignDeal.findMany.mockResolvedValue([mkTarget("deal-1")]);
+        await callGet();
+        const [query] = prismaMock.priceMonitorSnapshot.findMany.mock.calls[0];
+        expect(query.where).toEqual({ snapshotDate: { gte: "2026-11-06" } });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("처리 순서가 바뀌어도 시장 조회 횟수와 조회어는 그대로다", async () => {
+      const targets = ["deal-c", "deal-a", "deal-b"].map((id) => {
+        const target = mkTarget(id);
+        return { ...target, deal: { ...target.deal, dealName: `테스트 딜 ${id}` } };
+      });
+      prismaMock.campaignDeal.findMany.mockResolvedValue([...targets, targets[0]]);
+      resolveMonitorFieldsMock.mockImplementation((deal: { dealName: string }) => ({ ...RESOLVED_FIELDS, searchKeyword: deal.dealName }));
+      buildSearchQueryMock.mockImplementation(({ searchKeyword }: { searchKeyword: string }) => searchKeyword);
+      const queriesWith = async (rows: unknown[]) => {
+        fetchAllMarketPricesMock.mockClear();
+        prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue(rows);
+        await callGet();
+        return fetchAllMarketPricesMock.mock.calls.map(([query]) => query as string);
+      };
+      const without = await queriesWith([]);
+      const withHistory = await queriesWith([realRow("deal-a", "2026-11-12"), realRow("deal-b", "2026-11-10")]);
+      expect(without).toHaveLength(3);
+      expect(withHistory).not.toEqual(without); // 양성 대조: 순서는 실제로 바뀌었다
+      expect([...withHistory].sort()).toEqual([...without].sort());
+    });
+
+    it.each([["객체", (v: unknown) => v], ["문자열", (v: unknown) => JSON.stringify(v)]])(
+      "수집 도중 만료로 저장한 행은 다음 회차에 실수집으로 세지 않는다(evidence %s)",
+      async (_label, encode) => {
+        const { spy, expire } = expireDuringTargetLookup();
+        prismaMock.campaignDeal.findMany.mockResolvedValue([mkTarget("deal-1")]);
+        const fetched = await fetchAllMarketPricesMock();
+        fetchAllMarketPricesMock.mockImplementation(async () => {
+          expire();
+          return { ...fetched, errors: { naver: "Apify 요청 시간 제한", coupang: null, kakao: null } };
+        });
+        try {
+          await callGet();
+          const saved = upsertDailyMock.mock.calls[0][0] as { verdict: string; evidence: unknown };
+          spy.mockRestore();
+          upsertDailyMock.mockClear();
+          prismaMock.campaignDeal.findMany.mockResolvedValue([mkTarget("deal-0"), mkTarget("deal-1")]);
+          prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([
+            realRow("deal-0", "2026-11-11"),
+            { dealId: "deal-1", snapshotDate: "2026-11-12", verdict: saved.verdict, evidence: encode(saved.evidence) },
+          ]);
+          await callGet();
+          const order = upsertDailyMock.mock.calls.map(([input]) => (input as { dealId: string }).dealId);
+          expect(order).toEqual(["deal-1", "deal-0"]);
+        } finally {
+          spy.mockRestore();
+        }
+      },
+    );
+
+    it("모든 소스가 답을 준 자료 없음은 마감을 넘겨 끝났어도 오늘 행으로 저장한다", async () => {
+      const { spy, expire } = expireDuringTargetLookup();
+      const empty = { status: "empty", checkedAt: "2026-11-13T04:00:00.000Z", itemCount: 0 };
+      fetchAllMarketPricesMock.mockImplementation(async () => {
+        expire();
+        return {
+          allItems: [],
+          minItem: null,
+          errors: { naver: null, coupang: null, kakao: null },
+          sources: { naver: empty, coupang: empty, kakao: empty },
+        };
+      });
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([realRow("deal-1", "2026-11-12")]);
+      try {
+        const body = await callGet();
+        expect(upsertDailyMock).toHaveBeenCalledTimes(1);
+        expect(body.summary).toMatchObject({ unprocessed: 1, keptPrevious: 0 });
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 });
