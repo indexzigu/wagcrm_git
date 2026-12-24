@@ -551,5 +551,25 @@ describe("GET /api/cron/price-monitoring", () => {
         spy.mockRestore();
       }
     });
+
+    it("수집 도중 만료여도 답한 소스로 판정이 나왔으면 오늘 행으로 저장한다", async () => {
+      const { spy, expire } = expireDuringTargetLookup();
+      const fetched = await fetchAllMarketPricesMock();
+      fetchAllMarketPricesMock.mockImplementation(async () => {
+        expire();
+        return fetched;
+      });
+      evaluateMarketPriceMock.mockReturnValue({
+        verdict: "OK", ourUnitPrice: 10000, minValidItem: { totalPrice: 11000 }, validCount: 1, allScored: [],
+      });
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([realRow("deal-1", "2026-11-12")]);
+      try {
+        const body = await callGet();
+        expect(upsertDailyMock).toHaveBeenCalledWith(expect.objectContaining({ verdict: "OK" }));
+        expect(body.summary).toMatchObject({ unprocessed: 1, keptPrevious: 0 });
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 });

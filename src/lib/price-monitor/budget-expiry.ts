@@ -1,4 +1,6 @@
 // 크론 예산 만료 처리용 순수 헬퍼 — 만료로 생긴 "자료 없음" 행을 실수집 행과 구분한다.
+import { parseStoredJson } from "@/lib/stored-json";
+
 export const BUDGET_EXPIRED_REASON = "수집 예산이 만료되어 조회하지 못했습니다.";
 
 export type SnapshotHistoryRow = {
@@ -10,25 +12,13 @@ export type SnapshotHistoryRow = {
 
 type SnapshotEvidence = { sourceErrors?: Record<string, unknown>; budgetExpired?: unknown };
 
-function parseEvidence(value: unknown): SnapshotEvidence | null {
-  if (value == null) return null;
-  if (typeof value === "string") {
-    try {
-      return JSON.parse(value) as SnapshotEvidence;
-    } catch {
-      return null;
-    }
-  }
-  return typeof value === "object" ? (value as SnapshotEvidence) : null;
-}
-
 /**
  * 예산 만료로 저장된 "자료 없음" 행인가. 수집 도중 만료는 소스마다 오류 문구가 달라 저장 때 남긴
  * budgetExpired 표시로 판정한다. 문구 대조는 이 표시가 생기기 전에 쌓인 행을 위한 것이다.
  */
 export function isBudgetExpiredRow(row: Pick<SnapshotHistoryRow, "verdict" | "evidence">): boolean {
   if (row.verdict !== "NO_DATA") return false;
-  const evidence = parseEvidence(row.evidence);
+  const evidence = parseStoredJson<SnapshotEvidence>(row.evidence);
   if (evidence?.budgetExpired === true) return true;
   return Object.values(evidence?.sourceErrors ?? {}).some((reason) => reason === BUDGET_EXPIRED_REASON);
 }
