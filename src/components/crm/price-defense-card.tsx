@@ -26,10 +26,16 @@ import {
  * 는 그 둘을 조립한 풀폭 버전으로, 종전 사용처·계약 테스트와 동일하게 동작한다.
  */
 
+/** "2026-11-13" → "11/13" */
+function monthDay(dateKey: string): string {
+  const [, month, day] = dateKey.split("-");
+  return `${Number(month)}/${Number(day)}`;
+}
+
 export type PriceOverview = {
   monitoredCount: number;
   latestSnapshotDate: string | null;
-  /** 가장 최근 날짜보다 옛 판정을 유지 중인 타깃 수(예산 만료로 오늘 확인 못 함) */
+  /** 가장 최근 점검 날짜에 확인하지 못해 이전 판정을 유지 중인 딜 수 */
   staleCount?: number;
   counts: { ok: number; tie: number; violated: number; review: number; noData: number };
   violations: Array<{
@@ -232,8 +238,8 @@ export function PriceDefenseBody({ data, loading, error, refetch }: PriceOvervie
   const staleCount = data?.staleCount ?? 0;
   const staleNotice = staleCount > 0 ? (
     <div className="flex items-center gap-2.5 pt-1 text-xs text-status-caution-text">
-      <span>오늘 확인 못 한 판매 조건 {staleCount}개</span>
-      <span className="text-[11px] text-slate-500">이전 확인 결과를 보여 줍니다</span>
+      <span>{data?.latestSnapshotDate ? `${monthDay(data.latestSnapshotDate)} 점검에서 ` : ""}확인 못 한 판매 조건 {staleCount}개</span>
+      <span className="text-[11px] text-slate-500">상태별 개수에는 이전 점검 결과가 들어 있습니다</span>
     </div>
   ) : null;
   const comparisonNotice = hasUnresolvedComparisons ? (
@@ -267,7 +273,7 @@ export function PriceDefenseBody({ data, loading, error, refetch }: PriceOvervie
                 </span>
                 {v.campaignLabel && <span className="shrink-0 text-[11px] text-muted-foreground">{v.campaignLabel}</span>}
                 {data.latestSnapshotDate && v.snapshotDate < data.latestSnapshotDate && (
-                  <span className="shrink-0 text-[11px] text-muted-foreground">{v.snapshotDate} 확인</span>
+                  <span className="shrink-0 text-[11px] text-muted-foreground">{monthDay(v.snapshotDate)} 점검</span>
                 )}
                 <span className="ml-auto shrink-0 text-[12px] font-bold text-status-urgent-text tabular-nums">
                   {v.gap !== null && v.gap > 0 ? `1위보다 ${formatWon(v.gap)} 비쌈` : "최저가 이탈"}

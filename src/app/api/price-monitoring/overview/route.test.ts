@@ -8,6 +8,7 @@ const prismaMock = vi.hoisted(() => ({
 
 vi.mock("@/lib/prisma", () => ({ getPrisma: () => prismaMock }));
 
+import { buildMonitorWindowWhere } from "@/lib/price-monitor/query-builder";
 import { GET } from "./route";
 
 describe("GET /api/price-monitoring/overview", () => {
@@ -208,10 +209,10 @@ describe("GET /api/price-monitoring/overview", () => {
     expect(body.sourceHealth.kakao).toMatchObject({ status: "empty", checkedAt: recentKakaoCheckedAt });
   });
 
-  it("옛 행을 유지 중인 타깃 중 지금도 모니터링 대상인 것만 staleCount 로 센다", async () => {
-    const row = (dealId: string, snapshotDate: string) => ({
+  it("옛 행을 유지 중인 딜 중 지금도 모니터링 대상인 것만 staleCount 로 센다", async () => {
+    const row = (dealId: string, snapshotDate: string, campaignId = "campaign-1") => ({
       dealId,
-      campaignId: "campaign-1",
+      campaignId,
       snapshotDate,
       verdict: "OK",
       ourUnitPrice: 1000,
@@ -223,13 +224,18 @@ describe("GET /api/price-monitoring/overview", () => {
       row("deal-fresh", "2026-11-13"),
       row("deal-kept", "2026-11-11"),
       row("deal-ended", "2026-11-10"),
+      // 같은 딜이 오늘은 다른 캠페인으로 기록됨 — 확인한 딜이므로 세지 않는다.
+      row("deal-fresh", "2026-11-10", "campaign-2"),
     ]);
     prismaMock.campaignDeal.findMany.mockResolvedValue([
-      { dealId: "deal-fresh", campaignId: "campaign-1" },
-      { dealId: "deal-kept", campaignId: "campaign-1" },
+      { dealId: "deal-fresh" },
+      { dealId: "deal-kept" },
     ]);
     const body = await (await GET()).json();
     expect(body.latestSnapshotDate).toBe("2026-11-13");
     expect(body.staleCount).toBe(1);
+    expect(prismaMock.campaignDeal.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: buildMonitorWindowWhere(new Date("2026-11-13T12:00:00.000Z")) }),
+    );
   });
 });

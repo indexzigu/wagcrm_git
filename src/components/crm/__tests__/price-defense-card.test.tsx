@@ -246,7 +246,7 @@ describe("PriceDefenseCard", () => {
     expect(screen.getByRole("button", { name: "다시 시도" })).toBeInTheDocument();
   });
 
-  it("예전 정상 판정만 유지 중이면 이상 없음 대신 오늘 확인 못 한 개수를 보여준다", async () => {
+  it("예전 정상 판정만 유지 중이면 이상 없음 대신 최근 점검에서 확인 못 한 개수를 보여준다", async () => {
     mockOverview({
       monitoredCount: 3,
       latestSnapshotDate: "2026-11-13",
@@ -258,7 +258,28 @@ describe("PriceDefenseCard", () => {
 
     render(<PriceDefenseCard />);
 
-    expect(await screen.findByText("오늘 확인 못 한 판매 조건 2개")).toBeInTheDocument();
+    expect(await screen.findByText("11/13 점검에서 확인 못 한 판매 조건 2개")).toBeInTheDocument();
     expect(screen.queryByText(/최저가 이상 없음/)).not.toBeInTheDocument();
+  });
+
+  it("위반 행의 판정이 최근 점검보다 옛것이면 그 점검 날짜를 붙인다", async () => {
+    const violation = { dealId: "deal-1", campaignId: "campaign-1", campaignLabel: null, gap: 100 };
+    mockOverview({
+      monitoredCount: 2,
+      latestSnapshotDate: "2026-11-13",
+      staleCount: 1,
+      counts: { ok: 0, tie: 0, violated: 2, review: 0, noData: 0 },
+      violations: [
+        { ...violation, dealName: "옛 판정", snapshotDate: "2026-11-11" },
+        { ...violation, dealId: "deal-2", dealName: "최근 판정", snapshotDate: "2026-11-13" },
+      ],
+      sourceHealth: healthySourceHealth,
+    });
+
+    render(<PriceDefenseCard />);
+
+    expect(await screen.findByText("11/11 점검")).toBeInTheDocument();
+    expect(screen.queryByText("11/13 점검")).not.toBeInTheDocument();
+    expect(screen.getByText("11/13 점검에서 확인 못 한 판매 조건 1개")).toBeInTheDocument();
   });
 });

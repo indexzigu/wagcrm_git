@@ -273,19 +273,21 @@ export async function GET() {
       (max, e) => (max === null || e.snapshotDate > max ? e.snapshotDate : max),
       null,
     );
-    // 오늘(가장 최근 날짜) 확인이 안 되어 이전 판정을 유지 중인 타깃 수 — 카드가 "이상 없음"을 막는 근거.
-    // 판매 종료·모니터링 끔으로 대상에서 빠진 타깃도 조회 창 동안 옛 행이 남으므로, 지금도 대상인 것만 센다.
-    const staleEntries = entries.filter(
-      (e) => latestSnapshotDate !== null && e.snapshotDate < latestSnapshotDate,
+    // 가장 최근 날짜에 확인이 안 되어 이전 판정을 유지 중인 딜 수 — 카드가 "이상 없음"을 막는 근거.
+    // 스냅샷은 딜마다 하루 1행이라(upsertDaily) 캠페인이 아니라 딜 기준으로 센다.
+    // 판매 종료·모니터링 끔으로 대상에서 빠진 딜도 조회 창 동안 옛 행이 남으므로, 지금도 대상인 것만 센다.
+    const freshDealIds = new Set(
+      entries.filter((e) => e.snapshotDate === latestSnapshotDate).map((e) => e.dealId),
     );
+    const staleDealIds = new Set(entries.map((e) => e.dealId).filter((id) => !freshDealIds.has(id)));
     let staleCount = 0;
-    if (staleEntries.length > 0) {
+    if (staleDealIds.size > 0) {
       const activeTargets = await prisma.campaignDeal.findMany({
         where: buildMonitorWindowWhere(new Date()),
-        select: { dealId: true, campaignId: true },
+        select: { dealId: true },
       });
-      const activeKeys = new Set(activeTargets.map((t) => `${t.dealId}:${t.campaignId}`));
-      staleCount = staleEntries.filter((e) => activeKeys.has(`${e.dealId}:${e.campaignId ?? ""}`)).length;
+      const activeDealIds = new Set(activeTargets.map((t) => t.dealId));
+      staleCount = [...staleDealIds].filter((id) => activeDealIds.has(id)).length;
     }
     const sourceSnapshots = snapshots.map((snapshot) => ({
       snapshotDate: snapshot.snapshotDate,
