@@ -15,6 +15,7 @@ const proposalFindUniqueMock = vi.fn();
 const proposalEventCreateMock = vi.fn();
 const dealFindUniqueMock = vi.fn();
 const campaignFindUniqueMock = vi.fn();
+const campaignFindManyMock = vi.fn();
 const partnerFindUniqueMock = vi.fn();
 const sellerFindUniqueMock = vi.fn();
 const sellerFindManyMock = vi.fn();
@@ -29,7 +30,7 @@ const tx = {
   actionProposal: { create: proposalCreateMock, updateMany: vi.fn(), update: vi.fn() },
   actionProposalEvent: { create: proposalEventCreateMock },
   deal: { findUnique: dealFindUniqueMock },
-  salesCampaign: { findUnique: campaignFindUniqueMock },
+  salesCampaign: { findUnique: campaignFindUniqueMock, findMany: campaignFindManyMock },
   partner: { findUnique: partnerFindUniqueMock },
   seller: { findUnique: sellerFindUniqueMock },
   orderCampaign: { findUnique: orderCampaignFindUniqueMock },
@@ -68,7 +69,7 @@ vi.mock("@/lib/prisma", () => ({
   getPrisma: () => ({
     $transaction: (callback: unknown) => transactionMock(callback),
     deal: { findUnique: (args: unknown) => dealFindUniqueMock(args) },
-    salesCampaign: { findUnique: (args: unknown) => campaignFindUniqueMock(args) },
+    salesCampaign: { findUnique: (args: unknown) => campaignFindUniqueMock(args), findMany: (args: unknown) => campaignFindManyMock(args) },
     partner: { findUnique: (args: unknown) => partnerFindUniqueMock(args) },
     actionProposal: { findUnique: (args: unknown) => proposalFindUniqueMock(args) },
     seller: {
@@ -194,6 +195,7 @@ beforeEach(() => {
     proposalEventCreateMock,
     dealFindUniqueMock,
     campaignFindUniqueMock,
+    campaignFindManyMock,
     partnerFindUniqueMock,
     sellerFindUniqueMock,
     orderCampaignFindUniqueMock,
@@ -209,6 +211,7 @@ beforeEach(() => {
   proposalCreateMock.mockResolvedValue({ id: "read-1" });
   proposalEventCreateMock.mockResolvedValue({ id: "event-1" });
   productMappingFindManyMock.mockResolvedValue([]);
+  campaignFindManyMock.mockResolvedValue([]);
 });
 
 describe("route behavior (plan contract 7)", () => {
@@ -950,9 +953,95 @@ describe("read operations reuse existing calculations inside the granted read sc
     campaignFindUniqueMock.mockResolvedValue(null);
     const missing = await executeAgentJob(job("get_order_snapshot", { campaignId: "camp-x" }), deps(accepted("python")));
     expect(missing).toMatchObject({ kind: "terminal", toStatus: "FAILED_FINAL", errorClass: "NOT_FOUND" });
+    if (missing.kind !== "terminal") throw new Error("expected terminal");
+    expect(missing.result.resultSummary).toContain("no order figures were read");
 
     const mixed = await executeAgentJob(job("get_order_snapshot", { campaignId: "camp-1", startAt: "2026-09-01T00:00:00.000Z" }), deps(accepted("python")));
     expect(mixed).toMatchObject({ kind: "terminal", toStatus: "FAILED_FINAL", errorClass: "INVALID_INPUT" });
+  });
+});
+
+describe("get_order_snapshot campaign summary", () => {
+  const leaf = (day: string, items: Array<[string, number, number]>) => ({
+    orderKeys: items.map(([name]) => `${day}-${name}`),
+    validLines: items.length,
+    quantity: items.reduce((sum, [, quantity]) => sum + quantity, 0),
+    revenue: items.reduce((sum, [, , revenue]) => sum + revenue, 0),
+    statusBreakdown: { newOrderBefore: 0, newOrderAfter: 0, pending: 0, shipping: 0, completed: 0 },
+    poCandidates: { newBefore: [], newAfter: [], other: [] },
+    claims: { canceled: 1, returned: 0, exchanged: 0 },
+    items: items.map(([name, quantity, revenue]) => ({ name, orderKeys: [`${day}-${name}`], quantity, revenue })),
+  });
+  const row = (date: string, byCampaign: Record<string, unknown>) => ({
+    snapshotDate: date,
+    dailyAggregate: { v: 1, campaignIds: ["camp-1", "camp-2"], days: { [date]: byCampaign } },
+  });
+
+  it("accepts an order campaign id and sums every linked sales campaign per option and per day", async () => {
+    campaignFindUniqueMock.mockResolvedValue(null);
+    campaignFindManyMock.mockResolvedValue([
+      { id: "camp-1", startDate: new Date("2026-08-31T00:00:00.000Z"), orderCampaignId: "oc-1" },
+      { id: "camp-2", startDate: new Date("2026-08-30T00:00:00.000Z"), orderCampaignId: "oc-1" },
+    ]);
+    snapshotFindManyMock.mockResolvedValue([
+      row("2026-08-31", { "camp-1": leaf("a", [["옵션A", 3, 300]]), "camp-2": leaf("b", [["옵션B", 1, 50]]), other: leaf("x", [["남의 옵션", 99, 9900]]) }),
+      row("2026-09-01", { "camp-1": leaf("c", [["옵션A", 2, 200]]) }),
+    ]);
+
+    const outcome = await executeAgentJob(job("get_order_snapshot", { campaignId: "oc-1" }), deps(accepted("python")));
+
+    expect(campaignFindManyMock).toHaveBeenCalledWith(expect.objectContaining({ where: { orderCampaignId: "oc-1" } }));
+    expect(snapshotFindManyMock).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { snapshotDate: expect.objectContaining({ gte: "2026-08-30" }) } }),
+    );
+    if (outcome.kind !== "terminal") throw new Error("expected terminal");
+    expect(outcome.toStatus).toBe("SUCCEEDED");
+    const lines = outcome.result.resultSummary.split("\n");
+    expect(lines[0]).toContain("campaign=camp-1,camp-2");
+    expect(lines[0]).toContain('"canceled":3');
+    expect(lines.slice(1)).toEqual([
+      "OPTION #1 옵션A | qty=5 | revenue=500",
+      "OPTION #2 옵션B | qty=1 | revenue=50",
+      "DAY 2026-09-01 orders=1 qty=2 revenue=200 | #1:2",
+      "DAY 2026-08-31 orders=2 qty=4 revenue=350 | #1:3 #2:1",
+    ]);
+    const data = proposalCreateMock.mock.calls[0][0].data as { structuredResult: { data: { dailyItems: unknown[] } } };
+    expect(data.structuredResult.data.dailyItems[0]).toMatchObject({ date: "2026-08-31", optionQuantities: [3, 1] });
+  });
+
+  it("keeps an older row's sales when a later-linked campaign is missing from it, and says the date is incomplete", async () => {
+    campaignFindUniqueMock.mockResolvedValue(null);
+    campaignFindManyMock.mockResolvedValue([
+      { id: "camp-1", startDate: new Date("2026-08-31T00:00:00.000Z"), orderCampaignId: "oc-1" },
+      { id: "camp-2", startDate: new Date("2026-09-01T00:00:00.000Z"), orderCampaignId: "oc-1" },
+    ]);
+    // 08-31 은 camp-2 시작 전이라 누락이 아니고, 09-01 은 시작한 camp-2 가 빠져 누락이다.
+    const beforeStart = row("2026-08-31", { "camp-1": leaf("a", [["옵션A", 3, 300]]) });
+    beforeStart.dailyAggregate.campaignIds = ["camp-1"];
+    const afterStart = row("2026-09-01", { "camp-1": leaf("b", [["옵션A", 2, 200]]) });
+    afterStart.dailyAggregate.campaignIds = ["camp-1"];
+    snapshotFindManyMock.mockResolvedValue([beforeStart, afterStart]);
+
+    const outcome = await executeAgentJob(job("get_order_snapshot", { campaignId: "oc-1" }), deps(accepted("python")));
+
+    if (outcome.kind !== "terminal") throw new Error("expected terminal");
+    expect(outcome.result.resultSummary).toContain("uncoveredRows=1 uncoveredDates=2026-09-01 (");
+    expect(outcome.result.resultSummary).toContain("OPTION #1 옵션A | qty=5 | revenue=500");
+  });
+
+  it("drops whole lines and reports shownLines when the summary would overflow", async () => {
+    campaignFindUniqueMock.mockResolvedValue({ id: "camp-1", startDate: new Date("2026-08-31T00:00:00.000Z"), orderCampaignId: "oc-1" });
+    const many = Array.from({ length: 60 }, (_, index): [string, number, number] => [`${"긴 옵션 이름 ".repeat(5)}${index}`, 1, 100]);
+    snapshotFindManyMock.mockResolvedValue([row("2026-08-31", { "camp-1": leaf("a", many) })]);
+
+    const outcome = await executeAgentJob(job("get_order_snapshot", { campaignId: "camp-1" }), deps(accepted("python")));
+
+    if (outcome.kind !== "terminal") throw new Error("expected terminal");
+    const summary = outcome.result.resultSummary;
+    expect(summary.length).toBeLessThanOrEqual(2000);
+    const lines = summary.split("\n");
+    expect(lines[0]).toContain(`shownLines=${lines.length - 1}/61`);
+    expect(lines.at(-1)).toMatch(/revenue=100$/);
   });
 });
 
