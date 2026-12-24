@@ -205,4 +205,24 @@ describe("GET /api/price-monitoring/overview", () => {
     expect(body.sourceHealth.naver).toMatchObject({ status: "unknown", checkedAt: null, lastSuccessAt: null });
     expect(body.sourceHealth.kakao).toMatchObject({ status: "empty", checkedAt: recentKakaoCheckedAt });
   });
+
+  it("가장 최근 날짜보다 옛 행을 유지 중인 타깃 수를 staleCount 로 돌려준다", async () => {
+    const row = (dealId: string, snapshotDate: string) => ({
+      dealId,
+      campaignId: "campaign-1",
+      snapshotDate,
+      verdict: "OK",
+      ourUnitPrice: 1000,
+      minValidPrice: 900,
+      evidence: null,
+      deal: { dealName: "테스트 딜" },
+    });
+    prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([
+      row("deal-fresh", "2026-11-13"),
+      row("deal-kept", "2026-11-11"),
+    ]);
+    const body = await (await GET()).json();
+    expect(body.latestSnapshotDate).toBe("2026-11-13");
+    expect(body.staleCount).toBe(1);
+  });
 });

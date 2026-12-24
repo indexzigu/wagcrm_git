@@ -245,4 +245,20 @@ describe("PriceDefenseCard", () => {
     expect(await screen.findByText("최저가 현황을 불러오지 못했습니다.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "다시 시도" })).toBeInTheDocument();
   });
+
+  it("예전 정상 판정만 유지 중이면 이상 없음 대신 오늘 확인 못 한 개수를 보여준다", async () => {
+    mockOverview({
+      monitoredCount: 3,
+      latestSnapshotDate: "2026-11-13",
+      staleCount: 2,
+      counts: { ok: 3, tie: 0, violated: 0, review: 0, noData: 0 },
+      violations: [],
+      sourceHealth: healthySourceHealth,
+    });
+
+    render(<PriceDefenseCard />);
+
+    expect(await screen.findByText("오늘 확인 못 한 판매 조건 2개")).toBeInTheDocument();
+    expect(screen.queryByText(/최저가 이상 없음/)).not.toBeInTheDocument();
+  });
 });

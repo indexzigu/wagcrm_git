@@ -29,6 +29,8 @@ import {
 export type PriceOverview = {
   monitoredCount: number;
   latestSnapshotDate: string | null;
+  /** 가장 최근 날짜보다 옛 판정을 유지 중인 타깃 수(예산 만료로 오늘 확인 못 함) */
+  staleCount?: number;
   counts: { ok: number; tie: number; violated: number; review: number; noData: number };
   violations: Array<{
     dealId: string;
@@ -227,6 +229,13 @@ export function PriceDefenseBody({ data, loading, error, refetch }: PriceOvervie
     </div>
   ) : null;
   const hasUnresolvedComparisons = Boolean(data && (data.counts.noData > 0 || data.counts.review > 0));
+  const staleCount = data?.staleCount ?? 0;
+  const staleNotice = staleCount > 0 ? (
+    <div className="flex items-center gap-2.5 pt-1 text-xs text-status-caution-text">
+      <span>오늘 확인 못 한 판매 조건 {staleCount}개</span>
+      <span className="text-[11px] text-slate-500">이전 확인 결과를 보여 줍니다</span>
+    </div>
+  ) : null;
   const comparisonNotice = hasUnresolvedComparisons ? (
     <div className="flex items-center gap-2.5 pt-1 text-xs text-status-caution-text">
       <span>비교 결과를 모두 확정할 수 없습니다.</span>
@@ -244,6 +253,7 @@ export function PriceDefenseBody({ data, loading, error, refetch }: PriceOvervie
       <div className="space-y-2">
         {warningBanner}
         {comparisonNotice}
+        {staleNotice}
         <ul className="stagger-fade-in">
           {data.violations.map((v) => (
             <li key={`${v.dealId}:${v.campaignId ?? ""}`} className="border-b border-slate-100 last:border-b-0">
@@ -256,6 +266,9 @@ export function PriceDefenseBody({ data, loading, error, refetch }: PriceOvervie
                   {v.dealName}
                 </span>
                 {v.campaignLabel && <span className="shrink-0 text-[11px] text-muted-foreground">{v.campaignLabel}</span>}
+                {data.latestSnapshotDate && v.snapshotDate < data.latestSnapshotDate && (
+                  <span className="shrink-0 text-[11px] text-muted-foreground">{v.snapshotDate} 확인</span>
+                )}
                 <span className="ml-auto shrink-0 text-[12px] font-bold text-status-urgent-text tabular-nums">
                   {v.gap !== null && v.gap > 0 ? `1위보다 ${formatWon(v.gap)} 비쌈` : "최저가 이탈"}
                 </span>
@@ -270,7 +283,8 @@ export function PriceDefenseBody({ data, loading, error, refetch }: PriceOvervie
     <div className="space-y-2">
       {warningBanner}
       {comparisonNotice}
-      {!warning && !hasUnresolvedComparisons && (
+      {staleNotice}
+      {!warning && !hasUnresolvedComparisons && staleCount === 0 && (
         <div className="flex items-center gap-2.5 pt-1 text-xs text-slate-600">
           <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 text-[12px] font-bold border border-slate-200">
             ✓

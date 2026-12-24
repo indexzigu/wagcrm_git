@@ -272,6 +272,10 @@ export async function GET() {
       (max, e) => (max === null || e.snapshotDate > max ? e.snapshotDate : max),
       null,
     );
+    // 오늘(가장 최근 날짜) 확인이 안 되어 이전 판정을 유지 중인 타깃 수 — 카드가 "이상 없음"을 막는 근거.
+    const staleCount = entries.filter(
+      (e) => latestSnapshotDate !== null && e.snapshotDate < latestSnapshotDate,
+    ).length;
     const sourceSnapshots = snapshots.map((snapshot) => ({
       snapshotDate: snapshot.snapshotDate,
       evidence: snapshot.evidence,
@@ -287,6 +291,7 @@ export async function GET() {
     return NextResponse.json({
       monitoredCount: entries.length,
       latestSnapshotDate,
+      staleCount,
       counts,
       violations,
       sourceHealth,
