@@ -3,9 +3,10 @@
  * 멱등성(동일 그리드+동일 구조 → 동일 파싱 결과) 회귀를 검증한다.
  */
 import { describe, expect, it } from "vitest";
+import * as XLSX from "xlsx";
 import { parseStructureResponse, parseRowsFromSegments } from "../extract-path-a";
 import { PriceSheetExtractError } from "../types";
-import type { WorkbookGrids } from "../sheet-grid";
+import { readWorkbookGrids, type WorkbookGrids } from "../sheet-grid";
 
 describe("parseStructureResponse", () => {
   it("유효한 구조 JSON을 파싱한다", () => {
@@ -102,5 +103,25 @@ describe("parseRowsFromSegments — 멱등성(동일 입력 → 동일 출력) �
     };
     const { rows } = parseRowsFromSegments(gridsWithEmpty, structureExtended);
     expect(rows).toHaveLength(2);
+  });
+});
+
+describe("셀 안 줄바꿈이 있는 가격표 — 엑셀 라이브러리 교체 전 지문과 호환", () => {
+  it("엑셀이 CRLF 로 저장한 칸의 지문은 0.18.5 가 읽던 CRLF 기준으로 낸다", () => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["제품명", "비고"], ["상품\r\n(대)", "메모"]]), "시트1");
+    const structure = {
+      segments: [
+        { segmentIndex: 0, headerRow: 0, dataStartRow: 1, dataEndRow: 1, columnMap: [{ columnIndex: 0, field: "productName" as const }] },
+      ],
+      policyBlocks: [],
+    };
+    const [row] = parseRowsFromSegments(
+      readWorkbookGrids(XLSX.write(wb, { type: "buffer", bookType: "xlsx" })),
+      structure,
+    ).rows;
+    expect(row.rawCells["0"]).toBe("상품\n(대)");
+    // 0.18.5 가 같은 파일에서 읽은 rawCells.
+    expect(row.hashCells).toEqual({ "0": "상품\r\n(대)", "1": "메모", __sheetName: null });
   });
 });

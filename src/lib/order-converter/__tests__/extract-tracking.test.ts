@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
-import { extractTrackingMap, extractTrackingMapByReply, parseNaverOrders } from '../order-parser';
+import {
+  extractTrackingMap,
+  extractTrackingMapByReply,
+  mergeTrackingIntoNaverRaw,
+  parseNaverOrders,
+} from '../order-parser';
 import {
   NUTRIONE_GOLDEN_RULES as NUTRIONE_LEGACY_RULES,
   TRIPP_GOLDEN_RULES as TRIPP_LEGACY_RULES,
@@ -123,5 +128,30 @@ describe('extractTrackingMap (레거시 시그니처 위임)', () => {
   it('기본(뉴트리원 계열)은 lenient', () => {
     const buf = toXlsx('발주서', [{ '주문번호': 'ORD-1', '송장번호': '555' }]);
     expect(extractTrackingMap(buf, 'nutrione')['ORD-1']).toEqual({ 택배사: '', 송장번호: '555' }); // 택배사 열 없음 → 빈 값
+  });
+});
+
+describe('HTML 표를 .xls 로 저장한 네이버 주문 파일', () => {
+  const table = (rows: string[][]) => {
+    const html = `<table>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+    const bytes = new TextEncoder().encode(html);
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  };
+  const buf = table([
+    ['상품주문번호', '주문번호', '주문일시', '결제일', '택배사', '송장번호'],
+    ['P-1', 'O-1', '2026/12/24 08:05', '2026-12-24 13:30', '', ''],
+  ]);
+
+  it('주문일시를 옛 판처럼 날짜 숫자로 넘긴다', () => {
+    const [order] = parseNaverOrders(buf);
+    const wallClock = new Date(Math.round((Number(order.주문일시) - 25569) * 86400) * 1000);
+    expect(wallClock.toISOString()).toBe('2026-12-24T08:05:00.000Z');
+  });
+
+  it('송장을 합칠 때 날짜가 밀리지 않는다', () => {
+    const merged = XLSX.read(mergeTrackingIntoNaverRaw(buf, { 'P-1': { 택배사: 'CJ대한통운', 송장번호: '1' } }), { type: 'array' });
+    const [row] = XLSX.utils.sheet_to_json<Record<string, string>>(merged.Sheets[merged.SheetNames[0]]);
+    expect(row.주문일시).toBe('2026.12.24 08.05');
+    expect(row.결제일).toBe('2026.12.24 13.30');
   });
 });

@@ -74,6 +74,8 @@ export type ParsedRow = {
   note: string | null;
   flags: RowFlags;
   rawCells: Record<string, unknown>;
+  /** 재추출 지문 계산에만 쓰는 값(경로 A). 없으면 rawCells 로 계산한다. */
+  hashCells?: Record<string, unknown>;
 };
 
 export type RowFlags = {

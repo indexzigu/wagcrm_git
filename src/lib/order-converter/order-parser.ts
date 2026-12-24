@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import { NAVER_ORDER_ID_PATTERN } from './naver-order-id';
 import { normalizeForCompare, toNfc } from '@/lib/text-normalize';
+import { restoreHtmlDateSerials } from '@/lib/xlsx-date-cells';
 
 // Excel 날짜 시리얼 및 문자열 날짜를 안전하게 Date 객체로 파싱하는 헬퍼
 function parseExcelDate(val: any): Date | null {
@@ -161,6 +162,7 @@ export function parseNaverOrders(arrayBuffer: ArrayBuffer): NaverOrderRow[] {
   const sheetName = workbook.SheetNames[0];
   const worksheet = workbook.Sheets[sheetName];
   
+  restoreHtmlDateSerials(workbook);
   const rawData = XLSX.utils.sheet_to_json<any[]>(worksheet, { header: 1, defval: "" });
   if (rawData.length === 0) return [];
 
@@ -385,6 +387,7 @@ export function mergeTrackingIntoNaverRaw(naverRawBuffer: ArrayBuffer, trackingM
   const sheetName = workbook.SheetNames[0];
   const worksheet = workbook.Sheets[sheetName];
 
+  restoreHtmlDateSerials(workbook);
   const rawData = XLSX.utils.sheet_to_json<any[]>(worksheet, { header: 1, defval: "" });
   if (rawData.length === 0) return new ArrayBuffer(0);
 
