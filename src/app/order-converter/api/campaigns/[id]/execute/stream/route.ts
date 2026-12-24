@@ -19,6 +19,8 @@ import {
 import { fetchPendingOrderWindow } from '@/lib/order-converter/order-fetch-window';
 import { resolveCampaignQueryStartMs } from '@/lib/order-converter/mapping-service';
 import { naverOrderSnapshotRepository } from '@/repositories/naverOrderSnapshotRepository';
+import { findRepeatedOrders, type RepeatedOrder } from '@/lib/order-converter/po-file-history';
+import { poFileHistoryRepository } from '@/repositories/poFileHistoryRepository';
 
 // 주문확인 1클릭이 전체기간 재조회→발주확인→스냅샷 반영→엑셀 생성을 한 함수에서 수행 —
 // 기본 실행시간 한도에 걸리면 발주확인이 중간에 끊긴 채 파일만 생성되는 무증상 사고가 남
@@ -245,9 +247,31 @@ async function handleExecuteStreamGet(request: NextRequest, { params }: { params
           });
         }
 
+        // 6. 이미 발주한 주문이 다시 실렸는지 대조하고, 이번 파일에 실린 주문을 남긴다(판정 po-file-history).
+        // 주문은 빼지 않고 알리기만 한다. 대조·기록이 실패해도 파일은 내려주되, 확인하지 못했다고 화면이 말한다.
+        let repeatedOrders: RepeatedOrder[] = [];
+        let repeatCheckFailed = false;
+        let repeatRecordFailed = false;
+        try {
+          const history = await poFileHistoryRepository.listRecent(campaignId, now.getTime());
+          repeatedOrders = findRepeatedOrders({ rows: matchedOrders, wrappers: detailsData, history });
+        } catch (historyErr) {
+          repeatCheckFailed = true;
+          console.error('[execute/stream] 이미 발주한 주문 대조 실패(발주서 생성은 영향 없음):', historyErr);
+        }
+        try {
+          await poFileHistoryRepository.record({ id: campaign.id, name: campaign.name }, allMatchedIds.map(String));
+        } catch (historyErr) {
+          repeatRecordFailed = true;
+          console.error('[execute/stream] 발주서 주문 기록 실패(발주서 생성은 영향 없음):', historyErr);
+        }
+
         sendEvent({
           progress: 100,
           message: '생성 완료',
+          repeatedOrders,
+          repeatCheckFailed,
+          repeatRecordFailed,
           fileData: outputBuffer.toString('base64'),
           fileName: filename,
           confirmSuccessCount,

@@ -18,6 +18,8 @@ const findUniqueCampaignMock = vi.fn();
 const findManyCampaignMock = vi.fn();
 const findRangeCountsMock = vi.fn();
 const findLatestCursorMock = vi.fn();
+const actionLogFindManyMock = vi.fn();
+const actionLogCreateMock = vi.fn();
 
 vi.mock('@/lib/order-converter/naver-commerce-client', () => ({
   apiRequest: (...args: unknown[]) => apiRequestMock(...args),
@@ -30,6 +32,10 @@ vi.mock('@/lib/order-converter/prisma', () => ({
       findMany: (...args: unknown[]) => findManyCampaignMock(...args),
     },
     dailyOrderTask: { findUnique: vi.fn(), create: vi.fn() },
+    orderActionLog: {
+      findMany: (...args: unknown[]) => actionLogFindManyMock(...args),
+      create: (...args: unknown[]) => actionLogCreateMock(...args),
+    },
   },
 }));
 
@@ -38,6 +44,18 @@ vi.mock('@/repositories/naverOrderSnapshotRepository', () => ({
     findRangeCounts: (...args: unknown[]) => findRangeCountsMock(...args),
     findLatestCursor: (...args: unknown[]) => findLatestCursorMock(...args),
   },
+}));
+
+vi.mock('@/lib/order-converter/order-brand', () => ({
+  resolveOrderBrand: async () => null,
+  loadOrderTemplateBuffer: async () => null,
+}));
+vi.mock('@/lib/order-converter/excel-generator', () => ({
+  generateOrderExcelBuffer: async () => Buffer.from('xlsx'),
+}));
+vi.mock('@/lib/order-converter/naver-order-sync', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/order-converter/naver-order-sync')>()),
+  syncOrdersByIds: async () => ({ orders: [] }),
 }));
 
 // 계측 기록만 목으로 가로채고, tally 순수 로직은 실물을 쓴다(카운터가 실제로 도는지 보려고).
@@ -86,6 +104,8 @@ beforeEach(() => {
   findRangeCountsMock.mockReset();
   findRangeCountsMock.mockResolvedValue([]);
   findLatestCursorMock.mockReset();
+  actionLogFindManyMock.mockReset().mockResolvedValue([]);
+  actionLogCreateMock.mockReset().mockResolvedValue({});
   // 커서 신선 — 생략 게이트가 동작할 수 있는 기본 상태.
   findLatestCursorMock.mockResolvedValue({ lastChangeStatusCursor: new Date().toISOString() });
 });
@@ -265,5 +285,69 @@ describe('계측 기록과 스트림 종료의 순서 계약', () => {
 
     const res = await GET(makeRequest(), { params });
     await expect(drain(res)).resolves.toBeDefined();
+  });
+});
+
+describe('이미 발주한 주문이 발주서에 다시 실렸는지 알린다', () => {
+  const content = (id: string, status: string) => ({
+    content: {
+      productOrder: {
+        productOrderId: id,
+        productOrderStatus: status,
+        placeOrderStatus: 'OK',
+        productName: '테스트상품',
+        productOption: '옵션 A',
+        quantity: 1,
+        shippingAddress: { name: '홍길동' },
+      },
+      order: { orderId: `o-${id}`, paymentDate: new Date().toISOString() },
+    },
+  });
+
+  beforeEach(() => {
+    findUniqueCampaignMock.mockResolvedValue(
+      campaignFixture({ mappings: [{ productName: '테스트상품', optionName: '옵션 A' }] }),
+    );
+    apiRequestMock.mockResolvedValue({
+      data: { contents: [content('missed', 'PAYED'), content('new', 'PAYED'), content('shipped', 'DELIVERING')] },
+    });
+  });
+
+  it('전 발주서의 다른 주문이 발송됐으면 남은 주문을 알리고, 이번에 실린 주문을 기록한다', async () => {
+    actionLogFindManyMock.mockResolvedValue([
+      { createdAt: new Date('2026-12-15T01:00:00Z'), details: { productOrderIds: ['missed', 'shipped'] } },
+    ]);
+
+    const done = (await drain(await GET(makeRequest(), { params }))).at(-1);
+
+    expect(done.progress).toBe(100);
+    expect(done.repeatedOrders).toEqual([
+      expect.objectContaining({ productOrderId: 'missed', issuedOn: '2026-12-15' }),
+    ]);
+    expect(done.repeatCheckFailed).toBe(false);
+    expect(actionLogCreateMock).toHaveBeenCalledTimes(1);
+    const { data } = actionLogCreateMock.mock.calls[0][0];
+    expect(data).toMatchObject({ campaignId: 'c1', action: 'PO_FILE_ISSUED' });
+    expect([...data.details.productOrderIds].sort()).toEqual(['missed', 'new']);
+  });
+
+  it('기록을 읽지 못해도 발주서는 내려주고, 확인하지 못했다고 알린다', async () => {
+    actionLogFindManyMock.mockRejectedValue(new Error('DB down'));
+
+    const done = (await drain(await GET(makeRequest(), { params }))).at(-1);
+
+    expect(done.fileData).toBeTruthy();
+    expect(done.repeatCheckFailed).toBe(true);
+    expect(done.repeatedOrders).toEqual([]);
+  });
+
+  it('이번 기록만 실패하면 대조 결과는 그대로 주고 저장 실패만 따로 알린다', async () => {
+    actionLogCreateMock.mockRejectedValue(new Error('DB down'));
+
+    const done = (await drain(await GET(makeRequest(), { params }))).at(-1);
+
+    expect(done.fileData).toBeTruthy();
+    expect(done.repeatCheckFailed).toBe(false);
+    expect(done.repeatRecordFailed).toBe(true);
   });
 });
