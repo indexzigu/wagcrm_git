@@ -5,6 +5,7 @@ import type { PriceVerdict } from "./verdict";
 export const BUDGET_EXPIRED_REASON = "수집 예산이 만료되어 조회하지 못했습니다.";
 
 export type SnapshotHistoryRow = {
+  id: string;
   dealId: string;
   snapshotDate: string;
   verdict: string;
@@ -15,7 +16,27 @@ type SnapshotEvidence = {
   sourceErrors?: Record<string, unknown> | null;
   sourceStates?: Record<string, { status?: unknown } | null> | null;
   budgetExpired?: unknown;
+  lastCheck?: LastCheck | null;
 };
+
+/**
+ * 이전 판정을 지키느라 오늘 행을 쓰지 않은 점검의 흔적. 지킨 행의 evidence.lastCheck 에 남긴다 —
+ * 흔적이 없으면 같은 대상만 매일 먼저 조회하게 되고, 홈 카드도 그날의 네이버 실패를 모른다.
+ */
+export type LastCheck = {
+  date: string;
+  /** 네이버를 실제로 부른 마지막 날짜. 연속 실패로 건너뛴 날은 갱신하지 않는다. */
+  naverTriedOn: string | null;
+  sourceErrors: Record<string, unknown>;
+  sourceStates: Record<string, unknown>;
+};
+
+export const NAVER_SKIPPED_REASON = "네이버 조회가 연속 실패해 이번 회차에서는 더 부르지 않았습니다.";
+
+export function readLastCheck(evidence: unknown): LastCheck | null {
+  const check = parseStoredJson<SnapshotEvidence>(evidence)?.lastCheck;
+  return check && typeof check === "object" && typeof check.date === "string" ? check : null;
+}
 
 /** 네이버 조회가 실패했는가. 의도적으로 꺼 둔 상태(disabled)와 정상 0건(empty)은 실패가 아니다. */
 export function isNaverFailed(evidence: Pick<SnapshotEvidence, "sourceErrors" | "sourceStates"> | null | undefined): boolean {
@@ -49,34 +70,70 @@ export function isBudgetExpiredRow(row: Pick<SnapshotHistoryRow, "verdict" | "ev
   return Object.values(evidence?.sourceErrors ?? {}).some((reason) => reason === BUDGET_EXPIRED_REASON);
 }
 
+export type DealCheckHistory = {
+  /** 예산 만료가 아닌 행이 있는가 — 있으면 만료된 회차가 그 행을 덮지 않는다. */
+  hasRealRow: boolean;
+  /** 화면이 읽는 최신 행. */
+  newest: SnapshotHistoryRow;
+  /** 최신 행이 확정 판정인가 — 네이버를 못 본 회차는 이때만 이전 판정을 지킨다. */
+  newestConclusive: boolean;
+  /** 네이버까지 실제로 확인을 시도한 마지막 날짜. 점검 순서의 기준이다. */
+  lastTriedOn: string | null;
+  /** 그 마지막 시도에서 네이버가 실패했는가. */
+  lastTryFailed: boolean;
+};
+
 /**
- * 딜별 마지막 실수집 행 날짜. 실수집 행이 없는 딜은 맵에 없다.
- * 네이버 조회가 실패해 확정하지 못한 행도 실수집으로 세지 않는다 — 그 행을 근거로 이전 판정을 지키면 안 된다.
- * 스냅샷은 딜마다 하루 1행(upsertDaily)이고 campaignId 는 마지막에 쓴 캠페인일 뿐이라 키에 넣지 않는다 —
- * 넣으면 여러 캠페인에 걸린 딜에서 다른 캠페인 쪽 대상이 「이력 없음」이 되어 이전 판정을 덮는다.
+ * 딜별 최근 점검 이력. 스냅샷은 딜마다 하루 1행(upsertDaily)이고 campaignId 는 마지막에 쓴 캠페인일 뿐이라
+ * 키에 넣지 않는다 — 넣으면 여러 캠페인에 걸린 딜에서 다른 캠페인 쪽 대상이 「이력 없음」이 되어 이전 판정을 덮는다.
  */
-export function lastRealDateByDeal(rows: readonly SnapshotHistoryRow[]): Map<string, string> {
-  const result = new Map<string, string>();
-  for (const row of rows) {
-    if (isBudgetExpiredRow(row)) continue;
-    if (isInconclusiveWithoutNaver(row.verdict, isNaverFailed(parseStoredJson<SnapshotEvidence>(row.evidence)))) continue;
-    const prev = result.get(row.dealId);
-    if (prev === undefined || row.snapshotDate > prev) result.set(row.dealId, row.snapshotDate);
+export function checkHistoryByDeal(rows: readonly SnapshotHistoryRow[]): Map<string, DealCheckHistory> {
+  const result = new Map<string, DealCheckHistory>();
+  const ascending = [...rows].sort((a, b) => (a.snapshotDate < b.snapshotDate ? -1 : a.snapshotDate > b.snapshotDate ? 1 : 0));
+  for (const row of ascending) {
+    const evidence = parseStoredJson<SnapshotEvidence>(row.evidence);
+    const expired = isBudgetExpiredRow(row);
+    const naverFailed = isNaverFailed(evidence);
+    const entry: DealCheckHistory = result.get(row.dealId) ?? {
+      hasRealRow: false,
+      newest: row,
+      newestConclusive: false,
+      lastTriedOn: null,
+      lastTryFailed: false,
+    };
+    const tried = (date: string, failed: boolean) => {
+      if (entry.lastTriedOn !== null && date < entry.lastTriedOn) return;
+      entry.lastTriedOn = date;
+      entry.lastTryFailed = failed;
+    };
+    entry.newest = row;
+    entry.newestConclusive = !expired && !isInconclusiveWithoutNaver(row.verdict, naverFailed);
+    if (!expired) {
+      entry.hasRealRow = true;
+      if (evidence?.sourceErrors?.naver !== NAVER_SKIPPED_REASON) tried(row.snapshotDate, naverFailed);
+    }
+    const naverTriedOn = readLastCheck(evidence)?.naverTriedOn;
+    if (naverTriedOn) tried(naverTriedOn, true);
+    result.set(row.dealId, entry);
   }
   return result;
 }
 
-/** 마지막 실수집 날짜 오름차순 — 이력 없는 딜이 맨 앞, 동률은 dealId·campaignId 순. */
-export function orderByLastRealDate<T extends { dealId: string; campaignId: string | null }>(
+/**
+ * 마지막 시도 날짜 오름차순 — 시도한 적 없는 딜이 맨 앞. 날짜가 같으면 지난번에 네이버가 실패한 딜을 뒤로 보내,
+ * 늘 실패하는 몇 건이 매번 앞에서 연속 실패를 채워 멀쩡한 딜의 네이버 조회를 막지 않게 한다.
+ */
+export function orderByLastTry<T extends { dealId: string; campaignId: string | null }>(
   targets: readonly T[],
-  lastReal: ReadonlyMap<string, string>,
+  history: ReadonlyMap<string, DealCheckHistory>,
 ): T[] {
+  const key = (target: T) => {
+    const entry = history.get(target.dealId);
+    return [entry?.lastTriedOn ?? "", entry?.lastTryFailed ? "1" : "0", `${target.dealId}:${target.campaignId ?? ""}`];
+  };
   return [...targets].sort((a, b) => {
-    const da = lastReal.get(a.dealId) ?? "";
-    const db = lastReal.get(b.dealId) ?? "";
-    if (da !== db) return da < db ? -1 : 1;
-    const ka = `${a.dealId}:${a.campaignId ?? ""}`;
-    const kb = `${b.dealId}:${b.campaignId ?? ""}`;
-    return ka < kb ? -1 : ka > kb ? 1 : 0;
+    const [ka, kb] = [key(a), key(b)];
+    for (let i = 0; i < ka.length; i += 1) if (ka[i] !== kb[i]) return ka[i] < kb[i] ? -1 : 1;
+    return 0;
   });
 }

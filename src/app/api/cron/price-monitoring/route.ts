@@ -22,10 +22,14 @@ import { buildBrandIdentities } from "@/lib/price-monitor/match-context";
 import type { OwnerMatchLabel } from "@/lib/price-monitor/scoring";
 import {
   BUDGET_EXPIRED_REASON,
+  checkHistoryByDeal,
   isInconclusiveWithoutNaver,
   isNaverFailed,
-  lastRealDateByDeal,
-  orderByLastRealDate,
+  NAVER_SKIPPED_REASON,
+  orderByLastTry,
+  readLastCheck,
+  type DealCheckHistory,
+  type LastCheck,
   type SnapshotHistoryRow,
   verdictForStorage,
 } from "@/lib/price-monitor/budget-expiry";
@@ -83,8 +87,9 @@ type ProcessTargetResult = {
   allSourcesFailed: boolean;
   /** 예산 만료나 네이버 조회 실패로 확정하지 못했지만 최근 실수집 판정이 있어 그 행을 그대로 둔 경우 */
   keptPrevious: boolean;
-  /** 확정된 실수집 판정을 오늘 행으로 저장했는가 */
-  savedRealRow: boolean;
+  /** 예산 만료 행이 아닌 판정을 오늘 행으로 저장했으면 그 행(같은 딜의 뒤 대상이 덮지 않게 이력에 올린다) */
+  savedRow: Omit<SnapshotHistoryRow, "dealId" | "snapshotDate"> | null;
+  naverFailed: boolean;
   /** 네이버가 연속 실패해 이 대상에서는 네이버를 부르지 않았는가 */
   naverSkipped: boolean;
 };
@@ -96,7 +101,6 @@ const HISTORY_WINDOW_DAYS = 7;
  * 3건(135초)에서 멈춰야 나머지 대상이 다른 소스라도 전체 예산(240초) 안에 확인된다.
  */
 const NAVER_FAILURE_LIMIT = 3;
-const NAVER_SKIPPED_REASON = "네이버 조회가 연속 실패해 이번 회차에서는 더 부르지 않았습니다.";
 
 type MarketFetchOutcome = {
   result: SourceAwareMarketFetchResult;
@@ -245,7 +249,7 @@ async function processTarget(
   snapshotDate: string,
   fetchPrices: (query: string) => Promise<MarketFetchOutcome>,
   ownerLabels: readonly OwnerMatchLabel[] = [],
-  hasRecentRealRow = false,
+  history?: DealCheckHistory,
 ): Promise<ProcessTargetResult> {
   // expectedQuantity는 자식 자신의 실제 표시명(target.dealName)에서 역추출한다(수량은 자식
   // 이름 자체에 리터럴로 존재). query의 core 폴백 재료는 청사진 §C1-1 규칙대로 부모
@@ -286,9 +290,31 @@ async function processTarget(
   const naverFailed = isNaverFailed({ sourceErrors: errors, sourceStates: sources });
   const inconclusive = isInconclusiveWithoutNaver(result.verdict, naverFailed);
   const storedVerdict = verdictForStorage(result.verdict, naverFailed);
-  const keptPrevious = (expiredNoData || inconclusive) && hasRecentRealRow;
+  const keptPrevious = expiredNoData
+    ? Boolean(history?.hasRealRow)
+    : inconclusive && Boolean(history?.newestConclusive);
+  const evidence = {
+    sourceErrors: errors,
+    sourceStates: sources,
+    ourTotalPrice,
+    hasSearchKeyword: !!target.searchKeyword,
+    ...(expiredNoData ? { budgetExpired: true } : {}),
+    ...(storedVerdict !== result.verdict ? { verdictWithoutNaver: result.verdict } : {}),
+  };
+  let savedRow: ProcessTargetResult["savedRow"] = null;
+  if (keptPrevious && history && !expiredNoData) {
+    // 판정은 그대로 두되 오늘 확인을 시도했고 네이버가 실패했다는 사실은 남긴다.
+    const keptEvidence = priceMonitorSnapshotRepository.parseEvidence(history.newest) ?? {};
+    const lastCheck: LastCheck = {
+      date: snapshotDate,
+      naverTriedOn: naverSkipped ? (readLastCheck(keptEvidence)?.naverTriedOn ?? null) : snapshotDate,
+      sourceErrors: errors,
+      sourceStates: sources,
+    };
+    await priceMonitorSnapshotRepository.updateEvidence(history.newest.id, { ...keptEvidence, lastCheck });
+  }
   if (!keptPrevious) {
-    await priceMonitorSnapshotRepository.upsertDaily({
+    const saved = await priceMonitorSnapshotRepository.upsertDaily({
       dealId: target.dealId,
       campaignId: target.campaignId,
       snapshotDate,
@@ -298,15 +324,9 @@ async function processTarget(
       verdict: storedVerdict,
       validCount: result.validCount,
       rawResults: result.allScored as EvaluatedCandidate[],
-      evidence: {
-        sourceErrors: errors,
-        sourceStates: sources,
-        ourTotalPrice,
-        hasSearchKeyword: !!target.searchKeyword,
-        ...(expiredNoData ? { budgetExpired: true } : {}),
-        ...(storedVerdict !== result.verdict ? { verdictWithoutNaver: result.verdict } : {}),
-      },
+      evidence,
     });
+    if (!expiredNoData) savedRow = { id: saved.id, verdict: storedVerdict, evidence };
   }
 
   // 위반 신호는 별도 알림을 만들지 않는다 — 홈 "최저가 방어" 카드가 이 스냅샷을
@@ -321,7 +341,8 @@ async function processTarget(
     unprocessed,
     allSourcesFailed: !Object.values(sources).some((source) => source.status === "ok" || source.status === "empty"),
     keptPrevious,
-    savedRealRow: !expiredNoData && !inconclusive,
+    savedRow,
+    naverFailed,
     naverSkipped,
   };
 }
@@ -345,6 +366,7 @@ async function handler(request: Request) {
     partial: 0,
     unprocessed: 0,
     keptPrevious: 0,
+    naverFailed: 0,
     naverSkipped: 0,
     collectionFailures: 0,
   };
@@ -352,15 +374,16 @@ async function handler(request: Request) {
   try {
     const fetchedTargets = await fetchMonitorTargets();
     summary.total = fetchedTargets.length;
-    // 최근 7일 이력 1회 조회 — 마지막 실수집 날짜가 오래된 대상부터 처리해 예산 만료가
+    // 최근 7일 이력 1회 조회 — 마지막으로 확인을 시도한 날짜가 오래된 대상부터 처리해 예산 만료가
     // 같은 대상만 반복해 굶기지 않게 하고, 만료 시 유지할 이전 판정이 있는지 판별한다.
     const historyRows = (await getPrisma().priceMonitorSnapshot.findMany({
       where: { snapshotDate: { gte: historySinceKey(snapshotDate) } },
-      select: { dealId: true, snapshotDate: true, verdict: true, evidence: true },
+      select: { id: true, dealId: true, snapshotDate: true, verdict: true, evidence: true },
     })) as SnapshotHistoryRow[];
-    const lastReal = lastRealDateByDeal(historyRows);
-    const targets = orderByLastRealDate(fetchedTargets, lastReal);
+    const history = checkHistoryByDeal(historyRows);
+    const targets = orderByLastTry(fetchedTargets, history);
     let naverFailureStreak = 0;
+    let naverStopped = false;
     const fetchCache = new Map<string, Promise<MarketFetchOutcome>>();
     const fetchPrices = (query: string): Promise<MarketFetchOutcome> => {
       if (Date.now() >= deadlineAt) {
@@ -372,7 +395,7 @@ async function handler(request: Request) {
       }
       const cached = fetchCache.get(query);
       if (cached) return cached;
-      const naverSkipped = naverFailureStreak >= NAVER_FAILURE_LIMIT;
+      const naverSkipped = naverStopped;
       const request = fetchAllMarketPrices(query, {
         deadlineAt,
         ...(naverSkipped ? { skipNaverReason: NAVER_SKIPPED_REASON } : {}),
@@ -380,6 +403,7 @@ async function handler(request: Request) {
         if (!naverSkipped) {
           const naverFailed = isNaverFailed({ sourceErrors: result.errors, sourceStates: result.sources });
           naverFailureStreak = naverFailed ? naverFailureStreak + 1 : 0;
+          if (naverFailureStreak >= NAVER_FAILURE_LIMIT) naverStopped = true;
         }
         return {
           result,
@@ -400,12 +424,16 @@ async function handler(request: Request) {
     const settled: PromiseSettledResult<ProcessTargetResult>[] = [];
     for (const target of targets) {
       const outcome = await Promise.allSettled([
-        processTarget(target, snapshotDate, fetchPrices, labelsByRoot.get(target.rootDealId) ?? [], lastReal.has(target.dealId)),
+        processTarget(target, snapshotDate, fetchPrices, labelsByRoot.get(target.rootDealId) ?? [], history.get(target.dealId)),
       ]);
       settled.push(outcome[0]);
       // 같은 딜이 여러 캠페인에 걸려 있으면 하루 1행을 함께 쓴다 — 방금 실수집한 오늘 판정을
       // 뒤에서 예산이 만료된 같은 딜의 대상이 「자료 없음」으로 덮지 않게 이력에 올린다.
-      if (outcome[0].status === "fulfilled" && outcome[0].value.savedRealRow) lastReal.set(target.dealId, snapshotDate);
+      if (outcome[0].status === "fulfilled" && outcome[0].value.savedRow) {
+        const row = { ...outcome[0].value.savedRow, dealId: target.dealId, snapshotDate };
+        const today = checkHistoryByDeal([row]).get(target.dealId);
+        if (today) history.set(target.dealId, today);
+      }
     }
 
     for (const s of settled) {
@@ -416,6 +444,7 @@ async function handler(request: Request) {
         if (s.value.partial) summary.partial += 1;
         if (s.value.unprocessed) summary.unprocessed += 1;
         if (s.value.keptPrevious) summary.keptPrevious += 1;
+        if (s.value.naverFailed) summary.naverFailed += 1;
         if (s.value.naverSkipped) summary.naverSkipped += 1;
         if (s.value.allSourcesFailed) summary.collectionFailures += 1;
       } else {
@@ -424,19 +453,24 @@ async function handler(request: Request) {
       }
     }
 
-    // 네이버를 건너뛰어 시간 안에 끝났어도 성공으로 보고하지 않는다 — 빨리 멈추기가 고장을 숨기면 안 된다.
+    // 네이버를 멈춰서 시간 안에 끝났어도 성공으로 보고하지 않는다 — 빨리 멈추기가 고장을 숨기면 안 된다.
     const failed =
-      summary.failed > 0 || summary.unprocessed > 0 || summary.collectionFailures > 0 || summary.naverSkipped > 0;
+      summary.failed > 0 || summary.unprocessed > 0 || summary.collectionFailures > 0 || naverStopped;
+    const failureReasons: string[] = [];
+    if (summary.unprocessed > 0) {
+      failureReasons.push(`예산 만료로 ${summary.unprocessed}건을 처리하지 못했습니다.`);
+    } else if (summary.failed > 0 || summary.collectionFailures > 0) {
+      failureReasons.push(
+        `${summary.failed}건의 대상 처리 실패, ${summary.collectionFailures}건의 전체 소스 조회 실패가 발생했습니다.`,
+      );
+    }
+    if (naverStopped) {
+      failureReasons.push(`네이버 조회가 연속 실패해 멈췄고, ${summary.naverFailed}건은 네이버 가격을 확인하지 못했습니다.`);
+    }
     return NextResponse.json({
       success: !failed,
       failed,
-      failureReason: failed
-        ? summary.unprocessed > 0
-          ? `예산 만료로 ${summary.unprocessed}건을 처리하지 못했습니다.`
-          : summary.failed === 0 && summary.collectionFailures === 0
-            ? `네이버 조회가 연속 실패해 ${summary.naverSkipped}건은 네이버 없이 확인했습니다.`
-            : `${summary.failed}건의 대상 처리 실패, ${summary.collectionFailures}건의 전체 소스 조회 실패가 발생했습니다.`
-        : undefined,
+      failureReason: failureReasons.length > 0 ? failureReasons.join(" ") : undefined,
       snapshotDate,
       summary,
     });
