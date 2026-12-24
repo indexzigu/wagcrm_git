@@ -304,7 +304,117 @@ describe("GET /api/cron/price-monitoring", () => {
     expect(body.summary.OK + body.summary.NO_DATA).toBe(1);
   });
 
+  describe("네이버 조회 실패", () => {
+    const at = "2026-11-13T04:00:00.000Z";
+    const fetched = (naver: "ok" | "empty" | "error" | "disabled") => ({
+      allItems: [],
+      minItem: null,
+      errors: { naver: naver === "error" ? "Apify 요청 시간 제한" : null, coupang: null, kakao: null },
+      sources: {
+        naver: { status: naver, checkedAt: at, itemCount: 0 },
+        coupang: { status: "disabled", checkedAt: at, itemCount: 0 },
+        kakao: { status: "ok", checkedAt: at, itemCount: 3 },
+      },
+    });
+    const judged = (verdict: string) => ({ verdict, ourUnitPrice: 10000, minValidItem: null, validCount: 1, allScored: [] });
+    const row = (naver: "ok" | "empty" | "error" | "disabled", verdict: string, snapshotDate = "2026-11-12", dealId = "deal-1") => {
+      const { errors, sources } = fetched(naver);
+      return { dealId, snapshotDate, verdict, evidence: { sourceErrors: errors, sourceStates: sources } };
+    };
+    const callGet = async () => (await GET(new Request("http://localhost/api/cron/price-monitoring"))).json();
+    const manyTargets = async (count: number) => {
+      const [base] = await prismaMock.campaignDeal.findMany();
+      prismaMock.campaignDeal.findMany.mockResolvedValue(
+        Array.from({ length: count }, (_, i) => ({ ...base, deal: { ...base.deal, id: `deal-${i + 1}`, dealName: `딜 ${i + 1}` } })),
+      );
+      resolveMonitorFieldsMock.mockImplementation((deal: { dealName: string }) => ({ ...RESOLVED_FIELDS, searchKeyword: deal.dealName }));
+      buildSearchQueryMock.mockImplementation(({ searchKeyword }: { searchKeyword: string }) => searchKeyword);
+    };
+
+    it.each(["NO_DATA", "OK", "TIE", "REVIEW"])("네이버만 실패한 %s 는 최근 확정 판정을 덮지 않는다", async (verdict) => {
+      fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+      evaluateMarketPriceMock.mockReturnValue(judged(verdict));
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([row("ok", "VIOLATED")]);
+      const body = await callGet();
+      expect(upsertDailyMock).not.toHaveBeenCalled();
+      expect(body.summary).toMatchObject({ unprocessed: 0, keptPrevious: 1 });
+    });
+
+    it("네이버가 실패해도 다른 소스에서 찾은 위반은 오늘 행으로 저장한다", async () => {
+      fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+      evaluateMarketPriceMock.mockReturnValue(judged("VIOLATED"));
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([row("ok", "OK")]);
+      const body = await callGet();
+      expect(upsertDailyMock).toHaveBeenCalledWith(expect.objectContaining({ verdict: "VIOLATED" }));
+      expect(body.summary).toMatchObject({ VIOLATED: 1, keptPrevious: 0 });
+    });
+
+    it.each([["OK", "NO_DATA"], ["TIE", "NO_DATA"], ["REVIEW", "REVIEW"]])(
+      "유지할 판정이 없으면 네이버 없이 나온 %s 를 %s 로 저장한다",
+      async (verdict, stored) => {
+        fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+        evaluateMarketPriceMock.mockReturnValue(judged(verdict));
+        const body = await callGet();
+        const saved = upsertDailyMock.mock.calls[0][0] as { verdict: string; evidence: Record<string, unknown> };
+        expect(saved.verdict).toBe(stored);
+        expect(saved.evidence.verdictWithoutNaver).toBe(verdict === stored ? undefined : verdict);
+        expect(body.summary).toMatchObject({ [stored]: 1, keptPrevious: 0 });
+      },
+    );
+
+    it.each(["ok", "empty", "disabled"] as const)("네이버 상태가 %s 면 정상 판정을 그대로 저장한다", async (status) => {
+      fetchAllMarketPricesMock.mockResolvedValue(fetched(status));
+      evaluateMarketPriceMock.mockReturnValue(judged("OK"));
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([row("ok", "VIOLATED")]);
+      await callGet();
+      expect(upsertDailyMock).toHaveBeenCalledWith(expect.objectContaining({ verdict: "OK" }));
+    });
+
+    it.each([["객체", (v: unknown) => v], ["문자열", (v: unknown) => JSON.stringify(v)]])(
+      "네이버를 못 본 옛 행은 지킬 판정으로 세지 않는다(evidence %s)",
+      async (_label, encode) => {
+        fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+        const blind = row("error", "OK");
+        prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([{ ...blind, evidence: encode(blind.evidence) }]);
+        const body = await callGet();
+        expect(upsertDailyMock).toHaveBeenCalledTimes(1);
+        expect(body.summary).toMatchObject({ keptPrevious: 0 });
+      },
+    );
+
+    it("세 번 연달아 실패하면 나머지는 네이버를 부르지 않고, 회차는 실패로 보고한다", async () => {
+      await manyTargets(5);
+      fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+      const body = await callGet();
+      const skipped = fetchAllMarketPricesMock.mock.calls.map(([, options]) => Boolean((options as { skipNaverReason?: string }).skipNaverReason));
+      expect(skipped).toEqual([false, false, false, true, true]);
+      expect(body).toMatchObject({ success: false, failed: true });
+      expect(body.failureReason).toBe("네이버 조회가 연속 실패해 2건은 네이버 없이 확인했습니다.");
+      expect(body.summary).toMatchObject({ total: 5, unprocessed: 0, naverSkipped: 2 });
+    });
+
+    it("중간에 한 번 성공하면 연속 실패 수를 다시 센다", async () => {
+      await manyTargets(6);
+      for (const status of ["error", "error", "ok", "error", "error", "ok"] as const) {
+        fetchAllMarketPricesMock.mockResolvedValueOnce(fetched(status));
+      }
+      const body = await callGet();
+      expect(body.summary).toMatchObject({ total: 6, naverSkipped: 0 });
+      expect(body.success).toBe(true);
+    });
+  });
+
   describe("예산 만료 시 이전 판정 유지", () => {
+    // 이 묶음은 예산만 본다 — 네이버 실패가 따로 판정을 지키는 동작과 섞이지 않게 네이버는 정상 0건으로 둔다.
+    beforeEach(() => {
+      const state = (status: string) => ({ status, checkedAt: "2026-11-13T04:00:00.000Z", itemCount: 0 });
+      fetchAllMarketPricesMock.mockResolvedValue({
+        allItems: [],
+        minItem: null,
+        errors: { naver: null, coupang: null, kakao: "KakaoGift status 500" },
+        sources: { naver: state("empty"), coupang: state("disabled"), kakao: state("error") },
+      });
+    });
     const mkTarget = (dealId: string, campaignId = "campaign-1") => ({
       campaign: { id: campaignId, shippingFee: null, freeShippingThreshold: null },
       deal: {

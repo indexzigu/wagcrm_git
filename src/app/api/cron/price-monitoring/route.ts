@@ -22,9 +22,12 @@ import { buildBrandIdentities } from "@/lib/price-monitor/match-context";
 import type { OwnerMatchLabel } from "@/lib/price-monitor/scoring";
 import {
   BUDGET_EXPIRED_REASON,
+  isInconclusiveWithoutNaver,
+  isNaverFailed,
   lastRealDateByDeal,
   orderByLastRealDate,
   type SnapshotHistoryRow,
+  verdictForStorage,
 } from "@/lib/price-monitor/budget-expiry";
 import { priceMatchLabelRepository } from "@/repositories/priceMatchLabelRepository";
 
@@ -78,18 +81,27 @@ type ProcessTargetResult = {
   partial: boolean;
   unprocessed: boolean;
   allSourcesFailed: boolean;
-  /** 예산 만료로 못 봤지만 최근 실수집 판정이 있어 그 행을 그대로 둔 경우 */
+  /** 예산 만료나 네이버 조회 실패로 확정하지 못했지만 최근 실수집 판정이 있어 그 행을 그대로 둔 경우 */
   keptPrevious: boolean;
-  /** 예산 만료 행이 아닌 실수집 판정을 오늘 행으로 저장했는가 */
+  /** 확정된 실수집 판정을 오늘 행으로 저장했는가 */
   savedRealRow: boolean;
+  /** 네이버가 연속 실패해 이 대상에서는 네이버를 부르지 않았는가 */
+  naverSkipped: boolean;
 };
 
 const CRON_BUDGET_MS = 240_000;
 const HISTORY_WINDOW_DAYS = 7;
+/**
+ * 네이버 조회가 이만큼 연달아 실패하면 그 회차에서는 더 부르지 않는다. 한 건이 최대 45초라
+ * 3건(135초)에서 멈춰야 나머지 대상이 다른 소스라도 전체 예산(240초) 안에 확인된다.
+ */
+const NAVER_FAILURE_LIMIT = 3;
+const NAVER_SKIPPED_REASON = "네이버 조회가 연속 실패해 이번 회차에서는 더 부르지 않았습니다.";
 
 type MarketFetchOutcome = {
   result: SourceAwareMarketFetchResult;
   unprocessed: boolean;
+  naverSkipped: boolean;
 };
 
 function buildBudgetExpiredResult(checkedAt = new Date().toISOString()): SourceAwareMarketFetchResult {
@@ -251,7 +263,7 @@ async function processTarget(
 
   const ourTotalPrice = computeOurTotalPrice(target);
 
-  const { result: fetched, unprocessed } = await fetchPrices(query);
+  const { result: fetched, unprocessed, naverSkipped } = await fetchPrices(query);
   const { allItems, errors, sources } = fetched;
 
   const result = evaluateMarketPrice({
@@ -269,7 +281,12 @@ async function processTarget(
   // 실수집 이력이 없으면 종전대로 실패 증거 행을 남긴다(#274).
   // 모든 소스가 답을 준 "자료 없음"은 마감을 넘겨 끝났어도 진짜 결과라 저장한다.
   const expiredNoData = unprocessed && result.verdict === "NO_DATA" && countSourceFailures(errors, sources) > 0;
-  const keptPrevious = expiredNoData && hasRecentRealRow;
+  // 네이버를 못 본 채 나온 "이상 없음·자료 없음"도 최근 확정 판정을 덮지 않는다. 유지할 판정이 없으면
+  // 「비교불가」로 낮춰 저장하고, 네이버 없이 나온 원래 판정은 evidence 에 남긴다.
+  const naverFailed = isNaverFailed({ sourceErrors: errors, sourceStates: sources });
+  const inconclusive = isInconclusiveWithoutNaver(result.verdict, naverFailed);
+  const storedVerdict = verdictForStorage(result.verdict, naverFailed);
+  const keptPrevious = (expiredNoData || inconclusive) && hasRecentRealRow;
   if (!keptPrevious) {
     await priceMonitorSnapshotRepository.upsertDaily({
       dealId: target.dealId,
@@ -278,7 +295,7 @@ async function processTarget(
       searchQuery: query,
       ourUnitPrice: result.ourUnitPrice,
       minValidPrice: result.minValidItem?.totalPrice ?? null,
-      verdict: result.verdict,
+      verdict: storedVerdict,
       validCount: result.validCount,
       rawResults: result.allScored as EvaluatedCandidate[],
       evidence: {
@@ -287,6 +304,7 @@ async function processTarget(
         ourTotalPrice,
         hasSearchKeyword: !!target.searchKeyword,
         ...(expiredNoData ? { budgetExpired: true } : {}),
+        ...(storedVerdict !== result.verdict ? { verdictWithoutNaver: result.verdict } : {}),
       },
     });
   }
@@ -297,13 +315,14 @@ async function processTarget(
 
   const sourceFailures = countSourceFailures(errors, sources);
   return {
-    verdict: result.verdict,
+    verdict: storedVerdict,
     sourceFailures,
     partial: hasPartialSourceResult(errors, sources),
     unprocessed,
     allSourcesFailed: !Object.values(sources).some((source) => source.status === "ok" || source.status === "empty"),
     keptPrevious,
-    savedRealRow: !expiredNoData,
+    savedRealRow: !expiredNoData && !inconclusive,
+    naverSkipped,
   };
 }
 
@@ -326,6 +345,7 @@ async function handler(request: Request) {
     partial: 0,
     unprocessed: 0,
     keptPrevious: 0,
+    naverSkipped: 0,
     collectionFailures: 0,
   };
 
@@ -340,21 +360,34 @@ async function handler(request: Request) {
     })) as SnapshotHistoryRow[];
     const lastReal = lastRealDateByDeal(historyRows);
     const targets = orderByLastRealDate(fetchedTargets, lastReal);
+    let naverFailureStreak = 0;
     const fetchCache = new Map<string, Promise<MarketFetchOutcome>>();
     const fetchPrices = (query: string): Promise<MarketFetchOutcome> => {
       if (Date.now() >= deadlineAt) {
         return Promise.resolve({
           result: buildBudgetExpiredResult(),
           unprocessed: true,
+          naverSkipped: false,
         });
       }
       const cached = fetchCache.get(query);
       if (cached) return cached;
-      const request = fetchAllMarketPrices(query, { deadlineAt }).then((result) => ({
-        result,
-        // 수집 중 예산이 만료되면 결과가 일부 저장되더라도 실행은 미완료로 보고한다.
-        unprocessed: Date.now() >= deadlineAt,
-      }));
+      const naverSkipped = naverFailureStreak >= NAVER_FAILURE_LIMIT;
+      const request = fetchAllMarketPrices(query, {
+        deadlineAt,
+        ...(naverSkipped ? { skipNaverReason: NAVER_SKIPPED_REASON } : {}),
+      }).then((result) => {
+        if (!naverSkipped) {
+          const naverFailed = isNaverFailed({ sourceErrors: result.errors, sourceStates: result.sources });
+          naverFailureStreak = naverFailed ? naverFailureStreak + 1 : 0;
+        }
+        return {
+          result,
+          // 수집 중 예산이 만료되면 결과가 일부 저장되더라도 실행은 미완료로 보고한다.
+          unprocessed: Date.now() >= deadlineAt,
+          naverSkipped,
+        };
+      });
       fetchCache.set(query, request);
       return request;
     };
@@ -383,6 +416,7 @@ async function handler(request: Request) {
         if (s.value.partial) summary.partial += 1;
         if (s.value.unprocessed) summary.unprocessed += 1;
         if (s.value.keptPrevious) summary.keptPrevious += 1;
+        if (s.value.naverSkipped) summary.naverSkipped += 1;
         if (s.value.allSourcesFailed) summary.collectionFailures += 1;
       } else {
         summary.failed++;
@@ -390,14 +424,18 @@ async function handler(request: Request) {
       }
     }
 
-    const failed = summary.failed > 0 || summary.unprocessed > 0 || summary.collectionFailures > 0;
+    // 네이버를 건너뛰어 시간 안에 끝났어도 성공으로 보고하지 않는다 — 빨리 멈추기가 고장을 숨기면 안 된다.
+    const failed =
+      summary.failed > 0 || summary.unprocessed > 0 || summary.collectionFailures > 0 || summary.naverSkipped > 0;
     return NextResponse.json({
       success: !failed,
       failed,
       failureReason: failed
         ? summary.unprocessed > 0
           ? `예산 만료로 ${summary.unprocessed}건을 처리하지 못했습니다.`
-          : `${summary.failed}건의 대상 처리 실패, ${summary.collectionFailures}건의 전체 소스 조회 실패가 발생했습니다.`
+          : summary.failed === 0 && summary.collectionFailures === 0
+            ? `네이버 조회가 연속 실패해 ${summary.naverSkipped}건은 네이버 없이 확인했습니다.`
+            : `${summary.failed}건의 대상 처리 실패, ${summary.collectionFailures}건의 전체 소스 조회 실패가 발생했습니다.`
         : undefined,
       snapshotDate,
       summary,

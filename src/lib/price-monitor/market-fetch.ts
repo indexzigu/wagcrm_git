@@ -67,6 +67,8 @@ type MarketSourceResult = {
 
 type MarketFetchOptions = {
   deadlineAt?: number;
+  /** 값이 있으면 네이버를 호출하지 않고 이 사유로 실패 처리한다(연속 실패 때 남은 시간을 지키기 위함). */
+  skipNaverReason?: string;
 };
 
 function sourceSignal(deadlineAt: number | undefined, maxMs: number): AbortSignal | null {
@@ -193,9 +195,11 @@ function rejectedSourceResult(): MarketSourceResult {
 }
 
 /** Apify 네이버·쿠팡 파트너스 API·카카오 선물하기 3소스를 동시 호출해 하나의 정렬된 목록으로 합친다. */
-export async function fetchAllMarketPrices(query: string, options: { deadlineAt?: number } = {}): Promise<MarketFetchResult> {
+export async function fetchAllMarketPrices(query: string, options: MarketFetchOptions = {}): Promise<MarketFetchResult> {
   const [naver, coupang, kakao] = await Promise.allSettled([
-    fetchNaverApifyPrice(query, options),
+    options.skipNaverReason
+      ? Promise.resolve<MarketSourceResult>({ items: [], error: options.skipNaverReason, status: "error" })
+      : fetchNaverApifyPrice(query, { deadlineAt: options.deadlineAt }),
     fetchCoupangPrice(query, options),
     fetchKakaoGiftPrice(query, options),
   ]);
