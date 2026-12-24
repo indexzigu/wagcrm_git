@@ -8,6 +8,7 @@ import {
   type MarketSourceStatus,
 } from "@/lib/price-monitor/source-errors";
 import type { MarketSourceState, MarketSourceStates } from "@/lib/price-monitor/source-status";
+import { buildMonitorWindowWhere } from "@/lib/price-monitor/query-builder";
 
 /**
  * 홈 "최저가 방어" 카드 공급 API — 알림센터 해체(2026-07-24 오너 확정)의 대체 표면.
@@ -273,9 +274,19 @@ export async function GET() {
       null,
     );
     // 오늘(가장 최근 날짜) 확인이 안 되어 이전 판정을 유지 중인 타깃 수 — 카드가 "이상 없음"을 막는 근거.
-    const staleCount = entries.filter(
+    // 판매 종료·모니터링 끔으로 대상에서 빠진 타깃도 조회 창 동안 옛 행이 남으므로, 지금도 대상인 것만 센다.
+    const staleEntries = entries.filter(
       (e) => latestSnapshotDate !== null && e.snapshotDate < latestSnapshotDate,
-    ).length;
+    );
+    let staleCount = 0;
+    if (staleEntries.length > 0) {
+      const activeTargets = await prisma.campaignDeal.findMany({
+        where: buildMonitorWindowWhere(new Date()),
+        select: { dealId: true, campaignId: true },
+      });
+      const activeKeys = new Set(activeTargets.map((t) => `${t.dealId}:${t.campaignId}`));
+      staleCount = staleEntries.filter((e) => activeKeys.has(`${e.dealId}:${e.campaignId ?? ""}`)).length;
+    }
     const sourceSnapshots = snapshots.map((snapshot) => ({
       snapshotDate: snapshot.snapshotDate,
       evidence: snapshot.evidence,

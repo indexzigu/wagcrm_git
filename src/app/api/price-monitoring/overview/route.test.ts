@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const prismaMock = vi.hoisted(() => ({
   priceMonitorSnapshot: { findMany: vi.fn() },
   salesCampaign: { findMany: vi.fn() },
+  campaignDeal: { findMany: vi.fn() },
 }));
 
 vi.mock("@/lib/prisma", () => ({ getPrisma: () => prismaMock }));
@@ -36,6 +37,7 @@ describe("GET /api/price-monitoring/overview", () => {
       },
     ]);
     prismaMock.salesCampaign.findMany.mockResolvedValue([]);
+    prismaMock.campaignDeal.findMany.mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -206,7 +208,7 @@ describe("GET /api/price-monitoring/overview", () => {
     expect(body.sourceHealth.kakao).toMatchObject({ status: "empty", checkedAt: recentKakaoCheckedAt });
   });
 
-  it("가장 최근 날짜보다 옛 행을 유지 중인 타깃 수를 staleCount 로 돌려준다", async () => {
+  it("옛 행을 유지 중인 타깃 중 지금도 모니터링 대상인 것만 staleCount 로 센다", async () => {
     const row = (dealId: string, snapshotDate: string) => ({
       dealId,
       campaignId: "campaign-1",
@@ -220,6 +222,11 @@ describe("GET /api/price-monitoring/overview", () => {
     prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([
       row("deal-fresh", "2026-11-13"),
       row("deal-kept", "2026-11-11"),
+      row("deal-ended", "2026-11-10"),
+    ]);
+    prismaMock.campaignDeal.findMany.mockResolvedValue([
+      { dealId: "deal-fresh", campaignId: "campaign-1" },
+      { dealId: "deal-kept", campaignId: "campaign-1" },
     ]);
     const body = await (await GET()).json();
     expect(body.latestSnapshotDate).toBe("2026-11-13");
