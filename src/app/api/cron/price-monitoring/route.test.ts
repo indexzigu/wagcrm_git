@@ -429,6 +429,34 @@ describe("GET /api/cron/price-monitoring", () => {
       },
     );
 
+    it("일부 상품만 거부된 네이버 응답은 실패로 보지 않는다", async () => {
+      await manyTargets(4);
+      const partial = fetched("error");
+      partial.sources.naver.itemCount = 9;
+      fetchAllMarketPricesMock.mockResolvedValue(partial);
+      evaluateMarketPriceMock.mockReturnValue(judged("OK"));
+      const body = await callGet();
+      expect(upsertDailyMock).toHaveBeenCalledTimes(4);
+      expect(upsertDailyMock).toHaveBeenCalledWith(expect.objectContaining({ verdict: "OK" }));
+      expect(body).toMatchObject({ success: true, summary: { naverFailed: 0, naverSkipped: 0 } });
+    });
+
+    it.each(["OK", "TIE", "NO_DATA"])("네이버 없이 찾은 검토 후보는 이전 %s 판정 뒤에 가리지 않는다", async (previous) => {
+      fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+      evaluateMarketPriceMock.mockReturnValue(judged("REVIEW"));
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([row("ok", previous)]);
+      await callGet();
+      expect(upsertDailyMock).toHaveBeenCalledWith(expect.objectContaining({ verdict: "REVIEW" }));
+    });
+
+    it("건너뛴 대상은 문구가 아니라 표시로 남긴다", async () => {
+      await manyTargets(4);
+      fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+      await callGet();
+      const flags = upsertDailyMock.mock.calls.map(([saved]) => (saved as { evidence: { naverSkipped?: boolean } }).evidence.naverSkipped);
+      expect(flags).toEqual([undefined, undefined, undefined, true]);
+    });
+
     it("네이버가 실패해도 다른 소스에서 찾은 위반은 오늘 행으로 저장한다", async () => {
       fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
       evaluateMarketPriceMock.mockReturnValue(judged("VIOLATED"));

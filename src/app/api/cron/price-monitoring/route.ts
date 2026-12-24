@@ -23,9 +23,8 @@ import type { OwnerMatchLabel } from "@/lib/price-monitor/scoring";
 import {
   BUDGET_EXPIRED_REASON,
   checkHistoryByDeal,
-  isInconclusiveWithoutNaver,
   isNaverFailed,
-  NAVER_SKIPPED_REASON,
+  keepsPreviousVerdict,
   orderByLastTry,
   readLastCheck,
   type DealCheckHistory,
@@ -101,6 +100,7 @@ const HISTORY_WINDOW_DAYS = 7;
  * 3건(135초)에서 멈춰야 나머지 대상이 다른 소스라도 전체 예산(240초) 안에 확인된다.
  */
 const NAVER_FAILURE_LIMIT = 3;
+const NAVER_SKIPPED_REASON = "네이버 조회가 연속 실패해 이번 회차에서는 더 부르지 않았습니다.";
 
 type MarketFetchOutcome = {
   result: SourceAwareMarketFetchResult;
@@ -288,17 +288,17 @@ async function processTarget(
   // 네이버를 못 본 채 나온 "이상 없음·자료 없음"도 최근 확정 판정을 덮지 않는다. 유지할 판정이 없으면
   // 「비교불가」로 낮춰 저장하고, 네이버 없이 나온 원래 판정은 evidence 에 남긴다.
   const naverFailed = isNaverFailed({ sourceErrors: errors, sourceStates: sources });
-  const inconclusive = isInconclusiveWithoutNaver(result.verdict, naverFailed);
   const storedVerdict = verdictForStorage(result.verdict, naverFailed);
   const keptPrevious = expiredNoData
     ? Boolean(history?.hasRealRow)
-    : inconclusive && Boolean(history?.newestConclusive);
+    : keepsPreviousVerdict(result.verdict, naverFailed, history);
   const evidence = {
     sourceErrors: errors,
     sourceStates: sources,
     ourTotalPrice,
     hasSearchKeyword: !!target.searchKeyword,
     ...(expiredNoData ? { budgetExpired: true } : {}),
+    ...(naverSkipped ? { naverSkipped: true } : {}),
     ...(storedVerdict !== result.verdict ? { verdictWithoutNaver: result.verdict } : {}),
   };
   let savedRow: ProcessTargetResult["savedRow"] = null;

@@ -14,8 +14,9 @@ export type SnapshotHistoryRow = {
 
 type SnapshotEvidence = {
   sourceErrors?: Record<string, unknown> | null;
-  sourceStates?: Record<string, { status?: unknown } | null> | null;
+  sourceStates?: Record<string, { status?: unknown; itemCount?: unknown } | null> | null;
   budgetExpired?: unknown;
+  naverSkipped?: unknown;
   lastCheck?: LastCheck | null;
 };
 
@@ -31,17 +32,20 @@ export type LastCheck = {
   sourceStates: Record<string, unknown>;
 };
 
-export const NAVER_SKIPPED_REASON = "네이버 조회가 연속 실패해 이번 회차에서는 더 부르지 않았습니다.";
-
 export function readLastCheck(evidence: unknown): LastCheck | null {
   const check = parseStoredJson<SnapshotEvidence>(evidence)?.lastCheck;
   return check && typeof check === "object" && typeof check.date === "string" ? check : null;
 }
 
-/** 네이버 조회가 실패했는가. 의도적으로 꺼 둔 상태(disabled)와 정상 0건(empty)은 실패가 아니다. */
+/**
+ * 네이버 가격을 하나도 못 봤는가. 의도적으로 꺼 둔 상태(disabled)와 정상 0건(empty)은 실패가 아니다.
+ * 일부 상품만 거부된 응답도 status 는 error 지만, 쓸 수 있는 가격이 남아 있으면 본 것이다.
+ */
 export function isNaverFailed(evidence: Pick<SnapshotEvidence, "sourceErrors" | "sourceStates"> | null | undefined): boolean {
-  const status = evidence?.sourceStates?.naver?.status;
-  if (typeof status === "string") return status === "error";
+  const state = evidence?.sourceStates?.naver;
+  if (typeof state?.status === "string") {
+    return state.status === "error" && !(typeof state.itemCount === "number" && state.itemCount > 0);
+  }
   const reason = evidence?.sourceErrors?.naver;
   return typeof reason === "string" && reason.trim() !== "";
 }
@@ -52,6 +56,15 @@ export function isNaverFailed(evidence: Pick<SnapshotEvidence, "sourceErrors" | 
  */
 export function isInconclusiveWithoutNaver(verdict: string, naverFailed: boolean): boolean {
   return naverFailed && verdict !== "VIOLATED";
+}
+
+/**
+ * 네이버를 못 본 회차의 결과 대신 이전 확정 판정을 지킬 것인가. 다른 소스에서 더 싼 후보를 찾은 「검토」는
+ * 오너가 봐야 할 신호라 이전 정상·동가·자료 없음 뒤에 가리지 않는다. 이전 위반은 그대로 지킨다.
+ */
+export function keepsPreviousVerdict(verdict: string, naverFailed: boolean, history: DealCheckHistory | undefined): boolean {
+  if (!history?.newestConclusive || !isInconclusiveWithoutNaver(verdict, naverFailed)) return false;
+  return verdict !== "REVIEW" || history.newest.verdict === "VIOLATED";
 }
 
 /** 네이버 조회가 실패했으면 정상·동가를 확정하지 않고 「비교불가」로 낮춘다. 검토·위반은 그대로 둔다. */
@@ -110,7 +123,7 @@ export function checkHistoryByDeal(rows: readonly SnapshotHistoryRow[]): Map<str
     entry.newestConclusive = !expired && !isInconclusiveWithoutNaver(row.verdict, naverFailed);
     if (!expired) {
       entry.hasRealRow = true;
-      if (evidence?.sourceErrors?.naver !== NAVER_SKIPPED_REASON) tried(row.snapshotDate, naverFailed);
+      if (evidence?.naverSkipped !== true) tried(row.snapshotDate, naverFailed);
     }
     const naverTriedOn = readLastCheck(evidence)?.naverTriedOn;
     if (naverTriedOn) tried(naverTriedOn, true);
