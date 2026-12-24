@@ -69,6 +69,8 @@ import {
   type UnresolvedCourierGroup,
 } from '@/lib/order-converter/courier-code';
 import CourierChoiceDialog from './courier-choice-dialog';
+import RepeatedOrderDialog from './repeated-order-dialog';
+import type { RepeatedOrder } from '@/lib/order-converter/po-file-history';
 import { formatLastSyncLabel } from '@/lib/date-utils';
 import {
   buildConfirmOrderLog,
@@ -1077,6 +1079,10 @@ export default function OrderDashboard() {
   const [emailDefaultSubject, setEmailDefaultSubject] = useState('');
   const [emailDefaultMessage, setEmailDefaultMessage] = useState('');
 
+  // 주문확인으로 받은 발주서에 이미 발주한 주문이 다시 들어 있을 때의 안내 창.
+  // 여러 캠페인을 동시에 돌릴 수 있어 줄을 세우고 하나씩 보여 준다.
+  const [repeatedOrderQueue, setRepeatedOrderQueue] = useState<{ campaignName: string; orders: RepeatedOrder[] }[]>([]);
+
   // Sales Report Modal State
   const [salesReportCampaignId, setSalesReportCampaignId] = useState<string | null>(null);
   const [insightsCampaignId, setInsightsCampaignId] = useState<string | null>(null);
@@ -1535,6 +1541,15 @@ export default function OrderDashboard() {
                     addToast(`${PURCHASE_ORDER_COPY.needsConfirm} ${data.confirmSuccessCount ?? 0}건 완료 · ${deferred}건은 네이버 처리 지연으로 대기 중입니다(자동 재시도했으나 미확정). 잠시 후 다시 시도하면 반영됩니다.`, 'info');
                   } else {
                     addToast('발주서가 성공적으로 다운로드 되었습니다.', 'success');
+                  }
+                  if (data.repeatedOrders?.length > 0) {
+                    setRepeatedOrderQueue((prev) => [...prev, { campaignName: campRef.name, orders: data.repeatedOrders }]);
+                  }
+                  if (data.repeatCheckFailed) {
+                    addToast('이미 발주한 주문이 또 들어 있는지 확인하지 못했습니다. 보내기 전에 전 발주서와 비교하세요.', 'error');
+                  }
+                  if (data.repeatRecordFailed) {
+                    addToast('이번 발주서의 주문 목록을 저장하지 못했습니다. 다음 발주서에서는 중복 알림이 빠질 수 있습니다.', 'error');
                   }
                   logOrderAction(buildConfirmOrderLog({
                     campaign: campRef,
@@ -2641,6 +2656,14 @@ export default function OrderDashboard() {
           groups={courierPrompt.groups}
           onCancel={() => settleCourierPrompt(null)}
           onConfirm={(choices) => settleCourierPrompt(choices)}
+        />
+      )}
+
+      {repeatedOrderQueue.length > 0 && (
+        <RepeatedOrderDialog
+          campaignName={repeatedOrderQueue[0].campaignName}
+          orders={repeatedOrderQueue[0].orders}
+          onClose={() => setRepeatedOrderQueue((prev) => prev.slice(1))}
         />
       )}
 

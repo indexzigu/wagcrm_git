@@ -159,4 +159,32 @@ describe("주문 관리 카드 — 주문확인 연타 가드", () => {
     });
     await vi.waitFor(() => expect(screen.queryByText("스트림 연결 중...")).toBeNull());
   });
+
+  it("발주서에 이미 발주한 주문이 있으면 창으로 알린다", async () => {
+    campaignList.current = [{ ...baseCampaign }];
+    const event = {
+      progress: 100,
+      fileData: btoa("xlsx"),
+      fileName: "po.xlsx",
+      repeatedOrders: [
+        { productOrderId: "1001", recipientName: "홍길동", optionName: "옵션 A", quantity: 1, issuedOn: "2026-12-15" },
+      ],
+      repeatCheckFailed: false,
+    };
+    const chunks = [new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`)];
+    const base = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      url.includes(STREAM_PATH)
+        ? { ok: true, body: { getReader: () => ({ read: async () => ({ done: chunks.length === 0, value: chunks.shift() }) }) } }
+        : base(url),
+    ));
+    URL.createObjectURL = vi.fn(() => "blob:po");
+    URL.revokeObjectURL = vi.fn();
+    render(<OrderDashboard />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /주문확인/ }));
+
+    expect(await screen.findByRole("dialog", { name: /이미 발주한 주문 1건/ })).toBeTruthy();
+    expect(screen.getByText("12월 15일 발주서부터 있음")).toBeTruthy();
+  });
 });

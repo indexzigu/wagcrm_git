@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/order-converter/prisma';
 import { requireAuth } from '@/lib/api-auth';
-import { sanitizeActionLogInput } from '@/lib/order-converter/action-log';
+import { ORDER_ACTIONS, sanitizeActionLogInput } from '@/lib/order-converter/action-log';
 
 // 주문관리 액션 감사 로그.
 //  POST — 4개 버튼 흐름 종료 후 클라이언트가 "사용자가 실제 본 집계" 1건을 기록.
@@ -67,7 +67,8 @@ export async function GET(request: NextRequest) {
 
   try {
     const logs = await prisma.orderActionLog.findMany({
-      where: { campaignId },
+      // 버튼 기록만 — 서버가 남기는 발주서 주문 기록(po-file-history)은 패널에 보일 내용이 아니다.
+      where: { campaignId, action: { in: [...ORDER_ACTIONS] } },
       orderBy: { createdAt: 'desc' },
       take: GET_LIMIT,
     });
