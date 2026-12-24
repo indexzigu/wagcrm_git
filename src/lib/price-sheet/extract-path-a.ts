@@ -6,7 +6,7 @@
  * 이 분리 덕분에 테스트는 columnMap을 고정 주입해 LLM 호출 없이 파싱 정확성만 검증할 수 있다
  * (청사진 §4 픽스처 회귀 테스트).
  */
-import { readWorkbookGrids, getCell, rowToRawCells, gridToPromptText, type WorkbookGrids } from "./sheet-grid";
+import { readWorkbookGrids, getCell, rowToRawCells, toHashCells, gridToPromptText, type WorkbookGrids } from "./sheet-grid";
 import { extractStructureASchema, sanitizeSegmentAgainstGrid, type ExtractStructureAParsed } from "./schema";
 import { computeRowFlags } from "./flags";
 import { parseFieldValue } from "./value-parse";
@@ -139,6 +139,7 @@ export function parseRowsFromSegments(
         missingRequiredField,
       });
 
+      const rawCells = { ...rowToRawCells(rowArray), __sheetName: segment.sheetName ?? null };
       rows.push({
         rowIndex: r,
         tableSegment: segment.segmentIndex,
@@ -152,7 +153,8 @@ export function parseRowsFromSegments(
         discountRate: (fieldValues.discountRate as number | null) ?? null,
         note,
         flags,
-        rawCells: { ...rowToRawCells(rowArray), __sheetName: segment.sheetName ?? null },
+        rawCells,
+        hashCells: toHashCells(rawCells),
       });
     }
   }

@@ -52,6 +52,19 @@ export function rowToRawCells(row: unknown[] | undefined): Record<string, unknow
   return result;
 }
 
+/**
+ * 재추출 지문용 셀. xlsx 0.18.5 는 셀 안 줄바꿈을 CRLF 그대로, 0.20.3 은 LF 로 돌려준다. 이미 저장된 행의
+ * 지문이 CRLF 로 계산돼 있어, 같은 기준으로 돌려야 같은 행이 한 벌 더 생기지 않는다.
+ */
+export function toHashCells(rawCells: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(rawCells).map(([key, value]) => [
+      key,
+      typeof value === "string" ? value.replace(/\r?\n/g, "\r\n") : value,
+    ]),
+  );
+}
+
 /** 시트 그리드를 LLM 프롬프트에 넣기 위한 축약 텍스트로 직렬화한다 (행 번호 포함, TSV 유사). */
 export function gridToPromptText(grid: unknown[][], maxRows = 60): string {
   const lines: string[] = [];

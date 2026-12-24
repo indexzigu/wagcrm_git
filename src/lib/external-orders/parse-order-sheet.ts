@@ -11,6 +11,7 @@
  * quote cells). Callers encrypt `identity` before storing (match-keys.ts).
  */
 import * as XLSX from "xlsx";
+import { restoreHtmlDateSerials } from "@/lib/xlsx-date-cells";
 import type { IdentityInput } from "@/lib/buyer-identity/match-keys";
 import { normalizePhone } from "@/lib/buyer-identity/normalize";
 
@@ -110,6 +111,7 @@ export function readOrderWorkbook(
     const message = error instanceof Error ? error.message : "";
     return { ok: false, code: /password/i.test(message) ? "FILE_ENCRYPTED" : "FILE_UNREADABLE" };
   }
+  restoreHtmlDateSerials(wb);
   const sheets = wb.SheetNames.map((sheetName) => ({
     sheetName,
     rows: XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[sheetName], { header: 1, raw: true, defval: null }),
@@ -172,16 +174,26 @@ function kstDate(y: number, m: number, d: number, hh = 0, mm = 0, ss = 0): Date 
   return Number.isNaN(date.getTime()) || m < 1 || m > 12 || d < 1 || d > 31 ? null : date;
 }
 
+/** `Dec 24, 2026` · `24-Dec-26` · `12-24-2026`(월-일-연, 뒤에 시각 가능) — xlsx 0.20.3 이 날짜로 바꾸지 않고 글자로 넘기는 표기. */
+const LOOSE_TEXT_DATE =
+  /^(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}[-\s](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-\s](?:\d{4}|\d{2})|\d{1,2}-\d{1,2}-\d{4})(?:,?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m)?)?$/i;
+
+/** 서버 시간대로 해석된 Date 의 벽시계 숫자를 KST 로 다시 읽는다. */
+function kstWallClock(date: Date): Date | null {
+  return kstDate(date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds());
+}
+
 export function parseKstDateCell(value: unknown): Date | null {
   if (value === null || value === undefined || value === "") return null;
   if (typeof value === "number" && Number.isFinite(value) && value > 20000 && value < 80000) {
     // Excel serial = wall-clock days since 1899-12-30; the wall clock is KST.
     return new Date(EXCEL_EPOCH_MS + Math.round(value * 86400000) - KST_OFFSET_MS);
   }
-  const match = String(value)
-    .trim()
-    .match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})\.?(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
-  if (!match) return null;
+  const text = String(value).trim();
+  const match = text.match(
+    /^(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})\.?(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/,
+  );
+  if (!match) return LOOSE_TEXT_DATE.test(text) ? kstWallClock(new Date(text)) : null;
   const [, y, m, d, hh, mm, ss] = match;
   return kstDate(Number(y), Number(m), Number(d), Number(hh ?? 0), Number(mm ?? 0), Number(ss ?? 0));
 }

@@ -133,12 +133,14 @@ export class PriceSheetRowRepository {
       note?: string | null;
       flags?: unknown;
       rawCells: unknown;
+      /** 지문 계산에만 쓰는 값. 없으면 rawCells. */
+      hashCells?: unknown;
     }>
   ) {
     const prisma = getPrisma();
     const data = rows.map((row) => ({
       priceSheetId,
-      rowHash: PriceSheetRowRepository.computeRowHash(priceSheetId, row.rawCells),
+      rowHash: PriceSheetRowRepository.computeRowHash(priceSheetId, row.hashCells ?? row.rawCells),
       rowIndex: row.rowIndex,
       tableSegment: row.tableSegment ?? 0,
       productName: row.productName ?? null,

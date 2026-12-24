@@ -232,3 +232,44 @@ describe("summarizeForPreview", () => {
     expect(JSON.stringify(summary)).not.toMatch(/010-|가|나|라/);
   });
 });
+
+describe("HTML 표를 .xls 로 저장한 주문 파일", () => {
+  // 0.20.3 은 HTML 날짜 칸을 Date 로 돌려주고, 빗금 표기는 시간대만큼 앞당긴다 — 줄이 빠지거나 하루 밀린다.
+  const dates = [
+    ["2026-12-24 13:30:15", "2026-12-24T04:30:15.000Z"],
+    ["2026-12-24", "2026-12-23T15:00:00.000Z"],
+    ["2026/12/24 08:05", "2026-12-23T23:05:00.000Z"],
+    ["2026/12/24", "2026-12-23T15:00:00.000Z"],
+    ["12/24/2026", "2026-12-23T15:00:00.000Z"],
+    ["2026.12.24 23:10", "2026-12-24T14:10:00.000Z"],
+    ["2026. 12. 24.", "2026-12-23T15:00:00.000Z"],
+    ["2026. 12. 24. 13:30", "2026-12-24T04:30:00.000Z"],
+    ["Dec 24, 2026", "2026-12-23T15:00:00.000Z"],
+    ["24-Dec-2026 13:30", "2026-12-24T04:30:00.000Z"],
+    ["24-Dec-26", "2026-12-23T15:00:00.000Z"],
+    ["12-24-2026", "2026-12-23T15:00:00.000Z"],
+  ] as const;
+
+  it("날짜 표기와 상관없이 모든 줄을 같은 KST 시각으로 읽는다", () => {
+    const row = (cells: string[]) => `<tr>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
+    const html = `<html><body><table>${row(["주문번호", "상품명", "옵션정보", "수량", "결제일"])}${dates
+      .map(([text], i) => row([`A-${i + 1}`, "상품", "옵션", "1,200", text]))
+      .join("")}</table></body></html>`;
+    const sheets = load(Buffer.from(html, "utf8"));
+    const selection = detectOrderSheet(sheets);
+    if (!selection.ok) throw new Error(selection.code);
+    const parsed = parseOrderRows(sheets, selection);
+    if (!parsed.ok) throw new Error(parsed.code);
+    expect(parsed.skipped).toBe(0);
+    expect(parsed.lines.map((line) => line.orderedAt.toISOString())).toEqual(dates.map(([, iso]) => iso));
+    expect(parsed.lines.every((line) => line.quantity === 1200)).toBe(true);
+  });
+
+  it("HTML 이 아닌 파일은 서식이 붙은 숫자 칸을 바꾸지 않는다", () => {
+    const sheet = XLSX.utils.aoa_to_sheet([["주문번호", "상품명", "옵션정보", "수량", "결제일"], ["A-1", "상품", "옵션", 3, "2026-12-24"]]);
+    sheet.D2.z = "00000";
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet, "주문");
+    expect(load(XLSX.write(wb, { type: "buffer", bookType: "ods" }) as Buffer)[0].rows[1][3]).toBe(3);
+  });
+});
