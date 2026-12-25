@@ -6,6 +6,7 @@ import { evaluateMarketPrice } from "./pipeline";
 import { inferQuantityFromName, resolveMonitorFields } from "./query-builder";
 import { buildBrandIdentities, stripDerivedFields } from "./match-context";
 import type { ScorableCandidate } from "./scoring";
+import { isNaverFailed, verdictForStorage } from "./budget-expiry";
 import { priceMonitorSnapshotRepository } from "@/repositories/priceMonitorSnapshotRepository";
 import { priceMatchLabelRepository } from "@/repositories/priceMatchLabelRepository";
 
@@ -74,6 +75,12 @@ export async function reevaluateLatestSnapshots(rootDealId: string): Promise<Ree
       ownerLabels: labels,
     });
 
+    // 다시 판정해도 네이버를 못 본 사실은 그대로다 — 크론과 같은 기준으로 낮춘다.
+    const verdict = verdictForStorage(result.verdict, isNaverFailed(evidence));
+    const nextEvidence: Record<string, unknown> = { ...evidence, reevaluatedAt: new Date().toISOString() };
+    delete nextEvidence.verdictWithoutNaver;
+    if (verdict !== result.verdict) nextEvidence.verdictWithoutNaver = result.verdict;
+
     await priceMonitorSnapshotRepository.upsertDaily({
       dealId: deal.id,
       campaignId: snapshot.campaignId,
@@ -81,10 +88,10 @@ export async function reevaluateLatestSnapshots(rootDealId: string): Promise<Ree
       searchQuery: snapshot.searchQuery,
       ourUnitPrice: result.ourUnitPrice,
       minValidPrice: result.minValidItem?.totalPrice ?? null,
-      verdict: result.verdict,
+      verdict,
       validCount: result.validCount,
       rawResults: result.allScored,
-      evidence: { ...evidence, reevaluatedAt: new Date().toISOString() },
+      evidence: nextEvidence,
     });
     summary.reevaluated += 1;
   }

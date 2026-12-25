@@ -9,6 +9,7 @@ import {
 } from "@/lib/price-monitor/source-errors";
 import type { MarketSourceState, MarketSourceStates } from "@/lib/price-monitor/source-status";
 import { buildMonitorWindowWhere } from "@/lib/price-monitor/query-builder";
+import { readLastCheck } from "@/lib/price-monitor/budget-expiry";
 
 /**
  * 홈 "최저가 방어" 카드 공급 API — 알림센터 해체(2026-07-24 오너 확정)의 대체 표면.
@@ -269,10 +270,11 @@ export async function GET() {
       snapshotDate: e.snapshotDate,
     }));
 
-    const latestSnapshotDate = entries.reduce<string | null>(
-      (max, e) => (max === null || e.snapshotDate > max ? e.snapshotDate : max),
-      null,
-    );
+    // 이전 판정을 지킨 회차는 새 행 없이 evidence.lastCheck 만 남긴다 — 그 날짜도 「최근 점검」에 넣어야
+    // 전부 못 본 날에 카드가 어제 결과를 오늘 것처럼 보여 주지 않는다.
+    const latestSnapshotDate = [...latestByTarget.values()]
+      .flatMap((s) => [s.snapshotDate, readLastCheck(s.evidence)?.date ?? s.snapshotDate])
+      .reduce<string | null>((max, date) => (max === null || date > max ? date : max), null);
     // 가장 최근 날짜에 확인이 안 되어 이전 판정을 유지 중인 딜 수 — 카드가 "이상 없음"을 막는 근거.
     // 스냅샷은 딜마다 하루 1행이라(upsertDaily) 캠페인이 아니라 딜 기준으로 센다.
     // 판매 종료·모니터링 끔으로 대상에서 빠진 딜도 조회 창 동안 옛 행이 남으므로, 지금도 대상인 것만 센다.
@@ -289,15 +291,19 @@ export async function GET() {
       const activeDealIds = new Set(activeTargets.map((t) => t.dealId));
       staleCount = [...staleDealIds].filter((id) => activeDealIds.has(id)).length;
     }
-    const sourceSnapshots = snapshots.map((snapshot) => ({
-      snapshotDate: snapshot.snapshotDate,
-      evidence: snapshot.evidence,
-    }));
+    // 판정을 지킨 날에도 성공한 소스는 있다 — 그 흔적까지 넣어야 마지막 성공 시각이 멈추지 않는다.
+    const sourceSnapshots = snapshots.flatMap((snapshot) => {
+      const lastCheck = readLastCheck(snapshot.evidence);
+      const original = { snapshotDate: snapshot.snapshotDate, evidence: snapshot.evidence as unknown };
+      return lastCheck ? [original, { snapshotDate: lastCheck.date, evidence: lastCheck as unknown }] : [original];
+    });
     const sourceHealth = buildSourceHealth(
-      [...latestByTarget.values()].map((snapshot) => ({
-        snapshotDate: snapshot.snapshotDate,
-        evidence: snapshot.evidence,
-      })),
+      [...latestByTarget.values()].map((snapshot) => {
+        const lastCheck = readLastCheck(snapshot.evidence);
+        return lastCheck && lastCheck.date >= snapshot.snapshotDate
+          ? { snapshotDate: lastCheck.date, evidence: lastCheck }
+          : { snapshotDate: snapshot.snapshotDate, evidence: snapshot.evidence };
+      }),
       sourceSnapshots,
     );
 

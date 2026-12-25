@@ -7,6 +7,7 @@ const prismaMock = vi.hoisted(() => ({
 const fetchAllMarketPricesMock = vi.hoisted(() => vi.fn());
 const evaluateMarketPriceMock = vi.hoisted(() => vi.fn());
 const upsertDailyMock = vi.hoisted(() => vi.fn());
+const updateEvidenceMock = vi.hoisted(() => vi.fn());
 const findLabelsMock = vi.hoisted(() => vi.fn());
 const buildSearchQueryMock = vi.hoisted(() => vi.fn());
 const resolveMonitorFieldsMock = vi.hoisted(() => vi.fn());
@@ -30,7 +31,11 @@ vi.mock("@/lib/price-monitor/market-fetch", () => ({
   fetchAllMarketPrices: (...args: unknown[]) => fetchAllMarketPricesMock(...args),
 }));
 vi.mock("@/repositories/priceMonitorSnapshotRepository", () => ({
-  priceMonitorSnapshotRepository: { upsertDaily: (...args: unknown[]) => upsertDailyMock(...args) },
+  priceMonitorSnapshotRepository: {
+    upsertDaily: (...args: unknown[]) => upsertDailyMock(...args),
+    updateEvidence: (...args: unknown[]) => updateEvidenceMock(...args),
+    parseEvidence: (row: { evidence: unknown }) => (typeof row.evidence === "string" ? JSON.parse(row.evidence) : row.evidence),
+  },
 }));
 
 vi.mock("@/repositories/priceMatchLabelRepository", () => ({
@@ -54,6 +59,7 @@ const RESOLVED_FIELDS = {
 describe("GET /api/cron/price-monitoring", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    updateEvidenceMock.mockReset();
     prismaMock.campaignDeal.findMany.mockResolvedValue([
       {
         campaign: { id: "campaign-1", shippingFee: null, freeShippingThreshold: null },
@@ -90,7 +96,7 @@ describe("GET /api/cron/price-monitoring", () => {
       allScored: [],
     });
     prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([]);
-    upsertDailyMock.mockResolvedValue(undefined);
+    upsertDailyMock.mockResolvedValue({ id: "saved-row" });
     findLabelsMock.mockResolvedValue(new Map());
     buildSearchQueryMock.mockReturnValue("테스트 상품");
     resolveMonitorFieldsMock.mockReturnValue(RESOLVED_FIELDS);
@@ -304,7 +310,228 @@ describe("GET /api/cron/price-monitoring", () => {
     expect(body.summary.OK + body.summary.NO_DATA).toBe(1);
   });
 
+  describe("네이버 조회 실패", () => {
+    const at = "2026-11-13T04:00:00.000Z";
+    const fetched = (naver: "ok" | "empty" | "error" | "disabled") => ({
+      allItems: [],
+      minItem: null,
+      errors: { naver: naver === "error" ? "Apify 요청 시간 제한" : null, coupang: null, kakao: null },
+      sources: {
+        naver: { status: naver, checkedAt: at, itemCount: 0 },
+        coupang: { status: "disabled", checkedAt: at, itemCount: 0 },
+        kakao: { status: "ok", checkedAt: at, itemCount: 3 },
+      },
+    });
+    const judged = (verdict: string) => ({ verdict, ourUnitPrice: 10000, minValidItem: null, validCount: 1, allScored: [] });
+    const row = (naver: "ok" | "empty" | "error" | "disabled", verdict: string, snapshotDate = "2026-11-12", dealId = "deal-1") => {
+      const { errors, sources } = fetched(naver);
+      return { id: `${dealId}-${snapshotDate}`, dealId, snapshotDate, verdict, evidence: { sourceErrors: errors, sourceStates: sources } };
+    };
+    const callGet = async () => (await GET(new Request("http://localhost/api/cron/price-monitoring"))).json();
+    const manyTargets = async (count: number) => {
+      const [base] = await prismaMock.campaignDeal.findMany();
+      prismaMock.campaignDeal.findMany.mockResolvedValue(
+        Array.from({ length: count }, (_, i) => ({ ...base, deal: { ...base.deal, id: `deal-${i + 1}`, dealName: `딜 ${i + 1}` } })),
+      );
+      resolveMonitorFieldsMock.mockImplementation((deal: { dealName: string }) => ({ ...RESOLVED_FIELDS, searchKeyword: deal.dealName }));
+      buildSearchQueryMock.mockImplementation(({ searchKeyword }: { searchKeyword: string }) => searchKeyword);
+    };
+
+    it.each(["NO_DATA", "OK", "TIE", "REVIEW"])("네이버만 실패한 %s 는 최근 확정 판정을 덮지 않는다", async (verdict) => {
+      fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+      evaluateMarketPriceMock.mockReturnValue(judged(verdict));
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([row("ok", "VIOLATED")]);
+      const body = await callGet();
+      expect(upsertDailyMock).not.toHaveBeenCalled();
+      expect(body.summary).toMatchObject({ unprocessed: 0, keptPrevious: 1 });
+      // 판정은 그대로 두고 오늘 시도와 네이버 실패만 지킨 행에 남긴다.
+      const [id, evidence] = updateEvidenceMock.mock.calls[0];
+      expect(id).toBe("deal-1-2026-11-12");
+      expect(evidence).toMatchObject({
+        sourceStates: { naver: { status: "ok" } },
+        lastCheck: { date: body.snapshotDate, naverTriedOn: body.snapshotDate, sourceStates: { naver: { status: "error" } } },
+      });
+    });
+
+    it("최신 행이 이미 네이버를 못 본 행이면 더 오래된 확정 판정이 있어도 오늘 행을 쓴다", async () => {
+      fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([row("ok", "OK", "2026-11-10"), row("error", "OK", "2026-11-12")]);
+      await callGet();
+      expect(upsertDailyMock).toHaveBeenCalledWith(expect.objectContaining({ verdict: "NO_DATA" }));
+    });
+
+    it("앞 캠페인에서 저장한 검토 판정을 뒤 캠페인의 예산 만료가 덮지 않는다", async () => {
+      const [base] = await prismaMock.campaignDeal.findMany();
+      prismaMock.campaignDeal.findMany.mockResolvedValue([base, { ...base, campaign: { ...base.campaign, id: "campaign-2" } }]);
+      fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+      evaluateMarketPriceMock.mockReturnValueOnce(judged("REVIEW"));
+      const start = Date.now();
+      let now = start;
+      const spy = vi.spyOn(Date, "now").mockImplementation(() => now);
+      upsertDailyMock.mockImplementation(async () => { now = start + 240_001; return { id: "saved-row" }; });
+      try {
+        await callGet();
+        expect(upsertDailyMock).toHaveBeenCalledTimes(1);
+        expect(upsertDailyMock).toHaveBeenCalledWith(expect.objectContaining({ verdict: "REVIEW" }));
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("대상이 정확히 세 건이고 모두 실패해도 회차는 실패로 보고한다", async () => {
+      await manyTargets(3);
+      fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+      expect(await callGet()).toMatchObject({ success: false, summary: { naverFailed: 3, naverSkipped: 0 } });
+    });
+
+    it.each([[["deal-1", "deal-2", "deal-3"]], [["deal-4", "deal-5", "deal-6"]]])(
+      "늘 실패하는 %s 가 있어도 나머지 딜은 이틀 연속 밀리지 않는다",
+      async (broken) => {
+        await manyTargets(6);
+        const rows = new Map<string, { id: string; dealId: string; snapshotDate: string; verdict: string; evidence: unknown }>();
+        const nameToId = (query: string) => query.replace("딜 ", "deal-");
+        const calls: string[] = [];
+        let day = 0;
+        fetchAllMarketPricesMock.mockImplementation(async (query: string, options: { skipNaverReason?: string }) => {
+          if (options.skipNaverReason) {
+            const result = fetched("error");
+            return { ...result, errors: { ...result.errors, naver: options.skipNaverReason } };
+          }
+          calls.push(nameToId(query));
+          return fetched(day > 0 && broken.includes(nameToId(query)) ? "error" : "ok");
+        });
+        evaluateMarketPriceMock.mockReturnValue(judged("OK"));
+        upsertDailyMock.mockImplementation(async (input: { dealId: string; snapshotDate: string; verdict: string; evidence: unknown }) => {
+          const saved = { ...input, id: `${input.dealId}:${input.snapshotDate}` };
+          rows.set(saved.id, saved);
+          return saved;
+        });
+        updateEvidenceMock.mockImplementation(async (id: string, evidence: unknown) => { rows.set(id, { ...rows.get(id)!, evidence }); });
+        prismaMock.priceMonitorSnapshot.findMany.mockImplementation(async ({ where }: { where: { snapshotDate: { gte: string } } }) =>
+          [...rows.values()].filter((saved) => saved.snapshotDate >= where.snapshotDate.gte),
+        );
+        vi.useFakeTimers({ toFake: ["Date"] });
+        const missedDays: number[] = [];
+        try {
+          for (day = 0; day < 12; day += 1) {
+            vi.setSystemTime(new Date(Date.UTC(2026, 10, 13 + day, 4)));
+            calls.length = 0;
+            await callGet();
+            const healthy = [1, 2, 3, 4, 5, 6].map((n) => `deal-${n}`).filter((id) => !broken.includes(id));
+            if (!healthy.every((id) => calls.includes(id))) missedDays.push(day);
+          }
+          // 실패가 처음 난 날과 7일 보관이 끝난 날은 지난 실패를 모르므로 하루 밀릴 수 있다.
+          expect(missedDays.length).toBeLessThanOrEqual(2);
+          expect(missedDays.some((missed, i) => i > 0 && missed - missedDays[i - 1] === 1)).toBe(false);
+        } finally {
+          vi.useRealTimers();
+        }
+      },
+    );
+
+    it("일부 상품만 거부된 네이버 응답은 실패로 보지 않는다", async () => {
+      await manyTargets(4);
+      const partial = fetched("error");
+      partial.sources.naver.itemCount = 9;
+      fetchAllMarketPricesMock.mockResolvedValue(partial);
+      evaluateMarketPriceMock.mockReturnValue(judged("OK"));
+      const body = await callGet();
+      expect(upsertDailyMock).toHaveBeenCalledTimes(4);
+      expect(upsertDailyMock).toHaveBeenCalledWith(expect.objectContaining({ verdict: "OK" }));
+      expect(body).toMatchObject({ success: true, summary: { naverFailed: 0, naverSkipped: 0 } });
+    });
+
+    it.each(["OK", "TIE", "NO_DATA"])("네이버 없이 찾은 검토 후보는 이전 %s 판정 뒤에 가리지 않는다", async (previous) => {
+      fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+      evaluateMarketPriceMock.mockReturnValue(judged("REVIEW"));
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([row("ok", previous)]);
+      await callGet();
+      expect(upsertDailyMock).toHaveBeenCalledWith(expect.objectContaining({ verdict: "REVIEW" }));
+    });
+
+    it("건너뛴 대상은 문구가 아니라 표시로 남긴다", async () => {
+      await manyTargets(4);
+      fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+      await callGet();
+      const flags = upsertDailyMock.mock.calls.map(([saved]) => (saved as { evidence: { naverSkipped?: boolean } }).evidence.naverSkipped);
+      expect(flags).toEqual([undefined, undefined, undefined, true]);
+    });
+
+    it("네이버가 실패해도 다른 소스에서 찾은 위반은 오늘 행으로 저장한다", async () => {
+      fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+      evaluateMarketPriceMock.mockReturnValue(judged("VIOLATED"));
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([row("ok", "OK")]);
+      const body = await callGet();
+      expect(upsertDailyMock).toHaveBeenCalledWith(expect.objectContaining({ verdict: "VIOLATED" }));
+      expect(body.summary).toMatchObject({ VIOLATED: 1, keptPrevious: 0 });
+    });
+
+    it.each([["OK", "NO_DATA"], ["TIE", "NO_DATA"], ["REVIEW", "REVIEW"]])(
+      "유지할 판정이 없으면 네이버 없이 나온 %s 를 %s 로 저장한다",
+      async (verdict, stored) => {
+        fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+        evaluateMarketPriceMock.mockReturnValue(judged(verdict));
+        const body = await callGet();
+        const saved = upsertDailyMock.mock.calls[0][0] as { verdict: string; evidence: Record<string, unknown> };
+        expect(saved.verdict).toBe(stored);
+        expect(saved.evidence.verdictWithoutNaver).toBe(verdict === stored ? undefined : verdict);
+        expect(body.summary).toMatchObject({ [stored]: 1, keptPrevious: 0 });
+      },
+    );
+
+    it.each(["ok", "empty", "disabled"] as const)("네이버 상태가 %s 면 정상 판정을 그대로 저장한다", async (status) => {
+      fetchAllMarketPricesMock.mockResolvedValue(fetched(status));
+      evaluateMarketPriceMock.mockReturnValue(judged("OK"));
+      prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([row("ok", "VIOLATED")]);
+      await callGet();
+      expect(upsertDailyMock).toHaveBeenCalledWith(expect.objectContaining({ verdict: "OK" }));
+    });
+
+    it.each([["객체", (v: unknown) => v], ["문자열", (v: unknown) => JSON.stringify(v)]])(
+      "네이버를 못 본 옛 행은 지킬 판정으로 세지 않는다(evidence %s)",
+      async (_label, encode) => {
+        fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+        const blind = row("error", "OK");
+        prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([{ ...blind, evidence: encode(blind.evidence) }]);
+        const body = await callGet();
+        expect(upsertDailyMock).toHaveBeenCalledTimes(1);
+        expect(body.summary).toMatchObject({ keptPrevious: 0 });
+      },
+    );
+
+    it("세 번 연달아 실패하면 나머지는 네이버를 부르지 않고, 회차는 실패로 보고한다", async () => {
+      await manyTargets(5);
+      fetchAllMarketPricesMock.mockResolvedValue(fetched("error"));
+      const body = await callGet();
+      const skipped = fetchAllMarketPricesMock.mock.calls.map(([, options]) => Boolean((options as { skipNaverReason?: string }).skipNaverReason));
+      expect(skipped).toEqual([false, false, false, true, true]);
+      expect(body).toMatchObject({ success: false, failed: true });
+      expect(body.failureReason).toBe("네이버 조회가 연속 실패해 멈췄고, 5건은 네이버 가격을 확인하지 못했습니다.");
+      expect(body.summary).toMatchObject({ total: 5, unprocessed: 0, naverSkipped: 2 });
+    });
+
+    it("중간에 한 번 성공하면 연속 실패 수를 다시 센다", async () => {
+      await manyTargets(6);
+      for (const status of ["error", "error", "ok", "error", "error", "ok"] as const) {
+        fetchAllMarketPricesMock.mockResolvedValueOnce(fetched(status));
+      }
+      const body = await callGet();
+      expect(body.summary).toMatchObject({ total: 6, naverSkipped: 0 });
+      expect(body.success).toBe(true);
+    });
+  });
+
   describe("예산 만료 시 이전 판정 유지", () => {
+    // 이 묶음은 예산만 본다 — 네이버 실패가 따로 판정을 지키는 동작과 섞이지 않게 네이버는 정상 0건으로 둔다.
+    beforeEach(() => {
+      const state = (status: string) => ({ status, checkedAt: "2026-11-13T04:00:00.000Z", itemCount: 0 });
+      fetchAllMarketPricesMock.mockResolvedValue({
+        allItems: [],
+        minItem: null,
+        errors: { naver: null, coupang: null, kakao: "KakaoGift status 500" },
+        sources: { naver: state("empty"), coupang: state("disabled"), kakao: state("error") },
+      });
+    });
     const mkTarget = (dealId: string, campaignId = "campaign-1") => ({
       campaign: { id: campaignId, shippingFee: null, freeShippingThreshold: null },
       deal: {
@@ -457,7 +684,7 @@ describe("GET /api/cron/price-monitoring", () => {
       evaluateMarketPriceMock.mockReturnValueOnce({
         verdict: "VIOLATED", ourUnitPrice: 10000, minValidItem: { totalPrice: 9000 }, validCount: 1, allScored: [],
       });
-      upsertDailyMock.mockImplementation(async () => { expire(); });
+      upsertDailyMock.mockImplementation(async () => { expire(); return { id: "saved-row" }; });
       try {
         const body = await callGet();
         expect(upsertDailyMock).toHaveBeenCalledTimes(1);

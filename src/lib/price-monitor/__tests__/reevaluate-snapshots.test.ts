@@ -66,6 +66,15 @@ describe("reevaluateLatestSnapshots", () => {
     expect(saved.evidence.reevaluatedAt).toEqual(expect.any(String));
   });
 
+  it("does not turn a snapshot taken without Naver into OK", async () => {
+    const latest = await snapshotRepo.findLatestByDeal("opt-1");
+    snapshotRepo.findLatestByDeal.mockImplementation(async (dealId: string) =>
+      dealId === "opt-1" ? { ...latest, evidence: { ourTotalPrice: 24100, sourceStates: { naver: { status: "error" } } } } : null,
+    );
+    await reevaluateLatestSnapshots("root-1");
+    expect(snapshotRepo.upsertDaily.mock.calls[0][0].verdict).toBe("NO_DATA");
+  });
+
   it("applies owner labels from the root deal", async () => {
     findLabelsMock.mockResolvedValue(
       new Map([["root-1", [{ nameKey: "뉴트리원공식스토어|유기농올리브엔레몬듀얼샷올레샷2박스", urlKey: null, label: "DIFFERENT" }]]]),
