@@ -272,3 +272,26 @@ describe("fetchAllMarketPrices — 실패 사유 기록(describeHttpFailure)", (
     expect(result.sources.kakao.status).toBe("error");
   });
 });
+
+describe("fetchAllMarketPrices — 네이버 건너뛰기", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("사유를 주면 네이버를 부르지 않고 실패로 남기며 카카오는 그대로 조회한다", async () => {
+    vi.stubEnv("NAVER_PRICE_APIFY_ENABLED", "1");
+    vi.stubEnv("NAVER_PRICE_APIFY_TOKEN", "test-token");
+    vi.stubEnv("COUPANG_ACCESS_KEY", "");
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => KAKAO_FIXTURE }) as Response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fetchAllMarketPrices("홍삼정", { skipNaverReason: "연속 실패" });
+
+    const urls = (fetchMock.mock.calls as unknown[][]).map(([url]) => new URL(String(url)).host);
+    expect(urls).toEqual(["gift.kakao.com"]);
+    expect(result.errors.naver).toBe("연속 실패");
+    expect(result.sources.naver.status).toBe("error");
+    expect(result.sources.kakao.status).toBe("ok");
+  });
+});

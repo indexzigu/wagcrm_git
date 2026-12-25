@@ -72,6 +72,15 @@ export const priceMonitorSnapshotRepository = {
     return prisma.priceMonitorSnapshot.create({ data });
   },
 
+  /** 판정은 그대로 두고 evidence 만 바꾼다 — 이전 판정을 지킨 회차의 점검 흔적용. */
+  async updateEvidence(id: string, evidence: Record<string, unknown>) {
+    const prisma = getPrisma();
+    return prisma.priceMonitorSnapshot.update({
+      where: { id },
+      data: { evidence: serializeJsonField(evidence) as any },
+    });
+  },
+
   async findLatestByDeal(dealId: string) {
     const prisma = getPrisma();
     return prisma.priceMonitorSnapshot.findFirst({

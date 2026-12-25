@@ -45,6 +45,41 @@ describe("GET /api/price-monitoring/overview", () => {
     vi.useRealTimers();
   });
 
+  it("이전 판정을 지킨 회차의 네이버 실패를 그날 바로 보여 준다", async () => {
+    const states = (naver: string, checkedAt: string) => ({
+      naver: { status: naver, checkedAt, itemCount: 0 },
+      coupang: { status: "disabled", checkedAt, itemCount: 0 },
+      kakao: { status: "ok", checkedAt, itemCount: 1 },
+    });
+    prismaMock.priceMonitorSnapshot.findMany.mockResolvedValue([
+      {
+        dealId: "deal-1", campaignId: "campaign-1", snapshotDate: "2026-11-12", verdict: "OK",
+        ourUnitPrice: 10000, minValidPrice: 11000, deal: { dealName: "테스트 딜" },
+        evidence: JSON.stringify({
+          sourceErrors: { naver: null, coupang: null, kakao: null },
+          sourceStates: states("ok", "2026-11-12T04:00:00.000Z"),
+          lastCheck: {
+            date: "2026-11-13", naverTriedOn: "2026-11-13",
+            sourceErrors: { naver: "Apify 요청 시간 제한", coupang: null, kakao: null },
+            sourceStates: states("error", "2026-11-13T04:00:00.000Z"),
+          },
+        }),
+      },
+    ]);
+    prismaMock.campaignDeal.findMany.mockResolvedValue([{ dealId: "deal-1" }]);
+
+    const body = await (await GET()).json();
+
+    expect(body).toMatchObject({ latestSnapshotDate: "2026-11-13", staleCount: 1, counts: { ok: 1 } });
+    expect(body.sourceHealth.naver).toMatchObject({
+      status: "error",
+      latestError: "Apify 요청 시간 제한",
+      lastSuccessAt: "2026-11-12T04:00:00.000Z",
+    });
+    // 그날 성공한 다른 소스는 마지막 성공 시각도 그날로 올라간다.
+    expect(body.sourceHealth.kakao).toMatchObject({ status: "ok", lastSuccessAt: "2026-11-13T04:00:00.000Z" });
+  });
+
   it("저장된 evidence에서 최신 오류와 소스별 최근 성공을 요약한다", async () => {
     const response = await GET();
     const body = await response.json();
