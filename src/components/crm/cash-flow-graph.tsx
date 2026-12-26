@@ -119,7 +119,7 @@ export function CashFlowGraph({
             "pointer-events-none absolute -translate-x-1/2 text-xs font-bold tabular-nums",
             values[lowestAt] < 0 ? "text-status-urgent-text" : "text-foreground",
           )}
-          style={{ left: `${points[lowestAt][0] / 10}%`, top: points[lowestAt][1] + (values[lowestAt] < 0 ? 7 : -26) }}
+          style={{ left: `${points[lowestAt][0] / 10}%`, top: points[lowestAt][1] + 7 }}
         >
           {manwon(values[lowestAt])}
         </span>
