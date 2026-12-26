@@ -94,7 +94,7 @@ export const KNOWN_JOBS: readonly KnownJob[] = [
   { key: "enrich-references", name: "레퍼런스 심층 수집", cycle: "매일", timeKst: "07:30", lane: "vercel", desc: "발굴 레퍼런스의 인스타·유튜브 상세 지표를 심층 수집합니다.", output: { label: "참조 지표", zeroRunsToFlag: 2 }, retry: { max: 1 } },
   { key: "collect-qnas", name: "상품 문의 수집", cycle: "매주 월", timeKst: "08:00", lane: "vercel", desc: "네이버 상품문의·고객문의(VOC)를 수집해 상품·캠페인에 귀속합니다.", output: null, retry: { max: 1 } },
   { key: "analyze-voc", name: "VOC AI 인사이트", cycle: "매일", timeKst: "08:30", lane: "vercel", desc: "신규 문의·리뷰가 임계 이상 쌓인 판매 조건만 골라 AI 요약(소구점·불만·FAQ)을 생성합니다.", output: { label: "VOC 분석", zeroRunsToFlag: 2 }, retry: { max: 1 } },
-  { key: "price-monitoring", name: "최저가 모니터링", cycle: "매일", timeKst: "13:00", lane: "vercel", desc: "캠페인 상품의 최저가를 판매기간 ±7일 창에서 수집하고 가격 위반을 감지합니다.", output: null, retry: { max: 1 } },
+  { key: "price-monitoring", name: "최저가 모니터링", cycle: "매일", timeKst: "13:00", lane: "vercel", desc: "캠페인 상품의 최저가를 판매기간 ±7일 창에서 수집하고 가격 위반을 감지합니다. 뉴트리원 공식몰 상품 주소를 연결한 품목은 공식몰 일반 판매가도 함께 확인해 가격조회 창에 남깁니다.", output: null, retry: { max: 1 } },
   { key: "capture-stories", name: "스토리 스냅샷 수집", cycle: "매일", timeKst: "00:00", lane: "vercel", desc: "행사 수집창(시작 7일 전~마감 1일 후) 캠페인의 인스타 셀러 스토리를 익명 뷰어로 전량 스냅샷 수집합니다. 태그·멘션과 무관하게 다 담고, 우리 캠페인 홍보인지는 나중에 썸네일로 분류합니다. ⚠️ 스토리는 24시간 뒤 사라지므로 거른 회차는 소급이 불가능합니다. 이 줄이 지연으로 뜨면 그날 밤 수집이 통째로 빠졌다는 뜻이니 맥이 꺼져 있었는지부터 확인하세요. 아직 같은 날 안이라면 지금 실행 버튼으로 만회할 수 있습니다.", output: null, retry: { max: 2 } },
   { key: "collect-campaign-posts", name: "캠페인 게시물 수집", cycle: "매일", timeKst: "00:00", lane: "vercel", desc: "캠페인 관련 셀러 게시물 후보를 수집합니다.", output: { label: "캠페인 게시물", zeroRunsToFlag: 2 }, retry: { max: 2 } },
   // refresh-instagram-token 은 주 1회라 회차를 놓치면 다음 월요일까지 7일 내내 「지연」 빨강이 남는다.

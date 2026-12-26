@@ -197,6 +197,8 @@ model Deal {
   monitorEnabled        Boolean           @default(true)
   // 최저가 감시 브랜드 축의 추가 정체성 이름(제조사 등), 줄바꿈 구분. 루트 딜에 둔다.
   monitorBrandAliases   String?
+  /// 뉴트리원 공식몰 상품 주소 — 오너가 연결한 상품만 매일 가격을 읽는다
+  officialMallUrl         String?
   category              String? // FOOD | SUPPLEMENT | COSMETIC | GENERAL (C1 클레임 게이트)
   claims                DealClaim[]
   offerAnswers          DealOfferAnswer[]
@@ -207,6 +209,7 @@ model Deal {
   priceSheetRows        PriceSheetRow[]
   priceMonitorSnapshots PriceMonitorSnapshot[]
   priceMatchLabels      PriceMatchLabel[]
+  channelPriceRecords     ChannelPriceRecord[]
 
   @@index([status])
   @@index([partnerId])
@@ -1163,6 +1166,26 @@ model PriceMatchLabel {
   @@unique([dealId, nameKey])
   @@index([dealId])
   @@index([createdAt])
+}
+
+/// 채널별 판매 가격 기록(오너 결정 2026-12-24). MANUAL = 오너가 화면을 보고 적음 · OFFICIAL = 뉴트리원 공식몰 자동 확인.
+/// 최저가 판정(PriceMonitorSnapshot)에는 섞지 않는다. dealId 는 옵션 딜 그대로다(구성마다 가격이 다르다).
+model ChannelPriceRecord {
+  id          String   @id @default(cuid())
+  dealId      String
+  /// channel-prices.ts 의 채널 키
+  channel     String
+  source      String   @default("MANUAL")
+  mall        String?
+  price       Int
+  /// null = 배송비 모름(0 = 무료). 모르면 더 싸다고 확정하지 않는다
+  shippingFee Int?
+  url         String?
+  observedAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+  deal        Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([dealId, observedAt])
 }
 
 
