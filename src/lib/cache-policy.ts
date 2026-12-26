@@ -137,6 +137,13 @@ export const CRM_DYNAMIC_SURFACES: readonly CrmDynamicSurface[] = [
     notes:
       "유입추적 단축링크 리포트. **캐시를 걸 수 없는 구조적 이유가 있다.** 클릭(LinkClick)은 Cloudflare Worker 가 PostgREST 로 Supabase 에 직접 쓰므로 이 앱에는 그 쓰기를 아는 코드가 없고, 따라서 캐시 태그를 깰 주체가 존재하지 않는다. use cache 를 걸면 무효화가 영원히 일어나지 않아 운영자가 낡은 숫자를 신선한 것으로 읽는다. 태그 목록이 빈 것도 같은 이유다(무효화 그룹에 속하지 않는다). 읽는 테이블이 TrackedLink·LinkClick 둘뿐이라 동적 렌더 비용도 작다.",
   },
+  {
+    id: "cash-flow",
+    path: "/cash-flow",
+    tags: [],
+    notes:
+      "자금 일정. 잔액·예정일·금액을 적은 직후 다시 계산된 값을 봐야 하고 「오늘」이 판정 입력이라 서버 캐시를 두지 않는다. 읽는 양은 판매·정산 단계 캠페인의 좁은 select 와 예정된 네이버 정산 줄뿐이다.",
+  },
   // ── 하이브리드 표면 (2026-07-10) — 페이지 셸은 동적(토큰/파라미터 인증), 무거운 데이터
   // 레이어만 use cache. 캐시 함수는 src/lib/cached-portal-data.ts 참조.
   {

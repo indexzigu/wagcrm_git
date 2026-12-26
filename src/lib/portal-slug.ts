@@ -19,6 +19,7 @@ export const RESERVED_PORTAL_SLUGS: ReadonlySet<string> = new Set([
   'assistant',
   'auth',
   'calendar',
+  'cash-flow',
   'claim-check',
   'coupang-partners',
   'deals',

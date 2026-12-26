@@ -288,6 +288,7 @@ const SRC = join(process.cwd(), "src");
 const MONEY_SURFACES = [
   join(SRC, "app", "api", "agenda", "route.ts"),
   join(SRC, "lib", "mobile-settlement-data.ts"),
+  join(SRC, "lib", "cash-flow-data.ts"),
   join(SRC, "components", "mobile", "mobile-settlement-pending-sheet.tsx"),
 ];
 

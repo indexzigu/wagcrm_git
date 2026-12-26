@@ -144,44 +144,47 @@ export function toMobileSettlementCampaign(
   };
 }
 
+/** 대금 칸 판정에 필요한 열. 자금 일정(`cash-flow-data.ts`)도 이 목록을 펼쳐 쓴다. */
+export const SETTLEMENT_CAMPAIGN_SELECT = {
+  id: true,
+  groupId: true,
+  roundNumber: true,
+  status: true,
+  salesChannel: true,
+  startDate: true,
+  endDate: true,
+  expectedDepositDate: true,
+  expectedPayoutDate: true,
+  expectedSupplierPayoutDate: true,
+  settlementSales: true,
+  sellerExpense: true,
+  actualSales: true,
+  actualPayoutAmount: true,
+  settlementGoodsCost: true,
+  isDepositReceived: true,
+  isPayoutCompleted: true,
+  isSupplierPayoutCompleted: true,
+  deal: { select: { dealName: true } },
+  seller: { select: { name: true, alias: true } },
+  group: {
+    select: {
+      // 접힌 묶음 한 줄의 이름 — 없으면 대표 멤버 + 「외 N건」 폴백.
+      name: true,
+      expectedDepositDate: true,
+      expectedPayoutDate: true,
+      expectedSupplierPayoutDate: true,
+      isDepositReceived: true,
+      isPayoutCompleted: true,
+      isSupplierPayoutCompleted: true,
+    },
+  },
+} as const;
+
 export async function getMobileSettlementCampaigns(): Promise<MobileSettlementCampaign[]> {
   const campaigns = await getPrisma().salesCampaign.findMany({
     // 모집단 SSOT — 데스크톱 아젠다(`api/agenda`)와 **반드시 같은 상수**를 쓴다.
     where: { status: { in: [...SETTLEMENT_STAGE_STATUSES] } },
-    select: {
-      id: true,
-      groupId: true,
-      roundNumber: true,
-      status: true,
-      salesChannel: true,
-      startDate: true,
-      endDate: true,
-      expectedDepositDate: true,
-      expectedPayoutDate: true,
-      expectedSupplierPayoutDate: true,
-      settlementSales: true,
-      sellerExpense: true,
-      actualSales: true,
-      actualPayoutAmount: true,
-      settlementGoodsCost: true,
-      isDepositReceived: true,
-      isPayoutCompleted: true,
-      isSupplierPayoutCompleted: true,
-      deal: { select: { dealName: true } },
-      seller: { select: { name: true, alias: true } },
-      group: {
-        select: {
-          // 접힌 묶음 한 줄의 이름 — 없으면 대표 멤버 + 「외 N건」 폴백.
-          name: true,
-          expectedDepositDate: true,
-          expectedPayoutDate: true,
-          expectedSupplierPayoutDate: true,
-          isDepositReceived: true,
-          isPayoutCompleted: true,
-          isSupplierPayoutCompleted: true,
-        },
-      },
-    },
+    select: SETTLEMENT_CAMPAIGN_SELECT,
     // ⛔ `updatedAt` 순으로 되돌리지 말 것 — 소비처가 조합 캠페인을 묶음당 한 줄로 접는데
     // (`foldGroupMoney`) **대표 = 첫 멤버**다. 갱신순이면 멤버 하나를 저장할 때마다 대표가
     // 바뀌어, 같은 상태인데 새로고침마다 줄 이름(묶음 이름이 없을 때의 「… 외 N건」)과

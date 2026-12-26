@@ -12,6 +12,7 @@ import {
   InboxIcon,
   MegaphoneIcon,
   PackageIcon,
+  PiggyBankIcon,
   Settings2Icon,
   ShieldCheckIcon,
   Table2Icon,
@@ -128,6 +129,7 @@ export const navSections: {
       { href: "/pipeline", label: "판매 관리", icon: Table2Icon, description: "활성 캠페인 및 파이프라인 현황" },
       { href: "/order-converter", label: "주문 관리", icon: PackageIcon, description: "발주서 변환 및 주문 자동화 처리" },
       { href: "/settlement", label: "정산 관리", icon: WalletIcon, description: "정산 대기 및 처리 내역" },
+      { href: "/cash-flow", label: "자금 일정", icon: PiggyBankIcon, description: "통장 잔액과 앞으로 오갈 돈, 비어 있는 날짜·금액 채우기" },
     ],
   },
   {

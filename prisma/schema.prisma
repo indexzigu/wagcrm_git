@@ -1467,6 +1467,17 @@ model ChannelPriceRecord {
   @@index([dealId, observedAt])
 }
 
+/// 오너가 은행 앱에서 보고 적은 사업용 통장 잔액. 가장 최근 줄이 자금 일정의 시작 금액이다.
+model CashBalanceEntry {
+  id        String   @id @default(cuid())
+  amount    Decimal  @db.Decimal(14, 2)
+  /// 이 잔액을 확인한 시각
+  asOf      DateTime @default(now())
+  createdBy String   @default("SYSTEM")
+
+  @@index([asOf])
+}
+
 
 // ==== Phase 1 AI 데이터 모델 (2026-07-06, Opus 청사진 기반) ====
 
