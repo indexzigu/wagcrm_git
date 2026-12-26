@@ -24,6 +24,7 @@ const PAGE_FILES: Record<string, string> = {
   "/order-converter": "components/crm/order-dashboard.tsx",
   "/settlement": "app/settlement/settlement-page-client.tsx",
   "/cash-flow": "components/crm/cash-flow-client.tsx",
+  "/ledger": "components/crm/ledger-client.tsx",
   "/reports/pnl": "components/crm/pnl-report-client.tsx",
   "/reports/inflow": "components/crm/inflow-report-client.tsx",
   "/partners": "components/crm/partners-management.tsx",

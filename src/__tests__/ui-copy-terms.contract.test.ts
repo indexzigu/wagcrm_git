@@ -324,6 +324,10 @@ const EXCEPTIONS: Readonly<Record<string, string>> = {
     "모바일 상세의 품목별 주문 금액 열(주문 합계라 「총거래액」이 아니라 「판매금액」 계열일 수 있다). 모바일 표면은 애플 UI 묶음 1에서 손대지 않는다(P5) — 모바일 묶음에서 낱말을 정하며 이 줄을 지운다.",
   "oldMoneyTerm | lib/tax-invoice-mail/receipt-similarity.ts | 매출":
     "화면 라벨이 아니라 영수증 품목명 유사도 판정용 키워드다(바꾸면 판정이 달라진다).",
+  "oldMoneyTerm | lib/ledger-book.ts | 매출액":
+    "국세청 신고서의 항목 이름이다 — 내려받는 장부 파일에만 적히고, 화면 라벨은 「상품 판매」다.",
+  "oldMoneyTerm | lib/ledger-book.ts | 매출":
+    "복식부기 분개의 계정 이름이다 — 내려받는 장부 파일에만 적힌다.",
   "rawField | components/crm/link-search-dialog.tsx | {meta.status}":
     "값이 이미 라벨이다 — 상류에서 `labelOf`(=`displayLabel`, 표에 없는 코드는 「알 수 없음」)와 `partnerStatusLabel`(폼이 저장한 한글 거래처 상태는 그대로 보여야 하는 의도된 폴백)을 거친다.",
   "rawField | components/crm/linked-entity-section.tsx | {entity.status}":

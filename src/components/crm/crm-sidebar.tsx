@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BookOpenTextIcon,
   BriefcaseIcon,
   Building2Icon,
   CalendarDaysIcon,
@@ -130,6 +131,7 @@ export const navSections: {
       { href: "/order-converter", label: "주문 관리", icon: PackageIcon, description: "발주서 변환 및 주문 자동화 처리" },
       { href: "/settlement", label: "정산 관리", icon: WalletIcon, description: "정산 대기 및 처리 내역" },
       { href: "/cash-flow", label: "자금 일정", icon: PiggyBankIcon, description: "통장 잔액과 앞으로 오갈 돈, 비어 있는 날짜·금액 채우기" },
+      { href: "/ledger", label: "비용 장부", icon: BookOpenTextIcon, description: "통장 거래를 분류해 간편장부·복식부기 자료 만들기" },
     ],
   },
   {

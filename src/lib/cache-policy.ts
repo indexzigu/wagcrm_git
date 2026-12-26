@@ -144,6 +144,13 @@ export const CRM_DYNAMIC_SURFACES: readonly CrmDynamicSurface[] = [
     notes:
       "자금 일정. 잔액·예정일·금액을 적은 직후 다시 계산된 값을 봐야 하고 「오늘」이 판정 입력이라 서버 캐시를 두지 않는다. 읽는 양은 판매·정산 단계 캠페인의 좁은 select 와 예정된 네이버 정산 줄뿐이다.",
   },
+  {
+    id: "ledger",
+    path: "/ledger",
+    tags: [],
+    notes:
+      "비용 장부. 분류를 확인한 직후 합계와 남은 거래가 바뀐 값을 봐야 해서 서버 캐시를 두지 않는다. 읽는 양은 고른 해의 통장 거래(LedgerEntry)뿐이다.",
+  },
   // ── 하이브리드 표면 (2026-07-10) — 페이지 셸은 동적(토큰/파라미터 인증), 무거운 데이터
   // 레이어만 use cache. 캐시 함수는 src/lib/cached-portal-data.ts 참조.
   {
