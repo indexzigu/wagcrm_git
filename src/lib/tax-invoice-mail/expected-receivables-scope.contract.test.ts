@@ -216,6 +216,11 @@ const RAW_FIELD_ALLOWED: Record<string, string> = {
   "components/crm/approvals/__tests__/proposal-payload-preview.test.tsx":
     "결재함 미리보기의 「비어 있음 ≠ 0원」 표기 픽스처. 값 통과만",
 
+  // ── 2026-12-26: 자금 일정 화면 — 공급사에 나갈 돈의 금액 근거 ─────────────
+  "lib/cash-flow-plan.ts":
+    "자금 일정 — 합계는 SSOT(sumMoneySlotAmounts)에 위임, 여기서는 입력 여부(null≠0) 판정과 저장 칸 이름뿐. 손익 불반영",
+  "lib/__tests__/cash-flow-plan.test.ts": "위 판정의 3-상태 픽스처. 값 통과만",
+
 };
 
 describe("manualGoodsCost 소비처 경계 — 세무 대조 전용", () => {
