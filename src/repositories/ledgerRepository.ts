@@ -64,8 +64,8 @@ export const ledgerRepository = {
   async learnedCategories(): Promise<LearnedCategory[]> {
     const rows = await getPrisma().ledgerEntry.findMany({
       where: { category: { not: null }, confirmedAt: { not: null } },
-      orderBy: { occurredAt: "desc" },
-      select: { counterparty: true, amount: true, category: true, evidence: true },
+      orderBy: [{ confirmedAt: "desc" }, { occurredAt: "desc" }],
+      select: { counterparty: true, amount: true, method: true, category: true, evidence: true },
     });
     const latest = new Map<string, LearnedCategory>();
     for (const row of rows) {
@@ -75,6 +75,7 @@ export const ledgerRepository = {
       latest.set(key, {
         counterparty: row.counterparty,
         deposit,
+        method: row.method,
         category: row.category as LedgerCategory,
         evidence: row.evidence as LedgerEvidence | null,
       });
@@ -93,7 +94,7 @@ export const ledgerRepository = {
     return rows.map(toMove);
   },
 
-  /** 분류가 없거나 자동으로 넣은 뒤 아직 확인하지 않은 거래. */
+  /** 오너가 아직 손대지 않은 거래 — 분류가 없거나 자동으로 넣은 것이다. */
   async listUnconfirmed(): Promise<LedgerRow[]> {
     const rows = await getPrisma().ledgerEntry.findMany({
       where: { confirmedAt: null },
@@ -118,29 +119,51 @@ export const ledgerRepository = {
     return count;
   },
 
+  /** 오너가 고른 분류. `null` 로 지운 것도 고른 것이라, 자동 분류가 다시 채우지 않는다. */
   async classify(ids: string[], category: LedgerCategory | null, evidence: LedgerEvidence | null): Promise<number> {
     const { count } = await getPrisma().ledgerEntry.updateMany({
       where: { id: { in: ids } },
-      data: { category, evidence, confirmedAt: category ? new Date() : null },
+      data: { category, evidence, confirmedAt: new Date() },
     });
     return count;
   },
 
-  /** 자동 분류. 그사이 오너가 고른 거래는 건드리지 않는다. */
-  async classifyAuto(ids: string[], { category, evidence }: CategoryHint): Promise<number> {
-    const { count } = await getPrisma().ledgerEntry.updateMany({
-      where: { id: { in: ids }, confirmedAt: null },
+  /** 오너가 손대지 않은 같은 거래처의 거래가 방금 고른 분류를 따라간다. */
+  async followChoice(ids: string[], { category, evidence }: CategoryHint): Promise<number> {
+    const prisma = getPrisma();
+    const picked = await prisma.ledgerEntry.findMany({ where: { id: { in: ids } }, select: { counterparty: true, amount: true } });
+    const { count } = await prisma.ledgerEntry.updateMany({
+      where: {
+        confirmedAt: null,
+        OR: picked.map(({ counterparty, amount }) => ({ counterparty, amount: Number(amount) < 0 ? { lt: 0 } : { gte: 0 } })),
+      },
       data: { category, evidence },
     });
     return count;
   },
 
-  async confirm(ids: string[]): Promise<number> {
+  /** 자동 분류. 그사이 오너가 고른 거래는 건드리지 않는다. `onlyEmpty` 면 분류가 빈 거래에만 적는다. */
+  async classifyAuto(ids: string[], { category, evidence }: CategoryHint, { onlyEmpty = false } = {}): Promise<number> {
     const { count } = await getPrisma().ledgerEntry.updateMany({
-      where: { id: { in: ids }, category: { not: null }, confirmedAt: null },
-      data: { confirmedAt: new Date() },
+      where: { id: { in: ids }, confirmedAt: null, ...(onlyEmpty && { category: null }) },
+      data: { category, evidence },
     });
     return count;
+  },
+
+  /** 화면에서 본 분류 그대로인 거래만 확인한다. */
+  async confirm(items: ({ id: string } & CategoryHint)[]): Promise<number> {
+    const same = new Map<string, { ids: string[]; hint: CategoryHint }>();
+    for (const { id, category, evidence } of items) {
+      const key = `${category}|${evidence}`;
+      same.set(key, { ids: [...(same.get(key)?.ids ?? []), id], hint: { category, evidence } });
+    }
+    const results = await getPrisma().$transaction(
+      [...same.values()].map(({ ids, hint }) =>
+        getPrisma().ledgerEntry.updateMany({ where: { id: { in: ids }, ...hint, confirmedAt: null }, data: { confirmedAt: new Date() } }),
+      ),
+    );
+    return results.reduce((sum, { count }) => sum + count, 0);
   },
 
   /** 이 거래가 어느 캠페인의 돈인지 적는다. `null` 은 연결을 지운다. */

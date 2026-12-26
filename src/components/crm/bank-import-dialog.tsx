@@ -41,6 +41,7 @@ export function BankImportDialog({ month }: { month: string }) {
     const summary = [
       `새 거래 ${result.added}건을 넣었습니다. 이미 있는 ${result.skipped}건은 건너뛰었습니다.`,
       result.classified > 0 && `${result.classified}건은 자동으로 분류했습니다.`,
+      result.aiFailed && "처음 보는 가게는 AI가 답하지 않아 비워 두었습니다. 다음에 넣을 때 다시 분류합니다.",
       result.tooOld > 0 && `${FIRST_LEDGER_YEAR}년 전 거래 ${result.tooOld}건은 넣지 않았습니다.`,
       otherYears.length > 0 && `${otherYears.join("·")}년 거래는 그 해의 달에서 볼 수 있습니다.`,
     ]

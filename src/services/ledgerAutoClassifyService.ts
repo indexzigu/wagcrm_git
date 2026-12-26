@@ -2,79 +2,70 @@
  * 통장 거래 자동 분류. 순서: 같은 거래처에 지난번 고른 분류 → 등록된 셀러·거래처 → 이름 규칙 → AI.
  * ⛔ 자동으로 넣은 분류는 확인한 때(`confirmedAt`)를 비워 둔다. 오너가 확인하기 전에는 배우지도, 장부에 싣지도 않는다.
  */
-import { sameName } from "@/lib/cash-flow-plan";
-import { askCategories, isPersonLike, mayBePerson } from "@/lib/ledger-ai";
-import { suggestCategory, usualEvidence, needsEvidence, type CategoryHint, type LedgerRow } from "@/lib/ledger-book";
+import { plainName } from "@/lib/cash-flow-plan";
+import { askCategories } from "@/lib/ledger-ai";
+import { needsEvidence, suggestCategory, usualEvidence, type CategoryHint, type LedgerCategory, type LedgerRow } from "@/lib/ledger-book";
 import { getPrisma } from "@/lib/prisma";
 import { ledgerRepository } from "@/repositories/ledgerRepository";
 
-type Party = { names: string[]; seller: boolean };
+const CARD_METHOD = "체크";
 
-async function loadParties(): Promise<Party[]> {
+/** 등록된 셀러와 거래처의 이름. 짧은 이름이 남의 이름에 들어 있을 수 있어 똑같은 이름만 찾는다. */
+async function loadParties(): Promise<Map<string, "seller" | "partner">> {
   const prisma = getPrisma();
   const [sellers, partners] = await Promise.all([
     prisma.seller.findMany({ where: { campaigns: { some: {} } }, select: { name: true, alias: true, realName: true } }),
     prisma.partner.findMany({ select: { name: true } }),
   ]);
-  return [
-    ...sellers.map(({ name, alias, realName }) => ({ names: [name, alias ?? "", realName ?? ""], seller: true })),
-    ...partners.map(({ name }) => ({ names: [name], seller: false })),
-  ];
+  const parties = new Map<string, "seller" | "partner">();
+  for (const { name, alias, realName } of sellers) for (const each of [name, alias, realName]) if (each?.trim()) parties.set(plainName(each), "seller");
+  for (const { name } of partners) parties.set(plainName(name), "partner");
+  return parties;
 }
 
-const isParty = (row: Pick<LedgerRow, "counterparty">, party: Party) => party.names.some((name) => sameName(name, row.counterparty));
-
-function partyCategory(row: LedgerRow, parties: Party[]): CategoryHint | null {
-  const party = parties.find((candidate) => isParty(row, candidate));
-  if (!party || (party.seller && row.amount > 0)) return null;
-  return { category: party.seller ? "SELLER_FEE" : row.amount > 0 ? "COMMISSION" : "GOODS", evidence: null };
+function partyCategory(row: LedgerRow, parties: Map<string, "seller" | "partner">): CategoryHint | null {
+  const party = row.method === CARD_METHOD ? undefined : parties.get(plainName(row.counterparty));
+  if (!party || (party === "seller" && row.amount > 0)) return null;
+  return { category: party === "seller" ? "SELLER_FEE" : row.amount > 0 ? "COMMISSION" : "GOODS", evidence: null };
 }
 
-/** 확인하지 않은 거래를 다시 분류하고, 바뀐 건수를 돌려준다. `ai: false` 면 배운 것과 규칙만 쓴다. */
-export async function autoClassifyLedger({ ai }: { ai: boolean }): Promise<number> {
+/** 확인하지 않은 거래를 분류한다. `aiFailed` 는 AI 의 답을 받지 못해 비워 둔 거래가 있다는 뜻이다. */
+export async function autoClassifyLedger(): Promise<{ classified: number; aiFailed: boolean }> {
   const [rows, learned, parties] = await Promise.all([
     ledgerRepository.listUnconfirmed(),
     ledgerRepository.learnedCategories(),
     loadParties(),
   ]);
-  const found = new Map<LedgerRow, CategoryHint>();
-  const unknown = new Map<string, LedgerRow[]>();
+  const byRule = new Map<string, { ids: string[]; hint: CategoryHint }>();
+  const shops = new Map<string, string[]>();
   for (const row of rows) {
-    const hint = suggestCategory(row, learned, partyCategory(row, parties));
-    if (hint) {
-      found.set(row, hint);
-    } else if (!row.category && !mayBePerson(row) && !parties.some((party) => isParty(row, party))) {
-      const key = `${row.amount > 0}|${row.counterparty}`;
-      unknown.set(key, [...(unknown.get(key) ?? []), row]);
+    const found = suggestCategory(row, learned, partyCategory(row, parties));
+    if (found) {
+      const hint = { category: found.category, evidence: needsEvidence(found.category) ? found.evidence : null };
+      if (row.category === hint.category && row.evidence === hint.evidence) continue;
+      const key = `${hint.category}|${hint.evidence}`;
+      byRule.set(key, { ids: [...(byRule.get(key)?.ids ?? []), row.id], hint });
+    } else if (!row.category && row.amount < 0 && row.method === CARD_METHOD) {
+      shops.set(row.counterparty, [...(shops.get(row.counterparty) ?? []), row.id]);
     }
   }
+  let classified = 0;
+  // AI 를 기다리는 동안 오너가 고칠 수 있다 — 규칙으로 정한 것은 먼저 적고, AI 의 답은 아직 빈 거래에만 적는다.
+  for (const { ids, hint } of byRule.values()) classified += await ledgerRepository.classifyAuto(ids, hint);
+  if (shops.size === 0) return { classified, aiFailed: false };
 
-  if (ai && unknown.size > 0) {
-    const groups = [...unknown.values()];
-    // 사람 이름과 셀러·거래처 이름은 보기로도 보내지 않는다.
-    const examples = learned.filter(
-      (item) => !isPersonLike(item.counterparty) && !parties.some((party) => isParty(item, party)),
-    );
-    const answers = await askCategories(
-      groups.map(([row]) => ({ counterparty: row.counterparty, method: row.method, deposit: row.amount > 0 })),
-      examples,
-    );
-    groups.forEach((group, i) => {
-      const category = answers[i];
-      if (category) for (const row of group) found.set(row, { category, evidence: usualEvidence(row) });
-    });
+  const { categories, failed } = await askCategories(
+    [...shops.keys()],
+    learned.filter((item) => !item.deposit && item.method === CARD_METHOD),
+  );
+  const byAi = new Map<LedgerCategory, string[]>();
+  [...shops.values()].forEach((ids, i) => {
+    const category = categories[i];
+    if (category) byAi.set(category, [...(byAi.get(category) ?? []), ...ids]);
+  });
+  for (const [category, ids] of byAi) {
+    const evidence = needsEvidence(category) ? usualEvidence({ method: CARD_METHOD }) : null;
+    classified += await ledgerRepository.classifyAuto(ids, { category, evidence }, { onlyEmpty: true });
   }
-
-  const changes = new Map<string, { ids: string[]; hint: CategoryHint }>();
-  for (const [row, { category, evidence }] of found) {
-    const hint = { category, evidence: needsEvidence(category) ? evidence : null };
-    if (row.category === hint.category && row.evidence === hint.evidence) continue;
-    const key = `${hint.category}|${hint.evidence}`;
-    const same = changes.get(key);
-    if (same) same.ids.push(row.id);
-    else changes.set(key, { ids: [row.id], hint });
-  }
-  let changed = 0;
-  for (const { ids, hint } of changes.values()) changed += await ledgerRepository.classifyAuto(ids, hint);
-  return changed;
+  return { classified, aiFailed: failed };
 }

@@ -23,13 +23,14 @@ export async function POST(request: Request) {
   const rows = paste.rows.filter((row) => yearOf(row) >= FIRST_LEDGER_YEAR);
   const added = await ledgerRepository.addNew(rows, auth.context.email);
   // 거래는 이미 들어갔다 — 분류를 못 해도 넣기는 성공이고, 다음에 넣을 때 다시 분류한다.
-  const classified = await autoClassifyLedger({ ai: true }).catch((error) => {
+  const { classified, aiFailed } = await autoClassifyLedger().catch((error) => {
     console.error("[ledger] 자동 분류 실패", error);
-    return 0;
+    return { classified: 0, aiFailed: true };
   });
   return NextResponse.json({
     added,
     classified,
+    aiFailed,
     skipped: rows.length - added + paste.repeated,
     /** 장부를 시작하기 전 해의 거래 — 볼 화면이 없어 넣지 않는다 */
     tooOld: paste.rows.length - rows.length,

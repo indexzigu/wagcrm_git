@@ -89,7 +89,7 @@ export interface LedgerRow {
   method: string;
   category: LedgerCategory | null;
   evidence: LedgerEvidence | null;
-  /** 오너가 고르거나 확인한 분류인가. 분류가 있는데 false 면 자동으로 넣은 것이다 */
+  /** 오너가 고르거나 확인했는가. 분류가 있는데 false 면 자동으로 넣은 것이다 */
   confirmed: boolean;
 }
 
@@ -166,7 +166,7 @@ export interface CategoryHint {
 }
 
 /** 이미 고른 분류 — 최근 것이 먼저 온다. */
-export type LearnedCategory = CategoryHint & { counterparty: string; deposit: boolean };
+export type LearnedCategory = CategoryHint & { counterparty: string; deposit: boolean; method: string };
 
 /** 분류를 추천한다: 같은 거래처에 지난번 고른 것이 먼저고, 등록된 셀러·거래처의 분류(`party`), 이름 규칙 순이다. 모르면 null. */
 export function suggestCategory(

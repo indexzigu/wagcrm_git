@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/api-auth";
 import { LEDGER_CATEGORY_KEYS, LEDGER_EVIDENCE_KEYS, needsEvidence } from "@/lib/ledger-book";
-import { autoClassifyLedger } from "@/services/ledgerAutoClassifyService";
 import { ledgerRepository } from "@/repositories/ledgerRepository";
 
 const bodySchema = z.object({
@@ -22,5 +21,5 @@ export async function PATCH(request: Request) {
   const { ids, category } = parsed.data;
   const evidence = category && needsEvidence(category) ? parsed.data.evidence : null;
   const updated = await ledgerRepository.classify(ids, category, evidence);
-  return NextResponse.json({ updated, followed: category ? await autoClassifyLedger({ ai: false }) : 0 });
+  return NextResponse.json({ updated, followed: category ? await ledgerRepository.followChoice(ids, { category, evidence }) : 0 });
 }

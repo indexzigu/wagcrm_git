@@ -55,7 +55,7 @@ const isAuto = (item: LedgerItem) => item.category != null && !item.confirmed;
 const categoryName = (item: LedgerItem) => (item.category ? LEDGER_CATEGORIES[item.category].label : TODO);
 
 /** 저장한 결과를 돌려준다. 실패하면 알리고 null 이다. */
-async function patchJson(url: string, body: unknown): Promise<{ followed?: number } | null> {
+async function patchJson(url: string, body: unknown): Promise<{ updated: number; followed?: number } | null> {
   const response = await fetch(url, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -65,6 +65,9 @@ async function patchJson(url: string, body: unknown): Promise<{ followed?: numbe
   toast.error("저장하지 못했습니다. 다시 시도해주세요.");
   return null;
 }
+
+const confirmItems = (items: LedgerItem[]) =>
+  patchJson("/api/ledger/confirm", { items: items.map(({ id, category, evidence }) => ({ id, category, evidence })) });
 
 type Bar = { name: string; amount: number; members: string[] };
 
@@ -156,7 +159,7 @@ export function CashFlowTransactions({
       )}
       <div className="flex items-end justify-between gap-3">
         <FilterChips label="거래 보기" items={FILTERS} value={filter} onChange={onFilter} />
-        {!isOperator && <ConfirmAuto ids={shown.filter(isAuto).map((item) => item.id)} />}
+        {!isOperator && <ConfirmAuto items={shown.filter(isAuto)} />}
       </div>
       <div className="overflow-x-auto">
         <div className="min-w-[1080px] text-[13px]">
@@ -188,15 +191,16 @@ export function CashFlowTransactions({
 }
 
 /** 보이는 자동 분류를 한 번에 확인한다. */
-function ConfirmAuto({ ids }: { ids: string[] }) {
+function ConfirmAuto({ items }: { items: LedgerItem[] }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
-  if (ids.length === 0) return null;
+  if (items.length === 0) return null;
 
   async function confirm() {
     setSaving(true);
-    if (await patchJson("/api/ledger/confirm", { ids })) {
-      toast.success(`자동 분류 ${ids.length}건을 확인했습니다.`);
+    const saved = await confirmItems(items);
+    if (saved) {
+      toast.success(`자동 분류 ${saved.updated}건을 확인했습니다.`);
       router.refresh();
     }
     setSaving(false);
@@ -205,7 +209,7 @@ function ConfirmAuto({ ids }: { ids: string[] }) {
     <Tooltip>
       <TooltipTrigger asChild>
         <Button type="button" variant="outline" className="h-8 text-xs" disabled={saving} onClick={confirm}>
-          자동 분류 {ids.length}건 확인
+          자동 분류 {items.length}건 확인
         </Button>
       </TooltipTrigger>
       <TooltipContent>지금 보이는 자동 분류를 맞다고 확인해요. 확인한 거래만 장부에 들어가고, 다음 거래가 그 분류를 따라가요.</TooltipContent>
@@ -245,14 +249,14 @@ function TransactionRow({
 
   const pickCategory = (value: string) =>
     run(async () => {
-      if (value === CONFIRM) return Boolean(await patchJson("/api/ledger/confirm", { ids: [item.id] }));
+      if (value === CONFIRM) return Boolean(await confirmItems([item]));
       const category = value === NONE ? null : (value as LedgerCategory);
       const evidence =
         category && needsEvidence(category)
           ? (item.evidence ?? (item.hint?.category === category ? item.hint.evidence : null) ?? usualEvidence(item))
           : null;
       const saved = await classify([item.id], category, evidence);
-      if (saved?.followed) toast.success(`확인 전 거래 ${saved.followed}건도 이 분류를 따라 바꿨습니다.`);
+      if (saved?.followed) toast.success(`${item.counterparty}의 확인 전 거래 ${saved.followed}건도 같은 분류로 바꿨습니다.`);
       return saved != null;
     });
 

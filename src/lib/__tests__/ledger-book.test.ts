@@ -63,7 +63,7 @@ describe("suggestCategory", () => {
   });
 
   it("같은 거래처에 지난번 고른 분류가 이름보다 먼저다. 들어온 돈과 나간 돈은 따로 본다", () => {
-    const learned = [{ counterparty: "튼튼의원", deposit: false, category: "GOODS", evidence: "TAX_INVOICE" }] as const;
+    const learned = [{ counterparty: "튼튼의원", deposit: false, category: "GOODS", evidence: "TAX_INVOICE", method: "체크" }] as const;
     expect(suggestCategory(row({ counterparty: "튼튼의원" }), learned)).toEqual({ category: "GOODS", evidence: "TAX_INVOICE" });
     expect(suggestCategory(row({ counterparty: "튼튼의원", amount: 3000 }), learned)).toBeNull();
   });

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireRole, addNew, classify, link, listYear, findUnique, confirm, autoClassifyLedger } = vi.hoisted(() => ({
+const { requireRole, addNew, classify, link, listYear, findUnique, confirm, followChoice, autoClassifyLedger } = vi.hoisted(() => ({
   requireRole: vi.fn(),
   addNew: vi.fn(),
   classify: vi.fn(),
@@ -9,10 +9,11 @@ const { requireRole, addNew, classify, link, listYear, findUnique, confirm, auto
   findUnique: vi.fn(),
   listYear: vi.fn(),
   confirm: vi.fn(),
+  followChoice: vi.fn(),
   autoClassifyLedger: vi.fn(),
 }));
 vi.mock("@/lib/api-auth", () => ({ requireRole }));
-vi.mock("@/repositories/ledgerRepository", () => ({ ledgerRepository: { addNew, classify, link, listYear, confirm } }));
+vi.mock("@/repositories/ledgerRepository", () => ({ ledgerRepository: { addNew, classify, link, listYear, confirm, followChoice } }));
 vi.mock("@/services/ledgerAutoClassifyService", () => ({ autoClassifyLedger }));
 vi.mock("@/lib/prisma", () => ({ getPrisma: () => ({ salesCampaign: { findUnique } }) }));
 
@@ -27,7 +28,7 @@ const send = (method: string, body: unknown) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  autoClassifyLedger.mockResolvedValue(0);
+  autoClassifyLedger.mockResolvedValue({ classified: 0, aiFailed: false });
   requireRole.mockResolvedValue({ authenticated: true, context: { email: "owner@example.com" } });
 });
 
@@ -37,13 +38,13 @@ describe("통장 거래 API", () => {
     const answers = [
       await PATCH(send("PATCH", { ids: ["1"], category: null, evidence: null })),
       await LINK(send("PATCH", { id: "1", campaignId: "c1", slot: "payout" })),
-      await CONFIRM(send("PATCH", { ids: ["1"] })),
+      await CONFIRM(send("PATCH", { items: [{ id: "1", category: "AD", evidence: null }] })),
       await POST(send("POST", { text: "x" })),
       await GET(new Request("http://localhost/api/ledger/export")),
     ];
     expect(answers.map((answer) => answer.status)).toEqual([403, 403, 403, 403, 403]);
     expect(requireRole.mock.calls).toEqual([["admin"], ["admin"], ["admin"], ["admin"], ["admin"]]);
-    for (const call of [addNew, classify, link, listYear, confirm, autoClassifyLedger]) expect(call).not.toHaveBeenCalled();
+    for (const call of [addNew, classify, link, listYear, confirm, followChoice, autoClassifyLedger]) expect(call).not.toHaveBeenCalled();
   });
 
   it("분류를 먼저 적고 증빙은 나중에 골라도 된다", async () => {
@@ -54,19 +55,18 @@ describe("통장 거래 API", () => {
 
   it("분류를 고르면 같은 거래처가 따라가고, 지울 때는 따라가지 않는다", async () => {
     classify.mockResolvedValue(1);
-    autoClassifyLedger.mockResolvedValue(3);
+    followChoice.mockResolvedValue(3);
     const picked = await PATCH(send("PATCH", { ids: ["1"], category: "GOODS", evidence: null }));
     expect(await picked.json()).toEqual({ updated: 1, followed: 3 });
     await PATCH(send("PATCH", { ids: ["1"], category: null, evidence: null }));
-    expect(autoClassifyLedger.mock.calls).toEqual([[{ ai: false }]]);
+    expect(followChoice.mock.calls).toEqual([[["1"], { category: "GOODS", evidence: null }]]);
   });
 
   it("자동 분류가 실패해도 통장 거래는 들어간다", async () => {
     addNew.mockResolvedValue(1);
     autoClassifyLedger.mockRejectedValue(new Error("down"));
     const response = await POST(send("POST", { text: "2026-12-01\t09:00:00\t2000\t0\t8000\t가\t체크\t\t가" }));
-    expect(await response.json()).toMatchObject({ added: 1, classified: 0 });
-    expect(autoClassifyLedger).toHaveBeenCalledWith({ ai: true });
+    expect(await response.json()).toMatchObject({ added: 1, classified: 0, aiFailed: true });
   });
 
   it("거래를 있는 캠페인에만 잇고, 연결을 지우면 칸도 비운다", async () => {
@@ -94,7 +94,7 @@ describe("통장 거래 API", () => {
     const one = "2026-12-01\t09:00:00\t2000\t0\t8000\t가\t체크\t\t가";
     const two = "2026-12-01\t09:00:00\t2000\t0\t6000\t가\t체크\t\t가";
     const response = await POST(send("POST", { text: [one, two, one].join("\n") }));
-    expect(await response.json()).toEqual({ added: 1, classified: 0, skipped: 2, tooOld: 0, years: [2026], unreadable: [] });
+    expect(await response.json()).toEqual({ added: 1, classified: 0, aiFailed: false, skipped: 2, tooOld: 0, years: [2026], unreadable: [] });
   });
 
   it("장부를 시작하기 전 해의 거래는 넣지 않고 알려 준다", async () => {

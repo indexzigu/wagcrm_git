@@ -307,9 +307,9 @@ export function campaignTitle(members: readonly Pick<CashFlowCampaign, "dealName
   return names.length > 1 ? foldedUnitLabel(names, members[0].groupName) : names[0];
 }
 
-const plainName = (name: string) => name.replace(/\(주\)|（주）|㈜|주식회사|[\s()（）+]/g, "").toLowerCase();
+export const plainName = (name: string) => name.replace(/\(주\)|（주）|㈜|주식회사|[\s()（）+]/g, "").toLowerCase();
 
-export function sameName(a: string, b: string): boolean {
+function sameName(a: string, b: string): boolean {
   const [x, y] = [plainName(a), plainName(b)];
   return x.length >= 2 && y.length >= 2 && (x.includes(y) || y.includes(x));
 }

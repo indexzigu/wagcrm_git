@@ -49,13 +49,14 @@ describe("ledgerRepository (실 SQLite)", () => {
     expect(await ledgerRepository.listYear(2026)).toMatchObject([{ id, category: "SUPPLIES", evidence: "CARD" }]);
   });
 
-  it("확인한 때를 남기고 되돌리면 지운다", async () => {
+  it("고른 때를 남기고, 지운 거래는 자동 분류가 다시 채우지 않는다", async () => {
     await ledgerRepository.addNew(paste(LAST), "owner@example.com");
     const [{ id }] = await ledgerRepository.listYear(2026);
     await ledgerRepository.classify([id], "SUPPLIES", "CARD");
     expect((await prisma.ledgerEntry.findUniqueOrThrow({ where: { id } })).confirmedAt).toBeInstanceOf(Date);
     await ledgerRepository.classify([id], null, null);
-    expect(await prisma.ledgerEntry.findUniqueOrThrow({ where: { id } })).toMatchObject({ category: null, evidence: null, confirmedAt: null });
+    expect(await prisma.ledgerEntry.findUniqueOrThrow({ where: { id } })).toMatchObject({ category: null, evidence: null });
+    expect(await ledgerRepository.listUnconfirmed()).toEqual([]);
   });
 
   it("기간은 끝 날을 빼고 오래된 것부터 읽고, 그 앞 잔액을 찾는다", async () => {
@@ -73,7 +74,7 @@ describe("ledgerRepository (실 SQLite)", () => {
     await ledgerRepository.classify([older.id], "SUPPLIES", "CARD");
     await ledgerRepository.classify([newer.id], "SHIPPING", "TAX_INVOICE");
     expect(await ledgerRepository.learnedCategories()).toEqual([
-      { counterparty: "가", deposit: false, category: "SHIPPING", evidence: "TAX_INVOICE" },
+      { counterparty: "가", deposit: false, category: "SHIPPING", evidence: "TAX_INVOICE", method: "체크" },
     ]);
   });
 
@@ -87,8 +88,26 @@ describe("ledgerRepository (실 SQLite)", () => {
     expect(await ledgerRepository.listUnconfirmed()).toMatchObject([{ id: auto.id, category: "AD", confirmed: false }]);
     expect((await ledgerRepository.learnedCategories()).map((item) => item.counterparty)).toEqual(["가"]);
 
-    expect(await ledgerRepository.confirm([mine.id, auto.id])).toBe(1);
+    expect(await ledgerRepository.classifyAuto([auto.id], { category: "TRAVEL", evidence: "CARD" }, { onlyEmpty: true })).toBe(0);
+
+    const seen = { category: "AD", evidence: "CARD" } as const;
+    expect(await ledgerRepository.confirm([{ id: auto.id, category: "TRAVEL", evidence: "CARD" }])).toBe(0);
+    expect(await ledgerRepository.confirm([{ id: mine.id, ...seen }, { id: auto.id, ...seen }])).toBe(1);
     expect(await ledgerRepository.listUnconfirmed()).toEqual([]);
     expect((await ledgerRepository.learnedCategories()).map((item) => item.counterparty)).toEqual(["나", "가"]);
+  });
+
+  it("고른 분류는 같은 거래처의 손대지 않은 거래만 따라가고, 나중에 고른 것을 배운다", async () => {
+    const other = "2026-12-30\t10:00:00\t3000\t0\t10000\t가\t체크\t\t가";
+    const refund = "2026-12-29\t10:00:00\t0\t500\t13000\t가\t체크\t\t가";
+    await ledgerRepository.addNew(paste(LAST, other, refund, FIRST), "owner@example.com");
+    const [, older, newer] = await ledgerRepository.listYear(2026);
+    await ledgerRepository.classify([newer.id], "AD", "CARD");
+    await ledgerRepository.classify([older.id], "SUPPLIES", "CARD");
+    expect(await ledgerRepository.learnedCategories()).toMatchObject([{ category: "SUPPLIES" }]);
+
+    await prisma.ledgerEntry.update({ where: { id: newer.id }, data: { confirmedAt: null } });
+    expect(await ledgerRepository.followChoice([older.id], { category: "SUPPLIES", evidence: "CARD" })).toBe(1);
+    expect((await ledgerRepository.listYear(2026)).map((row) => row.category)).toEqual([null, "SUPPLIES", "SUPPLIES"]);
   });
 });
