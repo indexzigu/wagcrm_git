@@ -5,7 +5,7 @@ import { importBankRows } from "@/services/bankRowImportService";
 
 const bodySchema = z.object({ text: z.string().min(1).max(2_000_000) });
 
-/** 구글 시트 스크립트가 매일 은행DB 탭 전체를 보낸다. 새 거래만 들어가므로 여러 번 보내도 된다. 답에는 건수만 담는다. */
+/** 구글 시트 스크립트가 매일 은행DB 탭의 최근 거래를 보낸다. 새 거래만 들어가므로 여러 번 보내도 된다. 답에는 건수만 담는다. */
 export async function POST(request: Request) {
   if (!verifyLedgerSyncAuth(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

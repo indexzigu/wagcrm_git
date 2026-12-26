@@ -5,7 +5,7 @@
  * 사람이 모두 볼 수 있고, 권한이 늘면 이미 돌던 시트 정리 작업이 다시 승인할 때까지 멈춘다.
  *
  * 스크립트 속성: SHEET_ID(시트 주소의 /d/ 뒤), CRM_URL(https://…), LEDGER_SYNC_TOKEN(CRM 서버와 같은 값).
- * 속성을 넣고 `start` 를 한 번 실행하면 바로 한 번 보내고, 매일 10~11시에 도는 예약을 만든다.
+ * 속성을 넣고 `start` 를 한 번 실행하면 매일 10~11시에 도는 예약을 만들고 바로 한 번 보낸다.
  * 실패하면 오류로 끝나므로 구글이 스크립트 주인에게 메일로 알린다.
  */
 const BANK_TAB = "은행DB";
@@ -13,11 +13,11 @@ const COLUMNS = 9; // 날짜·시간·출금·입금·잔액·거래내용·거�
 const MAX_ROWS = 3000; // 이미 넣은 거래는 CRM 이 건너뛴다
 
 function start() {
-  sendBankRows();
   ScriptApp.getProjectTriggers()
     .filter((trigger) => trigger.getHandlerFunction() === "sendBankRows")
     .forEach((trigger) => ScriptApp.deleteTrigger(trigger));
   ScriptApp.newTrigger("sendBankRows").timeBased().everyDays(1).atHour(10).inTimezone("Asia/Seoul").create();
+  sendBankRows();
 }
 
 function sendBankRows() {
