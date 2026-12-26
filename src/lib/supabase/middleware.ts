@@ -252,6 +252,7 @@ export async function updateSession(request: NextRequest) {
     // 제외한다(Phase 4-5). 신규 /api/chat-room-mappings/manage와 /api/kakao-uploads는 세션 인증이
     // 필요한 라우트이므로 startsWith로 넓게 열면 세션 게이트를 우회해버린다.
     request.nextUrl.pathname !== "/api/work-records/ingest" &&
+    request.nextUrl.pathname !== "/api/work-records/collection-report" &&
     request.nextUrl.pathname !== "/api/chat-room-mappings" &&
     request.nextUrl.pathname !== "/api/chat-room-mappings/unmapped" &&
     request.nextUrl.pathname !== "/api/chat-room-mappings/reconcile" &&

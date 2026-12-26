@@ -89,6 +89,7 @@ function toPathname(absFile: string): string {
 const EXEMPT_PREFIXES = ["/api/auth", "/api/cron"] as const;
 const EXEMPT_EXACT = [
   "/api/work-records/ingest",
+  "/api/work-records/collection-report",
   "/api/chat-room-mappings",
   "/api/chat-room-mappings/unmapped",
   "/api/chat-room-mappings/reconcile",

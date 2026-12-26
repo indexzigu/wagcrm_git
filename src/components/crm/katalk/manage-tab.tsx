@@ -14,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { SearchableDropdown } from "@/components/crm/searchable-dropdown";
+import { cn } from "@/lib/utils";
 import { buildMappingOptions } from "./mapping-options";
 import type { CampaignOption, CollectorType, ManageRoom, MappingOption, PartnerOption, SellerOption } from "./types";
 
@@ -156,20 +157,26 @@ export function KatalkManageTab() {
         <TableBody>
           {rooms.map((room) => {
             const stale =
+              !room.excluded &&
               room.collectorType === "TXT_UPLOAD" &&
               (() => {
                 const days = daysSince(room.lastSyncedAt);
                 return days !== null && days > STALE_THRESHOLD_DAYS;
               })();
-            const collector = collectorTypeLabel(room.collectorType);
+            const collector = collectorTypeLabel(room.excluded ? "EXCLUDED" : room.collectorType);
             const isSaving = savingRoomKey === room.roomKey;
 
             const mappingValue =
               room.entityType && room.entityId ? `${room.entityType}:${room.entityId}` : "__none__";
 
             return (
-              <TableRow key={`${room.source}:${room.roomKey}`} className={stale ? "bg-status-caution-bg" : undefined}>
-                <TableCell className="max-w-[220px] truncate font-medium text-foreground">
+              <TableRow key={`${room.source}:${room.roomKey}`} className={room.excluded ? "bg-muted/50" : stale ? "bg-status-caution-bg" : undefined}>
+                <TableCell
+                  className={cn(
+                    "max-w-[220px] truncate font-medium",
+                    room.excluded ? "text-slate-600" : "text-foreground",
+                  )}
+                >
                   {room.roomName ?? room.roomKey}
                   {stale && (
                     <span className="ml-1 inline-flex items-center gap-1 text-[10px] text-status-caution-text">
@@ -241,7 +248,7 @@ export function KatalkManageTab() {
                       size="sm"
                       variant="outline"
                       className="h-7 px-2 text-[11px]"
-                      disabled={isSaving || !room.mapped}
+                      disabled={isSaving || !room.mapped || room.excluded}
                       onClick={() => {
                         const nextCollectorType =
                           room.collectorType === "KATOK_AUTO" ? "TXT_UPLOAD" : "KATOK_AUTO";
@@ -292,6 +299,7 @@ function ManageGuideNote() {
         주황색 표시
       </span>
       는 7일 이상 업로드가 없었던 방이라는 뜻이니, 최근 대화가 있다면 다시 업로드해주세요.
+      「제외」로 표시된 방은 새 대화를 모으지 않으며, 이미 모인 기록은 그대로 남습니다.
     </p>
   );
 }
