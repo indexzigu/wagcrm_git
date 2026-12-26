@@ -25,6 +25,13 @@ describe("isOperatorAllowedPath — 화이트리스트", () => {
     expect(isOperatorAllowedPath("/api/kakao-uploads")).toBe(true);
   });
 
+  it("자금 일정은 화면만 허용하고 저장 API 는 막는다", () => {
+    expect(isOperatorAllowedPath("/cash-flow")).toBe(true);
+    for (const path of ["/cash-flow/x", "/api/cash-balance", "/api/ledger", "/api/ledger/export"]) {
+      expect(isOperatorAllowedPath(path), path).toBe(false);
+    }
+  });
+
   it("로그인·로그아웃 흐름을 허용한다 (막으면 세션을 끝낼 수 없다)", () => {
     expect(isOperatorAllowedPath("/login")).toBe(true);
     expect(isOperatorAllowedPath("/auth/callback")).toBe(true);

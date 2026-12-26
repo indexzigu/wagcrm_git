@@ -305,6 +305,7 @@ model SalesCampaign {
   isManualSellerExpense   Boolean @default(false)
   isManualTaxExpense      Boolean @default(false)
   calendarEventIds        String? // 구글 캘린더 이벤트 id (JSON: {campaign,deposit,payout})
+  ledgerEntries           LedgerEntry[]
 
   @@index([status])
   @@index([dealId])
@@ -1906,4 +1907,31 @@ model CashBalanceEntry {
   createdBy String   @default("SYSTEM")
 
   @@index([asOf])
+}
+
+/// 자금 일정 거래내역의 통장 거래 한 줄. 자동 분류는 오너가 확인할 때까지 장부에 싣지 않는다. 규칙은 `src/lib/ledger-book.ts`.
+model LedgerEntry {
+  id           String    @id @default(cuid())
+  /// 날짜|시간|출금|입금|잔액 — 같은 거래가 두 번 들어오지 않게 막는다
+  bankKey      String    @unique
+  occurredAt   DateTime
+  /// 들어온 돈은 양수, 나간 돈은 음수
+  amount       Decimal
+  balance      Decimal
+  counterparty String
+  method       String    @default("")
+  category     String?
+  evidence     String?
+  /// 오너가 고르거나 지우거나 확인한 때. 분류가 있는데 비어 있으면 자동으로 넣은 것이다
+  confirmedAt  DateTime?
+  /// 이 거래가 어느 캠페인의 돈인가 — 오너가 고른 것만 적는다(이름·금액이 같아도 자동으로 잇지 않는다)
+  campaignId   String?
+  /// 그 캠페인의 어느 대금 칸인가(deposit·payout·supplierPayout). 칸이 없는 판매 입금은 null
+  moneySlot    String?
+  campaign     SalesCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+  createdBy    String    @default("SYSTEM")
+
+  @@index([occurredAt])
+  @@index([campaignId])
 }

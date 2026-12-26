@@ -20,6 +20,7 @@
 //    noop 일정은 CRM 과 따로 남는 평범한 일정이다. 스캔이 캘린더에 쓰기 시작하면 「읽기 → 쓰기 → 다음 스캔이
 //    자기 쓰기를 읽음」 고리도 생긴다.
 // ⛔ 승인은 언제나 사람 — 기안의 requestType 은 액션이 정한다(`getRequestTypeForAction`, alwaysManual).
+import { GEMINI_FETCH_TIMEOUT_MS } from "@/lib/agent/gemini-lite";
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { getRequestTypeForAction } from "@/lib/agent/approval-policy";
@@ -37,7 +38,6 @@ import { CALENDAR_INBOUND_CREATED_BY, calendarInboundRefSchema, type CalendarInb
 import { loadInboundDictionary } from "./dictionary";
 import { withScanLock } from "./run-lock";
 import {
-  GEMINI_FETCH_TIMEOUT_MS,
   MAX_GEMINI_BATCH,
   NONE,
   extractTitleHintsBatch,

@@ -2,35 +2,68 @@
  * 자금 일정 판정 SSOT — 「언제까지 얼마가 나가고, 지금 잔액으로 버티는가」. 순수 로직(Prisma 무의존).
  *
  * 칸 구성·예정일·완료·금액은 전부 기존 SSOT(`foldGroupMoney`·`sumMoneySlotAmounts`)가 정한다.
- * 이 파일이 새로 정하는 것은 셋뿐이다: ①확정/예상 ②날짜순 잔액 ③무엇을 채워야 하는가.
+ * 이 파일이 새로 정하는 것: ①확정/예상 ②날짜별 잔액 ③무엇을 채워야 하는가 ④통장 거래가 어느 대금 칸의 돈인가.
  *
- * ⛔ 모르는 금액·날짜를 추정해 잔액에 넣지 말 것 — 빠진 것은 `unknownPayouts` 로 세어 화면이 밝힌다.
+ * ⛔ 모르는 금액·날짜를 추정해 잔액에 넣지 말 것 — 빠진 것은 건수로 세어 화면이 밝힌다.
+ * ⛔ 통장 거래와 이름·금액이 같다는 이유로 완료 표시를 바꾸지 말 것 — 완료는 오너가 누른 것뿐이다.
  */
 import { foldGroupMoney, sumMoneySlotAmounts } from "@/lib/calendar-entities";
 import type { MobileSettlementCampaign } from "@/lib/mobile-settlement-data";
 import { toKstYmd } from "@/lib/date-utils";
+import { WITHHOLDING_RATE } from "@/lib/seller-tax-utils";
 import { foldByGroup, foldedUnitLabel } from "@/lib/settlement-stage";
 import type { CampaignMoneySlot } from "@/lib/tax-filing-board";
+
+/** 보낼 계좌. `text` 는 거래처·셀러 정보에 적힌 글 그대로다(은행·번호가 한 칸에 있다). */
+export type CashFlowAccount = { holder: string; text: string };
 
 export type CashFlowCampaign = MobileSettlementCampaign & {
   isManualSellerExpense: boolean;
   isManualSettlementSales: boolean;
+  /** 실제로 처리한 시각(ISO) */
+  depositReceivedAt: string | null;
+  payoutCompletedAt: string | null;
+  supplierPayoutCompletedAt: string | null;
+  /** 정산 단계가 지난 캠페인 — 이미 오간 돈만 보여 주고 남은 칸을 묻지 않는다 */
+  closed: boolean;
+  partnerName: string;
+  /** 통장에 찍힐 수 있는 셀러 이름들(별칭·본명·예금주) */
+  sellerNames: string[];
+  sellerAccount: CashFlowAccount | null;
+  partnerAccount: CashFlowAccount | null;
 };
 
 /** 예정된 네이버 정산 입금 — 하루 합계. */
 export type NaverIncome = { date: string; amount: number };
 
+/** 통장 거래 한 줄. 오래된 것부터 온다. */
+export type BankMove = {
+  id: string;
+  at: string;
+  amount: number;
+  balance: number;
+  counterparty: string;
+  campaignId: string | null;
+  moneySlot: string | null;
+};
+
 export type CashFlowAmountField = "sellerExpense" | "settlementGoodsCost" | "settlementSales";
 
 export type CashFlowRow = {
   key: string;
-  /** 저장·상세 열기의 대상. 묶음이면 대표 멤버(날짜는 그룹 전체에 저장된다). 네이버 정산은 null. */
+  /** 저장·상세 열기의 대상. 묶음이면 대표 멤버(날짜는 그룹 전체에 저장된다). 캠페인 돈이 아니면 null. */
   campaignId: string | null;
+  /** 캠페인 이름 */
   title: string;
-  /** 「셀러 지급」·「공급사 입금」 */
+  counterparty: string;
+  accounts: CashFlowAccount[];
+  /** 「셀러 지급」·「입금」 */
   kindLabel: string;
   direction: "in" | "out";
+  /** 화면에 적는 날 — 처리한 줄은 실제 날짜, 아니면 예정일 */
   date: string | null;
+  /** 잔액이 움직이는 날. 지난 지급은 오늘, 날짜를 모르거나 지난 입금은 null */
+  placed: string | null;
   dateField: CampaignMoneySlot["expectedField"] | null;
   /** null = 아직 모름 */
   amount: number | null;
@@ -42,30 +75,48 @@ export type CashFlowRow = {
   needsSales: boolean;
   /** 저장 직전 대조용 — 화면이 본 이전 값(`campaign-financial-guard`) */
   baseline: Partial<Record<CashFlowAmountField | "isManualSellerExpense" | "isManualSettlementSales", number | boolean | null>>;
+  /** 예정일이 지났는데 아직 처리하지 않았다 */
   overdue: boolean;
+  done: boolean;
+  /** 완료 표시가 사는 칸. 캠페인 돈이 아니면 null */
+  flagField: CampaignMoneySlot["flagField"] | null;
+  /** 오늘 누른 처리라 바로 되돌릴 수 있다 */
+  undoable: boolean;
+  /** 아직 처리하지 않았는데 통장에 같은 이름·금액의 거래가 있는 날 */
+  seenInBank: string | null;
+  /** 캠페인과 상관없는 출금을 한 주씩 묶은 줄 */
+  others: boolean;
 };
 
-export type CashFlowDay = { date: string; rows: CashFlowRow[]; balance: number | null };
+/** 대금 칸 하나 — 지급일정의 한 줄이자, 통장 거래를 이을 수 있는 대상. */
+export type MoneyTarget = {
+  row: CashFlowRow;
+  slotKey: CampaignMoneySlot["key"];
+  memberIds: string[];
+  names: string[];
+  completedAt: string | null;
+};
 
 export type CashFlowPlan = {
-  /** 날짜나 금액이 비어 있어 채워야 하는 줄 */
-  toFill: CashFlowRow[];
-  /** 날짜·금액을 모두 아는 줄, 날짜순. 지난 지급은 오늘로 당겨 놓는다. */
-  days: CashFlowDay[];
-  /** 받을 날이 지났는데 아직 입금 확인이 안 된 줄 — 잔액에 넣지 않는다 */
-  lateDeposits: CashFlowRow[];
-  /** 앞으로 `HORIZON_DAYS` 일 안에 나갈 돈(금액을 아는 것만) */
-  outgoing: number;
-  /** 날짜나 금액을 몰라 계산에서 빠진 지급 건수 */
-  unknownPayouts: number;
+  rows: CashFlowRow[];
+  /** 캠페인과 상관없는 출금(지난주부터) */
+  others: { date: string; amount: number }[];
+  /** 지금 잔액 — 마지막으로 아는 잔액에 그 뒤 처리한 돈을 더하고 뺀 값 */
+  balance: number | null;
+  /** 날짜별 하루 끝 잔액. 모르는 날은 null */
+  balances: Record<string, number | null>;
+  /** 그래프에 그릴 첫날과 마지막 날 */
+  range: { from: string; to: string };
   lowest: { date: string; balance: number } | null;
+  /** 오늘부터 7일 안에 보낼 돈과, 그 안에서 금액을 모르는 건수 */
+  soon: { amount: number; unknown: number };
+  /** 날짜나 금액을 채워야 하는 건수 */
+  unknown: number;
   /** 아직 판매 기간이라 날짜·금액을 묻지 않은 칸 수 */
   stillSelling: number;
   /** 판매 채널이 없어 무엇을 주고받는지 모르는 캠페인 수 */
   noChannel: number;
 };
-
-export const HORIZON_DAYS = 30;
 
 const AMOUNT_FIELD: Record<CampaignMoneySlot["amountBasis"], CashFlowAmountField | null> = {
   SELLER_COMMISSION: "sellerExpense",
@@ -142,38 +193,38 @@ export function addDays(ymd: string, days: number): string {
   return new Date(Date.parse(`${ymd}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-function byDate(a: CashFlowRow, b: CashFlowRow): number {
-  if (a.date === b.date) return a.direction === b.direction ? 0 : a.direction === "out" ? -1 : 1;
-  if (a.date == null) return 1;
-  if (b.date == null) return -1;
-  return a.date < b.date ? -1 : 1;
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
-export function buildCashFlowPlan(input: {
-  campaigns: readonly CashFlowCampaign[];
-  naverIncome: readonly NaverIncome[];
-  balance: number | null;
-  today: string;
-}): CashFlowPlan {
-  const { campaigns, naverIncome, balance, today } = input;
-  const toFill: CashFlowRow[] = [];
-  const dated: CashFlowRow[] = [];
-  const lateDeposits: CashFlowRow[] = [];
+/** 그 날이 든 주의 월요일. 이체는 주말에도 하므로 한 주는 월~일 이레다. */
+export function weekStart(ymd: string): string {
+  return addDays(ymd, -((new Date(`${ymd}T00:00:00Z`).getUTCDay() + 6) % 7));
+}
+
+/** 지급일정에 나오는 가장 이른 날 — 지난주 월요일. */
+export function firstShownDay(today: string): string {
+  return addDays(weekStart(today), -7);
+}
+
+const distinct = <T,>(items: T[]) => [...new Set(items)];
+
+/** 캠페인들을 대금 칸으로 편다. 처리한 칸도 함께 나온다. */
+export function buildMoneyTargets(campaigns: readonly CashFlowCampaign[], today: string) {
+  const targets: MoneyTarget[] = [];
   let stillSelling = 0;
   let noChannel = 0;
 
   for (const members of foldByGroup(campaigns)) {
     const first = members[0];
+    const closed = members.every((m) => m.closed);
     // 채널이 없으면 슬롯 SSOT 가 셀러몰로 접는다 — 여기서는 틀린 상대·금액이 되므로 세기만 한다.
     if (members.some((m) => !m.salesChannel || m.salesChannel === "UNSPECIFIED")) {
-      noChannel += 1;
+      if (!closed) noChannel += 1;
       continue;
     }
     const grouped = members.length > 1;
-    const names = members.map(
-      (m) => `${m.dealName} · ${m.sellerName}${m.roundNumber ? ` ${m.roundNumber}차` : ""}`,
-    );
-    const title = grouped ? foldedUnitLabel(names, first.groupName) : names[0];
+    const title = campaignTitle(members);
     const selling = members.some((m) => m.endDate >= today);
     // `undefined` 를 `null`(모름)로 좁힌다 — 폴딩 SSOT 의 입력 계약이다.
     const amounts = members.map((m) => ({
@@ -187,7 +238,8 @@ export function buildCashFlowPlan(input: {
     const money = foldGroupMoney(amounts);
 
     for (const slot of money.slots) {
-      if (money[slot.flagField]) continue;
+      const done = money[slot.flagField];
+      if (closed && !done) continue;
       const confirmed = members.every((m) => isConfirmed(m, slot));
       const sum = sumMoneySlotAmounts(amounts, slot);
       // 한 멤버라도 모르면 묶음 합계는 일부만 더한 값이다 — 아는 금액으로 내놓지 않는다.
@@ -197,87 +249,367 @@ export function buildCashFlowPlan(input: {
       });
       // 적은 값이 0 이면 오갈 돈이 없다(물품대금 0 = 다른 캠페인 계산서에 합산됨).
       if (confirmed && sum === 0) continue;
-      const date = money[slot.expectedField]?.slice(0, 10) ?? null;
+      const expected = money[slot.expectedField]?.slice(0, 10) ?? null;
+      const completedAt = done ? money[slot.completedAtField] : null;
+      const date = completedAt ? toKstYmd(new Date(completedAt)) : expected;
       // 자동 계산의 0 은 「0원」이 아니라 아직 매출이 안 잡힌 상태다(위 `incomplete` 가 잡는다).
       const amount = incomplete || sum == null ? null : Math.round(sum);
-      if (selling && (date == null || amount == null)) {
+      if (!done && selling && (date == null || amount == null)) {
         stillSelling += 1;
         continue;
       }
       const field = grouped ? null : AMOUNT_FIELD[slot.amountBasis];
-      const needsSales =
-        (field === "sellerExpense" || field === "settlementSales") && first.actualSales == null;
+      const needsSales = (field === "sellerExpense" || field === "settlementSales") && first.actualSales == null;
       // 판매 중에 확정하면 이후 매출이 금액에 반영되지 않는다 — 판매가 끝난 뒤에만 적는다.
-      const amountField = needsSales || selling ? null : field;
-      const row: CashFlowRow = {
-        key: `${first.groupId ?? first.id}:${slot.key}`,
-        campaignId: first.id,
-        title,
-        kindLabel: `${slot.counterpartLabel} ${slot.verb}`,
-        direction: slot.kind === "DEPOSIT" ? "in" : "out",
-        date,
-        dateField: slot.expectedField,
-        amount,
-        confirmed,
-        amountField,
-        needsSales,
-        baseline: baselineOf(first, amountField),
-        overdue: date != null && date < today,
-      };
-      if (date == null || amount == null) toFill.push(row);
-      else if (row.overdue && row.direction === "in") lateDeposits.push(row);
-      else dated.push(row);
+      const amountField = done || needsSales || selling ? null : field;
+      const toSeller = slot.counterpart === "SELLER";
+      const parties = distinct(members.map((m) => (toSeller ? m.sellerName : m.partnerName)));
+      const accounts = members.flatMap((m) => (toSeller ? m.sellerAccount : m.partnerAccount) ?? []);
+      const deposit = slot.kind === "DEPOSIT";
+      const overdue = !done && date != null && date < today;
+      targets.push({
+        slotKey: slot.key,
+        memberIds: members.map((m) => m.id),
+        names: distinct(members.flatMap((m) => (toSeller ? m.sellerNames : [m.partnerName, m.partnerAccount?.holder ?? ""]))),
+        completedAt,
+        row: {
+          key: `${first.groupId ?? first.id}:${slot.key}`,
+          campaignId: first.id,
+          title,
+          counterparty: parties.length > 1 ? `${parties[0]} 외 ${parties.length - 1}곳` : parties[0],
+          accounts: deposit ? [] : accounts.filter((a, i) => accounts.findIndex((b) => b.text === a.text) === i),
+          kindLabel: deposit ? slot.verb : `${slot.counterpartLabel} ${slot.verb}`,
+          direction: deposit ? "in" : "out",
+          date,
+          placed: done || !overdue ? date : deposit ? null : today,
+          dateField: done ? null : slot.expectedField,
+          amount,
+          confirmed,
+          amountField,
+          needsSales,
+          baseline: baselineOf(first, amountField),
+          overdue,
+          done,
+          flagField: slot.flagField,
+          undoable: done && date === today,
+          seenInBank: null,
+          others: false,
+        },
+      });
     }
   }
+  return { targets, stillSelling, noChannel };
+}
 
-  for (const income of naverIncome) {
-    // 오늘 들어올 정산은 방금 적은 잔액에 이미 들어 있을 수 있어 넣지 않는다.
-    if (income.amount === 0 || income.date <= today) continue;
-    dated.push({
-      key: `naver:${income.date}`,
-      campaignId: null,
-      title: "네이버 정산 예정 금액",
-      kindLabel: "네이버 입금",
-      direction: "in",
-      date: income.date,
-      dateField: null,
-      amount: income.amount,
-      confirmed: false,
-      amountField: null,
-      needsSales: false,
-      baseline: {},
-      overdue: false,
+/** 「딜 · 셀러 N차」. 묶음이면 묶음 이름. */
+export function campaignTitle(members: readonly Pick<CashFlowCampaign, "dealName" | "sellerName" | "roundNumber" | "groupName">[]): string {
+  const names = members.map((m) => `${m.dealName} · ${m.sellerName}${m.roundNumber ? ` ${m.roundNumber}차` : ""}`);
+  return names.length > 1 ? foldedUnitLabel(names, members[0].groupName) : names[0];
+}
+
+export const plainName = (name: string) => name.replace(/\(주\)|（주）|㈜|주식회사|[\s()（）+]/g, "").toLowerCase();
+
+function sameName(a: string, b: string): boolean {
+  const [x, y] = [plainName(a), plainName(b)];
+  return x.length >= 2 && y.length >= 2 && (x.includes(y) || y.includes(x));
+}
+
+/** 통장 금액이 이 대금인가 — 원천세를 떼고 보낸 금액도 같은 돈으로 본다. */
+export function sameAmount(bank: number, expected: number): boolean {
+  return bank === expected || Math.abs(bank - expected * (1 - WITHHOLDING_RATE.total)) <= 10;
+}
+
+const MATCH_WINDOW_DAYS = 31;
+/** 처리한 대금과 통장 금액이 이만큼 달라도 같은 이름이면 그 대금으로 본다(수수료·끝자리 차이). */
+const CLOSE_ENOUGH = 0.1;
+
+/** 같은 초에 찍힌 거래는 순서를 알 수 없다 — 잔액이 앞줄에서 이어지는 순서로 놓는다. */
+export function orderByBalance<T extends Pick<BankMove, "at" | "amount" | "balance">>(moves: readonly T[]): T[] {
+  const ordered: T[] = [];
+  for (let i = 0; i < moves.length; ) {
+    let end = i;
+    while (end < moves.length && moves[end].at === moves[i].at) end += 1;
+    const tied = moves.slice(i, end);
+    while (tied.length > 0) {
+      const previous = ordered.at(-1);
+      const follows = tied.findIndex((move) => previous && previous.balance + move.amount === move.balance);
+      // 앞줄을 모르면, 다른 줄의 잔액에서 시작하지 않는 줄이 첫 줄이다.
+      const first = tied.findIndex((move) => !tied.some((other) => other !== move && other.balance === move.balance - move.amount));
+      ordered.push(...tied.splice(Math.max(0, follows >= 0 ? follows : first), 1));
+    }
+    i = end;
+  }
+  return ordered;
+}
+
+/** 오너가 이어 둔 대금 칸. */
+export function linkedTarget(move: Pick<BankMove, "campaignId" | "moneySlot">, targets: readonly MoneyTarget[]): MoneyTarget | null {
+  if (!move.campaignId || !move.moneySlot) return null;
+  return targets.find((t) => t.slotKey === move.moneySlot && t.memberIds.includes(move.campaignId!)) ?? null;
+}
+
+/** 이름·금액·날짜가 맞는 대금 칸이 **하나뿐일 때만** 짐작한다. 둘 이상이면 고르지 않는다. */
+export function guessTarget(move: Pick<BankMove, "at" | "amount" | "counterparty">, targets: readonly MoneyTarget[]): MoneyTarget | null {
+  const day = toKstYmd(new Date(move.at));
+  const hits = targets.filter(
+    ({ row, names }) =>
+      (row.direction === "in") === move.amount > 0 &&
+      row.amount != null &&
+      sameAmount(Math.abs(move.amount), row.amount) &&
+      (row.date == null || Math.abs(daysBetween(row.date, day)) <= MATCH_WINDOW_DAYS) &&
+      names.some((name) => sameName(name, move.counterparty)),
+  );
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/** 이미 다른 거래에 이어진 칸을 빼고 짐작한다 — 한 칸의 돈을 두 거래에 붙이지 않는다. */
+export function matchMoves<T extends BankMove>(moves: readonly T[], targets: readonly MoneyTarget[]) {
+  const linked = new Map<T, MoneyTarget>();
+  for (const move of moves) {
+    const target = linkedTarget(move, targets);
+    if (target) linked.set(move, target);
+  }
+  const taken = new Set(linked.values());
+  const free = targets.filter((target) => !taken.has(target));
+  const guesses = moves.flatMap((move) => {
+    const target = move.campaignId ? null : guessTarget(move, free);
+    return target ? [{ move, target }] : [];
+  });
+  const guessed = new Map<T, MoneyTarget>();
+  for (const { move, target } of guesses) {
+    if (guesses.filter((other) => other.target === target).length === 1) guessed.set(move, target);
+  }
+  return { linked, guessed };
+}
+
+const emptyRow = {
+  campaignId: null, title: "", accounts: [], dateField: null, confirmed: true, amountField: null, needsSales: false,
+  baseline: {}, overdue: false, flagField: null, undoable: false, seenInBank: null, others: false,
+} satisfies Partial<CashFlowRow>;
+
+const GRAPH_DAYS = 22;
+const LOOK_AHEAD_DAYS = 60;
+
+export function buildCashFlowPlan(input: {
+  campaigns: readonly CashFlowCampaign[];
+  naverIncome: readonly NaverIncome[];
+  /** 오너가 적은 마지막 잔액 */
+  typed: { amount: number; asOf: string } | null;
+  /** 지난주 월요일부터의 통장 거래(오래된 것부터), 그 바로 앞 잔액, 그보다 앞서 대금 칸에 이어 둔 거래 */
+  bank: { moves: readonly BankMove[]; before: number | null; olderLinked: readonly BankMove[] };
+  today: string;
+}): CashFlowPlan {
+  const { naverIncome, typed, bank, today } = input;
+  const from = firstShownDay(today);
+  const { targets, stillSelling, noChannel } = buildMoneyTargets(input.campaigns, today);
+  const { linked, guessed } = matchMoves(bank.moves, targets);
+
+  const paidBy = new Map<MoneyTarget, BankMove[]>();
+  const seen = new Map<MoneyTarget, string>();
+  const rest: BankMove[] = [];
+  for (const move of bank.moves) {
+    const target = linked.get(move) ?? guessed.get(move);
+    if (target?.row.done) {
+      paidBy.set(target, [...(paidBy.get(target) ?? []), move]);
+      continue;
+    }
+    if (target) seen.set(target, toKstYmd(new Date(move.at)));
+    rest.push(move);
+  }
+  for (const move of bank.olderLinked) {
+    const target = linkedTarget(move, targets);
+    if (target?.row.done) paidBy.set(target, [move, ...(paidBy.get(target) ?? [])]);
+  }
+  // 처리한 대금인데 짝이 하나로 정해지지 않았다면(금액이 조금 다르거나 같은 지급이 둘) 이름이 같은 거래를 하나씩 붙인다.
+  // 붙이지 않으면 통장에서 이미 빠진 돈을 처리한 때에 한 번 더 뺀다.
+  for (const target of targets) {
+    const { row, names } = target;
+    if (!row.done || paidBy.has(target) || row.amount == null || row.date == null) continue;
+    const gap = (move: BankMove) => Math.abs(Math.abs(move.amount) - row.amount!);
+    const [closest] = rest
+      .filter(
+        (move) =>
+          !move.campaignId &&
+          ![...seen.keys()].some((open) => guessed.get(move) === open) &&
+          (row.direction === "in") === move.amount > 0 &&
+          gap(move) <= row.amount! * CLOSE_ENOUGH &&
+          Math.abs(daysBetween(row.date!, toKstYmd(new Date(move.at)))) <= MATCH_WINDOW_DAYS &&
+          names.some((name) => sameName(name, move.counterparty)),
+      )
+      .sort((a, b) => gap(a) - gap(b));
+    if (!closest) continue;
+    paidBy.set(target, [closest]);
+    rest.splice(rest.indexOf(closest), 1);
+  }
+
+  // 시작 잔액은 더 나중에 확인한 쪽이다 — 통장 거래에 찍힌 잔액이거나 오너가 적은 잔액.
+  const last = bank.moves.at(-1);
+  const base =
+    last && (!typed || Date.parse(last.at) > Date.parse(typed.asOf)) ? { amount: last.balance, asOf: last.at } : typed;
+
+  const rows: CashFlowRow[] = [];
+  let balance = base?.amount ?? null;
+  for (const target of targets) {
+    const moves = paidBy.get(target);
+    const { row } = target;
+    if (!row.done) {
+      rows.push({ ...row, seenInBank: seen.get(target) ?? null });
+      continue;
+    }
+    // 잔액을 확인한 뒤에 처리한 돈은 그 잔액에 아직 없다. 통장 거래로 확인된 것은 이미 들어 있다.
+    if (balance != null && base && !moves && target.completedAt && row.amount != null && Date.parse(target.completedAt) > Date.parse(base.asOf)) {
+      balance += row.direction === "in" ? row.amount : -row.amount;
+    }
+    const date = moves ? toKstYmd(new Date(moves.at(-1)!.at)) : row.date;
+    if (date == null || date < from) continue;
+    rows.push({
+      ...row,
+      date,
+      placed: date,
+      amount: moves ? Math.abs(moves.reduce((sum, move) => sum + move.amount, 0)) : row.amount,
+      undoable: row.undoable && !moves,
     });
   }
 
-  // 지난 지급은 아직 안 나간 돈이라 오늘 나가는 것으로 센다.
-  const placed = (row: CashFlowRow) => (row.overdue ? today : row.date!);
-  const byDay = new Map<string, CashFlowRow[]>();
-  for (const row of [...dated].sort(byDate)) {
-    byDay.set(placed(row), [...(byDay.get(placed(row)) ?? []), row]);
-  }
-  let running = balance;
-  let lowest: CashFlowPlan["lowest"] = balance == null ? null : { date: today, balance };
-  const days = [...byDay.keys()].sort().map((date) => {
-    const rows = byDay.get(date)!;
-    if (running != null) {
-      running += rows.reduce((sum, row) => sum + (row.direction === "in" ? row.amount! : -row.amount!), 0);
-      if (lowest && running < lowest.balance) lowest = { date, balance: running };
+  const deposits = new Map<string, CashFlowRow>();
+  const others: CashFlowPlan["others"] = [];
+  for (const move of rest) {
+    const date = toKstYmd(new Date(move.at));
+    if (date < from) continue;
+    if (move.amount < 0) {
+      others.push({ date, amount: -move.amount });
+      continue;
     }
-    return { date, rows, balance: running };
-  });
+    const key = `bank:${date}:${move.counterparty}`;
+    deposits.set(key, {
+      ...emptyRow, key, counterparty: move.counterparty, kindLabel: "입금", direction: "in",
+      date, placed: date, amount: (deposits.get(key)?.amount ?? 0) + move.amount, done: true,
+    });
+  }
+  rows.push(...deposits.values());
 
-  const horizon = addDays(today, HORIZON_DAYS);
+  const baseDay = base ? toKstYmd(new Date(base.asOf)) : today;
+  for (const income of naverIncome) {
+    // 잔액을 오늘 확인했다면 오늘 들어올 정산은 그 잔액에 이미 들어 있을 수 있어 넣지 않는다.
+    if (income.amount === 0 || income.date < today || income.date <= baseDay) continue;
+    rows.push({
+      ...emptyRow, key: `naver:${income.date}`, counterparty: "네이버", kindLabel: "입금", direction: "in",
+      date: income.date, placed: income.date, amount: income.amount, confirmed: false, done: false,
+    });
+  }
+
+  const net = new Map<string, number>();
+  for (const row of rows) {
+    // 통장에서 이미 오간 돈은 시작 잔액에 들어 있다. 완료 표시만 아직이다.
+    if (row.done || row.seenInBank || !row.placed || row.amount == null) continue;
+    net.set(row.placed, (net.get(row.placed) ?? 0) + (row.direction === "in" ? row.amount : -row.amount));
+  }
+  const points = [
+    ...bank.moves.map((move) => ({ day: toKstYmd(new Date(move.at)), balance: move.balance })),
+    ...(base && base === typed ? [{ day: baseDay, balance: typed.amount }] : []),
+  ];
+  const balances: CashFlowPlan["balances"] = {};
+  let known = bank.before;
+  for (let day = from; day < today; day = addDays(day, 1)) {
+    known = points.findLast((point) => point.day === day)?.balance ?? known;
+    balances[day] = known;
+  }
+  const lastDay = rows.reduce((max, row) => (row.placed && row.placed > max ? row.placed : max), addDays(today, LOOK_AHEAD_DAYS));
+  let running = balance;
+  let lowest: CashFlowPlan["lowest"] = null;
+  for (let day = today; day <= lastDay; day = addDays(day, 1)) {
+    if (running != null) {
+      running += net.get(day) ?? 0;
+      if (day <= addDays(today, LOOK_AHEAD_DAYS) && (!lowest || running < lowest.balance)) lowest = { date: day, balance: running };
+    }
+    balances[day] = running;
+  }
+
+  const open = rows.filter((row) => !row.done);
+  const soon = open.filter((row) => row.direction === "out" && !row.seenInBank && row.placed && row.placed <= addDays(today, 6));
   return {
-    toFill: toFill.sort(byDate),
-    days,
-    lateDeposits: lateDeposits.sort(byDate),
-    outgoing: dated
-      .filter((row) => row.direction === "out" && placed(row) <= horizon)
-      .reduce((sum, row) => sum + row.amount!, 0),
-    unknownPayouts: toFill.filter((row) => row.direction === "out").length,
+    rows,
+    others,
+    balance,
+    balances,
+    range: {
+      from: Object.keys(balances).find((day) => balances[day] != null) ?? today,
+      to: addDays(today, Math.max(GRAPH_DAYS, lowest ? daysBetween(today, lowest.date) + 3 : 0)),
+    },
     lowest,
+    soon: { amount: soon.reduce((sum, row) => sum + (row.amount ?? 0), 0), unknown: soon.filter((row) => row.amount == null).length },
+    unknown: open.filter(isUnknown).length,
     stillSelling,
     noChannel,
   };
+}
+
+/** 날짜나 금액을 채워야 하는 줄인가. */
+export function isUnknown(row: CashFlowRow): boolean {
+  return !row.done && (row.date == null || row.amount == null);
+}
+
+export type CashFlowFilter = "all" | "out" | "in" | "unknown";
+
+export type CashFlowWeek = {
+  key: string;
+  label: string;
+  /** 월요일과 일요일. 「날짜 미정」 묶음은 null */
+  range: { from: string; to: string } | null;
+  rows: CashFlowRow[];
+  /** 금액을 모르는 건수 */
+  unknown: number;
+  out: number;
+  in: number;
+  /** 그 주 마지막 날 잔액 */
+  balance: number | null;
+};
+
+const shortDay = (ymd: string) => `${Number(ymd.slice(5, 7))}.${Number(ymd.slice(8, 10))}`;
+
+/** 한 주씩 묶는다. 합계에는 금액을 모르는 줄과 확인하지 못한 지난 입금이 들어가지 않는다. */
+export function buildWeeks(plan: CashFlowPlan, today: string, filter: CashFlowFilter, query: string): CashFlowWeek[] {
+  const word = query.trim().toLowerCase();
+  const shown = plan.rows.filter(
+    (row) =>
+      (!word || `${row.counterparty} ${row.title}`.toLowerCase().includes(word)) &&
+      (filter === "all" || (filter === "unknown" ? isUnknown(row) : row.direction === filter)),
+  );
+  const thisWeek = weekStart(today);
+  const labels: Record<string, string> = { [addDays(thisWeek, -7)]: "지난주", [thisWeek]: "이번 주", [addDays(thisWeek, 7)]: "다음 주" };
+  const buckets = new Map<string, CashFlowRow[]>();
+  const add = (key: string, row: CashFlowRow) => buckets.set(key, [...(buckets.get(key) ?? []), row]);
+  // 받을 날이 지난 입금은 잔액에 넣지 않지만, 처리해야 하므로 이번 주에 보여 준다.
+  for (const row of shown) add(row.date == null ? "none" : weekStart(row.placed ?? today), row);
+  if (filter === "all" && !word) {
+    for (const monday of distinct(plan.others.map((move) => weekStart(move.date)))) {
+      const moves = plan.others.filter((move) => weekStart(move.date) === monday);
+      const date = moves.reduce((max, move) => (move.date > max ? move.date : max), monday);
+      add(monday, {
+        ...emptyRow, key: `others:${monday}`, counterparty: `캠페인 외 ${moves.length}건`, kindLabel: "그 외 출금", direction: "out",
+        date, placed: date, amount: moves.reduce((sum, move) => sum + move.amount, 0), done: true, others: true,
+      });
+    }
+  }
+  // 같은 날이면 끝난 일, 확인 못 한 지난 입금, 보낼 돈, 받을 돈 순서다.
+  const rank = (row: CashFlowRow) => (row.done ? 0 : row.placed == null ? 1 : row.direction === "out" ? 2 : 3);
+  const order = (a: CashFlowRow, b: CashFlowRow) =>
+    (a.placed ?? today).localeCompare(b.placed ?? today) || rank(a) - rank(b) || (a.date ?? "").localeCompare(b.date ?? "");
+  const total = (rows: CashFlowRow[], direction: "in" | "out") =>
+    rows.reduce((sum, row) => (row.direction === direction && (row.placed || row.date == null) ? sum + (row.amount ?? 0) : sum), 0);
+
+  return [...buckets.keys()].sort().map((key) => {
+    const rows = buckets.get(key)!.sort(order);
+    const sunday = key === "none" ? null : addDays(key, 6);
+    return {
+      key,
+      label: key === "none" ? "날짜 미정" : (labels[key] ?? `${shortDay(key)} 주`),
+      range: sunday ? { from: key, to: sunday } : null,
+      rows,
+      unknown: rows.filter((row) => !row.done && row.amount == null).length,
+      out: total(rows, "out"),
+      in: total(rows, "in"),
+      balance: sunday ? (plan.balances[sunday] ?? null) : null,
+    };
+  });
 }

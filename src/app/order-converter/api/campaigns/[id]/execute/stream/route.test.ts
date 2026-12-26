@@ -306,7 +306,8 @@ describe('이미 발주한 주문이 발주서에 다시 실렸는지 알린다'
 
   beforeEach(() => {
     findUniqueCampaignMock.mockResolvedValue(
-      campaignFixture({ mappings: [{ productName: '테스트상품', optionName: '옵션 A' }] }),
+      // 자정 직후(KST)에 돌면 1시간 전 시작일이 어제가 돼, 같은 응답이 이틀치로 두 번 온다.
+      campaignFixture({ startDate: new Date(), mappings: [{ productName: '테스트상품', optionName: '옵션 A' }] }),
     );
     apiRequestMock.mockResolvedValue({
       data: { contents: [content('missed', 'PAYED'), content('new', 'PAYED'), content('shipped', 'DELIVERING')] },

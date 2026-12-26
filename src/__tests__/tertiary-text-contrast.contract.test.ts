@@ -72,6 +72,7 @@ const EXEMPTIONS: Exemption[] = [
   { file: "components/crm/asset-library.tsx", token: "text-slate-400", count: 2, reason: ICON_WRAPPER },
   { file: "components/mobile/mobile-campaign-detail-sheet.tsx", token: "text-slate-400", count: 1, reason: ICON_WRAPPER },
   { file: "components/crm/bulk-content-collect-button.tsx", token: "text-slate-400", count: 1, reason: DISABLED },
+  { file: "components/crm/cash-flow-graph.tsx", token: "text-slate-400", count: 1, reason: "그래프의 지난 날 선 색(currentColor) — 글자가 없다" },
 ];
 
 function sourceFiles(dir: string, out: string[] = []): string[] {

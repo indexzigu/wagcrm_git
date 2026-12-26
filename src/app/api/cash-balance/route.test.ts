@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const create = vi.hoisted(() => vi.fn());
 const auth = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/api-auth", () => ({ requireAuth: () => auth() }));
+vi.mock("@/lib/api-auth", () => ({ requireRole: (role: string) => auth(role) }));
 vi.mock("@/repositories/cashBalanceRepository", () => ({ cashBalanceRepository: { create } }));
 
 import { POST } from "./route";

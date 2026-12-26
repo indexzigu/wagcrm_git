@@ -6,8 +6,8 @@
  * `auth-allowlist.ts`(인가 신원 SSOT)가 소유한다.
  *
  * ## operator 가 무엇인가
- * 카톡 대화 txt 를 CRM 에 올리기만 하는 직원 계정이다. 셀러·캠페인·정산·매출·세무는
- * 보지 못한다(오너 확정 2026-08-06 "계정 + 업로드 탭만 열기").
+ * 카톡 대화 txt 를 CRM 에 올리고 자금 일정을 보는 직원 계정이다. 셀러·캠페인·정산·매출·세무
+ * 화면은 보지 못한다(오너 확정 2026-08-06 "계정 + 업로드 탭만 열기", 2026-12-27 자금 일정 추가).
  *
  * ## 화이트리스트인 이유 (되돌리지 말 것)
  * 차단 목록(블랙리스트)으로 뒤집으면 **새로 생기는 라우트·페이지가 기본 공개**가 된다 —
@@ -67,6 +67,8 @@ export function parseRole(value: unknown): UserRole | null {
  * operator 가 열 수 있는 정확 경로.
  * - `/assets/katalk` — 업로드 화면(방 관리 탭은 화면단에서 숨긴다)
  * - `/api/kakao-uploads` — 업로드 API(preview·commit 2단계 모두 이 한 경로다)
+ * - `/cash-flow` — 자금 일정 **보기만**. 잔액·계좌번호는 서버가 지우고 보낸다(`toOperatorView`).
+ *   저장 API(`/api/cash-balance`·`/api/ledger`·`/api/campaigns`)는 열지 않는다.
  *
  * ⛔ `/api/partners`·`/api/sellers`·`/api/campaigns` 는 **의도적으로 빠져 있다** —
  * 업로드 화면의 "귀속 대상 지정" 드롭다운이 쓰는 목록이라 열면 전 셀러·거래처·캠페인
@@ -76,6 +78,7 @@ export function parseRole(value: unknown): UserRole | null {
 const OPERATOR_ALLOWED_EXACT: ReadonlySet<string> = new Set([
   OPERATOR_HOME,
   "/api/kakao-uploads",
+  "/cash-flow",
   "/login",
 ]);
 
