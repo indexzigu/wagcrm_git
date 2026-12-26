@@ -1,7 +1,7 @@
 /**
  * 거래내역(`/cash-flow` 의 두 번째 탭)과 내려받는 장부의 판정 SSOT(client-safe 순수) — 통장 내역 읽기, 중복 식별값, 분류 추천, 장부 행·분개.
  *
- * ⛔ 추천은 추천일 뿐이다. 오너가 분류와 증빙을 고른 줄만 내려받는 장부에 들어간다.
+ * ⛔ 자동 분류는 추천이다. 오너가 분류를 고르거나 확인하고 증빙까지 있는 줄만 내려받는 장부에 들어간다.
  * ⛔ 거래처 실명을 규칙에 적지 말 것(공개 레포) — 사람·회사별 분류는 오너가 확인한 줄에서 배운다.
  */
 import { toKstYmd } from "@/lib/date-utils";
@@ -89,6 +89,8 @@ export interface LedgerRow {
   method: string;
   category: LedgerCategory | null;
   evidence: LedgerEvidence | null;
+  /** 오너가 고르거나 확인한 분류인가. 분류가 있는데 false 면 자동으로 넣은 것이다 */
+  confirmed: boolean;
 }
 
 /** 수집 경로마다 빈칸을 「+」로, 괄호를 전각으로 적는 차이를 지운다. */
@@ -166,14 +168,16 @@ export interface CategoryHint {
 /** 이미 고른 분류 — 최근 것이 먼저 온다. */
 export type LearnedCategory = CategoryHint & { counterparty: string; deposit: boolean };
 
-/** 분류를 추천한다: 같은 거래처에 지난번 고른 것이 먼저고, 없으면 이름으로 짐작한다. 모르면 null. */
+/** 분류를 추천한다: 같은 거래처에 지난번 고른 것이 먼저고, 등록된 셀러·거래처의 분류(`party`), 이름 규칙 순이다. 모르면 null. */
 export function suggestCategory(
   row: Pick<LedgerRow, "amount" | "counterparty" | "method">,
   learned: readonly LearnedCategory[],
+  party: CategoryHint | null = null,
 ): CategoryHint | null {
   const deposit = row.amount >= 0;
   const before = learned.find((item) => item.deposit === deposit && item.counterparty === row.counterparty);
   if (before) return { category: before.category, evidence: before.evidence };
+  if (party) return party;
   const guess = KEYWORDS.find((rule) => rule.deposit === deposit && rule.words.test(row.counterparty));
   return guess ? { category: guess.category, evidence: guess.evidence ?? usualEvidence(row) } : null;
 }
@@ -184,8 +188,8 @@ export function usualEvidence(row: Pick<LedgerRow, "method">): LedgerEvidence | 
 }
 
 /** 장부에 적을 만큼 다 골랐는가 — 증빙을 모르면 부가세를 나눌 수 없다. */
-export function isReadyForBook(row: Pick<LedgerRow, "category" | "evidence">): boolean {
-  return row.category != null && (row.evidence != null || !needsEvidence(row.category));
+export function isReadyForBook(row: Pick<LedgerRow, "category" | "evidence" | "confirmed">): boolean {
+  return row.confirmed && row.category != null && (row.evidence != null || !needsEvidence(row.category));
 }
 
 export interface BookLine {

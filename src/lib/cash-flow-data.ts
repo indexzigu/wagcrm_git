@@ -39,7 +39,7 @@ export type CampaignOption = {
   flagField: CashFlowRow["flagField"];
 };
 
-export type LedgerItem = Pick<LedgerMove, "id" | "date" | "amount" | "counterparty" | "category" | "evidence" | "method"> & {
+export type LedgerItem = Pick<LedgerMove, "id" | "date" | "amount" | "counterparty" | "category" | "evidence" | "confirmed" | "method"> & {
   /** 오퍼레이터에게는 null */
   balance: number | null;
   /** 이어 둔 캠페인. 이름은 캠페인이 바뀌면 함께 바뀐다 */
@@ -192,7 +192,7 @@ function buildLedgerMonth(
       const slot = move.moneySlot ?? target?.slotKey;
       return {
         id: move.id, date: move.date, amount: move.amount, balance: move.balance, counterparty: move.counterparty,
-        category: move.category, evidence: move.evidence, method: move.method,
+        category: move.category, evidence: move.evidence, confirmed: move.confirmed, method: move.method,
         linked: unit ? optionValue(unit[0].id, move.moneySlot) : null,
         linkedTitle: unit ? campaignTitle(unit) : null,
         linkedShortTitle: unit ? shortTitle(unit) : null,

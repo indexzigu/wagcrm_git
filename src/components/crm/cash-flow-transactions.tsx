@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { DayText, FOCUS_RING, FilterChips, HiddenBalance, won } from "./cash-flow-parts";
+import { Button } from "@/components/ui/button";
 import { DataEmpty } from "@/components/ui/empty";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -34,9 +35,10 @@ const FILTERS = [
   ["out", "나간 돈"],
   ["others", "캠페인 외"],
   ["todo", TODO],
+  ["auto", "자동 분류"],
 ] as const;
 
-/** 위 다섯 가지이거나, 막대에서 고른 분류(`cat:` + 이름)다. */
+/** 위 여섯 가지이거나, 막대에서 고른 분류(`cat:` + 이름)다. */
 export type TransactionFilter = (typeof FILTERS)[number][0] | `cat:${string}`;
 
 const CATEGORY_GROUPS = [
@@ -47,16 +49,21 @@ const CATEGORY_GROUPS = [
 
 const EVIDENCE_HINT = `세금계산서·사업용카드·현금영수증은 부가세를 돌려받아요. 해외 결제·면세 계산서·간이영수증은 돌려받지 못해요. 원천징수는 ${WITHHOLDING_RATE.label}를 떼고 보낸 돈이고, 플랫폼 정산은 수수료를 떼고 들어온 돈이에요.`;
 
+/** 자동으로 넣고 아직 확인하지 않은 분류인가. */
+const isAuto = (item: LedgerItem) => item.category != null && !item.confirmed;
+
 const categoryName = (item: LedgerItem) => (item.category ? LEDGER_CATEGORIES[item.category].label : TODO);
 
-async function patchJson(url: string, body: unknown): Promise<boolean> {
+/** 저장한 결과를 돌려준다. 실패하면 알리고 null 이다. */
+async function patchJson(url: string, body: unknown): Promise<{ followed?: number } | null> {
   const response = await fetch(url, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   }).catch(() => null);
-  if (!response?.ok) toast.error("저장하지 못했습니다. 다시 시도해주세요.");
-  return Boolean(response?.ok);
+  if (response?.ok) return response.json();
+  toast.error("저장하지 못했습니다. 다시 시도해주세요.");
+  return null;
 }
 
 type Bar = { name: string; amount: number; members: string[] };
@@ -101,6 +108,7 @@ export function CashFlowTransactions({
     if (filter === "out") return item.amount < 0;
     if (filter === "others") return !item.linked;
     if (filter === "todo") return !item.category;
+    if (filter === "auto") return isAuto(item);
     return !picked || (item.amount < 0 && picked.members.includes(categoryName(item)));
   });
 
@@ -146,7 +154,10 @@ export function CashFlowTransactions({
           })}
         </div>
       )}
-      <FilterChips label="거래 보기" items={FILTERS} value={filter} onChange={onFilter} />
+      <div className="flex items-end justify-between gap-3">
+        <FilterChips label="거래 보기" items={FILTERS} value={filter} onChange={onFilter} />
+        {!isOperator && <ConfirmAuto ids={shown.filter(isAuto).map((item) => item.id)} />}
+      </div>
       <div className="overflow-x-auto">
         <div className="min-w-[1080px] text-[13px]">
           <div className={cn(GRID, "mt-2 h-8 border-b border-border text-xs text-muted-foreground")}>
@@ -168,7 +179,7 @@ export function CashFlowTransactions({
           </div>
           {shown.length === 0 && <DataEmpty title="찾는 거래가 없습니다" />}
           {shown.map((item) => (
-            <TransactionRow key={item.id} item={item} items={items} options={options} isOperator={isOperator} />
+            <TransactionRow key={item.id} item={item} options={options} isOperator={isOperator} />
           ))}
         </div>
       </div>
@@ -176,19 +187,44 @@ export function CashFlowTransactions({
   );
 }
 
+/** 보이는 자동 분류를 한 번에 확인한다. */
+function ConfirmAuto({ ids }: { ids: string[] }) {
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  if (ids.length === 0) return null;
+
+  async function confirm() {
+    setSaving(true);
+    if (await patchJson("/api/ledger/confirm", { ids })) {
+      toast.success(`자동 분류 ${ids.length}건을 확인했습니다.`);
+      router.refresh();
+    }
+    setSaving(false);
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button type="button" variant="outline" className="h-8 text-xs" disabled={saving} onClick={confirm}>
+          자동 분류 {ids.length}건 확인
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>지금 보이는 자동 분류를 맞다고 확인해요. 확인한 거래만 장부에 들어가고, 다음 거래가 그 분류를 따라가요.</TooltipContent>
+    </Tooltip>
+  );
+}
+
 // 표 안의 고르기 칸은 글자처럼 보이다가 올리면 테두리와 화살표가 생긴다.
 const SELECT_CLASS =
   "-ml-1.5 h-7 w-[calc(100%+6px)] border-transparent px-1.5 py-0 text-xs hover:border-border hover:bg-card data-[state=open]:border-border data-[state=open]:bg-card [&>svg]:size-3.5 [&>svg]:opacity-0 hover:[&>svg]:opacity-100 focus-visible:[&>svg]:opacity-100 data-[state=open]:[&>svg]:opacity-100";
 const NONE = "none";
+const CONFIRM = "confirm";
 
 function TransactionRow({
   item,
-  items,
   options,
   isOperator,
 }: {
   item: LedgerItem;
-  items: LedgerItem[];
   options: CampaignOption[];
   isOperator: boolean;
 }) {
@@ -209,26 +245,15 @@ function TransactionRow({
 
   const pickCategory = (value: string) =>
     run(async () => {
+      if (value === CONFIRM) return Boolean(await patchJson("/api/ledger/confirm", { ids: [item.id] }));
       const category = value === NONE ? null : (value as LedgerCategory);
       const evidence =
         category && needsEvidence(category)
           ? (item.evidence ?? (item.hint?.category === category ? item.hint.evidence : null) ?? usualEvidence(item))
           : null;
-      if (!(await classify([item.id], category, evidence))) return false;
-      const same = items.filter(
-        (other) => other.id !== item.id && !other.category && other.counterparty === item.counterparty && other.amount > 0 === deposit,
-      );
-      if (category && same.length > 0) {
-        toast.success(`${item.counterparty}의 분류 전 거래가 ${same.length}건 더 있습니다.`, {
-          action: {
-            label: "함께 분류",
-            onClick: async () => {
-              if (await classify(same.map((other) => other.id), category, evidence)) router.refresh();
-            },
-          },
-        });
-      }
-      return true;
+      const saved = await classify([item.id], category, evidence);
+      if (saved?.followed) toast.success(`확인 전 거래 ${saved.followed}건도 이 분류를 따라 바꿨습니다.`);
+      return saved != null;
     });
 
   const link = (value: string) => {
@@ -307,7 +332,7 @@ function TransactionRow({
           <EvidenceSelect
             item={item}
             disabled={busy}
-            onPick={(evidence) => run(() => classify([item.id], item.category, evidence))}
+            onPick={(evidence) => run(async () => (await classify([item.id], item.category, evidence)) != null)}
           />
           <CampaignSelect
             item={item}
@@ -333,9 +358,17 @@ function CategorySelect({ item, deposit, disabled, onPick }: { item: LedgerItem;
         aria-label={`${item.counterparty} 분류`}
         className={cn(SELECT_CLASS, item.category ? "text-slate-700" : "font-bold data-placeholder:text-status-caution-text")}
       >
-        <SelectValue placeholder={TODO} />
+        <span className="flex min-w-0 items-baseline gap-1.5">
+          <SelectValue placeholder={TODO} />
+          {isAuto(item) && <span className="text-[11px] text-muted-foreground">자동</span>}
+        </span>
       </SelectTrigger>
       <SelectContent position="popper">
+        {isAuto(item) && (
+          <SelectGroup>
+            <SelectItem value={CONFIRM}>이 분류로 확인</SelectItem>
+          </SelectGroup>
+        )}
         {hint && (
           <SelectGroup>
             <SelectLabel>추천</SelectLabel>

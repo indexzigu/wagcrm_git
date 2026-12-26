@@ -23,7 +23,7 @@ const data: CashFlowPageData = {
   ledger: {
     month: "2026-03",
     items: [{
-      id: "m1", date: "2026-03-09", amount: -50, counterparty: "가나상회", category: null, evidence: null, method: "체크",
+      id: "m1", date: "2026-03-09", amount: -50, counterparty: "가나상회", category: null, evidence: null, confirmed: false, method: "체크",
       balance: BALANCE, linked: null, linkedTitle: null, linkedShortTitle: null, guess: null, hint: null,
     }],
     options: [],

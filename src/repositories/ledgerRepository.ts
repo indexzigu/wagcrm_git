@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { orderByBalance, type BankMove } from "@/lib/cash-flow-plan";
-import type { BankRow, LearnedCategory, LedgerCategory, LedgerEvidence, LedgerRow } from "@/lib/ledger-book";
+import type { BankRow, CategoryHint, LearnedCategory, LedgerCategory, LedgerEvidence, LedgerRow } from "@/lib/ledger-book";
 import { toKstYmd } from "@/lib/date-utils";
 import { getPrisma } from "@/lib/prisma";
 
@@ -9,11 +9,11 @@ export type LedgerMove = LedgerRow & BankMove;
 
 const MOVE_SELECT = {
   id: true, occurredAt: true, amount: true, balance: true, counterparty: true, method: true,
-  category: true, evidence: true, campaignId: true, moneySlot: true,
+  category: true, evidence: true, confirmedAt: true, campaignId: true, moneySlot: true,
 } as const;
 
 function toMove({
-  occurredAt, amount, balance, category, evidence, ...row
+  occurredAt, amount, balance, category, evidence, confirmedAt, ...row
 }: Prisma.LedgerEntryGetPayload<{ select: typeof MOVE_SELECT }>): LedgerMove {
   return {
     ...row,
@@ -23,6 +23,7 @@ function toMove({
     balance: Number(balance),
     category: category as LedgerCategory | null,
     evidence: evidence as LedgerEvidence | null,
+    confirmed: confirmedAt != null,
   };
 }
 
@@ -59,10 +60,10 @@ export const ledgerRepository = {
     return orderByBalance(rows.map(toMove)).at(-1)!.balance;
   },
 
-  /** 거래처마다 가장 최근에 고른 분류. */
+  /** 거래처마다 가장 최근에 고르거나 확인한 분류. 자동으로 넣은 것은 배우지 않는다. */
   async learnedCategories(): Promise<LearnedCategory[]> {
     const rows = await getPrisma().ledgerEntry.findMany({
-      where: { category: { not: null } },
+      where: { category: { not: null }, confirmedAt: { not: null } },
       orderBy: { occurredAt: "desc" },
       select: { counterparty: true, amount: true, category: true, evidence: true },
     });
@@ -87,15 +88,19 @@ export const ledgerRepository = {
         occurredAt: { gte: new Date(`${year}-01-01T00:00:00+09:00`), lt: new Date(`${year + 1}-01-01T00:00:00+09:00`) },
       },
       orderBy: { occurredAt: "asc" },
-      select: { id: true, occurredAt: true, amount: true, counterparty: true, method: true, category: true, evidence: true },
+      select: MOVE_SELECT,
     });
-    return rows.map(({ occurredAt, amount, category, evidence, ...row }) => ({
-      ...row,
-      date: toKstYmd(occurredAt),
-      amount: Number(amount),
-      category: category as LedgerCategory | null,
-      evidence: evidence as LedgerEvidence | null,
-    }));
+    return rows.map(toMove);
+  },
+
+  /** 분류가 없거나 자동으로 넣은 뒤 아직 확인하지 않은 거래. */
+  async listUnconfirmed(): Promise<LedgerRow[]> {
+    const rows = await getPrisma().ledgerEntry.findMany({
+      where: { confirmedAt: null },
+      orderBy: { occurredAt: "asc" },
+      select: MOVE_SELECT,
+    });
+    return rows.map(toMove);
   },
 
   /** 이미 있는 거래는 건너뛰고 새 거래만 넣는다. 유일 제약(`bankKey`)이 동시 저장까지 막는다. */
@@ -117,6 +122,23 @@ export const ledgerRepository = {
     const { count } = await getPrisma().ledgerEntry.updateMany({
       where: { id: { in: ids } },
       data: { category, evidence, confirmedAt: category ? new Date() : null },
+    });
+    return count;
+  },
+
+  /** 자동 분류. 그사이 오너가 고른 거래는 건드리지 않는다. */
+  async classifyAuto(ids: string[], { category, evidence }: CategoryHint): Promise<number> {
+    const { count } = await getPrisma().ledgerEntry.updateMany({
+      where: { id: { in: ids }, confirmedAt: null },
+      data: { category, evidence },
+    });
+    return count;
+  },
+
+  async confirm(ids: string[]): Promise<number> {
+    const { count } = await getPrisma().ledgerEntry.updateMany({
+      where: { id: { in: ids }, category: { not: null }, confirmedAt: null },
+      data: { confirmedAt: new Date() },
     });
     return count;
   },

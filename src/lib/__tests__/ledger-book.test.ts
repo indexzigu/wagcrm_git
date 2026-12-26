@@ -13,7 +13,7 @@ import { parseLedgerYear } from "@/lib/ledger-year";
 
 const line = (...cells: string[]) => cells.join("\t");
 const row = (over: Partial<LedgerRow>): LedgerRow => ({
-  id: "a", date: "2027-01-05", amount: -11000, counterparty: "가나상사", method: "체크", category: null, evidence: null, ...over,
+  id: "a", date: "2027-01-05", amount: -11000, counterparty: "가나상사", method: "체크", category: null, evidence: null, confirmed: true, ...over,
 });
 
 describe("parseBankPaste", () => {
@@ -97,8 +97,9 @@ describe("장부 행과 분개", () => {
   });
 
   it("증빙을 고르지 않은 거래는 장부에 넣지 않는다", () => {
-    expect(isReadyForBook({ category: "GOODS", evidence: null })).toBe(false);
-    expect(isReadyForBook({ category: "PERSONAL", evidence: null })).toBe(true);
+    expect(isReadyForBook({ category: "GOODS", evidence: null, confirmed: true })).toBe(false);
+    expect(isReadyForBook({ category: "PERSONAL", evidence: null, confirmed: true })).toBe(true);
+    expect(isReadyForBook({ category: "GOODS", evidence: "CARD", confirmed: false })).toBe(false);
     expect(toBookLines([row({ category: "GOODS" })])).toEqual([]);
   });
 

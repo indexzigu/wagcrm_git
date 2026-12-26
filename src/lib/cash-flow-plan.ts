@@ -309,7 +309,7 @@ export function campaignTitle(members: readonly Pick<CashFlowCampaign, "dealName
 
 const plainName = (name: string) => name.replace(/\(주\)|（주）|㈜|주식회사|[\s()（）+]/g, "").toLowerCase();
 
-function sameName(a: string, b: string): boolean {
+export function sameName(a: string, b: string): boolean {
   const [x, y] = [plainName(a), plainName(b)];
   return x.length >= 2 && y.length >= 2 && (x.includes(y) || y.includes(x));
 }

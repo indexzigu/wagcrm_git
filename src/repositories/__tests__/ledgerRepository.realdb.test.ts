@@ -76,4 +76,19 @@ describe("ledgerRepository (실 SQLite)", () => {
       { counterparty: "가", deposit: false, category: "SHIPPING", evidence: "TAX_INVOICE" },
     ]);
   });
+
+  it("자동 분류는 확인하기 전까지 배우지 않고, 오너가 고른 거래를 덮지 않는다", async () => {
+    await ledgerRepository.addNew(paste(LAST, FIRST), "owner@example.com");
+    const [mine] = await ledgerRepository.listYear(2026);
+    const [auto] = await ledgerRepository.listYear(2027);
+    await ledgerRepository.classify([mine.id], "SUPPLIES", "CARD");
+    expect(await ledgerRepository.classifyAuto([mine.id, auto.id], { category: "AD", evidence: "CARD" })).toBe(1);
+    expect(await ledgerRepository.listYear(2026)).toMatchObject([{ category: "SUPPLIES", confirmed: true }]);
+    expect(await ledgerRepository.listUnconfirmed()).toMatchObject([{ id: auto.id, category: "AD", confirmed: false }]);
+    expect((await ledgerRepository.learnedCategories()).map((item) => item.counterparty)).toEqual(["가"]);
+
+    expect(await ledgerRepository.confirm([mine.id, auto.id])).toBe(1);
+    expect(await ledgerRepository.listUnconfirmed()).toEqual([]);
+    expect((await ledgerRepository.learnedCategories()).map((item) => item.counterparty)).toEqual(["나", "가"]);
+  });
 });
