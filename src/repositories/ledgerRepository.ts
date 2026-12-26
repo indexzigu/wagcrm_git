@@ -1,4 +1,5 @@
-import type { BankMove } from "@/lib/cash-flow-plan";
+import type { Prisma } from "@prisma/client";
+import { orderByBalance, type BankMove } from "@/lib/cash-flow-plan";
 import type { BankRow, LearnedCategory, LedgerCategory, LedgerEvidence, LedgerRow } from "@/lib/ledger-book";
 import { toKstYmd } from "@/lib/date-utils";
 import { getPrisma } from "@/lib/prisma";
@@ -6,36 +7,56 @@ import { getPrisma } from "@/lib/prisma";
 /** 거래내역 한 줄 — 장부 행에 잔액과 캠페인 연결을 더했다. */
 export type LedgerMove = LedgerRow & BankMove;
 
+const MOVE_SELECT = {
+  id: true, occurredAt: true, amount: true, balance: true, counterparty: true, method: true,
+  category: true, evidence: true, campaignId: true, moneySlot: true,
+} as const;
+
+function toMove({
+  occurredAt, amount, balance, category, evidence, ...row
+}: Prisma.LedgerEntryGetPayload<{ select: typeof MOVE_SELECT }>): LedgerMove {
+  return {
+    ...row,
+    at: occurredAt.toISOString(),
+    date: toKstYmd(occurredAt),
+    amount: Number(amount),
+    balance: Number(balance),
+    category: category as LedgerCategory | null,
+    evidence: evidence as LedgerEvidence | null,
+  };
+}
+
 export const ledgerRepository = {
   /** 고른 기간의 거래, 오래된 것부터. `to` 는 포함하지 않는다. */
   async listRange(from: Date, to: Date): Promise<LedgerMove[]> {
     const rows = await getPrisma().ledgerEntry.findMany({
       where: { occurredAt: { gte: from, lt: to } },
-      orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }],
-      select: {
-        id: true, occurredAt: true, amount: true, balance: true, counterparty: true, method: true,
-        category: true, evidence: true, campaignId: true, moneySlot: true,
-      },
+      orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
+      select: MOVE_SELECT,
     });
-    return rows.map(({ occurredAt, amount, balance, category, evidence, ...row }) => ({
-      ...row,
-      at: occurredAt.toISOString(),
-      date: toKstYmd(occurredAt),
-      amount: Number(amount),
-      balance: Number(balance),
-      category: category as LedgerCategory | null,
-      evidence: evidence as LedgerEvidence | null,
-    }));
+    return rows.map(toMove);
   },
 
-  /** 그 시각 바로 앞 거래에 찍힌 잔액. */
+  /** 그 시각보다 앞서 이 캠페인들의 대금 칸에 이어 둔 거래. */
+  async listLinkedBefore(at: Date, campaignIds: string[]): Promise<LedgerMove[]> {
+    const rows = await getPrisma().ledgerEntry.findMany({
+      where: { occurredAt: { lt: at }, campaignId: { in: campaignIds }, moneySlot: { not: null } },
+      orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
+      select: MOVE_SELECT,
+    });
+    return rows.map(toMove);
+  },
+
+  /** 그 시각 바로 앞 거래에 찍힌 잔액. 같은 초의 거래가 여럿이면 잔액이 이어지는 마지막 줄이다. */
   async balanceBefore(at: Date): Promise<number | null> {
-    const row = await getPrisma().ledgerEntry.findFirst({
+    const last = await getPrisma().ledgerEntry.findFirst({
       where: { occurredAt: { lt: at } },
       orderBy: { occurredAt: "desc" },
-      select: { balance: true },
+      select: { occurredAt: true },
     });
-    return row ? Number(row.balance) : null;
+    if (!last) return null;
+    const rows = await getPrisma().ledgerEntry.findMany({ where: { occurredAt: last.occurredAt }, select: MOVE_SELECT });
+    return orderByBalance(rows.map(toMove)).at(-1)!.balance;
   },
 
   /** 거래처마다 가장 최근에 고른 분류. */

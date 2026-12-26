@@ -315,11 +315,32 @@ function sameName(a: string, b: string): boolean {
 }
 
 /** 통장 금액이 이 대금인가 — 원천세를 떼고 보낸 금액도 같은 돈으로 본다. */
-function sameAmount(bank: number, expected: number): boolean {
+export function sameAmount(bank: number, expected: number): boolean {
   return bank === expected || Math.abs(bank - expected * (1 - WITHHOLDING_RATE.total)) <= 10;
 }
 
 const MATCH_WINDOW_DAYS = 31;
+/** 처리한 대금과 통장 금액이 이만큼 달라도 같은 이름이면 그 대금으로 본다(수수료·끝자리 차이). */
+const CLOSE_ENOUGH = 0.1;
+
+/** 같은 초에 찍힌 거래는 순서를 알 수 없다 — 잔액이 앞줄에서 이어지는 순서로 놓는다. */
+export function orderByBalance<T extends Pick<BankMove, "at" | "amount" | "balance">>(moves: readonly T[]): T[] {
+  const ordered: T[] = [];
+  for (let i = 0; i < moves.length; ) {
+    let end = i;
+    while (end < moves.length && moves[end].at === moves[i].at) end += 1;
+    const tied = moves.slice(i, end);
+    while (tied.length > 0) {
+      const previous = ordered.at(-1);
+      const follows = tied.findIndex((move) => previous && previous.balance + move.amount === move.balance);
+      // 앞줄을 모르면, 다른 줄의 잔액에서 시작하지 않는 줄이 첫 줄이다.
+      const first = tied.findIndex((move) => !tied.some((other) => other !== move && other.balance === move.balance - move.amount));
+      ordered.push(...tied.splice(Math.max(0, follows >= 0 ? follows : first), 1));
+    }
+    i = end;
+  }
+  return ordered;
+}
 
 /** 오너가 이어 둔 대금 칸. */
 export function linkedTarget(move: Pick<BankMove, "campaignId" | "moneySlot">, targets: readonly MoneyTarget[]): MoneyTarget | null {
@@ -374,8 +395,8 @@ export function buildCashFlowPlan(input: {
   naverIncome: readonly NaverIncome[];
   /** 오너가 적은 마지막 잔액 */
   typed: { amount: number; asOf: string } | null;
-  /** 지난주 월요일부터의 통장 거래(오래된 것부터)와 그 바로 앞 잔액 */
-  bank: { moves: readonly BankMove[]; before: number | null };
+  /** 지난주 월요일부터의 통장 거래(오래된 것부터), 그 바로 앞 잔액, 그보다 앞서 대금 칸에 이어 둔 거래 */
+  bank: { moves: readonly BankMove[]; before: number | null; olderLinked: readonly BankMove[] };
   today: string;
 }): CashFlowPlan {
   const { naverIncome, typed, bank, today } = input;
@@ -394,6 +415,31 @@ export function buildCashFlowPlan(input: {
     }
     if (target) seen.set(target, toKstYmd(new Date(move.at)));
     rest.push(move);
+  }
+  for (const move of bank.olderLinked) {
+    const target = linkedTarget(move, targets);
+    if (target?.row.done) paidBy.set(target, [move, ...(paidBy.get(target) ?? [])]);
+  }
+  // 처리한 대금인데 짝이 하나로 정해지지 않았다면(금액이 조금 다르거나 같은 지급이 둘) 이름이 같은 거래를 하나씩 붙인다.
+  // 붙이지 않으면 통장에서 이미 빠진 돈을 처리한 때에 한 번 더 뺀다.
+  for (const target of targets) {
+    const { row, names } = target;
+    if (!row.done || paidBy.has(target) || row.amount == null || row.date == null) continue;
+    const gap = (move: BankMove) => Math.abs(Math.abs(move.amount) - row.amount!);
+    const [closest] = rest
+      .filter(
+        (move) =>
+          !move.campaignId &&
+          ![...seen.keys()].some((open) => guessed.get(move) === open) &&
+          (row.direction === "in") === move.amount > 0 &&
+          gap(move) <= row.amount! * CLOSE_ENOUGH &&
+          Math.abs(daysBetween(row.date!, toKstYmd(new Date(move.at)))) <= MATCH_WINDOW_DAYS &&
+          names.some((name) => sameName(name, move.counterparty)),
+      )
+      .sort((a, b) => gap(a) - gap(b));
+    if (!closest) continue;
+    paidBy.set(target, [closest]);
+    rest.splice(rest.indexOf(closest), 1);
   }
 
   // 시작 잔액은 더 나중에 확인한 쪽이다 — 통장 거래에 찍힌 잔액이거나 오너가 적은 잔액.
@@ -454,7 +500,8 @@ export function buildCashFlowPlan(input: {
 
   const net = new Map<string, number>();
   for (const row of rows) {
-    if (row.done || !row.placed || row.amount == null) continue;
+    // 통장에서 이미 오간 돈은 시작 잔액에 들어 있다. 완료 표시만 아직이다.
+    if (row.done || row.seenInBank || !row.placed || row.amount == null) continue;
     net.set(row.placed, (net.get(row.placed) ?? 0) + (row.direction === "in" ? row.amount : -row.amount));
   }
   const points = [
@@ -479,7 +526,7 @@ export function buildCashFlowPlan(input: {
   }
 
   const open = rows.filter((row) => !row.done);
-  const soon = open.filter((row) => row.direction === "out" && row.placed && row.placed <= addDays(today, 6));
+  const soon = open.filter((row) => row.direction === "out" && !row.seenInBank && row.placed && row.placed <= addDays(today, 6));
   return {
     rows,
     others,

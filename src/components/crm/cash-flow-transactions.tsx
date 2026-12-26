@@ -8,6 +8,7 @@ import { DataEmpty } from "@/components/ui/empty";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { CampaignOption, LedgerItem } from "@/lib/cash-flow-data";
+import { sameAmount } from "@/lib/cash-flow-plan";
 import { patchCampaignSettlementStatus } from "@/lib/campaign-patch";
 import {
   LEDGER_CATEGORIES,
@@ -230,36 +231,57 @@ function TransactionRow({
       return true;
     });
 
+  const link = (value: string) => {
+    const [campaignId, slot] = value === NONE ? [null, null] : value.split("|");
+    return patchJson("/api/ledger/link", { id: item.id, campaignId, slot: slot || null });
+  };
+  async function mark({ campaignId, flagField }: CampaignOption, done: boolean): Promise<boolean> {
+    const result = await patchCampaignSettlementStatus(
+      campaignId,
+      { [flagField!]: done },
+      { fallbackError: "처리하지 못했습니다. 다시 시도해주세요." },
+    );
+    if (!result.ok) toast.error(result.error);
+    return result.ok;
+  }
+
   const pickCampaign = (value: string) =>
     run(async () => {
       const option = options.find((candidate) => candidate.value === value);
-      const [campaignId, slot] = value === NONE ? [null, null] : value.split("|");
-      if (!(await patchJson("/api/ledger/link", { id: item.id, campaignId, slot: slot || null }))) return false;
-      const { flagField } = option ?? {};
-      if (!option || option.done || !flagField) return true;
+      const previous = options.find((candidate) => candidate.value === item.linked);
+      if (!(await link(value))) return false;
 
-      const mark = (done: boolean) =>
-        patchCampaignSettlementStatus(option.campaignId, { [flagField]: done }, { fallbackError: "처리하지 못했습니다. 다시 시도해주세요." });
-      const result = await mark(true);
-      if (!result.ok) {
-        toast.error(result.error);
-        return false;
+      if (option?.flagField && !option.done) {
+        if (!(await mark(option, true))) {
+          // 이어진 채로 두면 같은 캠페인을 다시 골라 처리할 수 없다.
+          await link(item.linked ?? NONE);
+          return false;
+        }
+        const gap = option.amount == null || sameAmount(Math.abs(item.amount), option.amount) ? 0 : Math.abs(item.amount) - option.amount;
+        toast.success(
+          `${option.title} ${option.kindLabel}을 완료로 표시했습니다.${gap !== 0 ? ` 적힌 금액보다 ${won(Math.abs(gap))}원 ${gap > 0 ? "많습니다" : "적습니다"}.` : ""}`,
+          {
+            action: {
+              label: "되돌리기",
+              onClick: async () => {
+                if (await mark(option, false)) await link(item.linked ?? NONE);
+                router.refresh();
+              },
+            },
+          },
+        );
       }
-      const gap = option.amount == null ? 0 : Math.abs(item.amount) - option.amount;
-      toast.success(
-        `${option.title} ${option.kindLabel}을 완료로 표시했습니다.${gap !== 0 ? ` 적힌 금액보다 ${won(Math.abs(gap))}원 ${gap > 0 ? "많습니다" : "적습니다"}.` : ""}`,
-        {
+      if (previous?.flagField && previous.done) {
+        toast.info(`${previous.title} ${previous.kindLabel}은 아직 완료로 남아 있습니다.`, {
           action: {
-            label: "되돌리기",
+            label: "완료 되돌리기",
             onClick: async () => {
-              const undone = await mark(false);
-              if (!undone.ok) toast.error(undone.error);
-              else await patchJson("/api/ledger/link", { id: item.id, campaignId: null, slot: null });
+              await mark(previous, false);
               router.refresh();
             },
           },
-        },
-      );
+        });
+      }
       return true;
     });
 

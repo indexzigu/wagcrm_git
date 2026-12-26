@@ -4,6 +4,7 @@ import {
   buildAmountPatch,
   buildCashFlowPlan,
   buildWeeks,
+  orderByBalance,
   parseWon,
   sumNaverIncome,
   type BankMove,
@@ -35,11 +36,12 @@ const plan = (
   balance: number | null = 1000,
   naverIncome: { date: string; amount: number }[] = [],
   moves: BankMove[] = [],
+  olderLinked: BankMove[] = [],
 ) =>
   buildCashFlowPlan({
     campaigns, naverIncome, today: TODAY,
     typed: balance == null ? null : { amount: balance, asOf: AS_OF },
-    bank: { moves, before: null },
+    bank: { moves, before: null, olderLinked },
   });
 const only = (campaigns: CashFlowCampaign[]) => plan(campaigns).rows;
 const NO_SUPPLIER = { settlementGoodsCost: 0 };
@@ -205,6 +207,35 @@ describe("통장 거래와 대금 칸", () => {
     const result = plan([open], 1000, [], [move({})]);
     expect(result.rows[0]).toMatchObject({ done: false, seenInBank: "2026-03-09" });
     expect(result.others).toEqual([{ date: "2026-03-09", amount: 300 }]);
+    // 이미 빠져나간 돈이라 앞날의 잔액에서 다시 빼지 않는다.
+    expect(result.lowest?.balance).toBe(1000);
+  });
+
+  it("오래된 거래를 뒤늦게 이어도 지금 잔액은 그대로다", () => {
+    const old = move({ at: "2026-01-20T01:00:00Z", campaignId: "c1", moneySlot: "payout" });
+    const result = plan([campaign({ ...paid, payoutCompletedAt: "2026-03-10T05:00:00Z" })], 1000, [], [], [old]);
+    expect(result.balance).toBe(1000);
+    expect(result.rows).toEqual([]);
+  });
+
+  it("통장 금액이 조금 다르거나 같은 지급이 둘이어도 처리한 돈을 다시 빼지 않는다", () => {
+    const now = { ...paid, payoutCompletedAt: "2026-03-10T05:00:00Z" };
+    expect(plan([campaign(now)], 1000, [], [move({ amount: -280 })]).balance).toBe(1000);
+    const twice = [move({}), move({ id: "m2", at: "2026-03-09T02:00:00Z" })];
+    const result = plan([campaign({ ...now, id: "a" }), campaign({ ...now, id: "b" })], 1000, [], twice);
+    expect(result.balance).toBe(1000);
+    expect(result.others).toEqual([]);
+    // 통장에는 한 번만 나갔으면 나머지 하나는 확인한 뒤에 보낸 돈이다.
+    expect(plan([campaign({ ...now, id: "a" }), campaign({ ...now, id: "b" })], 1000, [], [move({})]).balance).toBe(700);
+  });
+
+  it("같은 초에 찍힌 거래는 잔액이 이어지는 순서로 놓는다", () => {
+    const at = "2026-03-09T01:00:00Z";
+    const transfer = { at, amount: -300, balance: 700 };
+    const fee = { at, amount: -5, balance: 695 };
+    expect(orderByBalance([fee, transfer])).toEqual([transfer, fee]);
+    const before = { at: "2026-03-08T01:00:00Z", amount: 10, balance: 1000 };
+    expect(orderByBalance([before, fee, transfer])).toEqual([before, transfer, fee]);
   });
 
   it("맞는 대금이 둘이면 고르지 않는다", () => {

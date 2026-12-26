@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils";
 type Tab = "schedule" | "transactions";
 
 const TAB_CLASS =
-  "h-9 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 text-xs text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none group-data-[variant=default]/tabs-list:data-active:shadow-none";
+  "h-9 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 text-xs text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none!";
 
 /**
  * 자금 일정 — 「언제까지 얼마가 필요하고, 지금 얼마가 있는가」와 통장 거래 분류.

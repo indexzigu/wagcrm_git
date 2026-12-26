@@ -7,6 +7,7 @@ import {
   campaignTitle,
   firstShownDay,
   matchMoves,
+  orderByBalance,
   sumNaverIncome,
   type CashFlowAccount,
   type CashFlowCampaign,
@@ -108,7 +109,8 @@ async function loadCampaigns(endedSince: string, linkedIds: string[]): Promise<C
         { endDate: { gte: kstDay(endedSince) }, status: "COMPLETED" },
         { id: ids },
         // 묶음은 한 멤버만 읽으면 합계가 모자란다.
-        { group: { members: { some: { id: ids } } } },
+        // 접힌 캠페인까지 읽으면 모르는 금액이 섞여 묶음 합계를 잃는다.
+        { group: { members: { some: { id: ids } } }, status: { notIn: ["PROPOSAL", "DROPPED"] } },
       ],
     },
     select: {
@@ -239,7 +241,7 @@ export async function getCashFlowPageData(now: Date, monthParam?: string | null)
   const from = kstDay(firstShownDay(today));
   const monthStart = `${month}-01`;
   const monthEnd = `${addDays(monthStart, 31).slice(0, 7)}-01`;
-  const [moves, before, monthMoves, learned, naverIncome, typedRow] = await Promise.all([
+  const [rangeMoves, before, monthRows, learned, naverIncome, typedRow] = await Promise.all([
     ledgerRepository.listRange(from, now),
     ledgerRepository.balanceBefore(from),
     ledgerRepository.listRange(kstDay(monthStart), kstDay(monthEnd)),
@@ -247,8 +249,11 @@ export async function getCashFlowPageData(now: Date, monthParam?: string | null)
     loadNaverIncome(today),
     cashBalanceRepository.findLatest(),
   ]);
+  const moves = orderByBalance(rangeMoves);
+  const monthMoves = orderByBalance(monthRows);
   const linkedIds = [...new Set([...moves, ...monthMoves].flatMap((move) => move.campaignId ?? []))];
   const campaigns = await loadCampaigns(addDays(monthStart < today ? monthStart : today, -LINK_LOOKBACK_DAYS), linkedIds);
+  const olderLinked = await ledgerRepository.listLinkedBefore(from, campaigns.map((campaign) => campaign.id));
 
   const amount = typedRow ? numberFromDecimal(typedRow.amount) : null;
   const typed = typedRow && amount != null ? { amount, asOf: typedRow.asOf.toISOString() } : null;
@@ -261,7 +266,7 @@ export async function getCashFlowPageData(now: Date, monthParam?: string | null)
     today,
     isOperator: false,
     balanceFrom,
-    plan: buildCashFlowPlan({ campaigns, naverIncome, typed, bank: { moves, before }, today }),
+    plan: buildCashFlowPlan({ campaigns, naverIncome, typed, bank: { moves, before, olderLinked }, today }),
     ledger: buildLedgerMonth(month, monthMoves, campaigns, learned, today),
   };
 }
