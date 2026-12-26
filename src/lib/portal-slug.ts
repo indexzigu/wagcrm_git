@@ -23,6 +23,7 @@ export const RESERVED_PORTAL_SLUGS: ReadonlySet<string> = new Set([
   'claim-check',
   'coupang-partners',
   'deals',
+  'ledger',
   'login',
   'order-converter',
   'outreach',
