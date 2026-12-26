@@ -1,0 +1,401 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+
+import { DayText, FOCUS_RING, FilterChips, HiddenBalance, won } from "./cash-flow-parts";
+import { DataEmpty } from "@/components/ui/empty";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { CampaignOption, LedgerItem } from "@/lib/cash-flow-data";
+import { patchCampaignSettlementStatus } from "@/lib/campaign-patch";
+import {
+  LEDGER_CATEGORIES,
+  LEDGER_CATEGORY_KEYS,
+  LEDGER_EVIDENCES,
+  LEDGER_EVIDENCE_KEYS,
+  needsEvidence,
+  usualEvidence,
+  type LedgerCategory,
+  type LedgerEvidence,
+} from "@/lib/ledger-book";
+import { WITHHOLDING_RATE } from "@/lib/seller-tax-utils";
+import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
+
+const GRID = "grid grid-cols-[96px_minmax(0,1fr)_150px_116px_150px_repeat(3,112px)] items-center gap-2.5";
+const TODO = "분류 전";
+const TOP_CATEGORIES = 7;
+
+const FILTERS = [
+  ["all", "전체"],
+  ["in", "들어온 돈"],
+  ["out", "나간 돈"],
+  ["others", "캠페인 외"],
+  ["todo", TODO],
+] as const;
+
+/** 위 다섯 가지이거나, 막대에서 고른 분류(`cat:` + 이름)다. */
+export type TransactionFilter = (typeof FILTERS)[number][0] | `cat:${string}`;
+
+const CATEGORY_GROUPS = [
+  { kind: "expense", label: "비용" },
+  { kind: "income", label: "수입" },
+  { kind: "excluded", label: "장부에서 빼기" },
+] as const;
+
+const EVIDENCE_HINT = `세금계산서·사업용카드·현금영수증은 부가세를 돌려받아요. 해외 결제·면세 계산서·간이영수증은 돌려받지 못해요. 원천징수는 ${WITHHOLDING_RATE.label}를 떼고 보낸 돈이고, 플랫폼 정산은 수수료를 떼고 들어온 돈이에요.`;
+
+const categoryName = (item: LedgerItem) => (item.category ? LEDGER_CATEGORIES[item.category].label : TODO);
+
+async function patchJson(url: string, body: unknown): Promise<boolean> {
+  const response = await fetch(url, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => null);
+  if (!response?.ok) toast.error("저장하지 못했습니다. 다시 시도해주세요.");
+  return Boolean(response?.ok);
+}
+
+type Bar = { name: string; amount: number; members: string[] };
+
+/** 나간 돈을 분류별로 더한다. 여덟 가지가 넘으면 나머지를 한 줄로 묶어 합계가 나간 돈과 같게 둔다. */
+function categoryBars(items: LedgerItem[]): Bar[] {
+  const totals = new Map<string, number>();
+  for (const item of items) {
+    if (item.amount < 0) totals.set(categoryName(item), (totals.get(categoryName(item)) ?? 0) - item.amount);
+  }
+  const bars = [...totals].sort((a, b) => b[1] - a[1]).map(([name, amount]): Bar => ({ name, amount, members: [name] }));
+  if (bars.length <= TOP_CATEGORIES + 1) return bars;
+  const rest = bars.slice(TOP_CATEGORIES);
+  return [
+    ...bars.slice(0, TOP_CATEGORIES),
+    { name: `그 외 ${rest.length}가지`, amount: rest.reduce((sum, bar) => sum + bar.amount, 0), members: rest.map((bar) => bar.name) },
+  ];
+}
+
+export function CashFlowTransactions({
+  items,
+  options,
+  isOperator,
+  filter,
+  onFilter,
+  query,
+}: {
+  items: LedgerItem[];
+  options: CampaignOption[];
+  isOperator: boolean;
+  filter: TransactionFilter;
+  onFilter: (next: TransactionFilter) => void;
+  query: string;
+}) {
+  const bars = useMemo(() => categoryBars(items), [items]);
+  const largest = Math.max(1, ...bars.map((bar) => bar.amount));
+  const word = query.trim().toLowerCase();
+  const picked = filter.startsWith("cat:") ? bars.find((bar) => `cat:${bar.name}` === filter) : undefined;
+  const shown = items.filter((item) => {
+    if (word && !`${item.counterparty} ${item.linkedTitle ?? ""}`.toLowerCase().includes(word)) return false;
+    if (filter === "in") return item.amount > 0;
+    if (filter === "out") return item.amount < 0;
+    if (filter === "others") return !item.linked;
+    if (filter === "todo") return !item.category;
+    return !picked || (item.amount < 0 && picked.members.includes(categoryName(item)));
+  });
+
+  if (items.length === 0) return <DataEmpty title="이 달의 통장 거래가 없습니다" />;
+
+  return (
+    <>
+      {bars.length > 0 && (
+        <div role="group" aria-label="분류별 나간 돈" className="-mx-2 grid grid-flow-col grid-cols-2 grid-rows-[repeat(4,2rem)] gap-x-8">
+          {bars.map((bar) => {
+            const value = `cat:${bar.name}` as const;
+            const active = filter === value;
+            const todo = bar.name === TODO;
+            return (
+              <button
+                key={bar.name}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onFilter(active ? "all" : value)}
+                className={cn(
+                  "grid grid-cols-[128px_minmax(0,1fr)_92px] items-center gap-3 rounded-lg px-2 text-left",
+                  FOCUS_RING,
+                  active ? "bg-primary/10" : "hover:bg-muted",
+                )}
+              >
+                <span
+                  className={cn(
+                    "truncate text-xs",
+                    todo ? "font-bold text-status-caution-text" : active ? "font-bold text-primary" : "font-medium text-slate-700",
+                  )}
+                >
+                  {bar.name}
+                </span>
+                <span aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
+                  <span
+                    className={cn("block h-full rounded-full", todo ? "bg-status-pending" : "bg-primary")}
+                    style={{ width: `${(bar.amount / largest) * 100}%` }}
+                  />
+                </span>
+                <span className="text-right text-[13px] font-semibold tabular-nums text-foreground">{won(bar.amount)}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <FilterChips label="거래 보기" items={FILTERS} value={filter} onChange={onFilter} />
+      <div className="overflow-x-auto">
+        <div className="min-w-[1080px] text-[13px]">
+          <div className={cn(GRID, "mt-2 h-8 border-b border-border text-xs text-muted-foreground")}>
+            <span className="pl-2">날짜</span>
+            <span>거래처</span>
+            <span>분류</span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span tabIndex={0} className={cn("w-fit cursor-help rounded-sm underline decoration-dotted underline-offset-4", FOCUS_RING)}>
+                  증빙
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{EVIDENCE_HINT}</TooltipContent>
+            </Tooltip>
+            <span>캠페인</span>
+            <span className="text-right">나간 돈</span>
+            <span className="text-right">들어온 돈</span>
+            <span className="pr-2 text-right">잔액</span>
+          </div>
+          {shown.length === 0 && <DataEmpty title="찾는 거래가 없습니다" />}
+          {shown.map((item) => (
+            <TransactionRow key={item.id} item={item} items={items} options={options} isOperator={isOperator} />
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+// 표 안의 고르기 칸은 글자처럼 보이다가 올리면 테두리와 화살표가 생긴다.
+const SELECT_CLASS =
+  "-ml-1.5 h-7 w-[calc(100%+6px)] border-transparent px-1.5 py-0 text-xs hover:border-border hover:bg-card data-[state=open]:border-border data-[state=open]:bg-card [&>svg]:size-3.5 [&>svg]:opacity-0 hover:[&>svg]:opacity-100 focus-visible:[&>svg]:opacity-100 data-[state=open]:[&>svg]:opacity-100";
+const NONE = "none";
+
+function TransactionRow({
+  item,
+  items,
+  options,
+  isOperator,
+}: {
+  item: LedgerItem;
+  items: LedgerItem[];
+  options: CampaignOption[];
+  isOperator: boolean;
+}) {
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+  const busy = saving || refreshing;
+  const deposit = item.amount > 0;
+
+  async function run(work: () => Promise<boolean>) {
+    setSaving(true);
+    await work();
+    setSaving(false);
+    startRefresh(() => router.refresh());
+  }
+  const classify = (ids: string[], category: LedgerCategory | null, evidence: LedgerEvidence | null) =>
+    patchJson("/api/ledger", { ids, category, evidence });
+
+  const pickCategory = (value: string) =>
+    run(async () => {
+      const category = value === NONE ? null : (value as LedgerCategory);
+      const evidence =
+        category && needsEvidence(category)
+          ? (item.evidence ?? (item.hint?.category === category ? item.hint.evidence : null) ?? usualEvidence(item))
+          : null;
+      if (!(await classify([item.id], category, evidence))) return false;
+      const same = items.filter(
+        (other) => other.id !== item.id && !other.category && other.counterparty === item.counterparty && other.amount > 0 === deposit,
+      );
+      if (category && same.length > 0) {
+        toast.success(`${item.counterparty}의 분류 전 거래가 ${same.length}건 더 있습니다.`, {
+          action: {
+            label: "함께 분류",
+            onClick: async () => {
+              if (await classify(same.map((other) => other.id), category, evidence)) router.refresh();
+            },
+          },
+        });
+      }
+      return true;
+    });
+
+  const pickCampaign = (value: string) =>
+    run(async () => {
+      const option = options.find((candidate) => candidate.value === value);
+      const [campaignId, slot] = value === NONE ? [null, null] : value.split("|");
+      if (!(await patchJson("/api/ledger/link", { id: item.id, campaignId, slot: slot || null }))) return false;
+      const { flagField } = option ?? {};
+      if (!option || option.done || !flagField) return true;
+
+      const mark = (done: boolean) =>
+        patchCampaignSettlementStatus(option.campaignId, { [flagField]: done }, { fallbackError: "처리하지 못했습니다. 다시 시도해주세요." });
+      const result = await mark(true);
+      if (!result.ok) {
+        toast.error(result.error);
+        return false;
+      }
+      const gap = option.amount == null ? 0 : Math.abs(item.amount) - option.amount;
+      toast.success(
+        `${option.title} ${option.kindLabel}을 완료로 표시했습니다.${gap !== 0 ? ` 적힌 금액보다 ${won(Math.abs(gap))}원 ${gap > 0 ? "많습니다" : "적습니다"}.` : ""}`,
+        {
+          action: {
+            label: "되돌리기",
+            onClick: async () => {
+              const undone = await mark(false);
+              if (!undone.ok) toast.error(undone.error);
+              else await patchJson("/api/ledger/link", { id: item.id, campaignId: null, slot: null });
+              router.refresh();
+            },
+          },
+        },
+      );
+      return true;
+    });
+
+  return (
+    <div className={cn(GRID, "min-h-10 border-b border-border tabular-nums hover:bg-muted/50", busy && "opacity-60")}>
+      <span className="pl-2">
+        <DayText date={item.date} />
+      </span>
+      <span className="truncate font-semibold" title={item.counterparty}>
+        {item.counterparty}
+      </span>
+      {isOperator ? (
+        <>
+          <span className={cn("text-xs", item.category ? "text-slate-700" : "font-bold text-status-caution-text")}>{categoryName(item)}</span>
+          <span className="text-xs text-slate-700">{item.evidence && LEDGER_EVIDENCES[item.evidence].label}</span>
+          <span className="truncate text-xs text-slate-700" title={item.linkedTitle ?? undefined}>
+            {item.linkedShortTitle}
+          </span>
+        </>
+      ) : (
+        <>
+          <CategorySelect item={item} deposit={deposit} disabled={busy} onPick={pickCategory} />
+          <EvidenceSelect
+            item={item}
+            disabled={busy}
+            onPick={(evidence) => run(() => classify([item.id], item.category, evidence))}
+          />
+          <CampaignSelect
+            item={item}
+            options={options.filter((option) => (option.direction === "in") === deposit)}
+            disabled={busy}
+            onPick={pickCampaign}
+          />
+        </>
+      )}
+      <span className="text-right font-semibold">{!deposit && won(-item.amount)}</span>
+      <span className="text-right font-semibold">{deposit && won(item.amount)}</span>
+      <span className="pr-2 text-right font-semibold text-muted-foreground">{item.balance == null ? <HiddenBalance /> : won(item.balance)}</span>
+    </div>
+  );
+}
+
+function CategorySelect({ item, deposit, disabled, onPick }: { item: LedgerItem; deposit: boolean; disabled: boolean; onPick: (value: string) => void }) {
+  const { hint } = item;
+  const groups = deposit ? [...CATEGORY_GROUPS].sort((a, b) => Number(b.kind === "income") - Number(a.kind === "income")) : CATEGORY_GROUPS;
+  return (
+    <Select value={item.category ?? ""} onValueChange={onPick} disabled={disabled}>
+      <SelectTrigger
+        aria-label={`${item.counterparty} 분류`}
+        className={cn(SELECT_CLASS, item.category ? "text-slate-700" : "font-bold data-placeholder:text-status-caution-text")}
+      >
+        <SelectValue placeholder={TODO} />
+      </SelectTrigger>
+      <SelectContent position="popper">
+        {hint && (
+          <SelectGroup>
+            <SelectLabel>추천</SelectLabel>
+            <SelectItem value={hint.category}>{LEDGER_CATEGORIES[hint.category].label}</SelectItem>
+          </SelectGroup>
+        )}
+        {groups.map((group) => (
+          <SelectGroup key={group.kind}>
+            <SelectLabel>{group.label}</SelectLabel>
+            {LEDGER_CATEGORY_KEYS.filter((key) => LEDGER_CATEGORIES[key].kind === group.kind && key !== hint?.category).map((key) => (
+              <SelectItem key={key} value={key}>
+                {LEDGER_CATEGORIES[key].label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        ))}
+        {item.category && <SelectItem value={NONE}>분류 지우기</SelectItem>}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function EvidenceSelect({ item, disabled, onPick }: { item: LedgerItem; disabled: boolean; onPick: (evidence: LedgerEvidence) => void }) {
+  if (!item.category || !needsEvidence(item.category)) return <span />;
+  return (
+    <Select value={item.evidence ?? ""} onValueChange={(value) => onPick(value as LedgerEvidence)} disabled={disabled}>
+      <SelectTrigger aria-label={`${item.counterparty} 증빙`} className={cn(SELECT_CLASS, "text-slate-700 data-placeholder:font-bold data-placeholder:text-status-caution-text")}>
+        <SelectValue placeholder="고르기" />
+      </SelectTrigger>
+      <SelectContent position="popper">
+        {LEDGER_EVIDENCE_KEYS.map((key) => (
+          <SelectItem key={key} value={key}>
+            {LEDGER_EVIDENCES[key].label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function CampaignSelect({
+  item,
+  options,
+  disabled,
+  onPick,
+}: {
+  item: LedgerItem;
+  options: CampaignOption[];
+  disabled: boolean;
+  onPick: (value: string) => void;
+}) {
+  const guess = item.linked ? undefined : options.find((option) => option.value === item.guess);
+  const line = (option: CampaignOption) => (
+    <SelectItem key={option.value} value={option.value}>
+      {option.title} · {option.kindLabel}
+    </SelectItem>
+  );
+  return (
+    <Select value={item.linked ?? ""} onValueChange={onPick} disabled={disabled}>
+      <SelectTrigger
+        aria-label={`${item.counterparty} 캠페인`}
+        title={item.linkedTitle ?? undefined}
+        className={cn(SELECT_CLASS, "text-slate-700", guess && "data-placeholder:text-status-caution-text")}
+      >
+        <SelectValue placeholder={guess && `${guess.shortTitle}?`}>{item.linkedShortTitle}</SelectValue>
+      </SelectTrigger>
+      <SelectContent position="popper" className="max-w-sm">
+        {guess && (
+          <SelectGroup>
+            <SelectLabel>이름과 금액이 같은 캠페인</SelectLabel>
+            {line(guess)}
+          </SelectGroup>
+        )}
+        {options.length > (guess ? 1 : 0) && (
+          <SelectGroup>
+            <SelectLabel>캠페인</SelectLabel>
+            {options.filter((option) => option !== guess).map(line)}
+          </SelectGroup>
+        )}
+        {options.length === 0 && !item.linked && <p className="px-2 py-1.5 text-xs text-muted-foreground">이을 캠페인이 없습니다</p>}
+        {item.linked && <SelectItem value={NONE}>연결 지우기</SelectItem>}
+      </SelectContent>
+    </Select>
+  );
+}

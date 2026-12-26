@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  groupUnconfirmed,
+  LEDGER_CATEGORIES,
+  isReadyForBook,
   parseBankPaste,
-  summarizeBook,
+  suggestCategory,
   toBookLines,
   toJournal,
   type LedgerRow,
@@ -56,24 +57,30 @@ describe("parseBankPaste", () => {
   });
 });
 
-describe("groupUnconfirmed", () => {
+describe("suggestCategory", () => {
   it("병원과 약국은 장부에서 빼는 분류를 추천한다", () => {
-    const [group] = groupUnconfirmed([row({ counterparty: "튼튼의원" })]);
-    expect(group).toMatchObject({ category: "PERSONAL", suggestedBy: "name" });
+    expect(suggestCategory(row({ counterparty: "튼튼의원" }), [])).toMatchObject({ category: "PERSONAL" });
   });
 
-  it("같은 거래처를 가장 최근에 확인한 분류를 따른다", () => {
-    const groups = groupUnconfirmed([
-      row({ id: "1", date: "2027-01-01", category: "SUPPLIES", evidence: "CARD" }),
-      row({ id: "2", date: "2027-02-01", category: "GOODS", evidence: "TAX_INVOICE" }),
-      row({ id: "3", date: "2027-03-01" }),
-      row({ id: "4", date: "2027-03-02", amount: 3000 }),
-    ]);
-    expect(groups).toHaveLength(2);
-    expect(groups[0]).toMatchObject({ category: "GOODS", evidence: "TAX_INVOICE", suggestedBy: "history", total: -11000 });
-    expect(groups[1]).toMatchObject({ category: null, suggestedBy: null, deposit: true });
+  it("같은 거래처에 지난번 고른 분류가 이름보다 먼저다. 들어온 돈과 나간 돈은 따로 본다", () => {
+    const learned = [{ counterparty: "튼튼의원", deposit: false, category: "GOODS", evidence: "TAX_INVOICE" }] as const;
+    expect(suggestCategory(row({ counterparty: "튼튼의원" }), learned)).toEqual({ category: "GOODS", evidence: "TAX_INVOICE" });
+    expect(suggestCategory(row({ counterparty: "튼튼의원", amount: 3000 }), learned)).toBeNull();
+  });
+
+  it("모르는 거래처는 추천하지 않는다", () => {
+    expect(suggestCategory(row({}), [])).toBeNull();
   });
 });
+
+const totals = (lines: ReturnType<typeof toBookLines>) =>
+  lines.reduce(
+    (sum, { category, supply }) => {
+      const { kind } = LEDGER_CATEGORIES[category];
+      return kind === "excluded" ? sum : { ...sum, [kind]: sum[kind] + supply };
+    },
+    { income: 0, expense: 0 },
+  );
 
 describe("장부 행과 분개", () => {
   const rows = [
@@ -86,7 +93,13 @@ describe("장부 행과 분개", () => {
   ];
 
   it("확인한 줄만 더하고, 환불은 비용에서 빼고, 개인 지출은 넣지 않는다", () => {
-    expect(summarizeBook(toBookLines(rows))).toEqual({ income: 100000, expense: 10000 - 1000 + 5000 });
+    expect(totals(toBookLines(rows))).toEqual({ income: 100000, expense: 10000 - 1000 + 5000 });
+  });
+
+  it("증빙을 고르지 않은 거래는 장부에 넣지 않는다", () => {
+    expect(isReadyForBook({ category: "GOODS", evidence: null })).toBe(false);
+    expect(isReadyForBook({ category: "PERSONAL", evidence: null })).toBe(true);
+    expect(toBookLines([row({ category: "GOODS" })])).toEqual([]);
   });
 
   it("차변과 대변의 합이 같고 통장 증감과 맞는다", () => {
@@ -99,8 +112,7 @@ describe("장부 행과 분개", () => {
   });
 
   it("해외 결제에서는 돌려받을 부가세를 만들지 않는다", () => {
-    const [group] = groupUnconfirmed([row({ counterparty: "OPENAI" })]);
-    const [book] = toBookLines([row({ counterparty: "OPENAI", category: group.category, evidence: group.evidence })]);
+    const [book] = toBookLines([row({ counterparty: "OPENAI", ...suggestCategory(row({ counterparty: "OPENAI" }), []) })]);
     expect(book).toMatchObject({ category: "SERVICE_FEE", supply: 11000, vat: 0 });
   });
 
@@ -117,7 +129,7 @@ describe("장부 행과 분개", () => {
       row({ amount: -967000, category: "SELLER_FEE", evidence: "WITHHOLDING" }),
       row({ date: "2027-02-10", amount: -33000, category: "WITHHOLDING_PAID" }),
     ]);
-    expect(summarizeBook(lines).expense).toBe(1000000);
+    expect(totals(lines).expense).toBe(1000000);
     const held = toJournal(lines).filter((item) => item.account === "예수금");
     expect(held.map((item) => item.debit - item.credit)).toEqual([-33000, 33000]);
   });

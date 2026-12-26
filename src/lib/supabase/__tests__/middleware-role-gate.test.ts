@@ -50,7 +50,6 @@ const ADMIN_SURFACES = [
   "/order-converter",
   "/settlement",
   "/cash-flow",
-  "/ledger",
   "/partners",
   "/sellers",
   "/assets",
@@ -110,9 +109,10 @@ async function gateResultFor(pathname: string): Promise<string | null> {
 describe("operator — 화이트리스트 밖은 전부 차단된다", () => {
   beforeEach(() => signInAs(STAFF_EMAIL));
 
-  it("업로드 화면과 업로드 API 만 통과한다", async () => {
+  it("업로드 화면·업로드 API·자금 일정만 통과한다", async () => {
     expect(await gateResultFor(OPERATOR_HOME)).toBeNull();
     expect(await gateResultFor("/api/kakao-uploads")).toBeNull();
+    expect(await gateResultFor("/cash-flow")).toBeNull();
   });
 
   it("URL 직접 입력으로 들어온 업무 화면은 업로드 화면으로 되돌려진다", async () => {
@@ -130,8 +130,6 @@ describe("operator — 화이트리스트 밖은 전부 차단된다", () => {
       "/claim-check",
       "/order-converter",
       "/settlement",
-      "/cash-flow",
-      "/ledger",
       "/partners",
       "/sellers",
       "/assets",
@@ -154,6 +152,12 @@ describe("operator — 화이트리스트 밖은 전부 차단된다", () => {
       "/api/partners",
       "/api/campaigns",
       "/api/chat-room-mappings/manage",
+      // 자금 일정은 보기만 연다 — 저장하고 내려받는 길은 막혀 있어야 한다.
+      "/api/cash-balance",
+      "/api/ledger",
+      "/api/ledger/link",
+      "/api/ledger/import",
+      "/api/ledger/export",
       // 🪤 API 라우트는 `/api/*` 한 군데가 아니다 — 이쪽도 라우트 핸들러다.
       "/order-converter/api/action-log",
     ]) {

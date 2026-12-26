@@ -309,6 +309,8 @@ model SalesCampaign {
 
   // DB 유일 제약은 지연(DEFERRABLE) 제약이 아니라 행마다 즉시 검사되는 일반 유일 인덱스다 —
   // 그래서 recalculateCampaignRounds 는 회차를 두 단계로 나눠 재번호한다.
+  ledgerEntries           LedgerEntry[]
+
   @@unique([dealId, sellerId, roundNumber])
   @@index([status])
   @@index([dealId])
@@ -1478,7 +1480,7 @@ model CashBalanceEntry {
   @@index([asOf])
 }
 
-/// 비용 장부의 통장 거래 한 줄. 분류(category)는 오너가 확인한 뒤에만 채워진다. 규칙은 `src/lib/ledger-book.ts`.
+/// 자금 일정 거래내역의 통장 거래 한 줄. 분류(category)는 오너가 고른 뒤에만 채워진다. 규칙은 `src/lib/ledger-book.ts`.
 model LedgerEntry {
   id           String    @id @default(cuid())
   /// 날짜|시간|출금|입금|잔액 — 같은 거래가 두 번 들어오지 않게 막는다
@@ -1492,10 +1494,16 @@ model LedgerEntry {
   category     String?
   evidence     String?
   confirmedAt  DateTime?
+  /// 이 거래가 어느 캠페인의 돈인가 — 오너가 고른 것만 적는다(이름·금액이 같아도 자동으로 잇지 않는다)
+  campaignId   String?
+  /// 그 캠페인의 어느 대금 칸인가(deposit·payout·supplierPayout). 칸이 없는 판매 입금은 null
+  moneySlot    String?
+  campaign     SalesCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   createdAt    DateTime  @default(now())
   createdBy    String    @default("SYSTEM")
 
   @@index([occurredAt])
+  @@index([campaignId])
 }
 
 

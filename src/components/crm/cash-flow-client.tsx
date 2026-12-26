@@ -1,406 +1,419 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import Link from "next/link";
+import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import {
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CircleHelpIcon,
+  PencilIcon,
+  SearchIcon,
+  TrendingDownIcon,
+  WalletIcon,
+  type LucideIcon,
+} from "lucide-react";
 
+import { BankImportDialog } from "./bank-import-dialog";
+import { FOCUS_RING, HiddenBalance, WonInput, dayLabel, won } from "./cash-flow-parts";
+import { CashFlowSchedule } from "./cash-flow-schedule";
+import { CashFlowTransactions, type TransactionFilter } from "./cash-flow-transactions";
 import { CrmShell } from "./crm-shell";
-import { InlineDateField } from "./inline-date-field";
-import { Badge } from "@/components/ui/badge";
+import { MONEY_STRIP_CLASS } from "./money-summary-strip";
 import { Button } from "@/components/ui/button";
-import { DataEmpty } from "@/components/ui/empty";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { CashBalance, CashFlowPageData } from "@/lib/cash-flow-data";
-import { HORIZON_DAYS, buildAmountPatch, parseWon, type CashFlowRow } from "@/lib/cash-flow-plan";
-import { buildFinancialExpectation } from "@/lib/campaign-financial-guard";
-import { patchCampaign } from "@/lib/campaign-patch";
-import { formatCurrency, formatDateWithWeekday, formatNumber } from "@/lib/format";
-import { MONEY_DIRECTION_ICON, MONEY_DIRECTION_TEXT } from "@/lib/money-direction";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { CashFlowPageData } from "@/lib/cash-flow-data";
+import { addDays, firstShownDay, weekStart, type CashFlowFilter } from "@/lib/cash-flow-plan";
+import { isReadyForBook } from "@/lib/ledger-book";
+import { FIRST_LEDGER_YEAR } from "@/lib/ledger-year";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-const FIELD_CLASS =
-  "h-8 rounded-lg border border-border bg-background px-2 text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-50";
+type Tab = "schedule" | "transactions";
 
-function formatAsOf(iso: string) {
-  return new Intl.DateTimeFormat("ko-KR", {
-    month: "long",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "Asia/Seoul",
-  }).format(new Date(iso));
-}
+const TAB_CLASS =
+  "h-9 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 text-xs text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none group-data-[variant=default]/tabs-list:data-active:shadow-none";
 
 /**
- * 자금 일정 — 「언제까지 얼마가 필요하고, 지금 얼마가 있는가」. 판정은 전부 `cash-flow-plan.ts` 가 한다.
- * 모르는 금액은 계산에서 빼고, 빠졌다는 사실을 잔액 옆에 늘 함께 적는다.
+ * 자금 일정 — 「언제까지 얼마가 필요하고, 지금 얼마가 있는가」와 통장 거래 분류.
+ * 판정은 `cash-flow-plan.ts`(일정·잔액)와 `ledger-book.ts`(분류·장부)가 한다.
  */
-export function CashFlowClient({ data }: { data: CashFlowPageData }) {
-  const { plan, balance, today } = data;
-  const isEmpty = plan.days.length === 0 && plan.toFill.length === 0 && plan.lateDeposits.length === 0;
+export function CashFlowClient({ data, initialTab }: { data: CashFlowPageData; initialTab: Tab }) {
+  const router = useRouter();
+  const [loadingMonth, startMonth] = useTransition();
+  const { today, ledger, isOperator } = data;
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const [filter, setFilter] = useState<CashFlowFilter>("all");
+  const [query, setQuery] = useState("");
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set([firstShownDay(today)]));
+  const [day, setDay] = useState<string | null>(null);
+  const [moveFilter, setMoveFilter] = useState<TransactionFilter>("all");
+  const [moveQuery, setMoveQuery] = useState("");
+
+  const urlOf = (nextTab: Tab, month: string) => {
+    const params = new URLSearchParams();
+    if (nextTab === "transactions") params.set("tab", nextTab);
+    if (month !== today.slice(0, 7)) params.set("month", month);
+    return params.size > 0 ? `/cash-flow?${params}` : "/cash-flow";
+  };
+  function openTab(next: Tab) {
+    setTab(next);
+    window.history.replaceState(null, "", urlOf(next, ledger.month));
+  }
+  function openMonth(month: string) {
+    setMoveFilter("all");
+    startMonth(() => router.replace(urlOf("transactions", month), { scroll: false }));
+  }
+  function showOthers(month: string) {
+    setTab("transactions");
+    setMoveQuery("");
+    if (month === ledger.month) window.history.replaceState(null, "", urlOf("transactions", month));
+    else openMonth(month);
+    setMoveFilter("others");
+  }
+  function goToDay(next: string | null) {
+    setDay(next);
+    if (!next) return;
+    setFilter("all");
+    setQuery("");
+    setFolded((current) => new Set([...current].filter((week) => week !== weekStart(next))));
+  }
+  function showSchedule(next: CashFlowFilter) {
+    setFilter(next);
+    setQuery("");
+  }
 
   return (
     <CrmShell>
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-4 md:p-6 md:px-8">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-ambient">
-          <div className="flex flex-1 flex-col gap-6 overflow-y-auto p-4 md:p-5">
-            <div className="grid gap-3 md:grid-cols-3">
-              <BalanceTile balance={balance} />
-              <Tile
-                label={`${HORIZON_DAYS}일 안에 나갈 돈`}
-                value={formatCurrency(plan.outgoing)}
-                note={
-                  plan.unknownPayouts > 0
-                    ? `날짜나 금액을 모르는 지급 ${plan.unknownPayouts}건은 빠져 있어요`
-                    : plan.noChannel > 0
-                      ? `판매 채널이 없는 캠페인 ${plan.noChannel}건은 빠져 있어요`
-                      : "판매가 끝난 캠페인의 지급은 모두 들어 있어요"
-                }
-              />
-              <Tile
-                label="잔액이 가장 적은 날"
-                value={plan.lowest ? formatCurrency(plan.lowest.balance) : "—"}
-                urgent={plan.lowest != null && plan.lowest.balance < 0}
-                note={
-                  plan.lowest
-                    ? `${plan.lowest.date === today ? "오늘" : formatDateWithWeekday(plan.lowest.date)}${plan.unknownPayouts > 0 ? " · 모르는 지급은 빼고 계산" : ""}`
-                    : "통장 잔액을 적으면 계산돼요"
-                }
-              />
-            </div>
-
-            {isEmpty && <DataEmpty title="앞으로 오갈 돈이 없습니다" />}
-
-            {plan.toFill.length > 0 && (
-              <Section title="날짜나 금액을 채워 주세요" count={plan.toFill.length}>
-                <RowTable rows={plan.toFill} />
-              </Section>
-            )}
-
-            {plan.days.length > 0 && (
-              <Section
-                title="날짜별 일정"
-                note={
-                  plan.days.some((day) => day.rows.some((row) => row.overdue))
-                    ? "날짜가 지난 지급은 오늘 나가는 것으로 계산했어요"
-                    : undefined
-                }
-              >
-                <Table>
-                  <RowHead balance />
-                  <TableBody>
-                    {plan.days.map((day) =>
-                      day.rows.map((row, index) => (
-                        <MoneyRow
-                          key={row.key}
-                          row={row}
-                          balance={index === day.rows.length - 1 ? day.balance : undefined}
-                        />
-                      )),
-                    )}
-                  </TableBody>
-                </Table>
-              </Section>
-            )}
-
-            {plan.lateDeposits.length > 0 && (
-              <Section
-                title="받을 날이 지난 입금"
-                count={plan.lateDeposits.length}
-                note="언제 들어올지 몰라 잔액 계산에는 넣지 않았어요"
-              >
-                <RowTable rows={plan.lateDeposits} />
-              </Section>
-            )}
-
-            {(plan.stillSelling > 0 || plan.noChannel > 0) && (
-              <p className="text-xs text-muted-foreground">
-                {[
-                  plan.stillSelling > 0 && `아직 판매 기간이라 날짜나 금액이 없는 ${plan.stillSelling}건`,
-                  plan.noChannel > 0 && `판매 채널이 비어 있는 캠페인 ${plan.noChannel}건`,
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-                은 여기에 넣지 않았어요.
-              </p>
-            )}
-          </div>
+      <div className="flex w-full flex-col px-5 pb-5 pt-5 md:px-8">
+        <div role="group" aria-label="금액 요약" className={cn(MONEY_STRIP_CLASS, "mb-4")}>
+          <Balance data={data} />
+          {tab === "schedule" ? (
+            <ScheduleStats data={data} onDay={goToDay} onFilter={showSchedule} />
+          ) : (
+            <TransactionStats data={data} onFilter={setMoveFilter} />
+          )}
         </div>
+        <Tabs
+          value={tab}
+          onValueChange={(next) => openTab(next as Tab)}
+          className="gap-0 rounded-2xl border border-border bg-card shadow-ambient"
+        >
+          <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
+            <TabsList className="h-9 bg-transparent p-0">
+              <TabsTrigger value="schedule" className={TAB_CLASS}>
+                지급일정
+              </TabsTrigger>
+              <TabsTrigger value="transactions" className={TAB_CLASS}>
+                거래내역
+              </TabsTrigger>
+            </TabsList>
+            <div className="flex flex-wrap items-center gap-2">
+              {tab === "transactions" && <MonthNav month={ledger.month} today={today} disabled={loadingMonth} onChange={openMonth} />}
+              {tab === "schedule" ? (
+                <Search value={query} onChange={setQuery} />
+              ) : (
+                <Search value={moveQuery} onChange={setMoveQuery} />
+              )}
+              {tab === "transactions" && !isOperator && (
+                <>
+                  <BankImportDialog month={ledger.month} />
+                  <BookDownload data={data} />
+                </>
+              )}
+            </div>
+          </div>
+          <TabsContent value="schedule" className="px-5 pb-5 pt-4">
+            <CashFlowSchedule
+              data={data}
+              filter={filter}
+              onFilter={setFilter}
+              query={query}
+              folded={folded}
+              onFold={(week) =>
+                setFolded((current) => {
+                  const next = new Set(current);
+                  if (!next.delete(week)) next.add(week);
+                  return next;
+                })
+              }
+              day={day}
+              onDay={goToDay}
+              onShowOthers={showOthers}
+            />
+          </TabsContent>
+          <TabsContent value="transactions" className={cn("px-5 pb-5 pt-4", loadingMonth && "opacity-60")}>
+            <CashFlowTransactions
+              items={ledger.items}
+              options={ledger.options}
+              isOperator={isOperator}
+              filter={moveFilter}
+              onFilter={setMoveFilter}
+              query={moveQuery}
+            />
+          </TabsContent>
+        </Tabs>
       </div>
     </CrmShell>
   );
 }
 
-function BalanceTile({ balance }: { balance: CashBalance | null }) {
-  const router = useRouter();
-  const [value, setValue] = useState("");
-  const [saving, setSaving] = useState(false);
+const STAT_CLASS = "flex shrink-0 items-center gap-1.5";
 
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
-    const amount = parseWon(value);
-    if (amount == null) {
-      toast.error("잔액을 숫자로 적어 주세요.");
-      return;
-    }
-    setSaving(true);
+/** 요약띠 한 칸. 누르면 아래 표가 그 내용으로 바뀐다. */
+function Stat({
+  icon: Icon,
+  label,
+  tone,
+  hint,
+  onClick,
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  tone?: "urgent" | "caution";
+  hint?: string;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  const body = (
+    <>
+      <Icon aria-hidden className="size-3.5 text-muted-foreground" />
+      <span className="font-medium">{label}:</span>
+      <span
+        className={cn(
+          "font-semibold tabular-nums text-foreground",
+          tone === "urgent" && "text-status-urgent-text",
+          tone === "caution" && "text-status-caution-text",
+          onClick && "group-hover:underline group-hover:underline-offset-4",
+        )}
+      >
+        {children}
+      </span>
+    </>
+  );
+  const content = onClick ? (
+    <button type="button" onClick={onClick} className={cn(STAT_CLASS, "group rounded-sm", FOCUS_RING)}>
+      {body}
+    </button>
+  ) : (
+    <div className={STAT_CLASS} tabIndex={hint ? 0 : undefined}>
+      {body}
+    </div>
+  );
+  if (!hint) return content;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{content}</TooltipTrigger>
+      <TooltipContent>{hint}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function StatGroup({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-l border-border pl-6">{children}</div>;
+}
+
+function asOfText({ asOf, source }: NonNullable<CashFlowPageData["balanceFrom"]>): string {
+  const at = new Intl.DateTimeFormat("ko-KR", {
+    month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Seoul",
+  }).format(new Date(asOf));
+  return `${at}에 ${source === "bank" ? "통장 거래에 찍힌" : "적은"} 잔액에서, 그 뒤에 처리한 돈을 더하고 뺐어요. 누르면 고칠 수 있어요`;
+}
+
+function Balance({ data }: { data: CashFlowPageData }) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const { plan, balanceFrom, isOperator } = data;
+
+  async function save(amount: number) {
     const response = await fetch("/api/cash-balance", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ amount }),
     }).catch(() => null);
-    setSaving(false);
-    if (!response?.ok) {
-      toast.error("잔액을 저장하지 못했습니다. 다시 시도해주세요.");
-      return;
-    }
-    setValue("");
+    if (!response?.ok) toast.error("잔액을 저장하지 못했습니다. 다시 시도해주세요.");
     router.refresh();
   }
 
-  return (
-    <Tile
-      label="통장 잔액"
-      value={balance ? formatCurrency(balance.amount) : "—"}
-      note={
-        balance
-          ? `${formatAsOf(balance.asOf)}에 적은 금액이에요. 그 뒤에 오간 돈은 반영되지 않아요`
-          : "은행 앱에서 본 잔액을 적어 주세요"
-      }
-    >
-      <form onSubmit={save} className="mt-3 flex gap-2">
-        <input
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          inputMode="numeric"
-          placeholder="지금 잔액"
-          aria-label="지금 통장 잔액"
-          className={cn(FIELD_CLASS, "min-w-0 flex-1 text-right")}
+  if (isOperator) {
+    return (
+      <Stat icon={WalletIcon} label="통장 잔액">
+        <HiddenBalance />
+      </Stat>
+    );
+  }
+  if (editing) {
+    return (
+      <div className={STAT_CLASS}>
+        <WalletIcon aria-hidden className="size-3.5" />
+        <span className="font-medium">통장 잔액:</span>
+        <WonInput
+          value={plan.balance}
+          label="통장 잔액"
+          allowNegative
+          onSave={save}
+          onClose={() => setEditing(false)}
+          className="-my-1 h-6 w-28 text-xs font-semibold"
         />
-        <Button type="submit" disabled={saving || value.trim() === ""}>
-          잔액 저장
-        </Button>
-      </form>
-    </Tile>
+      </div>
+    );
+  }
+  return (
+    <Stat
+      icon={WalletIcon}
+      label="통장 잔액"
+      tone={plan.balance == null ? "caution" : plan.balance < 0 ? "urgent" : undefined}
+      hint={balanceFrom ? asOfText(balanceFrom) : "은행 앱에서 본 잔액을 적으면 날마다 얼마가 남는지 계산돼요"}
+      onClick={() => setEditing(true)}
+    >
+      <span className="inline-flex items-center gap-1.5">
+        {plan.balance == null ? "적어 주세요" : `${won(plan.balance)}원`}
+        <PencilIcon aria-hidden className="size-3 text-muted-foreground" />
+      </span>
+    </Stat>
   );
 }
 
-function Tile({
-  label,
-  value,
-  note,
-  urgent = false,
-  children,
+function ScheduleStats({
+  data: { plan, today, isOperator },
+  onDay,
+  onFilter,
 }: {
-  label: string;
-  value: string;
-  note: string;
-  urgent?: boolean;
-  children?: React.ReactNode;
+  data: CashFlowPageData;
+  onDay: (day: string) => void;
+  onFilter: (filter: CashFlowFilter) => void;
 }) {
+  const { lowest, soon, unknown, stillSelling, noChannel } = plan;
+  const short = lowest != null && lowest.balance < 0;
+  const skipped = [
+    stillSelling > 0 && `아직 판매 중이라 정해지지 않은 ${stillSelling}건`,
+    noChannel > 0 && `판매 채널이 없는 캠페인 ${noChannel}건`,
+  ].filter(Boolean);
   return (
-    <div className="rounded-xl border border-border bg-card p-4 shadow-soft-sm">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 text-2xl font-semibold tabular-nums", urgent ? "text-status-urgent-text" : "text-foreground")}>
-        {value}
-      </p>
-      <p className="mt-1 text-xs text-muted-foreground">{note}</p>
-      {children}
+    <StatGroup>
+      {isOperator ? (
+        <Stat icon={TrendingDownIcon} label="가장 적은 날">
+          <HiddenBalance />
+        </Stat>
+      ) : (
+        lowest && (
+          <Stat
+            icon={TrendingDownIcon}
+            label={short ? `${dayLabel(lowest.date)} 모자라는 돈` : `가장 적은 날 ${lowest.date === today ? "오늘" : dayLabel(lowest.date)}`}
+            tone={short ? "urgent" : undefined}
+            hint={unknown > 0 ? "날짜나 금액을 모르는 돈은 빼고 계산했어요" : undefined}
+            onClick={() => onDay(lowest.date)}
+          >
+            {won(Math.abs(lowest.balance))}원
+          </Stat>
+        )
+      )}
+      <Stat icon={ArrowUpRightIcon} label="7일 안에 보낼 돈" onClick={() => onFilter("out")}>
+        {won(soon.amount)}원{soon.unknown > 0 && <span className="font-medium text-status-caution-text"> + 미정 {soon.unknown}건</span>}
+      </Stat>
+      <Stat
+        icon={CircleHelpIcon}
+        label="날짜·금액 미정"
+        hint={skipped.length > 0 ? `${skipped.join(", ")}은 여기에 없어요` : undefined}
+        onClick={() => onFilter("unknown")}
+      >
+        {unknown}건
+      </Stat>
+    </StatGroup>
+  );
+}
+
+function TransactionStats({ data: { ledger }, onFilter }: { data: CashFlowPageData; onFilter: (filter: TransactionFilter) => void }) {
+  const month = `${Number(ledger.month.slice(5))}월`;
+  const total = (sign: 1 | -1) => ledger.items.reduce((sum, { amount }) => (amount * sign > 0 ? sum + amount * sign : sum), 0);
+  const todo = ledger.items.filter((item) => !item.category).length;
+  return (
+    <StatGroup>
+      <Stat icon={ArrowDownLeftIcon} label={`${month} 들어온 돈`} onClick={() => onFilter("in")}>
+        {won(total(1))}원
+      </Stat>
+      <Stat icon={ArrowUpRightIcon} label={`${month} 나간 돈`} onClick={() => onFilter("out")}>
+        {won(total(-1))}원
+      </Stat>
+      <Stat icon={CircleHelpIcon} label="분류 전" onClick={() => onFilter("todo")}>
+        {todo}건
+      </Stat>
+    </StatGroup>
+  );
+}
+
+function MonthNav({
+  month,
+  today,
+  disabled,
+  onChange,
+}: {
+  month: string;
+  today: string;
+  disabled: boolean;
+  onChange: (month: string) => void;
+}) {
+  const previous = addDays(`${month}-01`, -1).slice(0, 7);
+  const next = addDays(`${month}-01`, 31).slice(0, 7);
+  const step = (target: string, label: string, Icon: LucideIcon, blocked: boolean) => (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled || blocked}
+      onClick={() => onChange(target)}
+      className={cn("grid size-7 place-items-center rounded-lg text-slate-700 hover:bg-muted disabled:pointer-events-none disabled:text-slate-300", FOCUS_RING)}
+    >
+      <Icon aria-hidden className="size-3.5" />
+    </button>
+  );
+  return (
+    <div role="group" aria-label="달 고르기" className="flex h-9 items-center rounded-lg border border-border/80 bg-white px-1 shadow-soft-sm">
+      {step(previous, "앞 달", ChevronLeftIcon, previous < `${FIRST_LEDGER_YEAR}-01`)}
+      <span aria-live="polite" className="min-w-20 text-center text-xs font-semibold tabular-nums">
+        {month.slice(0, 4)}년 {Number(month.slice(5))}월
+      </span>
+      {step(next, "다음 달", ChevronRightIcon, next > today.slice(0, 7))}
     </div>
   );
 }
 
-function Section({
-  title,
-  count,
-  note,
-  children,
-}: {
-  title: string;
-  count?: number;
-  note?: string;
-  children: React.ReactNode;
-}) {
+function Search({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-baseline gap-x-2">
-        <h2 className="text-sm font-semibold text-foreground">
-          {title}
-          {count != null && <span className="ml-1 tabular-nums text-muted-foreground">{count}</span>}
-        </h2>
-        {note && <p className="text-xs text-muted-foreground">{note}</p>}
-      </div>
-      <div className="overflow-hidden rounded-xl border border-border bg-card">{children}</div>
-    </section>
-  );
-}
-
-function RowHead({ balance = false }: { balance?: boolean }) {
-  return (
-    <TableHeader>
-      <TableRow>
-        <TableHead className="w-44">날짜</TableHead>
-        <TableHead className="w-32">종류</TableHead>
-        <TableHead>캠페인</TableHead>
-        <TableHead className="w-80 text-right">금액</TableHead>
-        {balance && <TableHead className="w-36 text-right">남는 잔액</TableHead>}
-      </TableRow>
-    </TableHeader>
-  );
-}
-
-function RowTable({ rows }: { rows: CashFlowRow[] }) {
-  return (
-    <Table>
-      <RowHead />
-      <TableBody>
-        {rows.map((row) => (
-          <MoneyRow key={row.key} row={row} />
-        ))}
-      </TableBody>
-    </Table>
-  );
-}
-
-/** `balance`: undefined = 잔액 칸 비움(같은 날 앞줄), null = 잔액을 안 적어 모름 */
-function MoneyRow({ row, balance }: { row: CashFlowRow; balance?: number | null }) {
-  const router = useRouter();
-  const [refreshing, startRefresh] = useTransition();
-  const [saving, setSaving] = useState(false);
-  // 저장이 거절되면 날짜 칸을 다시 그려 저장된 값으로 되돌린다.
-  const [failures, setFailures] = useState(0);
-  const busy = saving || refreshing;
-  const Icon = MONEY_DIRECTION_ICON[row.direction];
-
-  async function save(patch: Record<string, unknown>) {
-    if (!row.campaignId) return;
-    setSaving(true);
-    const result = await patchCampaign(
-      row.campaignId,
-      { ...patch, expectedFinancials: buildFinancialExpectation(row.baseline, patch) },
-      { fallbackError: "저장하지 못했습니다. 다시 시도해주세요." },
-    );
-    setSaving(false);
-    if (!result.ok) {
-      toast.error(result.error);
-      setFailures((count) => count + 1);
-    }
-    startRefresh(() => router.refresh());
-  }
-
-  return (
-    <TableRow>
-      <TableCell>
-        {row.dateField ? (
-          <InlineDateField
-            key={failures}
-            value={row.date ?? ""}
-            onCommit={(next) => save({ [row.dateField!]: next || null })}
-            disabled={busy}
-            className={cn(FIELD_CLASS, "w-36")}
-            aria-label={`${row.title} ${row.kindLabel} 날짜`}
-          />
-        ) : (
-          <span className="pl-2 tabular-nums">{row.date && formatDateWithWeekday(row.date)}</span>
-        )}
-      </TableCell>
-      <TableCell>
-        <span className="flex items-center gap-1.5">
-          <Icon className={cn("size-4 shrink-0", MONEY_DIRECTION_TEXT[row.direction])} aria-hidden />
-          {row.kindLabel}
-        </span>
-      </TableCell>
-      <TableCell className="whitespace-normal">
-        {row.campaignId ? (
-          <Link
-            href={`/settlement?campaign=${encodeURIComponent(row.campaignId)}`}
-            className="rounded-sm font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-          >
-            {row.title}
-          </Link>
-        ) : (
-          <span className="font-medium text-foreground">{row.title}</span>
-        )}
-      </TableCell>
-      <TableCell>
-        <AmountCell key={`${row.amount}:${row.confirmed}`} row={row} busy={busy} onSave={save} />
-      </TableCell>
-      {balance !== undefined && (
-        <TableCell
-          className={cn("text-right tabular-nums", balance != null && balance < 0 && "font-semibold text-status-urgent-text")}
-        >
-          {balance == null ? "—" : formatCurrency(balance)}
-        </TableCell>
-      )}
-    </TableRow>
-  );
-}
-
-function AmountCell({
-  row,
-  busy,
-  onSave,
-}: {
-  row: CashFlowRow;
-  busy: boolean;
-  onSave: (patch: Record<string, unknown>) => void;
-}) {
-  const initial = row.amount == null ? "" : formatNumber(row.amount);
-  const [value, setValue] = useState(initial);
-  const badge = row.amount != null && (
-    <Badge variant={row.confirmed ? "secondary" : "outline"}>{row.confirmed ? "확정" : "예상"}</Badge>
-  );
-
-  if (!row.amountField) {
-    return (
-      <span className="flex items-center justify-end gap-2 tabular-nums">
-        {badge}
-        {row.amount != null ? (
-          formatCurrency(row.amount)
-        ) : (
-          <Link
-            href={`/settlement?campaign=${encodeURIComponent(row.campaignId ?? "")}`}
-            className="text-primary underline-offset-4 hover:underline"
-          >
-            {row.needsSales ? "정산 관리에서 매출부터 적기" : "정산 관리에서 적기"}
-          </Link>
-        )}
-      </span>
-    );
-  }
-
-  const field = row.amountField;
-  // 예상 금액은 그대로 두고 눌러도 「확정」이 된다. 확정 금액은 바꿨을 때만 저장한다.
-  const canSave = value.trim() !== "" && (value !== initial || !row.confirmed);
-
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        const amount = parseWon(value);
-        if (amount == null || amount < 0) {
-          toast.error("금액을 숫자로 적어 주세요.");
-          return;
-        }
-        onSave(buildAmountPatch(field, amount));
-      }}
-      className="flex items-center justify-end gap-2"
-    >
-      {badge}
-      <input
+    <InputGroup className="h-9 rounded-lg border border-slate-200 bg-white shadow-soft-sm sm:w-64">
+      <InputGroupAddon>
+        <SearchIcon aria-hidden className="size-4 text-muted-foreground" />
+      </InputGroupAddon>
+      <InputGroupInput
+        type="search"
         value={value}
-        onChange={(event) => setValue(event.target.value)}
-        inputMode="numeric"
-        placeholder="금액"
-        disabled={busy}
-        aria-label={`${row.title} ${row.kindLabel} 금액`}
-        className={cn(FIELD_CLASS, "w-32 text-right")}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="거래처 찾기"
+        aria-label="거래처 찾기"
+        className="h-full text-xs md:text-xs"
       />
-      <Button type="submit" variant="outline" disabled={busy || !canSave}>
-        확정
-      </Button>
-    </form>
+    </InputGroup>
+  );
+}
+
+function BookDownload({ data: { ledger } }: { data: CashFlowPageData }) {
+  const year = ledger.month.slice(0, 4);
+  const waiting = ledger.items.filter((item) => !isReadyForBook(item)).length;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button asChild variant="outline" className="h-9 text-xs">
+          <a href={`/api/ledger/export?year=${year}`} download>
+            장부 내려받기
+          </a>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        {year}년 거래를 엑셀로 내려받아요. 분류나 증빙을 고르지 않은 거래는 빠져요{waiting > 0 && `(이 달 ${waiting}건)`}
+      </TooltipContent>
+    </Tooltip>
   );
 }

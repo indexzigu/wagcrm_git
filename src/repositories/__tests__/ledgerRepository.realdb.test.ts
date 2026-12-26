@@ -1,4 +1,4 @@
-/** 비용 장부 저장소 실 SQLite 회귀 — 한국 시간 연도 경계 · 다시 넣기 · 확인과 되돌리기. 공유 dev.db 는 건드리지 않는다. */
+/** 통장 거래 저장소 실 SQLite 회귀 — 한국 시간 연도 경계 · 다시 넣기 · 확인과 되돌리기. 공유 dev.db 는 건드리지 않는다. */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -56,5 +56,24 @@ describe("ledgerRepository (실 SQLite)", () => {
     expect((await prisma.ledgerEntry.findUniqueOrThrow({ where: { id } })).confirmedAt).toBeInstanceOf(Date);
     await ledgerRepository.classify([id], null, null);
     expect(await prisma.ledgerEntry.findUniqueOrThrow({ where: { id } })).toMatchObject({ category: null, evidence: null, confirmedAt: null });
+  });
+
+  it("기간은 끝 날을 빼고 오래된 것부터 읽고, 그 앞 잔액을 찾는다", async () => {
+    await ledgerRepository.addNew(paste(LAST, FIRST), "owner@example.com");
+    const newYear = new Date("2027-01-01T00:00:00+09:00");
+    expect((await ledgerRepository.listRange(new Date("2026-12-01T00:00:00+09:00"), newYear)).map((row) => row.balance)).toEqual([9000]);
+    expect(await ledgerRepository.balanceBefore(newYear)).toBe(9000);
+    expect(await ledgerRepository.balanceBefore(new Date("2026-01-01T00:00:00+09:00"))).toBeNull();
+  });
+
+  it("거래처마다 가장 최근에 고른 분류를 배운다", async () => {
+    await ledgerRepository.addNew(paste(LAST, FIRST.replaceAll("나", "가")), "owner@example.com");
+    const [older] = await ledgerRepository.listYear(2026);
+    const [newer] = await ledgerRepository.listYear(2027);
+    await ledgerRepository.classify([older.id], "SUPPLIES", "CARD");
+    await ledgerRepository.classify([newer.id], "SHIPPING", "TAX_INVOICE");
+    expect(await ledgerRepository.learnedCategories()).toEqual([
+      { counterparty: "가", deposit: false, category: "SHIPPING", evidence: "TAX_INVOICE" },
+    ]);
   });
 });

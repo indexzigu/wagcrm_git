@@ -1,7 +1,7 @@
 /**
- * 비용 장부(`/ledger`) 판정 SSOT(client-safe 순수) — 통장 내역 읽기, 중복 식별값, 분류 추천, 장부 행·분개.
+ * 거래내역(`/cash-flow` 의 두 번째 탭)과 내려받는 장부의 판정 SSOT(client-safe 순수) — 통장 내역 읽기, 중복 식별값, 분류 추천, 장부 행·분개.
  *
- * ⛔ 추천은 추천일 뿐이다. 오너가 확인한 줄(`confirmed`)만 합계와 내려받는 장부에 들어간다.
+ * ⛔ 추천은 추천일 뿐이다. 오너가 분류와 증빙을 고른 줄만 내려받는 장부에 들어간다.
  * ⛔ 거래처 실명을 규칙에 적지 말 것(공개 레포) — 사람·회사별 분류는 오너가 확인한 줄에서 배운다.
  */
 import { toKstYmd } from "@/lib/date-utils";
@@ -158,53 +158,34 @@ const KEYWORDS: { deposit: boolean; words: RegExp; category: LedgerCategory; evi
   { deposit: false, words: /OPENAI|ANTHROPIC|CLAUDE|VERCEL|SUPABASE|CLOUDFLARE|SLACK|NOTION|FIGMA/i, category: "SERVICE_FEE", evidence: "OVERSEAS" },
 ];
 
-export interface LedgerGroup {
-  key: string;
-  counterparty: string;
-  deposit: boolean;
-  rows: LedgerRow[];
-  total: number;
-  category: LedgerCategory | null;
+export interface CategoryHint {
+  category: LedgerCategory;
   evidence: LedgerEvidence | null;
-  /** 추천의 근거 — 같은 거래처를 앞서 확인한 분류(`history`)인가, 이름으로 짐작한 것(`name`)인가 */
-  suggestedBy: "history" | "name" | null;
 }
 
-const groupKey = (row: LedgerRow) => `${row.amount >= 0 ? "in" : "out"}|${row.counterparty}`;
+/** 이미 고른 분류 — 최근 것이 먼저 온다. */
+export type LearnedCategory = CategoryHint & { counterparty: string; deposit: boolean };
 
-/** 같은 거래처·같은 방향끼리 묶는다. 금액이 큰 묶음이 먼저 온다. */
-export function groupUnconfirmed(rows: LedgerRow[]): LedgerGroup[] {
-  const learned = new Map<string, LedgerRow>();
-  for (const row of rows) {
-    const known = learned.get(groupKey(row));
-    if (row.category && (!known || known.date <= row.date)) learned.set(groupKey(row), row);
-  }
-  const groups = new Map<string, LedgerRow[]>();
-  for (const row of rows) {
-    if (row.category) continue;
-    const key = groupKey(row);
-    groups.set(key, [...(groups.get(key) ?? []), row]);
-  }
-  return [...groups]
-    .map(([key, members]): LedgerGroup => {
-      const { counterparty, amount } = members[0];
-      const deposit = amount >= 0;
-      const before = learned.get(key);
-      const guess = before ? undefined : KEYWORDS.find((rule) => rule.deposit === deposit && rule.words.test(counterparty));
-      const category = before?.category ?? guess?.category ?? null;
-      const card = members.every((row) => row.method === "체크") ? ("CARD" as const) : null;
-      return {
-        key,
-        counterparty,
-        deposit,
-        rows: members,
-        total: members.reduce((sum, row) => sum + row.amount, 0),
-        category,
-        evidence: before?.evidence ?? guess?.evidence ?? card,
-        suggestedBy: before ? "history" : guess ? "name" : null,
-      };
-    })
-    .sort((a, b) => Math.abs(b.total) - Math.abs(a.total) || a.key.localeCompare(b.key));
+/** 분류를 추천한다: 같은 거래처에 지난번 고른 것이 먼저고, 없으면 이름으로 짐작한다. 모르면 null. */
+export function suggestCategory(
+  row: Pick<LedgerRow, "amount" | "counterparty" | "method">,
+  learned: readonly LearnedCategory[],
+): CategoryHint | null {
+  const deposit = row.amount >= 0;
+  const before = learned.find((item) => item.deposit === deposit && item.counterparty === row.counterparty);
+  if (before) return { category: before.category, evidence: before.evidence };
+  const guess = KEYWORDS.find((rule) => rule.deposit === deposit && rule.words.test(row.counterparty));
+  return guess ? { category: guess.category, evidence: guess.evidence ?? usualEvidence(row) } : null;
+}
+
+/** 체크카드로 낸 돈의 증빙은 카드 전표다. */
+export function usualEvidence(row: Pick<LedgerRow, "method">): LedgerEvidence | null {
+  return row.method === "체크" ? "CARD" : null;
+}
+
+/** 장부에 적을 만큼 다 골랐는가 — 증빙을 모르면 부가세를 나눌 수 없다. */
+export function isReadyForBook(row: Pick<LedgerRow, "category" | "evidence">): boolean {
+  return row.category != null && (row.evidence != null || !needsEvidence(row.category));
 }
 
 export interface BookLine {
@@ -220,11 +201,11 @@ export interface BookLine {
   total: number;
 }
 
-/** 확인한 줄만 장부 행으로 바꾼다. */
+/** 분류와 증빙을 모두 고른 줄만 장부 행으로 바꾼다. */
 export function toBookLines(rows: LedgerRow[]): BookLine[] {
   return rows
     .flatMap((row): BookLine[] => {
-      if (!row.category) return [];
+      if (!row.category || !isReadyForBook(row)) return [];
       const def = LEDGER_CATEGORIES[row.category];
       const total = def.kind === "income" ? row.amount : -row.amount;
       if (def.kind === "expense" && row.evidence === "WITHHOLDING") {
@@ -238,11 +219,6 @@ export function toBookLines(rows: LedgerRow[]): BookLine[] {
       return [{ row, category: row.category, kind: def.kind, supply, vat: total - supply, withheld: 0, total }];
     })
     .sort((a, b) => a.row.date.localeCompare(b.row.date));
-}
-
-export function summarizeBook(lines: BookLine[]) {
-  const sum = (kind: Kind) => lines.reduce((total, line) => (line.kind === kind ? total + line.supply : total), 0);
-  return { income: sum("income"), expense: sum("expense") };
 }
 
 export function doubleAccountOf(line: BookLine): string {

@@ -1,8 +1,65 @@
-import type { BankRow, LedgerCategory, LedgerEvidence, LedgerRow } from "@/lib/ledger-book";
+import type { BankMove } from "@/lib/cash-flow-plan";
+import type { BankRow, LearnedCategory, LedgerCategory, LedgerEvidence, LedgerRow } from "@/lib/ledger-book";
 import { toKstYmd } from "@/lib/date-utils";
 import { getPrisma } from "@/lib/prisma";
 
+/** 거래내역 한 줄 — 장부 행에 잔액과 캠페인 연결을 더했다. */
+export type LedgerMove = LedgerRow & BankMove;
+
 export const ledgerRepository = {
+  /** 고른 기간의 거래, 오래된 것부터. `to` 는 포함하지 않는다. */
+  async listRange(from: Date, to: Date): Promise<LedgerMove[]> {
+    const rows = await getPrisma().ledgerEntry.findMany({
+      where: { occurredAt: { gte: from, lt: to } },
+      orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true, occurredAt: true, amount: true, balance: true, counterparty: true, method: true,
+        category: true, evidence: true, campaignId: true, moneySlot: true,
+      },
+    });
+    return rows.map(({ occurredAt, amount, balance, category, evidence, ...row }) => ({
+      ...row,
+      at: occurredAt.toISOString(),
+      date: toKstYmd(occurredAt),
+      amount: Number(amount),
+      balance: Number(balance),
+      category: category as LedgerCategory | null,
+      evidence: evidence as LedgerEvidence | null,
+    }));
+  },
+
+  /** 그 시각 바로 앞 거래에 찍힌 잔액. */
+  async balanceBefore(at: Date): Promise<number | null> {
+    const row = await getPrisma().ledgerEntry.findFirst({
+      where: { occurredAt: { lt: at } },
+      orderBy: { occurredAt: "desc" },
+      select: { balance: true },
+    });
+    return row ? Number(row.balance) : null;
+  },
+
+  /** 거래처마다 가장 최근에 고른 분류. */
+  async learnedCategories(): Promise<LearnedCategory[]> {
+    const rows = await getPrisma().ledgerEntry.findMany({
+      where: { category: { not: null } },
+      orderBy: { occurredAt: "desc" },
+      select: { counterparty: true, amount: true, category: true, evidence: true },
+    });
+    const latest = new Map<string, LearnedCategory>();
+    for (const row of rows) {
+      const deposit = Number(row.amount) >= 0;
+      const key = `${deposit}|${row.counterparty}`;
+      if (latest.has(key)) continue;
+      latest.set(key, {
+        counterparty: row.counterparty,
+        deposit,
+        category: row.category as LedgerCategory,
+        evidence: row.evidence as LedgerEvidence | null,
+      });
+    }
+    return [...latest.values()];
+  },
+
   async listYear(year: number): Promise<LedgerRow[]> {
     const rows = await getPrisma().ledgerEntry.findMany({
       where: {
@@ -40,6 +97,12 @@ export const ledgerRepository = {
       where: { id: { in: ids } },
       data: { category, evidence, confirmedAt: category ? new Date() : null },
     });
+    return count;
+  },
+
+  /** 이 거래가 어느 캠페인의 돈인지 적는다. `null` 은 연결을 지운다. */
+  async link(id: string, campaignId: string | null, moneySlot: string | null): Promise<number> {
+    const { count } = await getPrisma().ledgerEntry.updateMany({ where: { id }, data: { campaignId, moneySlot } });
     return count;
   },
 };

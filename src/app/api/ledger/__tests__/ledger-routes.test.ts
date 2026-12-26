@@ -1,16 +1,20 @@
 import { NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireRole, addNew, classify, listYear } = vi.hoisted(() => ({
+const { requireRole, addNew, classify, link, listYear, findUnique } = vi.hoisted(() => ({
   requireRole: vi.fn(),
   addNew: vi.fn(),
   classify: vi.fn(),
+  link: vi.fn(),
+  findUnique: vi.fn(),
   listYear: vi.fn(),
 }));
 vi.mock("@/lib/api-auth", () => ({ requireRole }));
-vi.mock("@/repositories/ledgerRepository", () => ({ ledgerRepository: { addNew, classify, listYear } }));
+vi.mock("@/repositories/ledgerRepository", () => ({ ledgerRepository: { addNew, classify, link, listYear } }));
+vi.mock("@/lib/prisma", () => ({ getPrisma: () => ({ salesCampaign: { findUnique } }) }));
 
 import { PATCH } from "../route";
+import { PATCH as LINK } from "../link/route";
 import { POST } from "../import/route";
 import { GET } from "../export/route";
 
@@ -22,22 +26,37 @@ beforeEach(() => {
   requireRole.mockResolvedValue({ authenticated: true, context: { email: "owner@example.com" } });
 });
 
-describe("비용 장부 API", () => {
+describe("통장 거래 API", () => {
   it("관리자가 아니면 아무것도 읽거나 쓰지 않는다", async () => {
     requireRole.mockResolvedValue({ authenticated: false, response: NextResponse.json({}, { status: 403 }) });
     const answers = [
       await PATCH(send("PATCH", { ids: ["1"], category: null, evidence: null })),
+      await LINK(send("PATCH", { id: "1", campaignId: "c1", slot: "payout" })),
       await POST(send("POST", { text: "x" })),
       await GET(new Request("http://localhost/api/ledger/export")),
     ];
-    expect(answers.map((answer) => answer.status)).toEqual([403, 403, 403]);
-    expect(requireRole.mock.calls).toEqual([["admin"], ["admin"], ["admin"]]);
-    for (const call of [addNew, classify, listYear]) expect(call).not.toHaveBeenCalled();
+    expect(answers.map((answer) => answer.status)).toEqual([403, 403, 403, 403]);
+    expect(requireRole.mock.calls).toEqual([["admin"], ["admin"], ["admin"], ["admin"]]);
+    for (const call of [addNew, classify, link, listYear]) expect(call).not.toHaveBeenCalled();
   });
 
-  it("장부에 들어가는 분류는 증빙 없이는 확인되지 않는다", async () => {
-    expect((await PATCH(send("PATCH", { ids: ["1"], category: "GOODS", evidence: null }))).status).toBe(400);
-    expect(classify).not.toHaveBeenCalled();
+  it("분류를 먼저 적고 증빙은 나중에 골라도 된다", async () => {
+    classify.mockResolvedValue(1);
+    expect((await PATCH(send("PATCH", { ids: ["1"], category: "GOODS", evidence: null }))).status).toBe(200);
+    expect(classify).toHaveBeenCalledWith(["1"], "GOODS", null);
+  });
+
+  it("거래를 있는 캠페인에만 잇고, 연결을 지우면 칸도 비운다", async () => {
+    link.mockResolvedValue(1);
+    findUnique.mockResolvedValueOnce(null);
+    expect((await LINK(send("PATCH", { id: "1", campaignId: "없음", slot: "payout" }))).status).toBe(404);
+    expect((await LINK(send("PATCH", { id: "1", campaignId: "c1", slot: "모름" }))).status).toBe(400);
+    expect(link).not.toHaveBeenCalled();
+
+    findUnique.mockResolvedValue({ id: "c1" });
+    await LINK(send("PATCH", { id: "1", campaignId: "c1", slot: "payout" }));
+    await LINK(send("PATCH", { id: "1", campaignId: null, slot: "payout" }));
+    expect(link.mock.calls).toEqual([["1", "c1", "payout"], ["1", null, null]]);
   });
 
   it("장부에서 빼는 분류와 되돌리기는 증빙을 비운다", async () => {
