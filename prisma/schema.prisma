@@ -1478,6 +1478,26 @@ model CashBalanceEntry {
   @@index([asOf])
 }
 
+/// 비용 장부의 통장 거래 한 줄. 분류(category)는 오너가 확인한 뒤에만 채워진다. 규칙은 `src/lib/ledger-book.ts`.
+model LedgerEntry {
+  id           String    @id @default(cuid())
+  /// 날짜|시간|출금|입금|잔액 — 같은 거래가 두 번 들어오지 않게 막는다
+  bankKey      String    @unique
+  occurredAt   DateTime
+  /// 들어온 돈은 양수, 나간 돈은 음수
+  amount       Decimal   @db.Decimal(14, 2)
+  balance      Decimal   @db.Decimal(14, 2)
+  counterparty String
+  method       String    @default("")
+  category     String?
+  evidence     String?
+  confirmedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  createdBy    String    @default("SYSTEM")
+
+  @@index([occurredAt])
+}
+
 
 // ==== Phase 1 AI 데이터 모델 (2026-07-06, Opus 청사진 기반) ====
 
