@@ -151,6 +151,11 @@ export const SELFHOST_ENV_CONTRACT: readonly EnvContractEntry[] = [
       "🔴 카카오 인제스트 분단 사고의 두 번째 원인. verifyIngestAuth 가 fail-closed 라 비면 인제스트 계열이 전량 401 인데, **수집 러너가 레포 밖이라 CRM 쪽에는 신호가 하나도 남지 않는다** — required 의 교과서적 정의다",
   },
   {
+    envName: "LEDGER_SYNC_TOKEN",
+    disposition: "degrades",
+    reason: "구글 시트가 통장 거래를 매일 보내는 창구의 비밀값. 비면 전부 401 이라 자동 넣기만 멈추고, 화면의 붙여넣기는 그대로 된다",
+  },
+  {
     envName: "PORTAL_SESSION_SECRET",
     disposition: "optional",
     reason:

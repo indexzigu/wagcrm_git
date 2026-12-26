@@ -101,6 +101,7 @@ const EXEMPT_EXACT = [
   "/api/internal/agent/settlement-reconciliation",
   "/api/internal/agent/campaign-items-update-draft",
   "/api/internal/agent/slack-decision",
+  "/api/ledger/sheet-sync",
 ] as const;
 
 function isSessionExempt(pathname: string): boolean {
@@ -133,6 +134,10 @@ const GUARD_RULES: GuardRule[] = [
   {
     pattern: /verifySlackDecisionRequest\s*\(/,
     reason: "@/lib/agent-internal/auth 의 슬랙 버튼 결정 창구 전용 비밀값 검증(터널 경유 거부 포함)",
+  },
+  {
+    pattern: /verifyLedgerSyncAuth\s*\(/,
+    reason: "@/lib/ledger-sync-auth 의 시트 전용 비밀값 검증",
   },
   {
     pattern: /requireAuth\s*\(|requireRole\s*\(/,

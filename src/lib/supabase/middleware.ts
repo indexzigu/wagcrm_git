@@ -267,6 +267,9 @@ export async function updateSession(request: NextRequest) {
     request.nextUrl.pathname !== "/api/internal/agent/campaign-items-update-draft" &&
     // 슬랙 버튼 결정 창구 — 인증은 핸들러의 `verifySlackDecisionRequest`(전용 비밀값, 워커 비밀값과 분리)가 유일하다.
     request.nextUrl.pathname !== "/api/internal/agent/slack-decision" &&
+    // 구글 시트 스크립트가 통장 거래를 보내는 창구(세션 없음) — 정확 경로로만 제외한다. 나머지 /api/ledger/* 는 관리자 세션이
+    // 필요하다. 인증은 핸들러의 `verifyLedgerSyncAuth`(전용 비밀값)가 유일하다.
+    request.nextUrl.pathname !== "/api/ledger/sheet-sync" &&
     !request.nextUrl.pathname.startsWith("/login") &&
     !request.nextUrl.pathname.startsWith("/auth") &&
     // Sentry 터널(next.config.ts `tunnelRoute`) — 브라우저가 광고차단기를 우회해 에러를 보내는
