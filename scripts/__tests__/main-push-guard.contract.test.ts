@@ -222,6 +222,66 @@ describe("문② deploy.sh 배포 직전 CI 게이트(안전장치 ⑦)", () => 
     });
   });
 
+  // 클라우드에서 만들어 웹에서 머지한 복잡한 PR 은 이 맥의 PR 관문을 거치지 않는다. 배포 직전에 GPT 검토
+  // 기록을 한 번 더 본다. 실제 deploy.sh 에서 두 구간(우회 판정, PR 별 확인~종료)을 잘라 가짜 확인 스크립트로 돌린다.
+  describe("GPT 검토 기록 확인", () => {
+    const cut = (from: string, to: string) => {
+      const start = src.indexOf(from);
+      const end = src.indexOf(to, start);
+      expect(start, from).toBeGreaterThan(-1);
+      expect(end, to).toBeGreaterThan(start);
+      return src.slice(start, end);
+    };
+    const run = (check: string, env: Record<string, string> = {}, gate = "on") =>
+      spawnSync(
+        "/bin/bash",
+        [
+          "-c",
+          [
+            "set -euo pipefail",
+            `GPT_GATE=${gate}`,
+            cut('if [ "${SKIP_GPT_GATE:-0}" = "1" ]; then', "    for GATE_SHA in"),
+            "for GATE_PR_NUM in 7 8; do GATE_HEAD_SHA=headsha; GATE_SHA=mergesha",
+            cut('if [ "$GPT_GATE" = "on" ]; then', '\ngit checkout "$TRACK_BRANCH"').replace(/\n  fi\nfi\s*$/, "\n"),
+            "echo REACHED",
+          ].join("\n"),
+        ],
+        { encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: "/nonexistent", GPT_REVIEW_CHECK: check, ...env } },
+      );
+
+    it("통과하면 PR 번호·head·머지 커밋을 넘기고 계속한다", () => {
+      const r = run("/bin/echo");
+      expect(r.stderr).toBe("");
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain("check --notes-repo /nonexistent/Projects/wag-crm 7 headsha mergesha");
+      expect(r.stdout).toContain("REACHED");
+    });
+    it("막히면 걸린 PR 을 모두 알리고 배포를 멈춘다", () => {
+      const r = run("/usr/bin/false");
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("#7 #8");
+      expect(r.stdout).not.toContain("REACHED");
+    });
+    it("확인 스크립트가 없으면 통과가 아니라 멈춘다", () => {
+      const r = run("/nonexistent/check.sh");
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("GPT 검토 확인 스크립트가 없습니다");
+    });
+    it("우회는 로그에 남는다", () => {
+      const r = run("/usr/bin/false", { SKIP_GPT_GATE: "1" });
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain("SKIP_GPT_GATE=1");
+    });
+    it("마커가 있을 때만 확인하고, 유실됐을 때는 미검증이라고 말한다", () => {
+      const known = cut('GATE_COMMITS="$(git rev-list --first-parent "$MARKER_SHA..$LATEST")"', "    else");
+      const lost = cut("GATE_FALLBACK_MAX=20", "GATE_COMMITS=");
+      expect(known).toContain("GPT_GATE=on");
+      expect(lost).toContain("GPT_GATE=off");
+      expect(lost).toContain("미검증");
+      expect(run("/usr/bin/false", {}, "off").status).toBe(0);
+    });
+  });
+
   it("확장 실행기는 배포를 부를 때 자기 연결 확인과 같은 GitHub 신원(GH_TOKEN)을 넘긴다", () => {
     const mjs = readFileSync(path.resolve(__dirname, "../../infra/selfhost/expansion-merge.mjs"), "utf8");
     expect(mjs).toMatch(/const env = \{ \.\.\.baseEnv, GH_TOKEN: token\(\)/);

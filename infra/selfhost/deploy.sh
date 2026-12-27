@@ -167,7 +167,7 @@ fi
 # 짝 계약: scripts/__tests__/main-push-guard.contract.test.ts
 if [ "$APP_LAUNCHD_LABEL" = "kr.ygrd.wagcrm.app" ]; then
   if [ "${SKIP_CI_GATE:-0}" = "1" ]; then
-    echo "[deploy] ⚠️ SKIP_CI_GATE=1 — 배포 직전 CI 게이트를 명시 우회합니다"
+    echo "[deploy] ⚠️ SKIP_CI_GATE=1 — 배포 직전 CI 게이트와 GPT 검토 확인을 명시 우회합니다"
   else
     command -v gh >/dev/null 2>&1 || { echo "중단: gh CLI 가 없어 CI 게이트를 판정할 수 없습니다(fail-closed). 비상시에만 SKIP_CI_GATE=1 로 우회하세요." >&2; exit 1; }
     GATE_REPO="$(git remote get-url origin | sed -E 's#\.git$##; s#.*[:/]([^/]+/[^/]+)$#\1#')"
@@ -176,6 +176,7 @@ if [ "$APP_LAUNCHD_LABEL" = "kr.ygrd.wagcrm.app" ]; then
       # (allow_merge_commit=false) 평시엔 차이가 없지만, 이관 초기 merge commit 6건이
       # 이력에 남아 있어 그때는 병합된 브랜치 커밋까지 전부 훑게 된다(API 폭주).
       GATE_COMMITS="$(git rev-list --first-parent "$MARKER_SHA..$LATEST")"
+      GPT_GATE=on
     else
       # 마커가 없거나(신규 레인) 조상이 아니면(마커 유실·이력 재작성) 구간을 정할 수
       # 없다. 전 이력 검사는 API 폭주라 기각하고, **상한을 둔 창**으로 훑는다.
@@ -185,12 +186,20 @@ if [ "$APP_LAUNCHD_LABEL" = "kr.ygrd.wagcrm.app" ]; then
       # ⛔ 여기서 fail-closed 로 가지 말 것: 마커 유실만으로 배포가 영구 차단되면
       # 운영자가 SKIP_CI_GATE=1 을 습관으로 쓰게 되어 게이트 전체가 죽는다.
       GATE_FALLBACK_MAX=20
+      # 이 창에는 이미 배포된 PR 도 들어온다 — 옛 PR 의 검토를 소급해 요구하면 마커 유실만으로 배포가 막힌다.
+      GPT_GATE=off
+      echo "[deploy] ⚠️ GPT 검토 확인: 마커로 구간을 정할 수 없어 이번 배포에서는 확인하지 않습니다(미검증)"
       GATE_COMMITS="$(git rev-list --first-parent --max-count="$GATE_FALLBACK_MAX" "$LATEST")"
       echo "[deploy] ⚠️ CI 게이트: 마커 기준 구간을 정할 수 없어 최신 ${GATE_FALLBACK_MAX}커밋만 검사합니다(그보다 오래된 커밋은 미검증으로 남습니다)"
     fi
     # FORCE=1 재배포는 구간이 비는 것이 정상이다(이미 검증된 같은 커밋을 다시 올린다).
     # 빈 채로 조용히 통과하면 "게이트가 돌았나"를 로그로 알 수 없으므로 명시한다.
     [ -n "$GATE_COMMITS" ] || echo "[deploy] CI 게이트: 새로 나가는 커밋이 없습니다(재배포)"
+    if [ "${SKIP_GPT_GATE:-0}" = "1" ]; then
+      GPT_GATE=off
+      echo "[deploy] ⚠️ SKIP_GPT_GATE=1 — GPT 검토 확인을 명시 우회합니다"
+    fi
+    GPT_BLOCKED=""
     for GATE_SHA in $GATE_COMMITS; do
       # 루트 커밋(부모 없음)은 **구조적으로 PR 을 거칠 수 없다** — 레포의 첫 커밋은
       # 비교할 베이스가 없어 PR 을 만들 수 없기 때문이다. 아래 「연결 PR 없음 = 직접
@@ -273,7 +282,24 @@ if [ "$APP_LAUNCHD_LABEL" = "kr.ygrd.wagcrm.app" ]; then
         exit 1
       fi
       echo "[deploy] CI 게이트 통과: ${GATE_SHA:0:8} ← PR #$GATE_PR_NUM ($(tr '\n' ' ' <<<"$GATE_CHECKS"))"
+      # 복잡한 PR 은 GPT 검토 기록도 확인한다. PR 관문은 이 맥의 Claude Code 에서만 돌아, 클라우드에서
+      # 만든 PR 은 기록 없이 머지될 수 있다. 기준·기록 위치·안내 문구의 정본은 아래 스크립트다.
+      # 우회(SKIP_GPT_GATE=1)는 오너만 쓴다.
+      if [ "$GPT_GATE" = "on" ]; then
+        GPT_CHECK="${GPT_REVIEW_CHECK:-$HOME/.gemini/config/hooks/pr-gpt-review.sh}"
+        [ -x "$GPT_CHECK" ] || { echo "중단: GPT 검토 확인 스크립트가 없습니다($GPT_CHECK) — 배포하지 않습니다. 비상시에만 오너가 SKIP_GPT_GATE=1 로 우회하세요." >&2; exit 1; }
+        if GPT_OUT="$("$GPT_CHECK" check --notes-repo "${GPT_REVIEW_NOTES_REPO:-$HOME/Projects/wag-crm}" "$GATE_PR_NUM" "$GATE_HEAD_SHA" "$GATE_SHA")"; then
+          echo "[deploy] $GPT_OUT"
+        else
+          GPT_BLOCKED="$GPT_BLOCKED #$GATE_PR_NUM"
+        fi
+      fi
     done
+    # 막힌 PR 을 한 번에 알린다 — 하나씩 드러나면 배포를 여러 번 다시 시도하게 된다.
+    if [ -n "$GPT_BLOCKED" ]; then
+      echo "중단: GPT 검토 확인을 통과하지 못한 PR 이 있어 배포하지 않습니다 —$GPT_BLOCKED. 운영은 바뀌지 않았습니다." >&2
+      exit 1
+    fi
   fi
 fi
 
