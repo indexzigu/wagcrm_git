@@ -33,6 +33,12 @@ describe("그래프의 날짜별 설명", () => {
     expect(label).not.toContain("지급");
   });
 
+  it("예정일이 지나 오늘에 놓인 지급도 통장에 찍혔으면 오늘 칸에 적지 않는다", () => {
+    const day = "2026-03-09";
+    const label = todayLabel([{ ...row, date: day, seenInBank: day, bankLine: `others:${day}` }], [{ date: day, amount: 300 }]);
+    expect(label).toMatch(/잔액 700원$/);
+  });
+
   it("통장에 이미 찍힌 입금은 한 번만 더한다", () => {
     const bankLine = `bank:${TODAY}:가상상사`;
     const deposit = { ...row, direction: "in" as const, kindLabel: "입금", amount: 800 };
