@@ -207,20 +207,20 @@ describe("Activity log memo schema", () => {
       entityType: "PARTNER",
       entityId: "partner-123",
       content: "미팅 결과 메모",
-      actor: "user-1",
     });
     expect(result.success).toBe(true);
   });
 
-  it("defaults actor to SYSTEM", () => {
+  it("작성자는 받지 않는다", () => {
     const result = createMemoSchema.safeParse({
       entityType: "DEAL",
       entityId: "deal-456",
       content: "자동 메모",
+      actor: "user-1",
     });
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.actor).toBe("SYSTEM");
+      expect(result.data).not.toHaveProperty("actor");
     }
   });
 

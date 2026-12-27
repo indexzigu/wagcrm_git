@@ -62,7 +62,10 @@ export async function PATCH(request: Request, context: Context) {
 
   if (updated && auth?.role === "operator") updated.realName = null;
 
-  return NextResponse.json(updated);
+  // 포털 열쇠(주소·비밀번호·잠금)는 이 응답의 몫이 아니다 — 발급 화면은 `portal-access` 를 쓴다.
+  return NextResponse.json(
+    updated && Object.fromEntries(Object.entries(updated).filter(([key]) => !key.startsWith("portal"))),
+  );
 }
 
 export async function DELETE(_request: Request, context: Context) {

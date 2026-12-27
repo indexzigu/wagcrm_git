@@ -179,4 +179,16 @@ describe("PATCH /api/sellers/[id] — 열리지 않는 주민등록번호가 저
     expect(sellerUpdateMock).not.toHaveBeenCalled();
     vi.mocked(getAuthContext).mockResolvedValue(null);
   });
+
+  it.each(["admin", "operator"] as const)("%s 응답에 포털 열쇠를 싣지 않는다", async (role) => {
+    vi.mocked(getAuthContext).mockResolvedValue({ userId: "u1", email: "", role });
+    const secrets = { portalToken: "가짜-토큰", portalSlug: "가짜-주소", portalPasswordHash: "가짜-해시", portalAuthFailCount: 3, portalAuthLockedUntil: null };
+    sellerUpdateMock.mockResolvedValue({ id: SELLER_ID, name: "셀러", alias: "새 활동명", residentNumber: null, ...secrets });
+
+    const body = await (await PATCH(patchRequest({ alias: "새 활동명" }), context())).json();
+
+    expect(body).toMatchObject({ id: SELLER_ID, alias: "새 활동명" });
+    expect(Object.keys(body).filter((key) => key.startsWith("portal"))).toEqual([]);
+    vi.mocked(getAuthContext).mockResolvedValue(null);
+  });
 });

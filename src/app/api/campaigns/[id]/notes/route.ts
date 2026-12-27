@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/api-auth";
+import type { AuthContext } from "@/lib/auth-context";
 import { getPrisma } from "@/lib/prisma";
+import { getCrmUsers } from "@/lib/user-registry";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -24,21 +27,25 @@ export async function GET(_req: NextRequest, { params }: Params) {
   });
 }
 
+/** 화면에 보일 작성자 이름. 계정 목록을 못 읽어도 메모 저장은 막지 않고 이메일 앞부분을 쓴다. */
+async function authorNameOf(auth: AuthContext): Promise<string> {
+  const users = await getCrmUsers().catch((error: unknown) => {
+    console.warn("[campaign-notes] 작성자 이름 조회 실패", error);
+    return [];
+  });
+  return users.find((user) => user.id === auth.userId)?.displayName ?? auth.email.split("@")[0];
+}
+
 // POST /api/campaigns/[id]/notes — 노트 추가
 export async function POST(req: NextRequest, { params }: Params) {
+  const auth = await requireAuth();
+  if (!auth.authenticated) return auth.response;
+
   const { id } = await params;
-  const body = await req.json();
-  const { content, actor, actorName } = body as {
-    content: string;
-    actor: string;
-    actorName?: string;
-  };
+  const { content } = (await req.json()) as { content?: string };
 
   if (!content?.trim()) {
     return NextResponse.json({ error: "내용을 입력해주세요." }, { status: 400 });
-  }
-  if (!actor?.trim()) {
-    return NextResponse.json({ error: "작성자 정보가 없습니다." }, { status: 400 });
   }
 
   const prisma = getPrisma();
@@ -46,8 +53,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     data: {
       campaignId: id,
       content: content.trim(),
-      actor: actor.trim(),
-      actorName: actorName?.trim() || null,
+      actor: auth.context.email,
+      actorName: await authorNameOf(auth.context),
     },
   });
 

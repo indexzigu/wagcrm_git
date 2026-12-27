@@ -359,8 +359,6 @@ function InlineDateEdit({ value, field, campaignId, startDate, endDate, onSaved,
   );
 }
 
-const GUEST_ACTOR = "guest@wag-crm.internal";
-const GUEST_NAME = "게스트";
 const PROGRESS_WORKSPACE_STATUSES: CampaignStatus[] = [
   "PREPARATION",
   "ACTIVE",
@@ -586,8 +584,6 @@ export function CampaignSidePanel({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         content: noteContent.trim(),
-        actor: GUEST_ACTOR,
-        actorName: GUEST_NAME,
       }),
     });
     if (response.ok) {

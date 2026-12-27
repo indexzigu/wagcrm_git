@@ -333,6 +333,19 @@ describe("CampaignInvoiceSlot — 열 때 자동 조회는 대상 캠페인에�
     expect(screen.queryByText(/판매 종료 10일 뒤부터/)).not.toBeInTheDocument();
   });
 
+  it("operator 화면에서는 대상이어도 메일함·정산서 메일을 자동으로 읽지 않는다", async () => {
+    document.cookie = "wag_crm_role=operator; path=/";
+    try {
+      const onRequestScan = vi.fn();
+      renderUnscanned(true, onRequestScan);
+      await screen.findByTestId("invoice-month-2026-09");
+      expect(onRequestScan).not.toHaveBeenCalled();
+      expect(vi.mocked(global.fetch).mock.calls.some(([input]) => String(input).includes("/brand-statements"))).toBe(false);
+    } finally {
+      document.cookie = "wag_crm_role=; path=/; max-age=0";
+    }
+  });
+
   it("대상이 아니면 정산서 메일도 미리 읽지 않고, 「조회」를 누를 때 함께 읽는다", async () => {
     const onRequestScan = vi.fn();
     renderUnscanned(false, onRequestScan);
