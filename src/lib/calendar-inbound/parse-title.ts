@@ -13,6 +13,11 @@ export const ROUND_RE = /(\d+)\s*차/;
 /** 제목 속 종류 키워드 — 파서와 LLM 힌트 근거 검증이 공유한다. */
 export const DEPOSIT_RE = /입금/;
 export const PAYOUT_RE = /지급|송금|정산금/;
+/**
+ * 돈이 오가는 일정 표지 — 「보내는 쪽 → 받는 쪽」 화살표와 대금 낱말. 회계 캘린더는 지급·입금 낱말 없이 이렇게 적어서,
+ * 이 표지를 보지 않으면 지급일이 하루짜리 판매 회차로 등록된다.
+ */
+const MONEY_TRANSFER_RE = /[→⇒➔➜➡]|[-=]>|잔금|선금|대금|수수료|정산/;
 /** 제목 속 공급사 지급 표지(자사몰 공급사 지급 칸을 고를 때). */
 export const SUPPLIER_RE = /공급사|업체|벤더/;
 /**
@@ -236,6 +241,8 @@ export function parseCalendarTitle(
   let kind: InboundKind | null = null;
   if (DEPOSIT_RE.test(text)) kind = "deposit";
   else if (PAYOUT_RE.test(text)) kind = "payout";
+  // 방향을 짐작하면 엉뚱한 날짜 칸을 고칠 수 있어 기안하지 않는다.
+  else if (MONEY_TRANSFER_RE.test(text)) return { ok: false, reason: "money_transfer" };
   const supplierHint = SUPPLIER_RE.test(text);
   text = text.replace(KEYWORD_STRIP_RE, " ");
 

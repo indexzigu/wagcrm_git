@@ -56,6 +56,24 @@ describe("parseCalendarTitle", () => {
     expect(r.ok && r.intent.kind).toBe("deposit");
   });
 
+  it.each([
+    "와이그라운드 → 샘플셀러 X 테스트브랜드 (100)",
+    "테스트상사 → 와이그라운드 샘플셀러 (50%)",
+    "테스트상사->샘플셀러",
+    "샘플셀러 테스트브랜드 잔금",
+    "샘플셀러 테스트브랜드 2차 수수료",
+  ])("돈이 오가는 일정은 판매 회차로 읽지 않는다: %s", (title) => {
+    const failure = { ok: false, reason: "money_transfer" };
+    expect(parseCalendarTitle(title, dict)).toEqual(failure);
+    const hints = { sellerHint: "샘플셀러", brandHint: "테스트브랜드", round: null, kind: "campaign" as const };
+    expect(parseCalendarTitle(title, dict, hints)).toEqual(failure);
+  });
+
+  it("화살표가 있어도 지급·입금이 적혀 있으면 그 종류로 읽는다", () => {
+    const r = parseCalendarTitle("와이그라운드 → 샘플셀러 테스트브랜드 지급", dict);
+    expect(r.ok && r.intent.kind).toBe("payout");
+  });
+
   it("셀러 둘 맞음 → ambiguous_seller", () => {
     const d: InboundDictionary = {
       ...dict,

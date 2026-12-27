@@ -33,5 +33,11 @@ export type ParsedCalendarIntent = {
 
 export type ParseFailure = {
   ok: false;
-  reason: "no_seller" | "no_brand" | "ambiguous_seller" | "ambiguous_brand";
+  reason:
+    | "no_seller"
+    | "no_brand"
+    | "ambiguous_seller"
+    | "ambiguous_brand"
+    /** 돈이 오가는 일정인데 입금인지 지급인지 적혀 있지 않다. 판매 회차가 아니므로 힌트를 묻지 않고 닫는다. */
+    | "money_transfer";
 };
