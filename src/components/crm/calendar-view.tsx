@@ -538,6 +538,9 @@ function GroupPopoverContent({
 }
 
 // ── 범례 ────────────────────────────────────────────────────────────
+/** 바 색을 설명하는 범례 점 — 상태 여덟 개와 「일정 겹침」이 같은 모양을 쓴다. */
+const LEGEND_DOT = "size-2.5 rounded-[3px]";
+
 function CalendarLegend({ showFinance }: { showFinance?: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/30 bg-muted/20 px-3 py-2 text-[11px] text-muted-foreground">
@@ -545,14 +548,14 @@ function CalendarLegend({ showFinance }: { showFinance?: boolean }) {
         ([status, label]) => (
           <span key={status} className="inline-flex items-center gap-1">
             <span
-              className={cn("size-2.5 rounded-[3px]", calendarBarClassName[status])}
+              className={cn(LEGEND_DOT, calendarBarClassName[status])}
             />
             {label}
           </span>
         ),
       )}
       <span className="inline-flex items-center gap-1">
-        <span className="size-2.5 rounded-[3px] border border-status-urgent bg-card" aria-hidden="true" />
+        <span className={cn(LEGEND_DOT, "border border-status-urgent bg-card")} aria-hidden="true" />
         일정 겹침
       </span>
       <span className="mx-1 h-3 w-px bg-border" aria-hidden="true" />
