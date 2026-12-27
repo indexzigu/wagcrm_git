@@ -57,11 +57,11 @@ describe("방 관리 — 정지와 제외 표시", () => {
     await saved("3", "ACTIVE");
   });
 
-  it("폴더에서 빠져 멈춘 방의 「정지」는 풀리지 않는다", async () => {
+  it("폴더에서 빠져 멈춘 방은 「정지」가 눌려 있지 않고, 누르면 정지로 굳는다", async () => {
     show();
-    const stop = (await rowOf(/폴더에서 빠진 방/)).getByRole("button", { name: "정지" });
-    expect(stop.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(stop);
-    expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+    const paused = await rowOf(/폴더에서 빠진 방/);
+    expect(pressed(paused)).toEqual(["방법 바꾸기:null", "정지:false", "제외:false"]);
+    fireEvent.click(paused.getByRole("button", { name: "정지" }));
+    await saved("4", "ENDED");
   });
 });

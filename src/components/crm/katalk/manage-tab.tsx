@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SearchableDropdown } from "@/components/crm/searchable-dropdown";
+import { roomId } from "@/lib/kakao/archive-types";
 import { ROOM_STATUS_LABELS, type RoomStatus } from "@/lib/kakao/room-status";
 import { formatDate, formatNumber } from "@/lib/format";
 import { SELECTED_TOGGLE } from "@/lib/selection-tone";
@@ -76,14 +77,19 @@ export function KatalkManageTab() {
   const [campaigns, setCampaigns] = React.useState<CampaignOption[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [switching, setSwitching] = React.useState<ManageRoom | null>(null);
-  const [savingRoomKey, setSavingRoomKey] = React.useState<string | null>(null);
+  const [confirming, setConfirming] = React.useState(false);
+  const [savingKeys, setSavingKeys] = React.useState<ReadonlySet<string>>(new Set());
+  const latestLoad = React.useRef(0);
 
   // 다시 불러올 때는 표를 그대로 둔다. 누를 때마다 표가 사라지면 보던 자리를 잃는다.
+  // 여러 방을 잇달아 누르면 먼저 보낸 조회가 늦게 올 수 있어 마지막 것만 쓴다.
   const loadRooms = React.useCallback(async () => {
+    const load = ++latestLoad.current;
     try {
       const res = await fetch("/api/chat-room-mappings/manage");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      setRooms(data.rooms ?? []);
+      if (load === latestLoad.current) setRooms(data.rooms ?? []);
     } catch {
       toast.error("방 목록을 불러오지 못했습니다.");
     } finally {
@@ -115,7 +121,8 @@ export function KatalkManageTab() {
 
   const patchRoom = React.useCallback(
     async (room: ManageRoom, patch: Record<string, unknown>, done = "저장되었습니다.") => {
-      setSavingRoomKey(room.roomKey);
+      const key = roomId(room);
+      setSavingKeys((keys) => new Set(keys).add(key));
       try {
         const res = await fetch("/api/chat-room-mappings/manage", {
           method: "PATCH",
@@ -132,7 +139,7 @@ export function KatalkManageTab() {
       } catch {
         toast.error("저장 중 오류가 발생했습니다.");
       } finally {
-        setSavingRoomKey(null);
+        setSavingKeys((keys) => new Set([...keys].filter((other) => other !== key)));
       }
     },
     [loadRooms]
@@ -183,7 +190,7 @@ export function KatalkManageTab() {
             </TableHead>
             <TableHead className={HEAD}>수집 방법</TableHead>
             <TableHead className={cn(HEAD, "text-right")}>모은 대화</TableHead>
-            <TableHead className={cn(HEAD, "text-right")}>마지막 대화</TableHead>
+            <TableHead className={cn(HEAD, "text-right")}>마지막 갱신</TableHead>
             <TableHead className={cn(HEAD, "text-center")}>상태</TableHead>
             <TableHead className={cn(HEAD, "text-center")}>관리</TableHead>
           </TableRow>
@@ -194,11 +201,11 @@ export function KatalkManageTab() {
             const idleDays = daysSince(room.lastSyncedAt);
             const stale =
               !stopped && room.collectorType === "TXT_UPLOAD" && idleDays !== null && idleDays > STALE_THRESHOLD_DAYS;
-            const isSaving = savingRoomKey === room.roomKey;
+            const isSaving = savingKeys.has(roomId(room));
             const name = room.roomName ?? room.roomKey;
 
             return (
-              <TableRow key={`${room.source}:${room.roomKey}`} className={stopped ? "bg-muted/50" : stale ? "bg-status-caution-bg" : undefined}>
+              <TableRow key={roomId(room)} className={stopped ? "bg-muted/50" : stale ? "bg-status-caution-bg" : undefined}>
                 <TableCell className={CELL}>
                   <div className="flex items-center gap-2">
                     <span title={name} className={cn("truncate text-[13px] font-semibold", stopped ? "text-slate-600" : "text-foreground")}>
@@ -249,7 +256,7 @@ export function KatalkManageTab() {
                 </TableCell>
                 <TableCell className={cn(CELL, "text-center")}>
                   <Hint text={room.folderPaused ? FOLDER_PAUSED_HINT : STATUS_HINTS[room.status]}>
-                    <Badge variant={stopped ? "outline" : "status-active"}>{ROOM_STATUS_LABELS[room.status]}</Badge>
+                    <Badge tabIndex={0} variant={stopped ? "outline" : "status-active"}>{ROOM_STATUS_LABELS[room.status]}</Badge>
                   </Hint>
                 </TableCell>
                 <TableCell className={CELL}>
@@ -258,32 +265,31 @@ export function KatalkManageTab() {
                       variant="outline"
                       className={cn(ACTION, "w-20")}
                       disabled={isSaving || !room.mapped || stopped}
-                      onClick={() => setSwitching(room)}
+                      onClick={() => {
+                        setSwitching(room);
+                        setConfirming(true);
+                      }}
                     >
                       방법 바꾸기
                     </Button>
                     {STOP_STATUSES.map((status) => {
-                      const on = room.status === status;
-                      // 폴더에서 빠져 멈춘 방은 여기서 켜도 다음 수집 때 폴더가 다시 끈다.
-                      const locked = on && room.folderPaused;
+                      // 폴더에서 빠져 저절로 멈춘 방은 아직 누른 적이 없다. 누르면 폴더에 다시 넣어도 정지로 남는다.
+                      const on = room.status === status && !room.folderPaused;
                       return (
                         <Hint
                           key={status}
-                          text={locked ? FOLDER_PAUSED_HINT : on ? "다시 누르면 수집합니다" : STATUS_HINTS[status]}
+                          text={on ? "다시 누르면 수집합니다" : STATUS_HINTS[status]}
                         >
                           <Button
                             variant="outline"
                             aria-pressed={on}
-                            aria-disabled={locked || undefined}
                             className={cn(
                               ACTION,
                               "w-12",
                               on && cn(SELECTED_TOGGLE, "border-primary/30 hover:bg-primary/15 hover:text-primary"),
-                              locked && "cursor-not-allowed opacity-60",
                             )}
                             disabled={isSaving || !room.mapped}
                             onClick={() => {
-                              if (locked) return;
                               const next = on ? "ACTIVE" : status;
                               patchRoom(room, { status: next }, `「${ROOM_STATUS_LABELS[next]}」 상태로 바꿨습니다.`);
                             }}
@@ -302,8 +308,8 @@ export function KatalkManageTab() {
       </Table>
       {/* 자동으로 바꾼 방을 직원이 계속 올리면 두 번 모인다. 그래서 바꾸기 전에 묻는다. */}
       <ConfirmActionDialog
-        open={switching !== null}
-        onOpenChange={(open) => !open && setSwitching(null)}
+        open={confirming}
+        onOpenChange={setConfirming}
         title={`「${COLLECTOR_LABELS[nextCollector]}」 수집으로 바꿀까요?`}
         description={
           nextCollector === "KATOK_AUTO"
@@ -314,9 +320,8 @@ export function KatalkManageTab() {
         destructive={false}
         onConfirm={async () => {
           if (!switching) return;
-          const room = switching;
-          setSwitching(null);
-          await patchRoom(room, { collectorType: nextCollector });
+          setConfirming(false);
+          await patchRoom(switching, { collectorType: nextCollector });
         }}
       />
     </>
