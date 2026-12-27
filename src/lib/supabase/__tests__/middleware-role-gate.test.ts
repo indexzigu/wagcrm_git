@@ -121,6 +121,10 @@ describe("operator — 화이트리스트 밖은 전부 차단된다", () => {
       ["POST", "/api/partners"],
       ["POST", "/api/deals"],
       ["POST", "/api/kakao-uploads"],
+      ["GET", "/api/kakao-archive/rooms"],
+      ["GET", "/api/kakao-archive/messages"],
+      ["GET", "/api/kakao-archive/attachments"],
+      ["GET", "/api/kakao-archive/search"],
       ["POST", "/order-converter/api/send-email"],
     ]) {
       expect(await gateResultFor(path, method), `${method} ${path}`).toBeNull();

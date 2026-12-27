@@ -12,7 +12,7 @@ export const FILE_NEEDLES: readonly string[] = FILE_EXTENSIONS.map((extension) =
 export const LINK_NEEDLES: readonly string[] = ["http://", "https://"];
 
 const URL_PATTERN = /https?:\/\/[^\s<>"'`]+/gi;
-const TRAILING_PUNCTUATION = /[.,;:!?)\]}」』”’]+$/;
+const TRAILING_PUNCTUATION = /[.,;:!?)\]}」』”’]$/;
 /** 직접 올린 대화(`KAKAO_TXT`)는 줄마다 `[14:05] 이름: ` 이 붙는다(`txt-chunker.ts`). */
 const LINE_HEAD = /^\[\d{2}:\d{2}\] [^:]+: /;
 const FILE_LINE = new RegExp(`^(?:파일\\s*:\\s*)?(\\S.{0,199}\\.(?:${FILE_EXTENSIONS.join("|")}))$`, "i");
@@ -33,7 +33,14 @@ export function readableMasks(text: string): string {
 }
 
 function cleanUrl(raw: string): string {
-  const url = raw.replace(TRAILING_PUNCTUATION, "");
+  // 주소 안에서 열린 괄호를 닫는 `)` 는 주소의 일부다. 짝 없이 남은 `)` 만 뗀다.
+  let unpaired = raw.split(")").length - raw.split("(").length;
+  let end = raw.length;
+  while (end > 0 && TRAILING_PUNCTUATION.test(raw[end - 1])) {
+    if (raw[end - 1] === ")" && unpaired-- <= 0) break;
+    end -= 1;
+  }
+  const url = raw.slice(0, end);
   return url.endsWith("_MASKED") ? `${url}]` : url;
 }
 
@@ -58,7 +65,7 @@ export type TextPart = { text: string; href?: string; hit?: boolean };
 
 /** 찾는 말을 띄어쓰기로 나눈다. 모두 들어 있는 글만 찾는다. */
 export function searchWords(query: string): string[] {
-  return [...new Set(query.normalize("NFC").trim().split(/\s+/).filter(Boolean))].slice(0, 5);
+  return [...new Set(query.normalize("NFC").trim().split(/\s+/).filter(Boolean))];
 }
 
 /** 저장된 글을 링크와 찾은 말로 나누고 가린 자리를 우리말로 적는다. 링크 안의 찾은 말은 표시하지 않는다. */

@@ -6,7 +6,7 @@
  * 이지 권한 경계가 아니다 — 경계는 `middleware-role-gate.test.ts` 가 담당한다.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { ROLE_COOKIE } from "@/lib/auth-roles";
 
 // CrmShell 은 머리 없는 스크롤 틀이다(오너 디자인 방침 2026-10-21) — 본문만 통과시킨다. 옛 대역은
@@ -43,18 +43,15 @@ afterEach(() => {
 });
 
 describe("KatalkPage — operator", () => {
-  it("업로드만 그리고 대화 보관함과 방 관리는 뺀다", async () => {
+  it("대화와 업로드는 보이고 방 관리 탭만 뺀다", async () => {
     setRoleCookie("operator");
     render(<KatalkPage />);
 
-    // useEffect 로 역할이 확정된 뒤의 상태를 본다.
-    expect(await screen.findByTestId("upload-tab")).toBeTruthy();
-    expect(screen.queryByText("방 관리")).toBeNull();
-    expect(screen.queryByText("업로드")).toBeNull(); // 탭이 하나뿐이면 탭 껍데기도 없다
+    await waitFor(() => expect(screen.queryByText("방 관리")).toBeNull());
+    expect(screen.getByTestId("archive-tab")).toBeTruthy();
+    expect(screen.getByText("업로드")).toBeTruthy();
     expect(screen.getByText("캠페인 자료")).toBeTruthy();
     expect(screen.queryByTestId("manage-tab")).toBeNull();
-    expect(screen.queryByTestId("archive-tab")).toBeNull();
-    expect(screen.queryByText("대화")).toBeNull();
   });
 });
 
