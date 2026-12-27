@@ -1,5 +1,6 @@
 import { daysUntilYmd, formatCampaignActionDate, getCampaignAction, getSaleRemaining } from "./campaign-actions";
 import type { CampaignRow } from "./crm-types";
+import { IMMINENT_DAYS } from "./date-utils";
 
 /**
  * 판매 관리 「타임라인」 보기의 위치·문구 계산(오너 승인 시안 2026-12-27). 화면은 이 결과를 그리기만 한다.
@@ -63,9 +64,6 @@ export function getTimelineWindow(now: Date = new Date()): TimelineWindow {
   });
   return { todayIndex, weeks, todayLabel: `오늘 ${shortDate(now)}` };
 }
-
-/** 시작 전 줄이 다음 할 일을 말하기 시작하는 남은 일수. */
-const DUE_SOON_DAYS = 3;
 
 export function getTimelineRow(campaign: CampaignRow, now: Date = new Date()): TimelineRow {
   const untilStart = daysUntilYmd(campaign.startDate, now);
@@ -153,7 +151,7 @@ export function getTimelineRow(campaign: CampaignRow, now: Date = new Date()): T
   if (campaign.status === "PREPARATION") {
     const untilDue = daysUntilYmd(action.dueDate, now);
     // 오픈준비가 코앞이면 「N일 뒤」 대신 그 할 일을 말한다 — 색만 바뀌고 이유가 안 보이지 않게(테이블·칸반과 같은 낱말).
-    const isDueSoon = untilDue != null && untilDue >= 0 && untilDue <= DUE_SOON_DAYS;
+    const isDueSoon = untilDue != null && untilDue >= 0 && untilDue <= IMMINENT_DAYS;
     const when = isDueSoon
       ? `${action.label} ${dueText}`
       : untilStart > 0

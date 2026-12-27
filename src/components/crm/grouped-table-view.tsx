@@ -81,7 +81,7 @@ const STATUSES_BY_FILTER: Record<StageFilter, { running: CampaignStatus[]; settl
 };
 
 function dateText(value: string | null | undefined): string {
-  if (!value) return "-";
+  if (!value) return "—";
   return value.slice(5).replace("-", ".");
 }
 
@@ -101,6 +101,8 @@ function sortValue(campaign: CampaignRow, field: SortField, now: Date): string |
   }
 }
 
+const BLANK_LAST: ReadonlySet<SortField> = new Set<SortField>(["nextAction", "startDate", "endDate"]);
+
 function sortGroup(campaigns: CampaignRow[], status: CampaignStatus, sort: SortState, now: Date): CampaignRow[] {
   const base = sortCampaignsByStatus(campaigns, status);
   if (!sort) return base;
@@ -108,8 +110,9 @@ function sortGroup(campaigns: CampaignRow[], status: CampaignStatus, sort: SortS
   return base.sort((a, b) => {
     const x = sortValue(a, sort.field, now);
     const y = sortValue(b, sort.field, now);
-    // 값이 없는 줄(기간 미정·할 일 날짜 없음)은 방향과 무관하게 맨 아래에 둔다.
-    if ((x === "") !== (y === "")) return x === "" ? 1 : -1;
+    // 기간 미정·할 일 날짜 없음은 방향과 무관하게 맨 아래에 둔다. 입금일·지급일·회계마감은 빈 값이 곧 「아직 안 됨」이라
+    // 오름차순에서 맨 위에 오도록 그대로 비교한다.
+    if (BLANK_LAST.has(sort.field) && (x === "") !== (y === "")) return x === "" ? 1 : -1;
     return sign * (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "ko"));
   });
 }

@@ -95,7 +95,8 @@ export function SegmentToggle<T extends string>({
         <span
           aria-hidden="true"
           className={cn(
-            "absolute left-1 top-[3px] h-7 w-16 rounded-md bg-primary/10",
+            SELECTED_TOGGLE,
+            "absolute left-1 top-[3px] h-7 w-16 rounded-md",
             still
               ? "transition-none"
               : "transition-transform duration-200 ease-[cubic-bezier(.23,1,.32,1)] motion-reduce:transition-none",

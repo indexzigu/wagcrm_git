@@ -22,7 +22,8 @@ const toneClass: Record<TimelineTone, string> = {
   plain: "text-slate-600",
 };
 
-/** 막대 색 — 캘린더 막대(`statusBarClassName`)와 같은 계열. 판매가 끝난 두 상태는 한 색이다. */
+/** 막대 색 — 배지가 아니라 지난 날/남은 날을 그리는 바탕이라 캘린더 막대보다 옅다. 판매가 끝난 두 상태(판매마감·정산대기)는
+ *  승인된 시안의 범례대로 한 색이다. 상태 이름은 묶음 제목이 글자로 말한다. */
 function barClass(status: CampaignRow["status"]) {
   if (status === "ACTIVE") return "border border-status-active bg-status-active/10";
   if (status === "PREPARATION") return "border border-dashed border-slate-500 bg-slate-100";
@@ -204,10 +205,10 @@ export function TimelinePreview({ campaign, now }: { campaign: CampaignRow; now:
         ? "미정"
         : `${formatCampaignActionDate(campaign.startDate)} ~ ${formatCampaignActionDate(campaign.endDate)}`,
     },
-    { label: "다음 할 일", value: action?.text ?? "-", className: action ? previewToneClass[action.tone] : undefined },
+    { label: "다음 할 일", value: action?.text ?? "—", className: action ? previewToneClass[action.tone] : undefined },
     {
       label: "총거래액",
-      value: campaign.actualSales == null ? "-" : `${formatCurrency(campaign.actualSales)}원`,
+      value: campaign.actualSales == null ? "—" : `${formatCurrency(campaign.actualSales)}원`,
     },
     { label: "순수수료율", value: formatRate(campaign.netMarginRate) },
   ];

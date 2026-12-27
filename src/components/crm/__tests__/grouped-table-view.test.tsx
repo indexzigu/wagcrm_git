@@ -108,6 +108,14 @@ describe("테이블 — 칸반과 같은 상태 순서로 묶는다", () => {
     expect(sellers().at(-1)).toBe("셀러 unset");
   });
 
+  it("입금일 오름차순은 아직 입금되지 않은 줄을 맨 위에 둔다", async () => {
+    const user = userEvent.setup();
+    const unpaid = row("unpaid", { status: "COMPLETED", startDate: "2026-09-01", endDate: "2026-09-05" });
+    render(<GroupedTableView {...props({ campaigns: [ROWS[3], unpaid] })} />);
+    await user.click(screen.getByRole("button", { name: /입금일/ }));
+    expect(sellers()).toEqual(["셀러 unpaid", "셀러 done"]);
+  });
+
   it("위아래 표의 시작일부터 금액까지가 같은 순서로 끝난다(같은 자리에 온다)", () => {
     render(<GroupedTableView {...props()} />);
     const tail = (name: string) =>

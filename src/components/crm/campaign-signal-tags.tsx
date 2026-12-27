@@ -42,7 +42,7 @@ export function CampaignSignalTags({ campaign, now }: { campaign: CampaignRow; n
   const showStagnant =
     action.isStagnant && Boolean(action.stagnantDays) && !gaps.some((gap) => GAPS_OWNED_BY_LAUNCH_READINESS.has(gap.key));
 
-  if (!summary && gaps.length === 0 && !showStagnant) return <span className="text-muted-foreground">-</span>;
+  if (!summary && gaps.length === 0 && !showStagnant) return <span className="text-muted-foreground">—</span>;
   return (
     <div className="flex items-center gap-1">
       {summary ? <Tag className={actionToneClass[summary.tone]}>{summary.text}</Tag> : null}

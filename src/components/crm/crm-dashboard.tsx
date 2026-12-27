@@ -628,7 +628,7 @@ export function CrmDashboard({
                 )}
               </div>
             ) : (
-              <div className={cn("min-h-0 flex-1 overflow-auto bg-card", viewEnter === "all" && VIEW_ENTER_CLASS)}>
+              <div className={cn("min-h-0 flex-1 overflow-auto bg-card [scrollbar-gutter:stable]", viewEnter === "all" && VIEW_ENTER_CLASS)}>
                 <GroupedTableView
                   campaigns={listRows}
                   mode={viewMode === "timeline" ? "timeline" : "table"}
