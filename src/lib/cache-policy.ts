@@ -43,14 +43,6 @@ export const CRM_CACHE_SURFACES: readonly CrmCacheSurface[] = [
     notes: "Compact cross-workspace desktop summary plus separate lightweight mobile briefing.",
   },
   {
-    id: "home-mobile-settlement",
-    path: "/ (mobile settlement card)",
-    cacheLife: "hot",
-    tags: [CRM_CACHE_TAGS.pipeline, CRM_CACHE_TAGS.settlement],
-    notes:
-      "Mobile home settlement-pending snapshot (card + pending sheet) via getCachedMobileSettlementCampaigns: a narrow two-status select that replaced the getCachedDashboardData('pipeline') kitchen-sink read (#149 review follow-up; /schedule's remaining pipeline read fed only dead fallbacks and was removed outright). dashboard tag intentionally omitted to cut unrelated-write fan-in; deal/seller renames converge within the hot window.",
-  },
-  {
     id: "settlement",
     path: "/settlement",
     cacheLife: "warm",

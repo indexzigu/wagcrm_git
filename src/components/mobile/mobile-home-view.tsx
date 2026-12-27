@@ -1,7 +1,5 @@
 import type { DesktopDashboardData } from "@/lib/desktop-dashboard";
 import { DASHBOARD_SCOPE_CAPTION, DASHBOARD_YTD_SCOPE_CAPTION } from "@/lib/dashboard-scope";
-// #152: 홈 정산 카드는 파이프라인 스냅샷이 아닌 전용 경량 스냅샷을 소비한다.
-import type { MobileSettlementCampaign } from "@/lib/mobile-settlement-data";
 import { Card } from "@/components/ui/card";
 import { Target, Wallet } from "lucide-react";
 import { AnimatedNumber } from "@/components/ui/animated-number";
@@ -16,7 +14,6 @@ import {
 import { cn } from "@/lib/utils";
 import { MobileHomePulseCard } from "./mobile-home-pulse-card";
 import { MobileHomeRiskCard } from "./mobile-home-risk-card";
-import { MobileHomeSettlementCard } from "./mobile-home-settlement-card";
 import { MobileTopBar } from "./mobile-top-bar";
 
 function rate(actual: number, target: number | null | undefined): number | null {
@@ -31,10 +28,11 @@ function monthLabel(monthKey: string) {
 
 export function MobileHomeView({
   initialData,
-  campaigns = [],
+  cashCard,
 }: {
   initialData: DesktopDashboardData;
-  campaigns?: MobileSettlementCampaign[];
+  /** 자금 일정 카드 — 통장 자료를 따로 읽으므로 페이지가 넣어 준다 */
+  cashCard: React.ReactNode;
 }) {
   const currentMonthKey = initialData.selectedMonth;
   const monthRate = rate(initialData.goals.monthActual, initialData.goals.monthTarget);
@@ -111,8 +109,8 @@ export function MobileHomeView({
         {/* 오늘의 펄스 — 오늘 매출·주문 + 캠페인별 상위 3건 (안 C 신규, 오너 승인 2026-07-15) */}
         <MobileHomePulseCard />
 
-        {/* 정산 대기 — 입금·지급 대기 금액(일정탭에서 이동, 오너 피드백 2026-07-14) */}
-        <MobileHomeSettlementCard campaigns={campaigns} />
+        {/* 자금 일정 — 종전 「정산대기」 카드 자리(오너 확정 2026-12-27) */}
+        {cashCard}
 
         {/* 리스크 신호 — 정합성 오류·후속 액션 신호, 0건이면 미렌더 (안 C 신규).
             구 "최근 90일 영업 전환" 퍼널 카드는 안 C 에서 제거 — 영업 퍼널은

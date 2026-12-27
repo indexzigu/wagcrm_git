@@ -1,11 +1,5 @@
-// @vitest-environment jsdom
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import {
-  buildSettlementPending,
-  MobileSettlementPendingSheet,
-} from "../mobile-settlement-pending-sheet";
+import { describe, it, expect } from "vitest";
+import { buildSettlementPending } from "../mobile-settlement-pending-sheet";
 import type { MobileSettlementCampaign } from "@/lib/mobile-settlement-data";
 
 const TODAY = "2026-07-08";
@@ -129,114 +123,6 @@ describe("buildSettlementPending — 대기 목록 계산 (§6 조회 전용)", 
     );
     expect(pending.deposit.count).toBe(0);
     expect(pending.payout.count).toBe(0);
-  });
-});
-
-describe("MobileSettlementPendingSheet 렌더", () => {
-  it("카드 헤더 칩에 건수와 합계를 표시한다", () => {
-    render(
-      <MobileSettlementPendingSheet
-        open
-        onOpenChange={() => {}}
-        campaigns={[
-          makeCampaign({
-            actualSales: 7_970_000,
-            sellerExpense: 3_150_000,
-            settlementGoodsCost: 3_150_000,
-          }),
-        ]}
-        todayYmd={TODAY}
-        onOpenCampaign={() => {}}
-      />,
-    );
-    // 합계는 제목 문장이 아니라 카드 헤더 우측 칩이 소유한다(UI 통일 목업 §2).
-    // 카드(section)로 스코프해야 입금/지급 칩을 서로 구분할 수 있다.
-    const depositCard = screen.getByRole("region", { name: "입금대기" });
-    const payoutCard = screen.getByRole("region", { name: "지급대기" });
-    expect(within(depositCard).getByText("1건 · ₩4,820,000")).toBeInTheDocument();
-    expect(within(payoutCard).getByText("1건 · ₩3,150,000")).toBeInTheDocument();
-  });
-
-  /**
-   * ⛔ **예정일 경과는 어떤 시각 표기도 갖지 않는다** — 오너 지시 2026-08-26
-   * (*"예정일이 지난건 색을 다르게 표시하거나 배지나 서브텍스트로 표기하지마"*,
-   * 범위 재확인 답 *"전부 다 제거"*). 종전 이 테스트는 정확히 반대(「지연」 배지가
-   * **있다**)를 고정하고 있었다 — 삭제가 아니라 **역단언**으로 뒤집어, 다음 세션이
-   * "예정일 지났는데 신호가 없네" 하고 조용히 되살리는 것을 계약으로 막는다.
-   *
-   * `data-overdue` 와 연체 우선 정렬은 **남는다**: 전자는 CSS 소비처가 0곳이라 아무것도
-   * 그리지 않고, 후자는 순서이지 표기가 아니다(오너가 금지한 것은 표기다).
-   */
-  it("연체 행은 data-overdue·정렬만 갖고 지연 표기는 하지 않는다", () => {
-    render(
-      <MobileSettlementPendingSheet
-        open
-        onOpenChange={() => {}}
-        campaigns={[
-          makeCampaign({ expectedDepositDate: "2026-07-01", settlementSales: 100 }),
-        ]}
-        todayYmd={TODAY}
-        onOpenCampaign={() => {}}
-      />,
-    );
-    const overdueRows = document.querySelectorAll('[data-overdue="true"]');
-    expect(overdueRows.length).toBe(1);
-    // ⛔ 「지연」 배지를 되살리지 말 것(오너 지시).
-    expect(screen.queryByText("지연")).not.toBeInTheDocument();
-    // 날짜는 예정일 그대로 — 경과했다고 문구를 바꾸지도 않는다(서브텍스트 표기 금지).
-    expect(screen.getByText("7월 1일 (수) 예정")).toBeInTheDocument();
-  });
-
-  it("행 탭 시 캠페인 상세 열기 콜백을 호출한다 (버튼·토글 없음)", async () => {
-    const user = userEvent.setup();
-    const onOpenCampaign = vi.fn();
-    const campaign = makeCampaign({ settlementSales: 100 });
-    render(
-      <MobileSettlementPendingSheet
-        open
-        onOpenChange={() => {}}
-        campaigns={[campaign]}
-        todayYmd={TODAY}
-        onOpenCampaign={onOpenCampaign}
-      />,
-    );
-    // 행은 상세를 여는 진짜 버튼이어야 한다(표시 전용 div 가 아님)
-    await user.click(screen.getAllByRole("button", { name: /비타민C 앰플 · 하늘맘/ })[0]);
-    expect(onOpenCampaign).toHaveBeenCalledWith(campaign);
-    // v3.1 조회 전용 — 처리용 토글·스위치 금지
-    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-  });
-
-  // §1 공통 시트 헤더 — 탭 상단바(MobileTopBar)와 같은 위계. 예비 일정 시트도 같은
-  // 셸(MobileSheetHeader)을 쓰므로 여기서 깨지면 두 시트가 함께 깨진 것이다.
-  it("헤더는 캡션 + 제목 + 닫기 버튼을 탭 상단바 위계로 렌더한다", () => {
-    render(
-      <MobileSettlementPendingSheet
-        open
-        onOpenChange={() => {}}
-        campaigns={[]}
-        todayYmd={TODAY}
-        onOpenCampaign={() => {}}
-      />,
-    );
-    // 캡션 슬롯은 제거됐다(오너 지시 2026-08-26) — 재유입 방지용 역단언.
-    expect(screen.queryByText("WAG CRM")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "정산대기" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "대기 목록 닫기" })).toBeInTheDocument();
-  });
-
-  it("대기 0건 섹션은 '대기 없음'을 표시한다", () => {
-    render(
-      <MobileSettlementPendingSheet
-        open
-        onOpenChange={() => {}}
-        campaigns={[]}
-        todayYmd={TODAY}
-        onOpenCampaign={() => {}}
-      />,
-    );
-    expect(screen.getAllByText("대기 없음").length).toBe(2);
   });
 });
 

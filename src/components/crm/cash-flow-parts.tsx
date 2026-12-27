@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 
-import { parseWon } from "@/lib/cash-flow-plan";
+import type { LedgerItem } from "@/lib/cash-flow-data";
+import { addDays, parseWon } from "@/lib/cash-flow-plan";
 import { formatCurrency } from "@/lib/format";
+import { FIRST_LEDGER_YEAR } from "@/lib/ledger-year";
 import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -19,6 +21,34 @@ export const won = (value: number) => (value < 0 ? `−${formatCurrency(-value)}
 export const shortDay = (ymd: string) => `${Number(ymd.slice(5, 7))}.${Number(ymd.slice(8, 10))}`;
 export const weekday = (ymd: string) => "일월화수목금토"[new Date(`${ymd}T00:00:00Z`).getUTCDay()];
 export const dayLabel = (ymd: string) => `${shortDay(ymd)} (${weekday(ymd)})`;
+
+export type CashFlowTab = "schedule" | "transactions";
+
+/** 보고 있는 탭과 달을 주소에 남긴다. 이번 달은 적지 않는다. */
+export function cashFlowUrl(tab: CashFlowTab, month: string, today: string): string {
+  const params = new URLSearchParams();
+  if (tab === "transactions") params.set("tab", tab);
+  if (month !== today.slice(0, 7)) params.set("month", month);
+  return params.size > 0 ? `/cash-flow?${params}` : "/cash-flow";
+}
+
+/** 옮겨 갈 수 있는 앞뒤 달. 없으면 null */
+export function monthAround(month: string, today: string): { previous: string | null; next: string | null } {
+  const previous = addDays(`${month}-01`, -1).slice(0, 7);
+  const next = addDays(`${month}-01`, 31).slice(0, 7);
+  return { previous: previous < `${FIRST_LEDGER_YEAR}-01` ? null : previous, next: next > today.slice(0, 7) ? null : next };
+}
+
+/** 한 달 합계. 직원 카드는 취소되어 돌아온 돈을 뺀다. */
+export function ledgerTotals(items: readonly Pick<LedgerItem, "amount" | "spentBy">[]) {
+  const totals = { in: 0, out: 0, staff: 0 };
+  for (const { amount, spentBy } of items) {
+    if (amount > 0) totals.in += amount;
+    else totals.out -= amount;
+    if (spentBy === "STAFF") totals.staff -= amount;
+  }
+  return totals;
+}
 
 /** 날짜와 요일은 다른 칸이다 — 숫자 폭이 달라도 요일이 한 줄로 선다. */
 export function DayText({ date, className }: { date: string; className?: string }) {

@@ -180,10 +180,6 @@ describe("모바일 프레스 상태 — 표면당 정확히 한 계층", () => 
    */
   const SCALE_ALLOWED: { file: string; why: string }[] = [
     {
-      file: "mobile-home-settlement-card.tsx",
-      why: "입금/지급 대기 타일 — grid-cols-2 안의 콘텐츠 타일",
-    },
-    {
       file: "mobile-schedule-calendar.tsx",
       why: "날짜 셀 — grid-cols-7 안의 콘텐츠 타일",
     },
@@ -368,17 +364,6 @@ describe("모바일 행 여백 — 좌우 24 (오너 결정 2026-07-22, TDS List
     }
 
     expect(offenders).toEqual([]);
-  });
-
-  it("같은 카드 안에서 빈 상태 문구가 행과 같은 인셋을 쓴다", () => {
-    // 실사고: 정산 대기 시트에서 MobileSheetRow 만 px-6 로 옮기고 "대기 없음" 문구는
-    // px-3.5 에 남아, 데이터가 있을 때와 없을 때 좌측 정렬이 달라졌다.
-    const source = stripComments(
-      readFileSync(join(MOBILE_DIR, "mobile-settlement-pending-sheet.tsx"), "utf8"),
-    );
-    const emptyRow = extractClassBlobs(source).find((blob) => /border-t border-slate-100/.test(blob));
-    expect(emptyRow, "빈 상태 문구를 찾지 못했다 — 셀렉터가 낡았는지 확인하라").toBeTruthy();
-    expect(emptyRow).toMatch(/\bpx-6\b/);
   });
 });
 

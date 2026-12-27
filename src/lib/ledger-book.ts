@@ -209,6 +209,9 @@ export function hasSpender(row: Pick<LedgerRow, "method" | "counterparty">): boo
   return isCard(row) || /^\d{6}체크취소$/.test(row.counterparty);
 }
 
+/** 카드 거래인데 누가 썼는지 아직 모르는가. */
+export const lacksSpender = (row: Pick<LedgerRow, "method" | "counterparty"> & { spentBy: Spender | null }) => hasSpender(row) && !row.spentBy;
+
 const ONLINE_SHOPS = /^쿠팡|네이버페이|^Apple|카카오$|카페24|Klook|페이레터|텔레콤|자동납부|보험/;
 
 /** 쓴 사람: 고른 것이 먼저다. 온라인 결제와 자동 결제는 대표가 쓴다. 매장 결제와, 누가 산 것인지 모르는 취소는 짐작하지 않는다. */

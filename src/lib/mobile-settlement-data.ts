@@ -1,12 +1,9 @@
-import { getPrisma } from "@/lib/prisma";
 import { numberFromDecimal, toKstDateStr } from "@/lib/campaign-row";
 import type { CampaignRow, CampaignStatus } from "@/lib/crm-types";
-import { SETTLEMENT_STAGE_STATUSES } from "@/lib/settlement-stage";
 
 /**
- * 모바일 캘린더 홈(/schedule)의 정산 대기 스냅샷.
- * 자금 칩 합계·정산 대기 목록 시트(buildSettlementPending)·캠페인 상세 시트
- * (campaignRowToDetailData)가 소비하는 필드만 담는다.
+ * 대금 판정에 필요한 캠페인 필드. 정산 대기 계산(buildSettlementPending)·캠페인 상세 시트
+ * (campaignRowToDetailData)·자금 일정(cash-flow-data)이 소비하는 필드만 담는다.
  *
  * 기존에는 getCachedDashboardData("pipeline") 전체(9개 병렬 쿼리 + deep include)를
  * 읽고 campaigns만 소비했다 — pipeline 태그 무효화(카드 드래그 등 고빈도 쓰기)마다
@@ -179,18 +176,3 @@ export const SETTLEMENT_CAMPAIGN_SELECT = {
     },
   },
 } as const;
-
-export async function getMobileSettlementCampaigns(): Promise<MobileSettlementCampaign[]> {
-  const campaigns = await getPrisma().salesCampaign.findMany({
-    // 모집단 SSOT — 데스크톱 아젠다(`api/agenda`)와 **반드시 같은 상수**를 쓴다.
-    where: { status: { in: [...SETTLEMENT_STAGE_STATUSES] } },
-    select: SETTLEMENT_CAMPAIGN_SELECT,
-    // ⛔ `updatedAt` 순으로 되돌리지 말 것 — 소비처가 조합 캠페인을 묶음당 한 줄로 접는데
-    // (`foldGroupMoney`) **대표 = 첫 멤버**다. 갱신순이면 멤버 하나를 저장할 때마다 대표가
-    // 바뀌어, 같은 상태인데 새로고침마다 줄 이름(묶음 이름이 없을 때의 「… 외 N건」)과
-    // 눌렀을 때 열리는 상세가 달라진다. 폴딩 SSOT 도 안정된 순서를 계약으로 요구한다.
-    orderBy: [{ startDate: "asc" }, { id: "asc" }],
-  });
-
-  return campaigns.map(toMobileSettlementCampaign);
-}

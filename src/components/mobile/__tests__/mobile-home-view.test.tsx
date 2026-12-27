@@ -8,9 +8,6 @@ import type { DesktopDashboardData } from "@/lib/desktop-dashboard";
 vi.mock("../mobile-home-pulse-card", () => ({
   MobileHomePulseCard: () => <div data-testid="pulse-card" />,
 }));
-vi.mock("../mobile-home-settlement-card", () => ({
-  MobileHomeSettlementCard: () => <div data-testid="settlement-card" />,
-}));
 
 vi.mock("@/components/ui/animated-number", () => ({
   AnimatedNumber: ({ value }: { value: number }) => <span>{value}</span>,
@@ -37,31 +34,32 @@ function makeData(overrides: Partial<DesktopDashboardData> = {}): DesktopDashboa
 
 describe("MobileHomeView (홈 재구성 안 C — 오너 승인 2026-07-15)", () => {
   it("최근 90일 영업 전환 퍼널 카드를 렌더하지 않는다(안 C 제거)", () => {
-    render(<MobileHomeView initialData={makeData()} />);
+    render(<MobileHomeView cashCard={<div data-testid="cash-card" />} initialData={makeData()} />);
     expect(screen.queryByText("최근 90일 영업 전환")).not.toBeInTheDocument();
     expect(screen.queryByText("접촉")).not.toBeInTheDocument();
     expect(screen.queryByText(/응답률/)).not.toBeInTheDocument();
   });
 
-  it("카드 순서: 상단바 → 매출 목표 히어로 → 오늘의 펄스 → 정산 대기", () => {
-    render(<MobileHomeView initialData={makeData()} />);
+  it("카드 순서: 상단바 → 매출 목표 히어로 → 오늘의 펄스 → 자금 일정", () => {
+    render(<MobileHomeView cashCard={<div data-testid="cash-card" />} initialData={makeData()} />);
     const hero = screen.getByText("연간 누적");
     const pulse = screen.getByTestId("pulse-card");
-    const settlement = screen.getByTestId("settlement-card");
+    const cash = screen.getByTestId("cash-card");
 
     // 상단바 제목 존재
     expect(screen.getByText("홈 대시보드")).toBeInTheDocument();
-    // 히어로 → 펄스 → 정산 대기 순서(DOM 문서 순)
+    // 히어로 → 펄스 → 자금 일정 순서(DOM 문서 순)
     expect(hero.compareDocumentPosition(pulse) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(pulse.compareDocumentPosition(settlement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pulse.compareDocumentPosition(cash) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("리스크 신호 카드는 이슈 0건이면 미렌더, 1건 이상이면 정산 대기 뒤에 렌더", () => {
-    const { rerender } = render(<MobileHomeView initialData={makeData()} />);
+  it("리스크 신호 카드는 이슈 0건이면 미렌더, 1건 이상이면 자금 일정 뒤에 렌더", () => {
+    const { rerender } = render(<MobileHomeView cashCard={<div data-testid="cash-card" />} initialData={makeData()} />);
     expect(screen.queryByText("리스크 신호")).not.toBeInTheDocument();
 
     rerender(
       <MobileHomeView
+        cashCard={<div data-testid="cash-card" />}
         initialData={makeData({
           dataIntegrityIssues: [
             {
@@ -76,7 +74,7 @@ describe("MobileHomeView (홈 재구성 안 C — 오너 승인 2026-07-15)", ()
     );
     const risk = screen.getByText("리스크 신호");
     expect(risk).toBeInTheDocument();
-    const settlement = screen.getByTestId("settlement-card");
-    expect(settlement.compareDocumentPosition(risk) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const cash = screen.getByTestId("cash-card");
+    expect(cash.compareDocumentPosition(risk) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

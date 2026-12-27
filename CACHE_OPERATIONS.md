@@ -25,14 +25,8 @@ and TTL profiles.
 
 - `hot`: `stale=30s`, `revalidate=5m`, `expire=1h`
   Used for `/` (home dashboard — hot since before this doc's 2026-05-24
-  revision; documented wrong as warm until 2026-07-10) and the mobile home
-  settlement-card data layer (`getCachedMobileSettlementCampaigns`, 2026-07-15
-  — a narrow two-status/select query that replaced the mobile branch's
-  `getCachedDashboardData("pipeline")` kitchen-sink read after the #149 review;
-  tagged `pipeline`+`settlement` only, `dashboard` intentionally omitted to cut
-  unrelated-write fan-in — deal/seller renames converge within the hot window.
-  `/schedule`'s pipeline read fed only unreachable fallbacks after #149 moved
-  the funds chips home, so it was removed outright rather than replaced).
+  revision; documented wrong as warm until 2026-07-10). The mobile home
+  cash card reads live data like `/cash-flow` (dynamic, uncached).
   `/pipeline` was hot
   until 2026-07-12, when it moved to a dynamic (uncached) surface — see below.
 - `warm`: `stale=5m`, `revalidate=1h`, `expire=24h`
