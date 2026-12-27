@@ -391,7 +391,9 @@ const emptyRow = {
 } satisfies Partial<CashFlowRow>;
 
 const othersKey = (date: string) => `others:${weekStart(date)}`;
-const depositKey = (date: string, move: BankMove) => `bank:${date}:${move.counterparty}`;
+/** 이 통장 거래의 돈이 들어가는 줄. 출금은 한 주씩 묶은 줄, 입금은 그날 그 거래처 줄이다 */
+const bankLineKey = (date: string, move: BankMove) =>
+  move.amount < 0 ? othersKey(date) : `bank:${date}:${move.counterparty}`;
 
 const GRAPH_DAYS = 22;
 const LOOK_AHEAD_DAYS = 60;
@@ -461,7 +463,7 @@ export function buildCashFlowPlan(input: {
     if (!row.done) {
       const move = seen.get(target);
       const day = move ? toKstYmd(new Date(move.at)) : null;
-      rows.push({ ...row, seenInBank: day, bankLine: move && day ? (move.amount < 0 ? othersKey(day) : depositKey(day, move)) : null });
+      rows.push({ ...row, seenInBank: day, bankLine: move && day ? bankLineKey(day, move) : null });
       continue;
     }
     // 잔액을 확인한 뒤에 처리한 돈은 그 잔액에 아직 없다. 통장 거래로 확인된 것은 이미 들어 있다.
@@ -488,7 +490,7 @@ export function buildCashFlowPlan(input: {
       others.push({ date, amount: -move.amount });
       continue;
     }
-    const key = depositKey(date, move);
+    const key = bankLineKey(date, move);
     deposits.set(key, {
       ...emptyRow, key, counterparty: move.counterparty, kindLabel: "입금", direction: "in",
       date, placed: date, amount: (deposits.get(key)?.amount ?? 0) + move.amount, done: true,
