@@ -12,7 +12,7 @@ export async function PATCH(request: Request) {
   if (!auth.authenticated) return auth.response;
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "쓴 사람을 다시 골라 주세요." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "카드 사용자를 다시 골라 주세요." }, { status: 400 });
   const updated = await ledgerRepository.setSpender(parsed.data.id, parsed.data.spentBy);
   if (updated === 0) return NextResponse.json({ error: "거래를 찾지 못했습니다." }, { status: 404 });
   return NextResponse.json({ updated });

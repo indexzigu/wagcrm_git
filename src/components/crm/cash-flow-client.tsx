@@ -349,7 +349,7 @@ function TransactionStats({ data: { ledger }, onFilter }: { data: CashFlowPageDa
       <Stat
         icon={CreditCardIcon}
         label="직원 카드"
-        hint={noSpender > 0 ? `쓴 사람을 고르지 않은 ${noSpender}건은 빠져 있어요` : undefined}
+        hint={noSpender > 0 ? `카드 사용자를 고르지 않은 ${noSpender}건은 빠져 있어요` : undefined}
         onClick={() => onFilter("staff")}
       >
         {won(staff)}원

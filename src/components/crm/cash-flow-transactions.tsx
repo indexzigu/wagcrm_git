@@ -43,7 +43,7 @@ const FILTERS = [
   ["todo", TODO],
   ["auto", "자동 분류"],
   ["staff", "직원 카드"],
-  ["noSpender", "쓴 사람 전"],
+  ["noSpender", "사용자 미정"],
 ] as const;
 
 /** 위의 것이거나, 막대에서 고른 분류(`cat:` + 이름)다. */
@@ -197,10 +197,10 @@ export function CashFlowTransactions({
             <Tooltip>
               <TooltipTrigger asChild>
                 <span tabIndex={0} className={cn("w-fit cursor-help rounded-sm underline decoration-dotted underline-offset-4", FOCUS_RING)}>
-                  쓴 사람
+                  카드 사용자
                 </span>
               </TooltipTrigger>
-              <TooltipContent>카드를 쓴 사람이에요. 온라인·자동 결제는 「대표」로 미리 골라 둬요.</TooltipContent>
+              <TooltipContent>온라인·자동 결제는 「대표」로 미리 골라 둬요.</TooltipContent>
             </Tooltip>
             <span>캠페인</span>
             <span className="text-right">나간 돈</span>
@@ -461,7 +461,7 @@ function SpenderToggle({ item, onPick }: { item: LedgerItem; onPick: () => void 
     });
   };
   return (
-    <span role="group" aria-label={`${item.counterparty} 쓴 사람`} className="-ml-1.5 flex gap-0.5">
+    <span role="group" aria-label={`${item.counterparty} 카드 사용자`} className="-ml-1.5 flex gap-0.5">
       {SPENDER_KEYS.map((key) => (
         <button
           key={key}
