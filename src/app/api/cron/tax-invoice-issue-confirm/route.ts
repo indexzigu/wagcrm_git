@@ -532,8 +532,9 @@ async function handler(request: Request): Promise<Response> {
   } catch (error) {
     statementPayments = { failed: true, error: describeErrorChain(error) };
   }
-  const statementPaymentFailures =
-    "failed" in statementPayments ? [{ key: "statement-payments", error: statementPayments.error }] : [];
+  const statementPaymentError =
+    "failed" in statementPayments ? statementPayments.error : statementPayments.blocked ? "정산서 메일이 많아 다 읽지 못했습니다" : null;
+  const statementPaymentFailures = statementPaymentError ? [{ key: "statement-payments", error: statementPaymentError }] : [];
   const allFailures = [...failures, ...monthlyFailures, ...statementPaymentFailures];
 
   // ⚠️ 아래 판정 집계는 **대조 모집단 전체**(자동 조회 대상이 아닌 캠페인 포함)를 센다 — 대상만 걸러지는 것은

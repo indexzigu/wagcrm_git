@@ -16,6 +16,7 @@ import {
   type StatementPaymentProposal,
 } from "@/lib/statement-payment-plan";
 import { STATEMENT_MAIL_CREATED_BY, STATEMENT_PAYMENT_ACTION, type ApplyStatementPaymentArgs } from "@/lib/statement-payment-ref";
+import { rejectProposal } from "@/lib/agent/reject-proposal";
 import { parseStoredJsonObject } from "@/lib/stored-json";
 import { ActionProposalRepository } from "@/repositories/actionProposalRepository";
 import { sellerLabelsOf } from "@/services/campaignInvoiceService";
@@ -23,6 +24,9 @@ import { sellerLabelsOf } from "@/services/campaignInvoiceService";
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** 판매 종료 뒤 이만큼까지 본다 — 이월분 정산서는 종료 다음다음 달 초까지 온다. */
 const LOOKBACK_DAYS = 120;
+/** 메일 조회 창 상한과 시간 상한 — 못 찾은 캠페인 하나가 매일 오래된 메일까지 훑거나, 멈춘 메일 서버가 크론을 붙잡지 않게. */
+const MAX_SCAN_DAYS = 150;
+const SCAN_BUDGET_MS = 90_000;
 const MAX_PROPOSALS_PER_RUN = 10;
 
 type StatementScan = { truncated: number; statements: StatementForPlan[] };
@@ -31,7 +35,9 @@ export type StatementPaymentReport = {
   /** 금액이 비어 있어 정산서를 찾아본 캠페인(묶음) 수 */
   openUnits: number;
   created: number;
-  /** 이미 올렸던 기안과 같거나, 아직 결재 대기 중인 기안이 있다 */
+  /** 결재 대기 중이던 옛 기안을 닫고 새 내용으로 올린 수(created 에 포함) */
+  replaced: number;
+  /** 이미 올렸던 기안과 같거나, 지금 반영 중인 기안이 있다 */
   skippedExisting: number;
   /** 정산서를 못 찾았거나 금액이 맞지 않는다 */
   unmatched: number;
@@ -131,7 +137,17 @@ function buildProposalInput(proposal: StatementPaymentProposal, fingerprint: str
   };
 }
 
-const OPEN_STATUSES = new Set(["DRAFT", "PENDING_APPROVAL", "APPROVED"]);
+async function withinBudget<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("정산서 메일 조회 시간 초과")), SCAN_BUDGET_MS);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export async function proposeStatementPayments(
   db: Db,
@@ -139,7 +155,7 @@ export async function proposeStatementPayments(
 ): Promise<StatementPaymentReport> {
   const now = options.now ?? new Date();
   const report: StatementPaymentReport = {
-    openUnits: 0, created: 0, skippedExisting: 0, unmatched: 0, ambiguous: 0, droppedByCap: 0, blocked: null,
+    openUnits: 0, created: 0, replaced: 0, skippedExisting: 0, unmatched: 0, ambiguous: 0, droppedByCap: 0, blocked: null,
   };
   const units = await loadPaymentUnits(db, now);
   const open = units.filter(isOpenPaymentUnit);
@@ -148,7 +164,8 @@ export async function proposeStatementPayments(
   if (open.length === 0) return report;
 
   const since = Math.min(...open.map((u) => u.periodStart.getTime()));
-  const scan = await options.scan({ sinceDays: Math.ceil((now.getTime() - since) / DAY_MS) + 1 });
+  const sinceDays = Math.min(MAX_SCAN_DAYS, Math.ceil((now.getTime() - since) / DAY_MS) + 1);
+  const scan = await withinBudget(options.scan({ sinceDays }));
   if (scan.truncated > 0) return { ...report, blocked: "STATEMENT_SCAN_TRUNCATED" };
 
   const plan = planStatementPayments({ units, statements: scan.statements });
@@ -158,24 +175,43 @@ export async function proposeStatementPayments(
 
   const existing = await db.actionProposal.findMany({
     where: { createdBy: STATEMENT_MAIL_CREATED_BY },
-    select: { status: true, sourceRef: true },
+    select: { id: true, status: true, sourceRef: true },
   });
-  const openUnitKeys = new Set<string>();
+  const applying = new Set<string>();
+  const pendingByUnit = new Map<string, string[]>();
   const seen = new Set<string>();
   for (const row of existing) {
     const ref = parseStoredJsonObject(row.sourceRef).statementPayment as { unitKey?: string; fingerprint?: string } | undefined;
     if (ref?.fingerprint) seen.add(ref.fingerprint);
-    if (ref?.unitKey && OPEN_STATUSES.has(row.status)) openUnitKeys.add(ref.unitKey);
+    if (!ref?.unitKey) continue;
+    if (row.status === "APPROVED") applying.add(ref.unitKey);
+    if (row.status === "PENDING_APPROVAL") pendingByUnit.set(ref.unitKey, [...(pendingByUnit.get(ref.unitKey) ?? []), row.id]);
   }
   const fresh = plan.proposals
     .map((proposal) => ({ proposal, fingerprint: statementPaymentFingerprint(proposal) }))
-    .filter(({ proposal, fingerprint }) => !seen.has(fingerprint) && !openUnitKeys.has(proposal.unit.unitKey));
+    .filter(({ proposal, fingerprint }) => !seen.has(fingerprint) && !applying.has(proposal.unit.unitKey));
   report.skippedExisting = plan.proposals.length - fresh.length;
   const selected = fresh.slice(0, MAX_PROPOSALS_PER_RUN);
   report.droppedByCap = fresh.length - selected.length;
   if (options.dryRun) return report;
   for (const { proposal, fingerprint } of selected) {
-    await ActionProposalRepository.create(buildProposalInput(proposal, fingerprint));
+    // 정산서가 고쳐져 오면 결재 대기 중이던 옛 금액·날짜를 승인하지 않게 먼저 닫는다. 그 사이 승인됐으면 새로 올리지 않는다.
+    let superseded = true;
+    for (const id of pendingByUnit.get(proposal.unit.unitKey) ?? []) {
+      const closed = await rejectProposal(id, STATEMENT_MAIL_CREATED_BY, "정산서나 지급 예정일이 바뀌어 새 기안으로 바꿉니다.");
+      if (closed.ok) report.replaced += 1;
+      else superseded = false;
+    }
+    if (!superseded) {
+      report.skippedExisting += 1;
+      continue;
+    }
+    try {
+      await ActionProposalRepository.create(buildProposalInput(proposal, fingerprint));
+    } catch {
+      // DB 오류 문구에는 저장하려던 값(이름·금액)이 섞일 수 있어 크론 응답으로 넘기지 않는다.
+      throw new Error("정산서 대금 기안 저장 실패");
+    }
     report.created += 1;
   }
   return report;

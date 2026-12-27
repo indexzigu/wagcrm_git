@@ -91,6 +91,12 @@ describe("planStatementPayments", () => {
     expect(proposals.map((p) => [p.unit.unitKey, p.totalKrw])).toEqual([[open.unitKey, 550_000]]);
   });
 
+  it("정산서에 적힌 셀러의 캠페인이 아직 매출이 비어 있으면, 금액만 같은 다른 셀러에 제안하지 않는다", () => {
+    const named = unit({ sales: [[null, null]] });
+    const other = unit({ sellerLabels: ["다른셀러"] });
+    expect(planStatementPayments({ units: [named, other], statements: [statement(550_000)] })).toEqual({ proposals: [], unmatched: 0, ambiguous: 1 });
+  });
+
   it("두 캠페인에 똑같이 맞으면 어느 쪽에도 제안하지 않는다", () => {
     expect(planStatementPayments({ units: [unit(), unit()], statements: [statement(550_000)] })).toEqual({ proposals: [], unmatched: 0, ambiguous: 2 });
   });

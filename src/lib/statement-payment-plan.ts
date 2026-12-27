@@ -93,6 +93,10 @@ function latestPayments(statements: readonly StatementForPlan[]): Payment[] {
   return [...byKey.values()].sort((a, b) => a.yearMonth.localeCompare(b.yearMonth));
 }
 
+function inMonthRange(unit: PaymentUnit, yearMonth: string): boolean {
+  return isAcceptableInvoiceMonth(listYearMonths(unit.periodStart, unit.periodEnd), yearMonth);
+}
+
 type Match = { unit: PaymentUnit; payments: Payment[]; sellerMatched: boolean };
 
 function matchUnit(unit: PaymentUnit, payments: readonly Payment[]): Match | null {
@@ -102,9 +106,8 @@ function matchUnit(unit: PaymentUnit, payments: readonly Payment[]): Match | nul
   const target = entered ?? computedGoodsTotal(unit.members);
   // 전부 합산 이관(0)이면 이 캠페인 앞으로 온 정산서가 없다.
   if (target === null || target === 0) return null;
-  const months = listYearMonths(unit.periodStart, unit.periodEnd);
   const pool = payments.filter(
-    (p) => statementFromCounterpart(p.statement, unit.partnerName) && isAcceptableInvoiceMonth(months, p.yearMonth),
+    (p) => statementFromCounterpart(p.statement, unit.partnerName) && inMonthRange(unit, p.yearMonth),
   );
   const named = pool.filter((p) => statementMentionsUnit(p.statement, unit.sellerLabels));
   const near = (amount: number) => Math.abs(amount - target) <= INVOICE_AMOUNT_TOLERANCE_WON;
@@ -154,6 +157,23 @@ export function planStatementPayments(input: {
   const claims = new Map<string, number>();
   for (const match of matches) for (const p of match.payments) claims.set(p.key, (claims.get(p.key) ?? 0) + 1);
 
+  // 이름이 다른 정산서를 붙이기 전에 — 그 이름의 셀러 캠페인이 아직 자기 정산서를 못 찾았으면 그쪽 것일 수 있다.
+  const matched = new Set(matches.map((m) => m.unit));
+  const mayBelongToNamed = (match: Match) =>
+    !match.sellerMatched &&
+    input.units.some(
+      (other) =>
+        other !== match.unit &&
+        !matched.has(other) &&
+        other.members.some((m) => m.goodsCost === null) &&
+        match.payments.some(
+          (p) =>
+            statementFromCounterpart(p.statement, other.partnerName) &&
+            statementMentionsUnit(p.statement, other.sellerLabels) &&
+            inMonthRange(other, p.yearMonth),
+        ),
+    );
+
   const proposals: StatementPaymentProposal[] = [];
   let ambiguous = 0;
   let unmatched = 0;
@@ -164,7 +184,7 @@ export function planStatementPayments(input: {
       unmatched += 1;
       continue;
     }
-    if (match.payments.some((p) => claims.get(p.key) !== 1)) {
+    if (match.payments.some((p) => claims.get(p.key) !== 1) || mayBelongToNamed(match)) {
       ambiguous += 1;
       continue;
     }

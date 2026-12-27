@@ -100,7 +100,7 @@ function walk(dir: string, out: string[] = []): string[] {
  */
 const RAW_FIELD_ALLOWED: Record<string, string> = {
   // 정산서 메일의 공급사 대금을 이 칸에 **넣는** 기안(사람 승인) — 읽는 것은 「비어 있나」와 「이미 넣은 금액의 정산서인가」뿐이고 손익에 쓰지 않는다.
-  "lib/agent/write-actions/apply-statement-payment.ts": "정산서 대금 입력 실행기 — 빈칸 확인 뒤 화면 저장과 같은 본체로 쓰기",
+  "lib/agent/write-actions/apply-statement-payment.ts": "정산서 대금 입력 실행기 — 빈칸 확인 뒤 그 칸에 쓰기만",
   "lib/agent/__tests__/apply-statement-payment.realdb.test.ts": "위 실행기의 계약",
   "lib/agent/already-applied.ts": "위 기안이 이미 반영됐는지 같은 값 비교만",
   "services/statementPaymentProposalService.ts": "정산서 대금 기안 — 빈칸 판정용 읽기(Decimal → number 통과)",

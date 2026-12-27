@@ -37,7 +37,8 @@ async function campaign(id: string, over: Record<string, unknown> = {}) {
       startDate: new Date("2026-09-05T00:00:00.000Z"), endDate: new Date("2026-09-12T00:00:00.000Z"),
       salesChannel: "OWN_MALL_NAVER", baseNaverLink: "https://example.invalid/item", generatedTrackingLink: "https://example.invalid/t",
       status: "SETTLEMENT_WAIT", actualSales: 1_000_000, settlementSales: 450_000, sellerExpense: 100_000,
-      isManualSettlementSales: true, isManualSellerExpense: true,
+      // 저장된 금액이 지금 요율(40/10)과 다르다 — 다시 계산하는 저장이면 450,000·100,000 이 바뀐다.
+      totalMarginRate: 40, sellerMarginRate: 10, operatingProfit: 123_456,
       ...over,
     },
   });
@@ -105,6 +106,15 @@ describe("기안 만들기", () => {
     expect((await run([statement(550_000)])).report).toMatchObject({ created: 0, skippedExisting: 1 });
   });
 
+  it("결재 대기 중에 고쳐진 정산서가 오면 옛 기안을 닫고 새 날짜로 바꾼다", async () => {
+    await campaign("c1");
+    await run([statement(550_000)]);
+    const old = await pending();
+    expect((await run([statement(550_000, "2026-10-30")])).report).toMatchObject({ created: 1, replaced: 1 });
+    expect((await realPrisma.actionProposal.findUniqueOrThrow({ where: { id: old.id } })).status).toBe("REJECTED");
+    expect(JSON.parse((await pending()).payload).args.payoutDate).toBe("2026-10-30");
+  });
+
   it("예행이면 올리지 않고, 메일을 다 못 봤으면 판정하지 않고, 빈 금액이 없으면 메일함을 열지 않는다", async () => {
     await campaign("c1");
     expect((await run([statement(550_000)], { dryRun: true })).report.created).toBe(0);
@@ -131,7 +141,7 @@ describe("승인 반영", () => {
     expect(after.expectedSupplierPayoutDate.toISOString().slice(0, 10)).toBe("2026-10-20");
     expect(after.isSupplierPayoutCompleted).toBe(false);
     expect(after.status).toBe(before.status);
-    for (const field of ["actualSales", "settlementSales", "sellerExpense"]) expect(Number(after[field])).toBe(Number(before[field]));
+    for (const field of ["actualSales", "settlementSales", "sellerExpense", "operatingProfit"]) expect(Number(after[field])).toBe(Number(before[field]));
     expect(await detectAlreadyApplied(JSON.parse(proposal.payload), realPrisma)).toBe(true);
   });
 

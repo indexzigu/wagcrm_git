@@ -1,10 +1,10 @@
 import type { Prisma } from "@prisma/client";
-import { recordActivityMemo } from "@/lib/activity-log";
+import { recordActivityChange, recordActivityMemo } from "@/lib/activity-log";
 import { CAMPAIGN_INVALIDATION_TAGS } from "@/lib/cache-tags";
 import { INVOICE_AMOUNT_TOLERANCE_WON } from "@/lib/campaign-invoices";
 import { computedGoodsTotal } from "@/lib/statement-payment-plan";
 import { applyStatementPaymentArgsSchema, type ApplyStatementPaymentArgs } from "@/lib/statement-payment-ref";
-import { applyRecordChanges, currentValueOf, lockRecordRows, readRecordSnapshot, sameComparable, type RecordSnapshot } from "../record-update-entities";
+import { currentValueOf, lockRecordRows, readRecordSnapshot, sameComparable, type RecordSnapshot } from "../record-update-entities";
 import { isAutomatedActor } from "./update-settlement-amount";
 import type { WriteActionDefinition, WriteActionResult } from "./types";
 
@@ -15,8 +15,9 @@ import type { WriteActionDefinition, WriteActionResult } from "./types";
  *  ① 사람 승인만.
  *  ② 기안 때 본 상태 그대로인가 — 그룹 구성 · 물품대금 빈칸 · 지급 전 · 지급 예정일 · 매출과 정산서 금액의 일치.
  *     사람이 그 사이 넣은 값은 덮지 않는다.
- *  ③ 멤버 전원 잠금(묶음이면 묶음 행 먼저 — `lockRecordRows` 순서) → 화면 저장과 같은 본체로 쓰기.
- * 지급 완료 표시는 건드리지 않는다.
+ *  ③ 멤버 전원 잠금(묶음이면 묶음 행 먼저 — `lockRecordRows` 순서) → 물품대금·지급 예정일 **두 칸만** 쓰기.
+ * ⛔ 화면 저장 본체(`applyCampaignPatch`)를 부르지 않는다 — 그쪽은 저장할 때마다 영업수익·셀러 지급액·손익을 요율로
+ * 다시 계산해, 결재함에 보이지 않은 금액까지 바뀔 수 있다. 지급 완료 표시·상태도 건드리지 않는다.
  */
 async function handleApplyStatementPayment(
   args: ApplyStatementPaymentArgs,
@@ -66,25 +67,23 @@ async function handleApplyStatementPayment(
     }
   }
   const dateChanged = args.payoutDate !== null && args.payoutDate !== args.expectedPayoutDate;
-  for (const [index, member] of args.members.entries()) {
-    await applyRecordChanges(
-      tx,
-      "CAMPAIGN",
-      member.campaignId,
-      {
-        settlementGoodsCost: member.goodsCostKrw,
-        // 묶음의 지급 예정일은 묶음 행 하나라 첫 멤버로 한 번만 쓴다.
-        ...(index === 0 && dateChanged ? { expectedSupplierPayoutDate: args.payoutDate } : {}),
-      },
-      actor,
-    );
+  const anchor = args.members[0].campaignId;
+  for (const member of args.members) {
+    await tx.salesCampaign.update({ where: { id: member.campaignId }, data: { settlementGoodsCost: member.goodsCostKrw } });
+    await recordActivityChange("CAMPAIGN", member.campaignId, "settlementGoodsCost", null, String(member.goodsCostKrw), actor, tx);
+  }
+  if (dateChanged) {
+    const data = { expectedSupplierPayoutDate: new Date(args.payoutDate as string) };
+    // 묶음의 지급 예정일은 묶음 행이 정본이다(CG-1).
+    if (args.groupId) await tx.campaignGroup.update({ where: { id: args.groupId }, data });
+    else await tx.salesCampaign.update({ where: { id: anchor }, data });
+    await recordActivityChange("CAMPAIGN", anchor, "expectedSupplierPayoutDate", args.expectedPayoutDate, args.payoutDate, actor, tx);
   }
 
   const won = (value: number) => `${value.toLocaleString("ko-KR")}원`;
   const detail = args.lines
     .map((l) => `${Number(l.yearMonth.slice(5))}월분 ${won(l.amountKrw)}${l.dueDate ? `(지급일 ${l.dueDate})` : ""}`)
     .join(", ");
-  const anchor = args.members[0].campaignId;
   await recordActivityMemo("CAMPAIGN", anchor, `브랜드 정산서 메일의 공급사 대금을 넣었습니다: ${detail}`, actor, tx);
 
   return {
@@ -94,7 +93,7 @@ async function handleApplyStatementPayment(
   };
 }
 
-/** 그룹 멤버마다 화면 저장 본체를 한 번씩 돈다 — 기본 5초는 롤백 위험(그룹 회차 생성과 같은 상한). */
+/** 그룹 멤버마다 읽기·잠금·쓰기·기록을 돈다 — 기본 5초는 롤백 위험(그룹 회차 생성과 같은 상한). */
 const TX_TIMEOUT_MS = 30_000;
 
 export const applyStatementPaymentAction: WriteActionDefinition<ApplyStatementPaymentArgs> = {
