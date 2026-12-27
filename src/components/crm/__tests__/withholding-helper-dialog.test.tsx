@@ -30,7 +30,6 @@ function makeCampaign(overrides: Partial<CampaignRow> = {}): CampaignRow {
     dealName: "테스트딜",
     campaignName: "테스트딜 - 셀러1",
     sellerName: "달콤한하루",
-    sellerRealName: "김철수",
     sellerTaxType: "INDIVIDUAL",
     salesChannel: "OWN_MALL",
     actualSales: 1_100_000,
@@ -41,8 +40,8 @@ function makeCampaign(overrides: Partial<CampaignRow> = {}): CampaignRow {
 }
 
 /** 주민등록번호는 창을 연 뒤 관리자 전용 단건 조회로만 온다. */
-function stubResidentNumber(residentNumber: string | null, ok = true) {
-  vi.stubGlobal("fetch", vi.fn(async () => ({ ok, status: ok ? 200 : 403, json: async () => ({ residentNumber }) })));
+function stubResidentNumber(residentNumber: string | null, ok = true, realName: string | null = "김철수") {
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok, status: ok ? 200 : 403, json: async () => ({ realName, residentNumber }) })));
 }
 
 beforeEach(() => stubResidentNumber("900101-9234567"));
@@ -94,15 +93,16 @@ describe("원천징수 입력 도우미", () => {
     expect(screen.queryByText("1,100,000원")).not.toBeInTheDocument();
   });
 
-  it("실명 미등록이면 활동명으로 대신 채우지 않고 「미입력」으로 표시하되, 활동명을 병기해 식별 가능하게 한다", () => {
+  it("실명 미등록이면 활동명으로 대신 채우지 않고 「미입력」으로 표시하되, 활동명을 병기해 식별 가능하게 한다", async () => {
+    stubResidentNumber("900101-9234567", true, null);
     render(
       <WithholdingHelperDialog
         open
-        campaign={makeCampaign({ sellerRealName: null })}
+        campaign={makeCampaign()}
         onOpenChange={() => {}}
       />,
     );
-    expect(screen.getAllByText("미입력").length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("미입력")).length).toBeGreaterThan(0);
     expect(screen.getByText(/달콤한하루/)).toBeInTheDocument();
     expect(screen.queryByText("김철수")).not.toBeInTheDocument();
   });
@@ -127,7 +127,7 @@ describe("원천징수 입력 도우미", () => {
   it("조회에 실패하면 「미입력」이라고 하지 않는다", async () => {
     stubResidentNumber(null, false);
     render(<WithholdingHelperDialog open campaign={makeCampaign()} onOpenChange={() => {}} />);
-    expect(await screen.findByText("불러오지 못했습니다")).toBeInTheDocument();
+    expect(await screen.findAllByText("불러오지 못했습니다")).toHaveLength(2);
     expect(screen.queryByText("미입력")).not.toBeInTheDocument();
   });
 

@@ -136,6 +136,9 @@ export function groupMembershipLimit(
     : null;
 }
 
+/** 보는 것까지 관리자 전용인 셀러 신원 칸. */
+export const SELLER_IDENTITY_FIELDS = ["realName", "residentNumber"] as const;
+
 export function sellerPatchLimit(role: UserRole | undefined, data: UpdateSellerInput): string | null {
   return role === "operator" && (data.residentNumber !== undefined || data.accountNumber !== undefined || data.realName !== undefined)
     ? "실명·주민등록번호·정산 계좌는 관리자만 고칠 수 있습니다."

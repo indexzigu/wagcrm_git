@@ -3,6 +3,7 @@ import { POST as createGroup } from "@/app/api/campaign-groups/route";
 import { DELETE as dissolve, PATCH as editGroup } from "@/app/api/campaign-groups/[id]/route";
 import { PATCH as relinkCampaign } from "@/app/api/links/campaign/[campaignId]/route";
 import { DELETE as unlinkDeal, PATCH as relinkDeal } from "@/app/api/links/deal/[dealId]/route";
+import { POST as uploadLicense } from "@/app/api/partners/[id]/business-info/route";
 import { DELETE as unlinkSeller, POST as linkSeller } from "@/app/api/links/seller-partner/route";
 import { POST as createCampaign } from "@/app/api/campaigns/route";
 
@@ -14,6 +15,7 @@ const context = { userId: "u2", email: "staff@example.com", role: "operator" };
 vi.mock("@/lib/api-auth", () => ({ requireAuth: async () => ({ authenticated: true, context }) }));
 vi.mock("@/lib/auth-context", () => ({ getAuthContext: async () => context }));
 vi.mock("@/lib/google-calendar-sync", () => ({}));
+vi.mock("@/services/partnerService", () => ({ PartnerService: { parseBusinessCardOcr: () => service() } }));
 vi.mock("@/lib/link-manager", () => ({
   changeCampaignDeal: () => service(),
   changeDealPartner: () => service(),
@@ -26,9 +28,10 @@ vi.mock("@/services/campaignGroupService", () => ({
 }));
 vi.mock("@/lib/prisma", () => ({
   getPrisma: () => ({
-    salesCampaign: { findMany: async () => [{ status: "COMPLETED", group: null }], findUnique: async () => ({ status: "COMPLETED" }) },
+    salesCampaign: { findMany: async () => [{ status: "COMPLETED", group: null }], findUnique: async () => ({ status: "COMPLETED" }), findFirst: async () => ({ id: "c1" }) },
+    partner: { findUnique: async () => ({ bankAccount: null, businessNumber: null }) },
     deal: { findUnique: async () => ({ partnerId: "p1", campaigns: [] }) },
-    seller: { findUnique: async () => ({ id: "s1", agencyId: "p1", accountNumber: null, agency: { bankAccount: "가상은행 1" }, campaigns: [] }), update: sellerUpdate },
+    seller: { findFirst: async () => null, findUnique: async () => ({ id: "s1", agencyId: "p1", accountNumber: null, agency: { bankAccount: "가상은행 1" }, campaigns: [] }), update: sellerUpdate },
   }),
 }));
 
@@ -48,6 +51,7 @@ describe("operator 우회로", () => {
     ["그룹에서 빼기", () => editGroup(request("PATCH", { removeCampaignIds: ["c1"] }), params({ id: "g1" }))],
     ["그룹 해체", () => dissolve(request("DELETE"), params({ id: "g1" }))],
     ["판매 조건 바꾸기", () => relinkCampaign(request("PATCH", { dealId: "d2" }), params({ campaignId: "c1" }))],
+    ["사업자등록증 올리기", () => uploadLicense(request("POST", { fileBase64: "x", mimeType: "image/png" }), params({ id: "p1" }))],
     ["판매 조건의 거래처 바꾸기", () => relinkDeal(request("PATCH", { partnerId: "p2" }), params({ dealId: "d1" }))],
     ["판매 조건의 거래처 떼기", () => unlinkDeal(request("DELETE"), params({ dealId: "d1" }))],
     ["셀러 거래처 바꾸기", () => linkSeller(request("POST", { sellerId: "s1", partnerId: "p2" }))],

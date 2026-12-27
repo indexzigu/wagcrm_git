@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPrisma } from "@/lib/prisma";
+import { getAuthContext } from "@/lib/auth-context";
+import { FIELD_LABELS } from "@/lib/field-labels";
+import { SELLER_IDENTITY_FIELDS } from "@/lib/operator-limits";
 import { createMemoSchema } from "@/lib/validations/activity-log";
 import { recordActivityMemo } from "@/lib/activity-log";
 
@@ -21,6 +24,11 @@ export async function GET(request: NextRequest) {
   const where: Record<string, unknown> = { entityType, entityId };
   if (typeFilter) {
     where.type = typeFilter;
+  }
+
+  // 실명·주민등록번호가 바뀐 기록에는 그 값이 남아 있다.
+  if (entityType === "SELLER" && (await getAuthContext())?.role === "operator") {
+    where.OR = [{ fieldName: null }, { fieldName: { notIn: SELLER_IDENTITY_FIELDS.flatMap((field) => [field, FIELD_LABELS[field] ?? field]) } }];
   }
 
   const [entries, total] = await Promise.all([

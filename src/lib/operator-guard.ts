@@ -74,6 +74,11 @@ export async function denyPartnerPayeeChange(
   );
 }
 
+/** 사업자등록증을 읽으면 사업자번호가 무엇으로 바뀔지 미리 알 수 없어, 정산이 시작된 거래처면 통째로 막는다. */
+export async function denyPartnerLicenseUpload(role: UserRole | undefined, id: string): Promise<NextResponse | null> {
+  return denyPartnerPayeeChange(role, id, { businessNumber: "읽기 전" });
+}
+
 export async function denyDealPartnerChange(
   role: UserRole | undefined,
   dealId: string,

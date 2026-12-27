@@ -60,6 +60,8 @@ export async function PATCH(request: Request, context: Context) {
     updated.residentNumber = auth?.role === "operator" ? null : decryptOrNull(updated.residentNumber);
   }
 
+  if (updated && auth?.role === "operator") updated.realName = null;
+
   return NextResponse.json(updated);
 }
 

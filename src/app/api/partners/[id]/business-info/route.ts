@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { PartnerService } from "@/services/partnerService";
 import { revalidateMasterDataCaches } from "@/lib/cache-tags";
+import { getAuthContext } from "@/lib/auth-context";
+import { denyPartnerLicenseUpload } from "@/lib/operator-guard";
 
 type Context = {
   params: Promise<{ id: string }>;
@@ -59,6 +61,9 @@ export async function POST(request: Request, context: Context) {
   if (!isBusinessInfoOcrRequest(reqBody)) {
     return NextResponse.json({ error: "fileBase64 및 mimeType은 필수입니다." }, { status: 400 });
   }
+
+  const denied = await denyPartnerLicenseUpload((await getAuthContext())?.role, id);
+  if (denied) return denied;
 
   const { fileBase64, mimeType } = reqBody;
 

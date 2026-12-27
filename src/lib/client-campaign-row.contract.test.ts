@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { toClientCampaignRow } from "./client-campaign-row";
 
 vi.mock("@/lib/campaign-row", () => ({
-  toCampaignRow: () => ({ id: "c1", sellerName: "가상셀러", sellerResidentNumber: "900101-9234567" }),
+  toCampaignRow: () => ({ id: "c1", sellerName: "가상셀러", sellerResidentNumber: "900101-9234567", sellerRealName: "가상실명" }),
 }));
 
 /** 번호가 필요한 관리자 전용 신고 자료와 변환 자신. */
@@ -19,7 +19,7 @@ const DIRECT_USE = [
 ];
 
 describe("브라우저로 가는 캠페인 행", () => {
-  it("주민등록번호 칸이 없다", () => {
+  it("주민등록번호와 실명 칸이 없다", () => {
     const row = toClientCampaignRow({} as never);
     expect(row).toEqual({ id: "c1", sellerName: "가상셀러" });
   });
