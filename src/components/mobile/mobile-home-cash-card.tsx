@@ -45,12 +45,11 @@ export function MobileHomeCashCard({ cash }: { cash: ReturnType<typeof buildHome
           {due.count === 0 ? (
             <Nothing />
           ) : (
-            <PhoneAmount amount={due.unknown === due.count ? null : due.amount} income={false} className="text-left text-[17px] font-bold" />
+            <Total sum={due} income={false} />
           )}
-          {due.unknown > 0 && due.unknown < due.count && <span className="text-xs font-semibold text-status-caution-text"> + 미정 {due.unknown}건</span>}
         </Cell>
         <Cell label={nextIncome ? `다음 입금 ${shortDay(nextIncome.date)} ${weekday(nextIncome.date)}` : "다음 입금"} divided>
-          {nextIncome ? <PhoneAmount amount={nextIncome.amount} income className="text-left text-[17px] font-bold" /> : <Nothing />}
+          {nextIncome ? <Total sum={nextIncome} income /> : <Nothing />}
         </Cell>
       </span>
     </Link>
@@ -63,6 +62,15 @@ function Cell({ label, urgent, divided, children }: { label: string; urgent?: bo
       <span className={cn("block text-xs", urgent ? "font-semibold text-status-urgent-text" : "text-slate-600")}>{label}</span>
       {children}
     </span>
+  );
+}
+
+function Total({ sum, income }: { sum: { count: number; amount: number; unknown: number }; income: boolean }) {
+  return (
+    <>
+      <PhoneAmount amount={sum.unknown === sum.count ? null : sum.amount} income={income} className="text-left text-[17px] font-bold" />
+      {sum.unknown > 0 && sum.unknown < sum.count && <span className="text-xs font-semibold text-status-caution-text"> + 미정 {sum.unknown}건</span>}
+    </>
   );
 }
 
