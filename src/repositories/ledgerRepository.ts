@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { orderByBalance, type BankMove } from "@/lib/cash-flow-plan";
-import type { BankRow, CategoryHint, LearnedCategory, LedgerCategory, LedgerEvidence, LedgerRow } from "@/lib/ledger-book";
+import type { AutoHint, BankRow, CategoryHint, LearnedCategory, LedgerCategory, LedgerEvidence, LedgerRow } from "@/lib/ledger-book";
 import { toKstYmd } from "@/lib/date-utils";
 import { getPrisma } from "@/lib/prisma";
 
@@ -142,10 +142,10 @@ export const ledgerRepository = {
     return count;
   },
 
-  /** 자동 분류. 그사이 오너가 고른 거래는 건드리지 않는다. `onlyEmpty` 면 분류가 빈 거래에만 적는다. */
-  async classifyAuto(ids: string[], { category, evidence }: CategoryHint, { onlyEmpty = false } = {}): Promise<number> {
+  /** 자동 분류. 그사이 오너가 고른 거래는 건드리지 않는다. 분류가 아직 `from` 인 거래에만 적는다. */
+  async classifyAuto(ids: string[], { category, evidence }: AutoHint, from: LedgerCategory | null): Promise<number> {
     const { count } = await getPrisma().ledgerEntry.updateMany({
-      where: { id: { in: ids }, confirmedAt: null, ...(onlyEmpty && { category: null }) },
+      where: { id: { in: ids }, confirmedAt: null, category: from },
       data: { category, evidence },
     });
     return count;

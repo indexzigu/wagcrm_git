@@ -150,10 +150,10 @@ export function parseBankPaste(text: string): { rows: BankRow[]; repeated: numbe
 }
 
 const KEYWORDS: { deposit: boolean; words: RegExp; category: LedgerCategory; evidence?: LedgerEvidence }[] = [
-  { deposit: true, words: /네이버파이낸셜|스마트스토어|^\(주\)카카오/, category: "SALES", evidence: "PLATFORM" },
+  { deposit: true, words: /네이버파이낸셜|스마트스토어|^\(주\)카카오(?!페이)/, category: "SALES", evidence: "PLATFORM" },
   { deposit: false, words: /약국|병원|의원|치과|한의원|안경|네일|헤어|미용실/, category: "PERSONAL" },
   { deposit: false, words: /택시|티머니|코레일|한국철도/, category: "TRAVEL" },
-  { deposit: false, words: /주유|주차|하이패스|도로공사|충전소/, category: "VEHICLE" },
+  { deposit: false, words: /주유|주차|하이패스|하이플러스|도로공사|충전소/, category: "VEHICLE" },
   { deposit: false, words: /우체국|우편|택배|대한통운/, category: "SHIPPING" },
   { deposit: false, words: /텔레콤|통신|유플러스/, category: "TELECOM" },
   { deposit: false, words: /보험/, category: "INSURANCE" },
@@ -164,6 +164,9 @@ export interface CategoryHint {
   category: LedgerCategory;
   evidence: LedgerEvidence | null;
 }
+
+/** 자동으로 적는 값. 모르면 비운다. */
+export type AutoHint = CategoryHint | { category: null; evidence: null };
 
 /** 이미 고른 분류 — 최근 것이 먼저 온다. */
 export type LearnedCategory = CategoryHint & { counterparty: string; deposit: boolean; method: string };
@@ -182,9 +185,10 @@ export function suggestCategory(
   return guess ? { category: guess.category, evidence: guess.evidence ?? usualEvidence(row) } : null;
 }
 
-/** 체크카드로 낸 돈의 증빙은 카드 전표다. */
-export function usualEvidence(row: Pick<LedgerRow, "method">): LedgerEvidence | null {
-  return row.method === "체크" ? "CARD" : null;
+/** 체크카드로 낸 돈의 증빙은 카드 전표다. 해외 결제는 영문 이름 끝에 나라 코드가 붙고, 공제받을 부가세가 없다. */
+export function usualEvidence(row: Pick<LedgerRow, "method" | "counterparty">): LedgerEvidence | null {
+  if (row.method !== "체크") return null;
+  return /^[\x20-\x7e]+ (?!KR)[A-Z]{2}$/.test(row.counterparty) ? "OVERSEAS" : "CARD";
 }
 
 /** 장부에 적을 만큼 다 골랐는가 — 증빙을 모르면 부가세를 나눌 수 없다. */

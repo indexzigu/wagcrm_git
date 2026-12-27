@@ -11,7 +11,7 @@ vi.mock("@/repositories/ledgerRepository", () => ({ ledgerRepository: { listUnco
 vi.mock("@/lib/prisma", () => ({
   getPrisma: () => ({
     seller: { findMany: async () => [{ name: "예시셀러", alias: "하나", realName: "김예시" }] },
-    partner: { findMany: async () => [{ name: "예시브랜드" }] },
+    partner: { findMany: async () => [{ name: "예시브랜드" }, { name: "김예시" }] },
   }),
 }));
 
@@ -43,18 +43,20 @@ describe("autoClassifyLedger", () => {
       row("6", "처음보는곳"),
       // 셀러 별칭이 들어 있을 뿐인 카드 결제다.
       row("7", "하나"),
+      // 통장이 이름 뒤에 활동명을 붙이고 자른다.
+      row("8", "김예시(활동명 예", { method: "인터넷" }),
     ]);
-    expect(await autoClassifyLedger()).toEqual({ classified: 6, aiFailed: false });
+    expect(await autoClassifyLedger()).toEqual({ classified: 7, aiFailed: false });
     expect(askCategories).toHaveBeenCalledTimes(1);
     const [shops, examples] = askCategories.mock.calls[0];
     expect(shops).toEqual(["처음보는곳", "하나"]);
     expect(examples.map((item: { counterparty: string }) => item.counterparty)).toEqual(["가나상점"]);
     expect(classifyAuto.mock.calls).toEqual([
-      [["1"], { category: "SUPPLIES", evidence: "TAX_INVOICE" }],
-      [["2"], { category: "SELLER_FEE", evidence: null }],
-      [["3"], { category: "COMMISSION", evidence: null }],
-      [["4"], { category: "PERSONAL", evidence: null }],
-      [["5", "6"], { category: "AD", evidence: "CARD" }, { onlyEmpty: true }],
+      [["1"], { category: "SUPPLIES", evidence: "TAX_INVOICE" }, null],
+      [["2", "8"], { category: "SELLER_FEE", evidence: null }, null],
+      [["3"], { category: "COMMISSION", evidence: null }, null],
+      [["4"], { category: "PERSONAL", evidence: null }, null],
+      [["5", "6"], { category: "AD", evidence: "CARD" }, null],
     ]);
   });
 
@@ -64,14 +66,26 @@ describe("autoClassifyLedger", () => {
     expect(askCategories).not.toHaveBeenCalled();
   });
 
-  it("이미 자동으로 넣은 거래는 배운 분류가 다를 때만 바꾼다", async () => {
+  it("확인하지 않은 거래는 지금 기준으로 다시 정하고, 정할 수 없으면 비운다", async () => {
     listUnconfirmed.mockResolvedValue([
       row("1", "가나상점", { category: "AD", evidence: "CARD" }),
       row("2", "가나상점", { category: "SUPPLIES", evidence: "TAX_INVOICE" }),
-      row("3", "처음보는곳", { category: "AD", evidence: "CARD" }),
+      row("3", "광고회사", { category: "AD", evidence: "CARD" }),
+      row("4", "동네카페", { category: "GOODS", evidence: "CARD" }),
+      row("5", "모르는입금", { amount: 5000, method: "", category: "SALES", evidence: "PLATFORM" }),
     ]);
     expect((await autoClassifyLedger()).classified).toBe(1);
-    expect(classifyAuto.mock.calls).toEqual([[["1"], { category: "SUPPLIES", evidence: "TAX_INVOICE" }]]);
-    expect(askCategories).not.toHaveBeenCalled();
+    expect(classifyAuto.mock.calls).toEqual([
+      [["1"], { category: "SUPPLIES", evidence: "TAX_INVOICE" }, "AD"],
+      [["5"], { category: null, evidence: null }, "SALES"],
+      [["4"], { category: null, evidence: null }, "GOODS"],
+    ]);
+  });
+
+  it("AI 가 답하지 못하면 전에 넣은 분류를 그대로 둔다", async () => {
+    askCategories.mockResolvedValue({ categories: [undefined], failed: true });
+    listUnconfirmed.mockResolvedValue([row("1", "광고회사", { category: "AD", evidence: "CARD" })]);
+    expect(await autoClassifyLedger()).toEqual({ classified: 0, aiFailed: true });
+    expect(classifyAuto).not.toHaveBeenCalled();
   });
 });
