@@ -97,6 +97,17 @@ describe("테이블 — 칸반과 같은 상태 순서로 묶는다", () => {
     expect(sellers().slice(1, 3)).toEqual(["셀러 early", "셀러 late"]);
   });
 
+  it("날짜가 없는 줄은 오름차순·내림차순 모두 맨 아래에 온다", async () => {
+    const user = userEvent.setup();
+    const unset = row("unset", { status: "ACTIVE", periodUnset: true });
+    render(<GroupedTableView {...props({ campaigns: [unset, ROWS[1], ROWS[2]] })} />);
+    const start = () => screen.getAllByRole("button", { name: /시작일/ })[0];
+    await user.click(start());
+    expect(sellers().at(-1)).toBe("셀러 unset");
+    await user.click(start());
+    expect(sellers().at(-1)).toBe("셀러 unset");
+  });
+
   it("위아래 표의 시작일부터 금액까지가 같은 순서로 끝난다(같은 자리에 온다)", () => {
     render(<GroupedTableView {...props()} />);
     const tail = (name: string) =>
@@ -167,6 +178,21 @@ describe("타임라인", () => {
     await user.keyboard("{Enter}");
     expect(onRowOpen).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(document.querySelector('[data-slot="hover-card-content"]')).toBeNull());
+  });
+
+  it("미리보기가 뜨기 전에 줄을 누르면 상세만 열리고 미리보기는 뒤늦게 뜨지 않는다", async () => {
+    const user = userEvent.setup();
+    const onRowOpen = vi.fn();
+    render(<GroupedTableView {...props({ mode: "timeline", campaigns: [ROWS[1]], onRowOpen })} />);
+    await user.hover(rowOf("셀러 late"));
+    await user.click(rowOf("셀러 late"));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(onRowOpen).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-slot="hover-card-content"]')).toBeNull();
+    // 나갔다가 다시 올리면 정상으로 열린다.
+    await user.unhover(rowOf("셀러 late"));
+    await user.hover(rowOf("셀러 late"));
+    await waitFor(() => expect(document.querySelector('[data-slot="hover-card-content"]')).not.toBeNull());
   });
 
   it("테이블에서는 미리보기를 열지 않는다", async () => {

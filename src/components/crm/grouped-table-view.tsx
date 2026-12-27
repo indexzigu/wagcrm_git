@@ -108,6 +108,8 @@ function sortGroup(campaigns: CampaignRow[], status: CampaignStatus, sort: SortS
   return base.sort((a, b) => {
     const x = sortValue(a, sort.field, now);
     const y = sortValue(b, sort.field, now);
+    // 값이 없는 줄(기간 미정·할 일 날짜 없음)은 방향과 무관하게 맨 아래에 둔다.
+    if ((x === "") !== (y === "")) return x === "" ? 1 : -1;
     return sign * (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "ko"));
   });
 }
@@ -214,7 +216,10 @@ function CampaignLine({
   // 줄은 보기를 바꿔도 남으므로, 테이블에서 올려 둔 마우스 상태가 타임라인으로 넘어가 창이 저절로 열리지 않게 비운다.
   // (`open` 이 이미 false 면 radix 가 닫힘을 다시 알리지 않는다.)
   if (mode !== "timeline" && previewOpen) setPreviewOpen(false);
+  // 줄을 누르면 radix 의 열림 예약(250ms)이 남아 상세 위로 미리보기가 뜰 수 있다 — 다시 올리거나 포커스가 올 때까지 막는다.
+  const suppressPreview = React.useRef(false);
   const open = () => {
+    suppressPreview.current = true;
     setPreviewOpen(false);
     onRowOpen(campaign);
   };
@@ -224,14 +229,18 @@ function CampaignLine({
   return (
     <HoverCard
       open={mode === "timeline" && previewOpen}
-      onOpenChange={(next) => setPreviewOpen(next && mode === "timeline")}
+      onOpenChange={(next) => setPreviewOpen(next && mode === "timeline" && !suppressPreview.current)}
       openDelay={250}
       closeDelay={60}
     >
       <HoverCardTrigger
         asChild
+        onPointerEnter={() => {
+          suppressPreview.current = false;
+        }}
         // 마우스로 연 상세를 닫으며 포커스가 돌아올 때는 열지 않는다 — 키보드로 옮겨 왔을 때만 연다.
         onFocus={(event) => {
+          suppressPreview.current = false;
           if (!(event.target as HTMLElement).matches(":focus-visible")) event.preventDefault();
         }}
       >
