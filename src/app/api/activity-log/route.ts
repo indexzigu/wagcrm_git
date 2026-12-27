@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
 
   // 실명·주민등록번호가 바뀐 기록에는 그 값이 남아 있다.
   if (entityType === "SELLER" && (await getAuthContext())?.role === "operator") {
-    where.OR = [{ fieldName: null }, { fieldName: { notIn: SELLER_IDENTITY_FIELDS.flatMap((field) => [field, FIELD_LABELS[field] ?? field]) } }];
+    where.OR = [{ fieldName: null }, { fieldName: { notIn: [...SELLER_IDENTITY_FIELDS, ...SELLER_IDENTITY_FIELDS.flatMap((field) => FIELD_LABELS[field] || [])] } }];
   }
 
   const [entries, total] = await Promise.all([
