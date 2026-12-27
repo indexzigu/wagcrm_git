@@ -262,4 +262,34 @@ describe("통장 거래와 대금 칸", () => {
     ]);
     expect(weeks[1].rows[0]).toMatchObject({ others: true, counterparty: "캠페인 외 1건" });
   });
+
+  it("통장에 이미 찍힌 지급을 아직 처리하지 않았어도 주간 합계에는 한 번만 센다", () => {
+    const open = campaign({ ...NO_SUPPLIER, sellerExpense: 300, expectedPayoutDate: "2026-03-09" });
+    const result = plan([open], 1000, [], [move({})]);
+    const [week] = buildWeeks(result, TODAY, "all", "");
+    expect(week.rows.map((r) => [r.kindLabel, r.amount])).toEqual([["그 외 출금", 300], ["셀러 지급", 300]]);
+    expect(week.out).toBe(300);
+    // 통장 줄이 보이지 않는 보기에서는 지급 줄이 그 돈을 센다.
+    expect(buildWeeks(result, TODAY, "out", "")[0].out).toBe(300);
+    expect(buildWeeks(result, TODAY, "all", "가상")[0].out).toBe(300);
+  });
+
+  it("지난주에 빠져나간 돈은 지난주 합계에만 든다", () => {
+    const open = campaign({ ...NO_SUPPLIER, sellerExpense: 300, expectedPayoutDate: "2026-03-05" });
+    const weeks = buildWeeks(plan([open], 1000, [], [move({ at: "2026-03-05T01:00:00Z" })]), TODAY, "all", "");
+    expect(weeks.map((w) => [w.label, w.out])).toEqual([["지난주", 300], ["이번 주", 0]]);
+  });
+
+  it("예정일보다 일찍 들어온 입금도 주간 합계에는 한 번만 센다", () => {
+    const early = campaign({
+      ...NO_SUPPLIER, salesChannel: "BRAND_MALL", settlementSales: 800, expectedDepositDate: "2026-03-11", sellerExpense: 0,
+    });
+    const result = plan([early], 1000, [], [move({ amount: 800, counterparty: "가상상사" })]);
+    expect(result.rows.find((r) => !r.done && r.direction === "in")).toMatchObject({ seenInBank: "2026-03-09" });
+    expect(buildWeeks(result, TODAY, "all", "")[0].in).toBe(800);
+    expect(buildWeeks(result, TODAY, "in", "")[0].in).toBe(800);
+    // 거래처로 찾으면 두 줄이 다 나오고, 캠페인 이름으로 찾으면 입금 예정 줄만 나온다.
+    expect(buildWeeks(result, TODAY, "all", "가상")[0].in).toBe(800);
+    expect(buildWeeks(result, TODAY, "all", "상품")[0].in).toBe(800);
+  });
 });
