@@ -57,6 +57,10 @@ export type SearchableDropdownProps<T> = {
    * 상세 근거는 `ui/popover.tsx` 의 `portal` prop 주석.
    */
   portal?: boolean;
+  /** 표처럼 같은 선택칸이 줄마다 반복될 때의 이름. 없으면 고른 값이 이름이 된다. */
+  ariaLabel?: string;
+  /** 선택칸(버튼)의 크기·글자를 자리에 맞출 때. */
+  triggerClassName?: string;
 };
 
 export function SearchableDropdown<T>({
@@ -72,6 +76,8 @@ export function SearchableDropdown<T>({
   onSearchChange,
   searching = false,
   portal = true,
+  ariaLabel,
+  triggerClassName,
 }: SearchableDropdownProps<T>) {
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
@@ -97,8 +103,9 @@ export function SearchableDropdown<T>({
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-label={ariaLabel}
           disabled={disabled}
-          className="w-full justify-between font-normal h-auto py-2"
+          className={cn("w-full justify-between font-normal h-auto py-2", triggerClassName)}
         >
           <div className="flex-1 text-left truncate min-w-0 flex items-center">
             {selectedLabel ?? placeholder}

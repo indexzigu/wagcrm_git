@@ -22,7 +22,7 @@ describe("방 관리 — 정지와 제외 표시", () => {
   const show = () => render(<TooltipProvider><KatalkManageTab /></TooltipProvider>);
   const rowOf = async (name: RegExp) => within((await screen.findByText(name)).closest("tr")!);
   const pressed = (row: Awaited<ReturnType<typeof rowOf>>) =>
-    row.getAllByRole("button").slice(-3).map((button) => `${button.textContent}:${button.getAttribute("aria-pressed")}`);
+    row.getAllByRole("button", { name: /(정지|제외)$/ }).map((button) => `${button.textContent}:${button.getAttribute("aria-pressed")}`);
   const saved = (roomKey: string, status: string) =>
     waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(
@@ -33,35 +33,43 @@ describe("방 관리 — 정지와 제외 표시", () => {
 
   it("모든 줄에 같은 버튼이 같은 순서로 있고 지금 상태만 눌려 있다", async () => {
     show();
-    expect(pressed(await rowOf(/켜진 방/))).toEqual(["방법 바꾸기:null", "정지:false", "제외:false"]);
-    expect(pressed(await rowOf(/끝난 방/))).toEqual(["방법 바꾸기:null", "정지:true", "제외:false"]);
-    expect(pressed(await rowOf(/꺼진 방/))).toEqual(["방법 바꾸기:null", "정지:false", "제외:true"]);
+    expect(pressed(await rowOf(/켜진 방/))).toEqual(["정지:false", "제외:false"]);
+    expect(pressed(await rowOf(/끝난 방/))).toEqual(["정지:true", "제외:false"]);
+    expect(pressed(await rowOf(/꺼진 방/))).toEqual(["정지:false", "제외:true"]);
   });
 
-  it("멈춘 방은 상태 배지로 보이고 갱신 독촉과 방법 바꾸기를 막는다", async () => {
+  it("방 형식은 따로 한 열이고, 멈춘 방은 갱신 독촉이 없고 수집 방법을 못 바꾼다", async () => {
     show();
     const off = await rowOf(/꺼진 방/);
-    expect(off.getAllByText("제외").filter((el) => !el.closest("button"))).toHaveLength(1);
+    expect(off.getAllByRole("cell").map((cell) => cell.textContent).slice(0, 2)).toEqual(["꺼진 방", "그룹"]);
+    expect(off.getAllByRole("cell").at(-2)?.textContent).toBe("제외");
     expect(off.queryByLabelText(/미갱신/)).toBeNull();
-    expect((off.getByRole("button", { name: "방법 바꾸기" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((off.getByRole("combobox", { name: "꺼진 방 수집 방법" }) as HTMLButtonElement).disabled).toBe(true);
     const on = await rowOf(/켜진 방/);
-    expect(on.getByText("수집")).toBeTruthy();
+    expect(on.getAllByRole("cell").at(-2)?.textContent).toBe("수집");
     expect(on.getByLabelText(/미갱신/)).toBeTruthy();
   });
 
   it("「정지」를 누르면 정지로, 다시 누르면 수집으로 저장한다", async () => {
     show();
-    fireEvent.click((await rowOf(/켜진 방/)).getByRole("button", { name: "정지" }));
+    fireEvent.click((await rowOf(/켜진 방/)).getByRole("button", { name: /정지$/ }));
     await saved("1", "ENDED");
-    fireEvent.click((await rowOf(/끝난 방/)).getByRole("button", { name: "정지" }));
+    fireEvent.click((await rowOf(/끝난 방/)).getByRole("button", { name: /정지$/ }));
     await saved("3", "ACTIVE");
   });
 
   it("폴더에서 빠져 멈춘 방은 「정지」가 눌려 있지 않고, 누르면 정지로 굳는다", async () => {
     show();
     const paused = await rowOf(/폴더에서 빠진 방/);
-    expect(pressed(paused)).toEqual(["방법 바꾸기:null", "정지:false", "제외:false"]);
-    fireEvent.click(paused.getByRole("button", { name: "정지" }));
+    expect(pressed(paused)).toEqual(["정지:false", "제외:false"]);
+    fireEvent.click(paused.getByRole("button", { name: /정지$/ }));
     await saved("4", "ENDED");
+  });
+
+  it("목록을 못 불러오면 빈 목록이라 하지 않고 다시 부를 수 있게 한다", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })));
+    show();
+    expect(await screen.findByText("방 목록을 불러오지 못했습니다.")).toBeTruthy();
+    expect(screen.queryByText("모으는 방이 없습니다")).toBeNull();
   });
 });
