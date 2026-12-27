@@ -35,8 +35,8 @@ export type StatementPaymentReport = {
   /** 금액이 비어 있어 정산서를 찾아본 캠페인(묶음) 수 */
   openUnits: number;
   created: number;
-  /** 결재 대기 중이던 옛 기안을 닫고 새 내용으로 올린 수(created 에 포함) */
-  replaced: number;
+  /** 정산서·캠페인이 바뀌어 스스로 닫은 결재 대기 기안 수 */
+  closedStale: number;
   /** 이미 올렸던 기안과 같거나, 지금 반영 중인 기안이 있다 */
   skippedExisting: number;
   /** 정산서를 못 찾았거나 금액이 맞지 않는다 */
@@ -149,63 +149,73 @@ async function withinBudget<T>(work: Promise<T>): Promise<T> {
   }
 }
 
+type ExistingProposal = { id: string; status: string; unitKey: string; fingerprint: string; closedBySelf: boolean };
+
+/** 이 수집이 올렸던 기안들. */
+async function loadExisting(db: Db): Promise<ExistingProposal[]> {
+  const rows = await db.actionProposal.findMany({
+    where: { createdBy: STATEMENT_MAIL_CREATED_BY },
+    select: {
+      id: true,
+      status: true,
+      sourceRef: true,
+      events: { where: { toStatus: "REJECTED", actor: STATEMENT_MAIL_CREATED_BY }, select: { id: true }, take: 1 },
+    },
+  });
+  return rows.flatMap((row) => {
+    const ref = parseStoredJsonObject(row.sourceRef).statementPayment as { unitKey?: string; fingerprint?: string } | undefined;
+    if (!ref?.unitKey || !ref.fingerprint) return [];
+    return [{ id: row.id, status: row.status, unitKey: ref.unitKey, fingerprint: ref.fingerprint, closedBySelf: row.events.length > 0 }];
+  });
+}
+
 export async function proposeStatementPayments(
   db: Db,
   options: { now?: Date; dryRun: boolean; scan: (options: { sinceDays: number }) => Promise<StatementScan> },
 ): Promise<StatementPaymentReport> {
   const now = options.now ?? new Date();
   const report: StatementPaymentReport = {
-    openUnits: 0, created: 0, replaced: 0, skippedExisting: 0, unmatched: 0, ambiguous: 0, droppedByCap: 0, blocked: null,
+    openUnits: 0, created: 0, closedStale: 0, skippedExisting: 0, unmatched: 0, ambiguous: 0, droppedByCap: 0, blocked: null,
   };
   const units = await loadPaymentUnits(db, now);
   const open = units.filter(isOpenPaymentUnit);
   report.openUnits = open.length;
+  const existing = await loadExisting(db);
+
+  let plan: ReturnType<typeof planStatementPayments> = { proposals: [], unmatched: 0, ambiguous: 0 };
   // 비어 있는 금액이 없으면 메일함을 열지 않는다.
-  if (open.length === 0) return report;
-
-  const since = Math.min(...open.map((u) => u.periodStart.getTime()));
-  const sinceDays = Math.min(MAX_SCAN_DAYS, Math.ceil((now.getTime() - since) / DAY_MS) + 1);
-  const scan = await withinBudget(options.scan({ sinceDays }));
-  if (scan.truncated > 0) return { ...report, blocked: "STATEMENT_SCAN_TRUNCATED" };
-
-  const plan = planStatementPayments({ units, statements: scan.statements });
+  if (open.length > 0) {
+    const since = Math.min(...open.map((u) => u.periodStart.getTime()));
+    const sinceDays = Math.min(MAX_SCAN_DAYS, Math.ceil((now.getTime() - since) / DAY_MS) + 1);
+    const scan = await withinBudget(options.scan({ sinceDays }));
+    if (scan.truncated > 0) return { ...report, blocked: "STATEMENT_SCAN_TRUNCATED" };
+    plan = planStatementPayments({ units, statements: scan.statements });
+  }
   report.unmatched = plan.unmatched;
   report.ambiguous = plan.ambiguous;
-  if (plan.proposals.length === 0) return report;
+  const planned = plan.proposals.map((proposal) => ({ proposal, fingerprint: statementPaymentFingerprint(proposal) }));
 
-  const existing = await db.actionProposal.findMany({
-    where: { createdBy: STATEMENT_MAIL_CREATED_BY },
-    select: { id: true, status: true, sourceRef: true },
-  });
-  const applying = new Set<string>();
-  const pendingByUnit = new Map<string, string[]>();
-  const seen = new Set<string>();
-  for (const row of existing) {
-    const ref = parseStoredJsonObject(row.sourceRef).statementPayment as { unitKey?: string; fingerprint?: string } | undefined;
-    if (ref?.fingerprint) seen.add(ref.fingerprint);
-    if (!ref?.unitKey) continue;
-    if (row.status === "APPROVED") applying.add(ref.unitKey);
-    if (row.status === "PENDING_APPROVAL") pendingByUnit.set(ref.unitKey, [...(pendingByUnit.get(ref.unitKey) ?? []), row.id]);
+  // 지금 정산서·캠페인과 더는 맞지 않는 결재 대기 기안을 닫는다 — 고쳐진 정산서가 온 뒤 옛 금액·날짜가 승인되지 않게.
+  const current = new Set(planned.map((p) => p.fingerprint));
+  const applying = new Set(existing.filter((e) => e.status === "APPROVED").map((e) => e.unitKey));
+  if (!options.dryRun) {
+    for (const row of existing) {
+      if (row.status !== "PENDING_APPROVAL" || current.has(row.fingerprint)) continue;
+      const closed = await rejectProposal(row.id, STATEMENT_MAIL_CREATED_BY, "정산서나 캠페인 내용이 바뀌어 닫습니다.");
+      if (closed.ok) report.closedStale += 1;
+      // 그 사이 사람이 처리했다 — 이번 회차에는 새로 올리지 않는다.
+      else applying.add(row.unitKey);
+    }
   }
-  const fresh = plan.proposals
-    .map((proposal) => ({ proposal, fingerprint: statementPaymentFingerprint(proposal) }))
-    .filter(({ proposal, fingerprint }) => !seen.has(fingerprint) && !applying.has(proposal.unit.unitKey));
-  report.skippedExisting = plan.proposals.length - fresh.length;
+
+  // 사람이 처리했거나 아직 대기 중인 내용은 다시 올리지 않는다. 위에서 스스로 닫은 내용은 다시 맞으면 올릴 수 있다.
+  const seen = new Set(existing.filter((e) => !e.closedBySelf).map((e) => e.fingerprint));
+  const fresh = planned.filter(({ proposal, fingerprint }) => !seen.has(fingerprint) && !applying.has(proposal.unit.unitKey));
+  report.skippedExisting = planned.length - fresh.length;
   const selected = fresh.slice(0, MAX_PROPOSALS_PER_RUN);
   report.droppedByCap = fresh.length - selected.length;
   if (options.dryRun) return report;
   for (const { proposal, fingerprint } of selected) {
-    // 정산서가 고쳐져 오면 결재 대기 중이던 옛 금액·날짜를 승인하지 않게 먼저 닫는다. 그 사이 승인됐으면 새로 올리지 않는다.
-    let superseded = true;
-    for (const id of pendingByUnit.get(proposal.unit.unitKey) ?? []) {
-      const closed = await rejectProposal(id, STATEMENT_MAIL_CREATED_BY, "정산서나 지급 예정일이 바뀌어 새 기안으로 바꿉니다.");
-      if (closed.ok) report.replaced += 1;
-      else superseded = false;
-    }
-    if (!superseded) {
-      report.skippedExisting += 1;
-      continue;
-    }
     try {
       await ActionProposalRepository.create(buildProposalInput(proposal, fingerprint));
     } catch {

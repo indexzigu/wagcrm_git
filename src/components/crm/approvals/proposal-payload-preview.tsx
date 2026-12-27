@@ -1142,7 +1142,7 @@ function ApplyStatementPaymentPreview({ args, targetEntityName }: { args: Record
       {members.length > 1 && (
         <>
           <SectionTitle>캠페인별 금액</SectionTitle>
-          <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+          <dl className="grid w-fit max-w-full grid-cols-[minmax(0,auto)_auto] gap-x-6 gap-y-1">
             {members.map((member) => (
               <div key={member.campaignId} className="contents">
                 <dt className="min-w-0 break-words text-muted-foreground">{label(member.name)}</dt>

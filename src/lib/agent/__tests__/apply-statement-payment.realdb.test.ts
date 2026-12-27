@@ -110,9 +110,22 @@ describe("기안 만들기", () => {
     await campaign("c1");
     await run([statement(550_000)]);
     const old = await pending();
-    expect((await run([statement(550_000, "2026-10-30")])).report).toMatchObject({ created: 1, replaced: 1 });
+    expect((await run([statement(550_000, "2026-10-30")])).report).toMatchObject({ created: 1, closedStale: 1 });
     expect((await realPrisma.actionProposal.findUniqueOrThrow({ where: { id: old.id } })).status).toBe("REJECTED");
     expect(JSON.parse((await pending()).payload).args.payoutDate).toBe("2026-10-30");
+    // 처음 날짜로 되돌아오면 스스로 닫았던 내용이라 다시 올린다.
+    expect((await run([statement(550_000)])).report).toMatchObject({ created: 1, closedStale: 1 });
+    expect(JSON.parse((await pending()).payload).args.payoutDate).toBe("2026-10-20");
+  });
+
+  it("고쳐진 정산서가 매출과 맞지 않거나 금액을 직접 넣었으면 대기 중인 기안을 닫는다", async () => {
+    await campaign("c1");
+    await run([statement(550_000)]);
+    expect((await run([statement(500_000)])).report).toMatchObject({ created: 0, closedStale: 1, unmatched: 1 });
+    await run([statement(550_000)]);
+    await realPrisma.salesCampaign.update({ where: { id: "c1" }, data: { settlementGoodsCost: 500_000 } });
+    expect((await run([])).report).toMatchObject({ openUnits: 0, closedStale: 1 });
+    expect(await realPrisma.actionProposal.count({ where: { status: "PENDING_APPROVAL" } })).toBe(0);
   });
 
   it("예행이면 올리지 않고, 메일을 다 못 봤으면 판정하지 않고, 빈 금액이 없으면 메일함을 열지 않는다", async () => {
