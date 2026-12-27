@@ -261,10 +261,10 @@ describe("문② deploy.sh 배포 직전 CI 게이트(안전장치 ⑦)", () => 
     };
 
     it("통과하면 PR 번호·head·머지 커밋을 넘기고 계속한다", () => {
-      const r = run('echo "$@"');
+      const r = run('echo "${@/#$HOME/HOME}"', { GPT_REVIEW_NOTES_REPO: "/elsewhere" });
       expect(r.stderr).toBe("");
       expect(r.status).toBe(0);
-      expect(r.stdout).toContain("/Projects/wag-crm 7 headsha mergesha");
+      expect(r.stdout).toContain("[deploy] check --notes-repo HOME/Projects/wag-crm 7 headsha mergesha");
       expect(r.stdout).toContain("REACHED");
     });
     it("막히면 걸린 PR 을 모두 알리고 배포를 멈춘다", () => {
