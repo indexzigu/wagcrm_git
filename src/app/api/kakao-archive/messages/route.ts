@@ -7,4 +7,4 @@ const schema = roomSchema.extend({
   recordId: z.string().min(1).optional(),
 });
 
-export const GET = archiveRoute(schema, ({ source, roomKey, ...at }, viewer) => readArchiveMonth({ source, roomKey }, at, viewer));
+export const GET = archiveRoute(schema, ({ source, roomKey, ...at }) => readArchiveMonth({ source, roomKey }, at));
