@@ -49,7 +49,7 @@ export async function autoClassifyLedger(): Promise<{ classified: number; aiFail
   const write = async (changes: { row: LedgerRow; hint: AutoHint }[]) => {
     const groups = new Map<string, { ids: string[]; hint: AutoHint; from: LedgerCategory | null }>();
     for (const { row, hint } of changes) {
-      if (row.category === hint.category && row.evidence === hint.evidence) continue;
+      if (row.category === hint.category && (!hint.category || row.evidence === hint.evidence)) continue;
       const key = [hint.category, hint.evidence, row.category].join("|");
       groups.set(key, { ids: [...(groups.get(key)?.ids ?? []), row.id], hint, from: row.category });
     }

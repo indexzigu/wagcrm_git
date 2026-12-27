@@ -253,7 +253,7 @@ function TransactionRow({
       const category = value === NONE ? null : (value as LedgerCategory);
       const evidence =
         category && needsEvidence(category)
-          ? (item.evidence ?? (item.hint?.category === category ? item.hint.evidence : null) ?? usualEvidence(item))
+          ? ((item.hint?.category === category ? item.hint.evidence : null) ?? item.evidence ?? usualEvidence(item))
           : null;
       const saved = await classify([item.id], category, evidence);
       if (saved?.followed) toast.success(`${item.counterparty}의 확인 전 거래 ${saved.followed}건도 같은 분류로 바꿨습니다.`);
@@ -396,7 +396,8 @@ function CategorySelect({ item, deposit, disabled, onPick }: { item: LedgerItem;
 }
 
 function EvidenceSelect({ item, disabled, onPick }: { item: LedgerItem; disabled: boolean; onPick: (evidence: LedgerEvidence) => void }) {
-  if (!item.category || !needsEvidence(item.category)) return <span />;
+  if (!item.category) return <span className="text-xs text-slate-700">{item.evidence && LEDGER_EVIDENCES[item.evidence].label}</span>;
+  if (!needsEvidence(item.category)) return <span />;
   return (
     <Select value={item.evidence ?? ""} onValueChange={(value) => onPick(value as LedgerEvidence)} disabled={disabled}>
       <SelectTrigger aria-label={`${item.counterparty} 증빙`} className={cn(SELECT_CLASS, "text-slate-700 data-placeholder:font-bold data-placeholder:text-status-caution-text")}>
