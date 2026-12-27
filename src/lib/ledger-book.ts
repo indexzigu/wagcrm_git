@@ -200,7 +200,7 @@ export function usualEvidence(row: Pick<LedgerRow, "method" | "counterparty">): 
 }
 
 /** 사업용 카드 한 장을 대표와 직원이 함께 쓴다. 통장 내역에는 누가 썼는지 나오지 않아 사람이 고른다. */
-export const SPENDERS = { OWNER: "나", STAFF: "직원" } as const;
+export const SPENDERS = { OWNER: "대표", STAFF: "직원" } as const;
 export type Spender = keyof typeof SPENDERS;
 export const SPENDER_KEYS = Object.keys(SPENDERS) as [Spender, ...Spender[]];
 
@@ -211,10 +211,12 @@ export function hasSpender(row: Pick<LedgerRow, "method" | "counterparty">): boo
 
 const ONLINE_SHOPS = /^쿠팡|네이버페이|^Apple|카카오$|카페24|Klook|페이레터|텔레콤|자동납부|보험/;
 
-/** 쓴 사람: 고른 것이 먼저다. 온라인 결제와 자동 결제는 대표가 쓴다. 매장 결제는 짐작하지 않는다. */
-export function spenderOf(row: Pick<LedgerRow, "method" | "counterparty"> & { spentBy: Spender | null }): Spender | null {
+/** 쓴 사람: 고른 것이 먼저다. 온라인 결제와 자동 결제는 대표가 쓴다. 매장 결제와, 누가 산 것인지 모르는 취소는 짐작하지 않는다. */
+export function spenderOf(row: Pick<LedgerRow, "amount" | "method" | "counterparty"> & { spentBy: Spender | null }): Spender | null {
   if (!hasSpender(row)) return null;
-  return row.spentBy ?? (ONLINE_SHOPS.test(row.counterparty) || usualEvidence(row) === "OVERSEAS" ? "OWNER" : null);
+  if (row.spentBy) return row.spentBy;
+  const online = ONLINE_SHOPS.test(row.counterparty) || usualEvidence(row) === "OVERSEAS";
+  return row.amount < 0 && online ? "OWNER" : null;
 }
 
 /** 화면과 장부가 쓰는 증빙: 고른 것이 먼저고, 없으면 카드 전표다. 장부에서 빼는 분류에는 증빙이 없다. */

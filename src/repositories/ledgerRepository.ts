@@ -26,7 +26,7 @@ function toMove({
     category: category as LedgerCategory | null,
     evidence: evidenceOf({ ...row, category: category as LedgerCategory | null, evidence: evidence as LedgerEvidence | null }),
     confirmed: confirmedAt != null,
-    spentBy: spenderOf({ ...row, spentBy: spentBy as Spender | null }),
+    spentBy: spenderOf({ ...row, amount: Number(amount), spentBy: spentBy as Spender | null }),
   };
 }
 

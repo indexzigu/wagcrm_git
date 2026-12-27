@@ -19,6 +19,7 @@ import {
   SPENDERS,
   SPENDER_KEYS,
   hasSpender,
+  spenderOf,
   needsEvidence,
   usualEvidence,
   type LedgerCategory,
@@ -115,6 +116,10 @@ export function CashFlowTransactions({
   const largest = Math.max(1, ...bars.map((bar) => bar.amount));
   const word = query.trim().toLowerCase();
   const picked = filter.startsWith("cat:") ? bars.find((bar) => `cat:${bar.name}` === filter) : undefined;
+  // 방금 고른 줄이 보던 목록에서 바로 빠지면 아래 줄이 올라와 엉뚱한 거래를 누르게 된다 — 보기를 바꿀 때까지 남긴다.
+  const [touched, setTouched] = useState<{ filter: TransactionFilter; ids: ReadonlySet<string> }>({ filter, ids: new Set() });
+  if (touched.filter !== filter) setTouched({ filter, ids: new Set() });
+  const keep = (id: string) => setTouched(({ ids }) => ({ filter, ids: new Set(ids).add(id) }));
   const shown = items.filter((item) => {
     if (word && !`${item.counterparty} ${item.linkedTitle ?? ""}`.toLowerCase().includes(word)) return false;
     if (filter === "in") return item.amount > 0;
@@ -122,8 +127,8 @@ export function CashFlowTransactions({
     if (filter === "others") return !item.linked;
     if (filter === "todo") return !item.category;
     if (filter === "auto") return isAuto(item);
-    if (filter === "staff") return item.spentBy === "STAFF";
-    if (filter === "noSpender") return lacksSpender(item);
+    if (filter === "staff") return item.spentBy === "STAFF" || touched.ids.has(item.id);
+    if (filter === "noSpender") return lacksSpender(item) || touched.ids.has(item.id);
     return !picked || (item.amount < 0 && picked.members.includes(categoryName(item)));
   });
 
@@ -195,7 +200,7 @@ export function CashFlowTransactions({
                   쓴 사람
                 </span>
               </TooltipTrigger>
-              <TooltipContent>카드를 누가 썼는지 눌러서 골라요. 온라인·자동 결제는 「나」로 미리 골라 둬요.</TooltipContent>
+              <TooltipContent>카드를 쓴 사람이에요. 온라인·자동 결제는 「대표」로 미리 골라 둬요.</TooltipContent>
             </Tooltip>
             <span>캠페인</span>
             <span className="text-right">나간 돈</span>
@@ -204,7 +209,7 @@ export function CashFlowTransactions({
           </div>
           {shown.length === 0 && <DataEmpty title="찾는 거래가 없습니다" />}
           {shown.map((item) => (
-            <TransactionRow key={item.id} item={item} options={options} isOperator={isOperator} />
+            <TransactionRow key={item.id} item={item} options={options} isOperator={isOperator} onSpender={() => keep(item.id)} />
           ))}
         </div>
       </div>
@@ -249,10 +254,12 @@ function TransactionRow({
   item,
   options,
   isOperator,
+  onSpender,
 }: {
   item: LedgerItem;
   options: CampaignOption[];
   isOperator: boolean;
+  onSpender: () => void;
 }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -361,7 +368,7 @@ function TransactionRow({
             disabled={busy}
             onPick={(evidence) => run(async () => (await classify([item.id], item.category, evidence)) != null)}
           />
-          <SpenderToggle item={item} />
+          <SpenderToggle item={item} onPick={onSpender} />
           <CampaignSelect
             item={item}
             options={options.filter((option) => (option.direction === "in") === deposit)}
@@ -438,19 +445,21 @@ function EvidenceSelect({ item, disabled, onPick }: { item: LedgerItem; disabled
   );
 }
 
-/** 한 번 눌러 고르고, 고른 것을 다시 누르면 지운다. 여러 줄을 이어서 누르므로 저장을 기다리지 않는다. */
-function SpenderToggle({ item }: { item: LedgerItem }) {
+/** 한 번 눌러 고르고, 고른 것을 다시 누르면 지운다. 여러 줄을 이어서 누르므로 다른 줄은 저장을 기다리지 않는다. */
+function SpenderToggle({ item, onPick }: { item: LedgerItem; onPick: () => void }) {
   const router = useRouter();
-  const [, startSave] = useTransition();
+  const [saving, startSave] = useTransition();
   const [spentBy, showSpender] = useOptimistic(item.spentBy);
   if (!hasSpender(item)) return <span />;
 
-  const pick = (next: Spender | null) =>
+  const pick = (next: Spender | null) => {
+    onPick();
     startSave(async () => {
-      showSpender(next);
+      showSpender(next ?? spenderOf({ ...item, spentBy: null }));
       await patchJson("/api/ledger/spender", { id: item.id, spentBy: next });
       startSave(() => router.refresh());
     });
+  };
   return (
     <span role="group" aria-label={`${item.counterparty} 쓴 사람`} className="-ml-1.5 flex gap-0.5">
       {SPENDER_KEYS.map((key) => (
@@ -458,6 +467,7 @@ function SpenderToggle({ item }: { item: LedgerItem }) {
           key={key}
           type="button"
           aria-pressed={spentBy === key}
+          disabled={saving}
           onClick={() => pick(spentBy === key ? null : key)}
           className={cn("h-7 rounded-md px-2 text-xs", FOCUS_RING, spentBy === key ? SELECTED_TOGGLE : cn(UNSELECTED_TOGGLE, "hover:bg-muted"))}
         >

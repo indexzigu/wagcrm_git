@@ -97,16 +97,18 @@ describe("suggestCategory", () => {
   });
 
   it("온라인·자동 결제는 대표가 쓴 것으로 두고, 매장 결제는 짐작하지 않는다. 고른 것이 먼저다", () => {
-    const spender = (counterparty: string, method = "체크", spentBy: "OWNER" | "STAFF" | null = null) => spenderOf({ counterparty, method, spentBy });
+    const spender = (counterparty: string, method = "체크", spentBy: "OWNER" | "STAFF" | null = null) =>
+      spenderOf({ amount: method === "체크" ? -1000 : 1000, counterparty, method, spentBy });
     expect([
       spender("쿠팡 주식회사"),
       spender("쿠팡 주식회사", "체크", "STAFF"),
       spender("EXAMPLE*VIDEO TOKYO JP"),
       spender("예시편의점"),
+      spender("쿠팡 주식회사", "취소"),
       spender("예시편의점", "취소", "STAFF"),
       spender("260101체크취소", "정정", "STAFF"),
       spender("홍길동", "타행이체", "STAFF"),
-    ]).toEqual(["OWNER", "STAFF", "OWNER", null, "STAFF", "STAFF", null]);
+    ]).toEqual(["OWNER", "STAFF", "OWNER", null, null, "STAFF", "STAFF", null]);
   });
 
   it("모르는 거래처는 추천하지 않는다", () => {
