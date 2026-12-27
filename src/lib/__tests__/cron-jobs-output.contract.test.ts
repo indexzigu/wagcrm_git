@@ -80,7 +80,7 @@ function wrappedJobKey(raw: string): string | null {
 
 describe("KNOWN_JOBS 산출 선언 계약", () => {
   it("O1: 모든 작업이 output 키를 명시적으로 가진다(선언 또는 null 면제)", () => {
-    expect(KNOWN_JOBS.length).toBe(20);
+    expect(KNOWN_JOBS.length).toBe(21);
     // 타입상 필수라 `in` 은 never 로 좁혀진다 — 실제 객체에 키가 **있는지**를 런타임으로 본다.
     const missing = KNOWN_JOBS.filter((job) => !Object.hasOwn(job, "output")).map((job) => job.key);
     expect(missing).toEqual([]);
