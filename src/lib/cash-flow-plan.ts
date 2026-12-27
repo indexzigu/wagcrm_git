@@ -84,6 +84,8 @@ export type CashFlowRow = {
   undoable: boolean;
   /** 아직 처리하지 않았는데 통장에 같은 이름·금액의 거래가 있는 날 */
   seenInBank: string | null;
+  /** 그 통장 거래의 돈을 세는 줄의 `key`. 그 줄이 함께 보이면 이 줄은 합계에 넣지 않는다 */
+  bankLine: string | null;
   /** 캠페인과 상관없는 출금을 한 주씩 묶은 줄 */
   others: boolean;
 };
@@ -293,6 +295,7 @@ export function buildMoneyTargets(campaigns: readonly CashFlowCampaign[], today:
           flagField: slot.flagField,
           undoable: done && date === today,
           seenInBank: null,
+          bankLine: null,
           others: false,
         },
       });
@@ -384,8 +387,11 @@ export function matchMoves<T extends BankMove>(moves: readonly T[], targets: rea
 
 const emptyRow = {
   campaignId: null, title: "", accounts: [], dateField: null, confirmed: true, amountField: null, needsSales: false,
-  baseline: {}, overdue: false, flagField: null, undoable: false, seenInBank: null, others: false,
+  baseline: {}, overdue: false, flagField: null, undoable: false, seenInBank: null, bankLine: null, others: false,
 } satisfies Partial<CashFlowRow>;
+
+const othersKey = (date: string) => `others:${weekStart(date)}`;
+const depositKey = (date: string, move: BankMove) => `bank:${date}:${move.counterparty}`;
 
 const GRAPH_DAYS = 22;
 const LOOK_AHEAD_DAYS = 60;
@@ -405,7 +411,7 @@ export function buildCashFlowPlan(input: {
   const { linked, guessed } = matchMoves(bank.moves, targets);
 
   const paidBy = new Map<MoneyTarget, BankMove[]>();
-  const seen = new Map<MoneyTarget, string>();
+  const seen = new Map<MoneyTarget, BankMove>();
   const rest: BankMove[] = [];
   for (const move of bank.moves) {
     const target = linked.get(move) ?? guessed.get(move);
@@ -413,7 +419,7 @@ export function buildCashFlowPlan(input: {
       paidBy.set(target, [...(paidBy.get(target) ?? []), move]);
       continue;
     }
-    if (target) seen.set(target, toKstYmd(new Date(move.at)));
+    if (target) seen.set(target, move);
     rest.push(move);
   }
   for (const move of bank.olderLinked) {
@@ -453,7 +459,9 @@ export function buildCashFlowPlan(input: {
     const moves = paidBy.get(target);
     const { row } = target;
     if (!row.done) {
-      rows.push({ ...row, seenInBank: seen.get(target) ?? null });
+      const move = seen.get(target);
+      const day = move ? toKstYmd(new Date(move.at)) : null;
+      rows.push({ ...row, seenInBank: day, bankLine: move && day ? (move.amount < 0 ? othersKey(day) : depositKey(day, move)) : null });
       continue;
     }
     // 잔액을 확인한 뒤에 처리한 돈은 그 잔액에 아직 없다. 통장 거래로 확인된 것은 이미 들어 있다.
@@ -480,7 +488,7 @@ export function buildCashFlowPlan(input: {
       others.push({ date, amount: -move.amount });
       continue;
     }
-    const key = `bank:${date}:${move.counterparty}`;
+    const key = depositKey(date, move);
     deposits.set(key, {
       ...emptyRow, key, counterparty: move.counterparty, kindLabel: "입금", direction: "in",
       date, placed: date, amount: (deposits.get(key)?.amount ?? 0) + move.amount, done: true,
@@ -567,7 +575,7 @@ export type CashFlowWeek = {
 
 const shortDay = (ymd: string) => `${Number(ymd.slice(5, 7))}.${Number(ymd.slice(8, 10))}`;
 
-/** 한 주씩 묶는다. 합계에는 금액을 모르는 줄과 확인하지 못한 지난 입금이 들어가지 않는다. */
+/** 한 주씩 묶는다. 합계에는 금액을 모르는 줄과 확인하지 못한 지난 입금이 들어가지 않고, 통장에 찍힌 돈은 한 번만 든다. */
 export function buildWeeks(plan: CashFlowPlan, today: string, filter: CashFlowFilter, query: string): CashFlowWeek[] {
   const word = query.trim().toLowerCase();
   const shown = plan.rows.filter(
@@ -586,7 +594,7 @@ export function buildWeeks(plan: CashFlowPlan, today: string, filter: CashFlowFi
       const moves = plan.others.filter((move) => weekStart(move.date) === monday);
       const date = moves.reduce((max, move) => (move.date > max ? move.date : max), monday);
       add(monday, {
-        ...emptyRow, key: `others:${monday}`, counterparty: `캠페인 외 ${moves.length}건`, kindLabel: "그 외 출금", direction: "out",
+        ...emptyRow, key: othersKey(monday), counterparty: `캠페인 외 ${moves.length}건`, kindLabel: "그 외 출금", direction: "out",
         date, placed: date, amount: moves.reduce((sum, move) => sum + move.amount, 0), done: true, others: true,
       });
     }
@@ -595,8 +603,14 @@ export function buildWeeks(plan: CashFlowPlan, today: string, filter: CashFlowFi
   const rank = (row: CashFlowRow) => (row.done ? 0 : row.placed == null ? 1 : row.direction === "out" ? 2 : 3);
   const order = (a: CashFlowRow, b: CashFlowRow) =>
     (a.placed ?? today).localeCompare(b.placed ?? today) || rank(a) - rank(b) || (a.date ?? "").localeCompare(b.date ?? "");
+  // 통장에 이미 찍힌 돈은 통장 거래 줄이 센다. 그 줄이 이 보기에 없으면 대금 줄이 센다.
+  const lines = new Set([...buckets.values()].flat().map((row) => row.key));
+  const countedByBank = (row: CashFlowRow) => row.bankLine != null && lines.has(row.bankLine);
   const total = (rows: CashFlowRow[], direction: "in" | "out") =>
-    rows.reduce((sum, row) => (row.direction === direction && (row.placed || row.date == null) ? sum + (row.amount ?? 0) : sum), 0);
+    rows.reduce(
+      (sum, row) => (row.direction === direction && (row.placed || row.date == null) && !countedByBank(row) ? sum + (row.amount ?? 0) : sum),
+      0,
+    );
 
   return [...buckets.keys()].sort().map((key) => {
     const rows = buckets.get(key)!.sort(order);
