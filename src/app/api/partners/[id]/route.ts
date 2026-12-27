@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { PartnerService } from "@/services/partnerService";
 import { updatePartnerSchema } from "@/lib/validations/partner";
 import { getAuthContext } from "@/lib/auth-context";
+import { denyPartnerPayeeChange } from "@/lib/operator-guard";
 import { revalidateMasterDataCaches } from "@/lib/cache-tags";
 
 type Context = {
@@ -20,6 +21,9 @@ export async function PATCH(request: Request, context: Context) {
 
     const auth = await getAuthContext();
     const actor = auth?.email ?? "SYSTEM";
+
+    const denied = await denyPartnerPayeeChange(auth?.role, id, parsed.data);
+    if (denied) return denied;
 
     const updated = await PartnerService.updatePartner(id, parsed.data, actor);
     revalidateMasterDataCaches();

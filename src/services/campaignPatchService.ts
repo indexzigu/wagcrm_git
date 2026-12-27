@@ -21,6 +21,8 @@ import {
   CAMPAIGN_PERIOD_REQUIRED_MESSAGE,
   blocksStatusForUnsetPeriod,
 } from "@/lib/campaign-period";
+import { ADMIN_ONLY_REASON } from "@/lib/auth-roles";
+import { campaignPatchLimit, groupSiblingLimit } from "@/lib/operator-limits";
 import { getPrisma } from "@/lib/prisma";
 import { getCrmUsers } from "@/lib/user-registry";
 import {
@@ -56,7 +58,7 @@ type PreviousCampaign = NonNullable<Awaited<ReturnType<typeof loadPrevious>>>;
 
 export type CampaignPatchOutcome =
   /** 거절 — 라우트는 그대로 응답하고, 에이전트는 `body.error` 를 실패 사유로 쓴다. */
-  | { kind: "error"; status: number; body: { error: unknown; code?: string; fields?: string[] } }
+  | { kind: "error"; status: number; body: { error: unknown; reason?: string; code?: string; fields?: string[] } }
   /** 정산 토글이 실제로 아무것도 바꾸지 않는 요청 — 쓰기 없음. */
   | { kind: "noop"; previous: PreviousCampaign }
   | {
@@ -127,6 +129,15 @@ export async function applyCampaignPatch(params: {
   if (!previous) {
     return { kind: "error", status: 404, body: { error: "Campaign not found" } };
   }
+
+  const siblings =
+    authContext?.role === "operator" && previous.groupId
+      ? await prisma.salesCampaign.findMany({ where: { groupId: previous.groupId, NOT: { id } }, select: { status: true } })
+      : [];
+  const limit =
+    campaignPatchLimit(authContext?.role, data, previous.status) ??
+    groupSiblingLimit(authContext?.role, data, siblings.map((sibling) => sibling.status));
+  if (limit) return { kind: "error", status: 403, body: { error: limit, reason: ADMIN_ONLY_REASON } };
 
   // 기간 미정(T-313) 캠페인은 날짜를 정하기 전까지 제안·준비·드랍 밖으로 가지 못한다 — 이전 상태와
   // 무관하다(칸반 이동은 아무 단계→아무 단계라, 드랍을 거쳐 판매중으로 가는 우회를 막는다).

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { CrmShell } from './crm-shell';
+import { useUserRole } from '@/hooks/use-user-role';
 import { Button } from '@/components/ui/button';
 import { DataEmpty } from '@/components/ui/empty';
 import { BarChart3, Clock, Lock, LockOpen, MoreVertical, PieChart, PlusIcon, RefreshCw, Settings } from 'lucide-react';
@@ -875,6 +876,7 @@ function DailyStatusAccordion({ camp }: { camp: any }) {
 }
 
 export default function OrderDashboard() {
+  const isOperator = useUserRole() === 'operator';
   const { campaigns: rawCampaigns, isLoading, fetchCampaigns, createCampaign, updateCampaign, deleteCampaign, toggleCampaignStatus, syncMeta, refreshNow, refreshing } = useCampaigns();
   const { naverProducts, isFetchingNaver, fetchNaverProducts } = useNaverProducts();
   // 종전 자체 토스트(3.5초·live region 없음·색으로만 종류 구분)를 앱 공용 sonner 로 흡수했다.
@@ -2598,7 +2600,7 @@ export default function OrderDashboard() {
               addToast(res.error || '수정에 실패했습니다.', 'error');
             }
           }}
-          onDelete={async (id) => {
+          onDelete={isOperator ? undefined : async (id) => {
             const res = await deleteCampaign(id);
             if (res.success) {
               forgetSettledDetail(id); // 사라진 캠페인의 상세 사본을 들고 있을 이유가 없다.

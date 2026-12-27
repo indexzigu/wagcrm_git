@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useUserRole } from "@/hooks/use-user-role";
 import { queryKeys } from "@/lib/query-keys";
 import type { AutomationIncident } from "@/lib/automation-incidents";
 
@@ -16,7 +17,10 @@ async function fetchWaitingIncidents(): Promise<AutomationIncident[]> {
 
 /** 홈 「오늘 처리할 일」의 「자동화 작업 조치대기」 원천(크론 자가 복구 2단계). */
 export function useWaitingAutomationIncidents() {
+  // 자동화 상태는 관리자 전용이다(`useApprovalInbox` 와 같은 이유).
+  const enabled = useUserRole() === "admin";
   return useQuery({
+    enabled,
     queryKey: queryKeys.automationWaitingIncidents(),
     queryFn: fetchWaitingIncidents,
     staleTime: 60 * 1000,

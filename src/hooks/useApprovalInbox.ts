@@ -6,6 +6,7 @@ import type {
   ActionProposalKind,
   ActionProposalStatus,
 } from "@/repositories/actionProposalRepository";
+import { useUserRole } from "@/hooks/use-user-role";
 import { useProposalActions } from "./useProposalActions";
 import { useBulkApproveProposals } from "./useBulkApproveProposals";
 
@@ -53,7 +54,10 @@ export function useApprovalInbox(
   // 「더 보기」로 받는다. 사이드바·탭 배지도 이 훅을 거치므로 캐시 모양이 한 가지로
   // 유지된다(배지는 첫 장만 받는다). 30초 폴링은 받아 둔 장을 전부 다시 받아 장 경계를
   // 새로 계산하므로, 새 기안이 앞에 끼어도 중복·누락이 생기지 않는다.
+  // 결재함은 관리자 전용이다 — 역할이 확정되기 전이나 operator 에게는 부르지 않는다(403 이 쌓인다).
+  const enabled = useUserRole() === "admin";
   const query = useInfiniteQuery({
+    enabled,
     queryKey: queryKeys.actionProposals(status, kind),
     queryFn: ({ pageParam }: { pageParam?: string }) => fetchProposals(status, kind, pageParam),
     initialPageParam: undefined as string | undefined,

@@ -20,6 +20,8 @@ const ALLOWED_FILES = [
   "src/app/api/sellers/[id]/settlement-info/route.ts",
   // 셀러 단건 PATCH — 저장 시 암호화, 응답에 복호화
   "src/app/api/sellers/[id]/route.ts",
+  // operator 수정 제한 — **값을 다루지 않는다.** 그 칸이 요청에 있는지만 본다.
+  "src/lib/operator-limits.ts",
   // 셀러 단건 PATCH 본체(2026-10-14 라우트에서 옮김 — 저장 시 암호화·감사 기록. 라우트는 응답 복호화만)
   "src/services/sellerPatchService.ts",
   // 에이전트 기록 수정(`update_record`) — **값을 다루지 않는다.** 칸 이름이 「기안으로 받지 않는 칸」

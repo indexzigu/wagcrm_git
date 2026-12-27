@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminOnly } from "@/components/crm/admin-only";
 import { useId, useState, type FormEvent } from "react";
 import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -263,19 +264,21 @@ export function ChannelPricePanel({
                   </td>
                   <td className="px-2 py-1 text-right">
                     {!isAuto && (
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="ghost"
-                        disabled={isBusy}
-                        aria-label={`${[label, record.mall].filter(Boolean).join(" ")} 가격 지우기`}
-                        onClick={() => void run(async () => {
-                          await send("/api/price-monitoring/channel-prices", "DELETE", { dealId, id: record.id });
-                        })}
-                        className="h-6 px-1.5 text-xs text-slate-600"
-                      >
-                        지우기
-                      </Button>
+                      <AdminOnly>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="ghost"
+                          disabled={isBusy}
+                          aria-label={`${[label, record.mall].filter(Boolean).join(" ")} 가격 지우기`}
+                          onClick={() => void run(async () => {
+                            await send("/api/price-monitoring/channel-prices", "DELETE", { dealId, id: record.id });
+                          })}
+                          className="h-6 px-1.5 text-xs text-slate-600"
+                        >
+                          지우기
+                        </Button>
+                      </AdminOnly>
                     )}
                   </td>
                 </tr>
@@ -303,18 +306,20 @@ export function ChannelPricePanel({
             <a href={officialMallUrl} target="_blank" rel="noreferrer" className="underline">연결한 상품</a>
             의 일반 판매가를 판매 기간과 앞뒤 7일 동안 매일 자동으로 확인합니다. 회원 혜택가는 넣지 않습니다.
           </span>
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            disabled={isBusy}
-            onClick={() => void run(async () => {
-              await send("/api/price-monitoring/official-mall", "DELETE", { dealId });
-            })}
-            className="h-6 px-1.5 text-xs text-slate-600"
-          >
-            연결 해제
-          </Button>
+          <AdminOnly>
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              disabled={isBusy}
+              onClick={() => void run(async () => {
+                await send("/api/price-monitoring/official-mall", "DELETE", { dealId });
+              })}
+              className="h-6 px-1.5 text-xs text-slate-600"
+            >
+              연결 해제
+            </Button>
+          </AdminOnly>
         </div>
       ) : (
         <form onSubmit={linkMall} className="mt-3 flex items-end gap-2">

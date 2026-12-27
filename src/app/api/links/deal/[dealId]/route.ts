@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-auth";
+import { denyDealPartnerChange } from "@/lib/operator-guard";
 import { linkDealRequestSchema } from "@/lib/validations/link";
 import { changeDealPartner, unlinkDealFromPartner } from "@/lib/link-manager";
 
@@ -49,6 +50,9 @@ export async function PATCH(request: Request, context: Context) {
   }
 
   const { partnerId } = parsed.data;
+
+  const denied = await denyDealPartnerChange(auth.context.role, dealId, partnerId);
+  if (denied) return denied;
 
   // 4. Call LinkManager service
   try {
@@ -105,6 +109,9 @@ export async function DELETE(request: Request, context: Context) {
       { status: 400 }
     );
   }
+
+  const denied = await denyDealPartnerChange(auth.context.role, dealId, null);
+  if (denied) return denied;
 
   // 3. Call LinkManager service
   try {

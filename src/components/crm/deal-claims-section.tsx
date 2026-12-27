@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminOnly } from "@/components/crm/admin-only";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, PlusIcon, SparklesIcon, TrashIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -616,15 +617,17 @@ export function DealClaimsSection({
                     거절
                   </Button>
                 ) : null}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busyId === claim.id}
-                  onClick={() => setPendingDelete({ id: claim.id, text: previewText(claim.text) })}
-                  aria-label="표현 삭제"
-                >
-                  <TrashIcon className="size-3.5" aria-hidden />
-                </Button>
+                <AdminOnly>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busyId === claim.id}
+                    onClick={() => setPendingDelete({ id: claim.id, text: previewText(claim.text) })}
+                    aria-label="표현 삭제"
+                  >
+                    <TrashIcon className="size-3.5" aria-hidden />
+                  </Button>
+                </AdminOnly>
               </div>
             </li>
           ))}

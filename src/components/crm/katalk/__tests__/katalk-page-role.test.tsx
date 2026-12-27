@@ -2,8 +2,7 @@
 /**
  * 화면단 역할 분기 — 서버 게이트의 짝이다.
  *
- * 미들웨어만 막으면 operator 는 눌러도 실패하는 UI(방 관리 탭·자료 목록 링크·빈 귀속
- * 드롭다운)를 보게 된다. 여기서 고정하는 것은 "막힌 곳으로 나가는 입구를 아예 안 그린다"
+ * 미들웨어만 막으면 operator 는 눌러도 실패하는 「방 관리」 탭을 보게 된다. 여기서 고정하는 것은 "막힌 곳으로 나가는 입구를 아예 안 그린다"
  * 이지 권한 경계가 아니다 — 경계는 `middleware-role-gate.test.ts` 가 담당한다.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -41,7 +40,7 @@ afterEach(() => {
 });
 
 describe("KatalkPage — operator", () => {
-  it("방 관리 탭과 캠페인 자료 링크를 그리지 않는다", async () => {
+  it("방 관리 탭만 빼고 그린다", async () => {
     setRoleCookie("operator");
     render(<KatalkPage />);
 
@@ -49,7 +48,7 @@ describe("KatalkPage — operator", () => {
     expect(await screen.findByTestId("upload-tab")).toBeTruthy();
     expect(screen.queryByText("방 관리")).toBeNull();
     expect(screen.queryByText("업로드")).toBeNull(); // 탭이 하나뿐이면 탭 껍데기도 없다
-    expect(screen.queryByText("캠페인 자료")).toBeNull();
+    expect(screen.getByText("캠페인 자료")).toBeTruthy();
     expect(screen.queryByTestId("manage-tab")).toBeNull();
   });
 });

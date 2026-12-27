@@ -25,7 +25,7 @@
  * 보내는 문구를 담고 있으므로, 두 화면이 같은 칸을 다른 이름으로 부르면 옮겨 간 곳에서
  * 다시 헷갈린다. 한쪽만 고치지 말 것.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, Copy, Eye, EyeOff } from "lucide-react";
 import { toast } from "@/lib/toast";
 import {
@@ -54,7 +54,7 @@ function formatWon(value: number): string {
  *  법적 실명이 실려야 한다, `withholding-report.ts` 계약과 동일). 다만 "누가"
  *  미입력인지는 알아야 오너가 실제로 고칠 수 있으므로 별칭을 괄호로 병기한다
  *  (`withholding-filing-cards.tsx`와 동일한 표기 방식). */
-function RealNameRow({ realName, alias }: { realName: string | null; alias: string }) {
+function RealNameRow({ realName, alias, status }: { realName: string | null; alias: string; status: LoadStatus }) {
   const handleCopy = async () => {
     if (!realName) return;
     try {
@@ -71,6 +71,8 @@ function RealNameRow({ realName, alias }: { realName: string | null; alias: stri
         <div className="text-xs font-medium text-muted-foreground">실명</div>
         {realName ? (
           <div className="truncate text-sm font-medium text-slate-800">{realName}</div>
+        ) : status !== "ready" ? (
+          <div className="text-sm text-muted-foreground">{LOAD_TEXT[status]}</div>
         ) : (
           // 낱말은 「미입력」(상태 표시 기준 ①, 2026-10-08) — 누구인지는 낱말 뒤 보조 문구가 맡는다.
           <div className="flex items-center gap-1.5">
@@ -94,10 +96,43 @@ function RealNameRow({ realName, alias }: { realName: string | null; alias: stri
   );
 }
 
+type LoadStatus = "loading" | "ready" | "failed";
+
+const LOAD_TEXT = { loading: "불러오는 중", failed: "불러오지 못했습니다" } as const;
+
+/** 소득자 — 실명과 번호는 캠페인 행에 실려 오지 않는다(`client-campaign-row.ts`). 창을 연 순간 한 건만 읽는다. */
+function PayeeRows({ sellerId, alias }: { sellerId: string; alias: string }) {
+  const [info, setInfo] = useState<{ realName: string | null; residentNumber: string | null }>({ realName: null, residentNumber: null });
+  const [status, setStatus] = useState<LoadStatus>("loading");
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/sellers/${sellerId}/settlement-info`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+      .then((next: { realName?: string | null; residentNumber?: string | null }) => {
+        if (cancelled) return;
+        setInfo({ realName: next.realName ?? null, residentNumber: next.residentNumber ?? null });
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("failed");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sellerId]);
+
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      <RealNameRow realName={info.realName} alias={alias} status={status} />
+      <ResidentNumberRow residentNumber={info.residentNumber} status={status} />
+    </div>
+  );
+}
+
 /** 주민등록번호 행 — 기본 마스킹, 이 행에서만 펼침(P0). 캠페인이 바뀌면 이 컴포넌트가
  *  포함된 다이얼로그 트리(부모 `open` 토글)가 다시 마운트되므로, 펼침 상태를 로컬
  *  useState 로 둬도 다른 캠페인으로 전환됐을 때 초기값(마스킹)으로 항상 돌아온다. */
-function ResidentNumberRow({ residentNumber }: { residentNumber: string | null }) {
+function ResidentNumberRow({ residentNumber, status }: { residentNumber: string | null; status: LoadStatus }) {
   const [revealed, setRevealed] = useState(false);
   const hasValue = residentNumber != null && residentNumber !== "";
 
@@ -119,8 +154,12 @@ function ResidentNumberRow({ residentNumber }: { residentNumber: string | null }
           <div className="truncate font-mono text-sm font-medium text-slate-800">
             {revealed ? residentNumber : maskResidentNumber(residentNumber)}
           </div>
-        ) : (
+        ) : status === "ready" ? (
           <StatusDot tone="urgent" label="미입력" className="flex text-sm font-semibold" />
+        ) : (
+          <div className="text-sm text-muted-foreground">
+            {LOAD_TEXT[status]}
+          </div>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
@@ -185,7 +224,6 @@ export function WithholdingHelperDialog({
     : { incomeTax: 0, localIncomeTax: 0 };
 
   const payoutMonth = campaign.payoutCompletedAt?.slice(0, 7) ?? null;
-  const realName = campaign.sellerRealName ?? null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -199,10 +237,7 @@ export function WithholdingHelperDialog({
           <div className="flex flex-col gap-5">
             <section>
               <h3 className="text-sm font-semibold text-foreground">소득자</h3>
-              <div className="mt-2 flex flex-col gap-2">
-                <RealNameRow realName={realName} alias={campaign.sellerName} />
-                <ResidentNumberRow residentNumber={campaign.sellerResidentNumber ?? null} />
-              </div>
+              <PayeeRows key={campaign.sellerId} sellerId={campaign.sellerId} alias={campaign.sellerName} />
             </section>
 
             <section>

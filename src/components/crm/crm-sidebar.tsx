@@ -11,7 +11,6 @@ import {
   GaugeIcon,
   InboxIcon,
   MegaphoneIcon,
-  MessageCircleIcon,
   PackageIcon,
   PiggyBankIcon,
   Settings2Icon,
@@ -50,7 +49,7 @@ import { createClient } from "@/lib/supabase/client";
 import { isClientDemoMode } from "@/lib/demo-mode";
 import { Badge } from "@/components/ui/badge";
 import { useApprovalInbox } from "@/hooks/useApprovalInbox";
-import { OPERATOR_HOME } from "@/lib/auth-roles";
+import { isOperatorAllowed } from "@/lib/operator-routes";
 import { useUserRole } from "@/hooks/use-user-role";
 
 // 섹션 그룹핑 — 묶음은 성격(진행 / 리포트 / 기본정보 / 도구), 진행 그룹의
@@ -230,15 +229,11 @@ export function ApprovalBadge() {
   );
 }
 
-/** operator 의 메뉴. `isOperatorAllowedPath` 가 여는 화면과 같아야 한다. */
-export const operatorSections: typeof navSections = [
-  {
-    items: [
-      { href: OPERATOR_HOME, label: "카톡 기록", icon: MessageCircleIcon, description: "카톡 대화 올리기" },
-      { href: "/cash-flow", label: "자금 일정", icon: PiggyBankIcon, description: "지급일정과 통장 거래 보기" },
-    ],
-  },
-];
+/** operator 의 메뉴 — 관리자 전용인 결재함만 뺀다(「설정」은 하단 행이 따로 숨긴다). */
+export const operatorSections: typeof navSections = navSections.map((section) => ({
+  ...section,
+  items: section.items.filter((item) => isOperatorAllowed(item.href, "GET")),
+}));
 
 /**
  * 접힌 사이드바의 「확인할 기안이 있다」 표시 — 결재함 아이콘 오른쪽 위의 작은 점.
@@ -265,8 +260,7 @@ export function CrmSidebar() {
   const pathname = usePathname();
   // 접힌 사이드바에서 결재함 아이콘 설명창이 건수를 말한다 — 배지와 같은 쿼리키라 추가 요청이 없다.
   const { count: pendingApprovalCount } = useApprovalInbox("PENDING_APPROVAL");
-  // operator 는 열 수 있는 두 화면(카톡 기록·자금 일정)만 본다 — 나머지 경로는 미들웨어가
-  // 되돌린다. 로그아웃은 남긴다(지우면 세션을 끝낼 방법이 없어진다).
+  // operator 는 결재함과 설정을 보지 않는다 — 경로도 미들웨어가 되돌린다.
   const isOperator = useUserRole() === "operator";
   // 상시 레일 + 호버·포커스로 임시 펼침. 핸들러는 `Sidebar` 의 패널 요소로 퍼진다.
   const peekHandlers = useSidebarPeek();

@@ -1,7 +1,9 @@
 "use client";
 
+import { AdminOnly } from "@/components/crm/admin-only";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link2, Loader2, Trash2, Archive, ExternalLink, FileText, Upload, Building2, Plus, X, Eye, EyeOff } from "lucide-react";
+import { useUserRole } from "@/hooks/use-user-role";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { DataEmpty } from "@/components/ui/empty";
@@ -84,6 +86,7 @@ export function SellerDetailContent({
     representativeEmail?: string;
     contactInfo?: string;
   } | null>(null);
+  const role = useUserRole();
   const [bioExpanded, setBioExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState("profile");
 
@@ -427,7 +430,8 @@ export function SellerDetailContent({
     let cancelled = false;
     setSettlementInfo(null);
     setResidentRevealed(false);
-    if (!seller?.id) return;
+    // 정산 신원은 관리자만 본다 — 역할이 확정되기 전에는 부르지 않는다.
+    if (!seller?.id || role !== "admin") return;
 
     fetch(`/api/sellers/${seller.id}/settlement-info`)
       .then((res) => (res.ok ? res.json() : null))
@@ -446,7 +450,7 @@ export function SellerDetailContent({
     return () => {
       cancelled = true;
     };
-  }, [seller?.id]);
+  }, [seller?.id, role]);
 
   // Generic save handler for InlineEditField — PATCHes to /api/sellers/[id]
   const handleFieldSave = async (field: string, value: string | number | boolean) => {
@@ -843,83 +847,87 @@ export function SellerDetailContent({
               <div className="space-y-2.5">
                 <p className="text-[10px] text-muted-foreground">
                   연결된 거래처가 없어 <span className="font-medium text-foreground">개인(원천징수 {WITHHOLDING_RATE.label})</span>으로
-                  처리됩니다. 원천징수 신고에는 실명과 주민등록번호가 필요합니다.
+                  처리됩니다.{role === "admin" && " 원천징수 신고에는 실명과 주민등록번호가 필요합니다."}
                 </p>
-                {/* 단일 컬럼(전체폭) — "주민등록번호"·"정산 계좌번호"(6자)는 이 컴포넌트가
-                    쓰는 다른 라벨(2~4자)보다 훨씬 길어서, grid-cols-2 반폭 칸에서는
-                    라벨이 줄바꿈되며 툴팁 아이콘과 겹쳤다(실사고). "유입 메모"가 이미
-                    col-span-2 로 전체폭을 쓰는 것과 같은 패턴 — 짧은 라벨끼리만 반폭 2열. */}
-                <div className="flex flex-col gap-3">
-                  {/* 실명은 위 「이름」(=활동명이 들어가는 자리)과 다른 값이다 — 신고 서식은
-                      법적 실명을 요구하므로 정산 정보 안에 주민등록번호와 짝으로 둔다. */}
-                  <InlineEditField
-                    label="실명"
-                    description="원천징수 신고·간이지급명세서의 소득자 성명(활동명 아님)"
-                    descriptionAsTooltip
-                    value={settlementInfo?.realName ?? ""}
-                    displayValue={settlementInfo?.realName || "-"}
-                    fieldType="text"
-                    onSave={async (v) => {
-                      await handleFieldSave("realName", v);
-                      setSettlementInfo((prev) => ({
-                        residentNumber: prev?.residentNumber ?? null,
-                        accountNumber: prev?.accountNumber ?? null,
-                        realName: String(v) || null,
-                      }));
-                    }}
-                    className="border border-border/60 bg-muted/20 p-2.5 rounded-md"
-                  />
-                  <InlineEditField
-                    label="주민등록번호"
-                    description="원천징수 신고·간이지급명세서 제출용"
-                    descriptionAsTooltip
-                    // 13자리를 홈택스에 그대로 옮겨 적는 값이라 말줄임 금지
-                    preserveValueText
-                    value={settlementInfo?.residentNumber ?? ""}
-                    displayValue={
-                      settlementInfo?.residentNumber
-                        ? residentRevealed
-                          ? settlementInfo.residentNumber
-                          : maskResidentNumber(settlementInfo.residentNumber)
-                        : "-"
-                    }
-                    fieldType="text"
-                    onSave={async (v) => {
-                      await handleFieldSave("residentNumber", v);
-                      setSettlementInfo((prev) => ({
-                        realName: prev?.realName ?? null,
-                        accountNumber: prev?.accountNumber ?? null,
-                        residentNumber: String(v) || null,
-                      }));
-                    }}
-                    className="border border-border/60 bg-muted/20 p-2.5 rounded-md"
-                  />
-                  <InlineEditField
-                    label="정산 계좌번호"
-                    value={settlementInfo?.accountNumber ?? ""}
-                    displayValue={settlementInfo?.accountNumber || "-"}
-                    fieldType="text"
-                    onSave={async (v) => {
-                      await handleFieldSave("accountNumber", v);
-                      setSettlementInfo((prev) => ({
-                        realName: prev?.realName ?? null,
-                        residentNumber: prev?.residentNumber ?? null,
-                        accountNumber: String(v) || null,
-                      }));
-                    }}
-                    className="border border-border/60 bg-muted/20 p-2.5 rounded-md"
-                  />
-                </div>
-                {settlementInfo?.residentNumber ? (
-                  <button
-                    type="button"
-                    onClick={() => setResidentRevealed((v) => !v)}
-                    className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[10px] text-muted-foreground hover:bg-slate-100 hover:text-foreground"
-                  >
-                    {residentRevealed ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
-                    {residentRevealed ? "주민등록번호 가리기" : "주민등록번호 보기"}
-                  </button>
-                ) : null}
+                {role === "admin" && (
+                  <>
+                  {/* 단일 컬럼(전체폭) — "주민등록번호"·"정산 계좌번호"(6자)는 이 컴포넌트가
+                      쓰는 다른 라벨(2~4자)보다 훨씬 길어서, grid-cols-2 반폭 칸에서는
+                      라벨이 줄바꿈되며 툴팁 아이콘과 겹쳤다(실사고). "유입 메모"가 이미
+                      col-span-2 로 전체폭을 쓰는 것과 같은 패턴 — 짧은 라벨끼리만 반폭 2열. */}
+                  <div className="flex flex-col gap-3">
+                    {/* 실명은 위 「이름」(=활동명이 들어가는 자리)과 다른 값이다 — 신고 서식은
+                        법적 실명을 요구하므로 정산 정보 안에 주민등록번호와 짝으로 둔다. */}
+                    <InlineEditField
+                      label="실명"
+                      description="원천징수 신고·간이지급명세서의 소득자 성명(활동명 아님)"
+                      descriptionAsTooltip
+                      value={settlementInfo?.realName ?? ""}
+                      displayValue={settlementInfo?.realName || "-"}
+                      fieldType="text"
+                      onSave={async (v) => {
+                        await handleFieldSave("realName", v);
+                        setSettlementInfo((prev) => ({
+                          residentNumber: prev?.residentNumber ?? null,
+                          accountNumber: prev?.accountNumber ?? null,
+                          realName: String(v) || null,
+                        }));
+                      }}
+                      className="border border-border/60 bg-muted/20 p-2.5 rounded-md"
+                    />
+                    <InlineEditField
+                      label="주민등록번호"
+                      description="원천징수 신고·간이지급명세서 제출용"
+                      descriptionAsTooltip
+                      // 13자리를 홈택스에 그대로 옮겨 적는 값이라 말줄임 금지
+                      preserveValueText
+                      value={settlementInfo?.residentNumber ?? ""}
+                      displayValue={
+                        settlementInfo?.residentNumber
+                          ? residentRevealed
+                            ? settlementInfo.residentNumber
+                            : maskResidentNumber(settlementInfo.residentNumber)
+                          : "-"
+                      }
+                      fieldType="text"
+                      onSave={async (v) => {
+                        await handleFieldSave("residentNumber", v);
+                        setSettlementInfo((prev) => ({
+                          realName: prev?.realName ?? null,
+                          accountNumber: prev?.accountNumber ?? null,
+                          residentNumber: String(v) || null,
+                        }));
+                      }}
+                      className="border border-border/60 bg-muted/20 p-2.5 rounded-md"
+                    />
+                    <InlineEditField
+                      label="정산 계좌번호"
+                      value={settlementInfo?.accountNumber ?? ""}
+                      displayValue={settlementInfo?.accountNumber || "-"}
+                      fieldType="text"
+                      onSave={async (v) => {
+                        await handleFieldSave("accountNumber", v);
+                        setSettlementInfo((prev) => ({
+                          realName: prev?.realName ?? null,
+                          residentNumber: prev?.residentNumber ?? null,
+                          accountNumber: String(v) || null,
+                        }));
+                      }}
+                      className="border border-border/60 bg-muted/20 p-2.5 rounded-md"
+                    />
+                  </div>
+                  {settlementInfo?.residentNumber ? (
+                    <button
+                      type="button"
+                      onClick={() => setResidentRevealed((v) => !v)}
+                      className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[10px] text-muted-foreground hover:bg-slate-100 hover:text-foreground"
+                    >
+                      {residentRevealed ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
+                      {residentRevealed ? "주민등록번호 가리기" : "주민등록번호 보기"}
+                    </button>
+                  ) : null}
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -1223,16 +1231,18 @@ export function SellerDetailContent({
                                   )}
                                 </td>
                                 <td className="px-3 py-2 text-center">
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-6 w-6 text-muted-foreground hover:text-status-urgent-text hover:bg-status-urgent-bg rounded"
-                                    onClick={() => handleDeleteHistory(snapshot.id)}
-                                    aria-label={`${formatDate(snapshot.snapshotDate)} 기록 삭제`}
-                                  >
-                                    <Trash2 className="h-3 w-3" aria-hidden="true" />
-                                  </Button>
+                                  <AdminOnly>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6 text-muted-foreground hover:text-status-urgent-text hover:bg-status-urgent-bg rounded"
+                                      onClick={() => handleDeleteHistory(snapshot.id)}
+                                      aria-label={`${formatDate(snapshot.snapshotDate)} 기록 삭제`}
+                                    >
+                                      <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                    </Button>
+                                  </AdminOnly>
                                 </td>
                               </tr>
                             ))}
@@ -1356,14 +1366,16 @@ export function SellerDetailContent({
 
           {/* Delete Button */}
           <div className="border-t border-border/70 pt-4">
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => setDeleteDialogOpen(true)}
-            >
-              <Trash2 className="mr-1 size-3.5" />
-              셀러 삭제
-            </Button>
+            <AdminOnly>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeleteDialogOpen(true)}
+              >
+                <Trash2 className="mr-1 size-3.5" />
+                셀러 삭제
+              </Button>
+            </AdminOnly>
           </div>
         </div>
       </div>
@@ -1392,7 +1404,11 @@ export function SellerDetailContent({
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ sellerId: seller.id, partnerId: item.id }),
             });
-            if (!res.ok) throw new Error("연결 실패");
+            if (!res.ok) {
+              const data = await res.json().catch(() => null);
+              toast.error(data?.error ?? "거래처 연결에 실패했습니다.");
+              return;
+            }
             setLinkedPartner({
               id: item.id,
               name: item.label,

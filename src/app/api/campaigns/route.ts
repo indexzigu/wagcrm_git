@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { z } from "zod";
-import { toCampaignRow } from "@/lib/campaign-row";
+import { toClientCampaignRow } from "@/lib/client-campaign-row";
 import { getAuthContext } from "@/lib/auth-context";
 import { requireAuth } from "@/lib/api-auth";
+import { adminOnlyResponse } from "@/lib/operator-guard";
+import { campaignCreateLimit } from "@/lib/operator-limits";
 import { revalidateCampaignCaches } from "@/lib/cache-tags";
 import { campaignService } from "@/services/campaignService";
 import { syncCampaignToCalendar } from "@/lib/google-calendar-sync";
@@ -32,7 +34,7 @@ export async function GET(request: NextRequest) {
       sortBy,
       sortDir,
     });
-    return NextResponse.json({ campaigns: campaigns.map((campaign) => toCampaignRow(campaign)) });
+    return NextResponse.json({ campaigns: campaigns.map((campaign) => toClientCampaignRow(campaign)) });
   } catch (error) {
     console.error("GET Campaigns error:", error);
     return NextResponse.json({ error: "Failed to fetch campaigns" }, { status: 500 });
@@ -83,6 +85,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
+  const denied = adminOnlyResponse(campaignCreateLimit(authContext.role, parsed.data.status));
+  if (denied) return denied;
+
   try {
     const responseCampaign = await campaignService.createCampaign(parsed.data, {
       userId: authContext.userId,
@@ -99,7 +104,7 @@ export async function POST(request: Request) {
       ),
     );
 
-    return NextResponse.json(toCampaignRow(responseCampaign), { status: 201 });
+    return NextResponse.json(toClientCampaignRow(responseCampaign), { status: 201 });
   } catch (error: any) {
     console.error("POST Campaigns error:", error);
     if (error.message === "Deal or seller not found") {

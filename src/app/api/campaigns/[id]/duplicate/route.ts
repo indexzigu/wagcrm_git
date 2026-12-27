@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { recordCampaignActivity } from "@/lib/campaign-activity";
-import { toCampaignRow } from "@/lib/campaign-row";
+import { toClientCampaignRow } from "@/lib/client-campaign-row";
 import { isCampaignPeriodUnset } from "@/lib/campaign-period";
 import { getPrisma } from "@/lib/prisma";
 import { buildNaverTrackingLink } from "@/lib/tracking";
@@ -83,5 +83,5 @@ export async function POST(_request: Request, context: Context) {
     },
   });
 
-  return NextResponse.json(toCampaignRow(responseCampaign), { status: 201 });
+  return NextResponse.json(toClientCampaignRow(responseCampaign), { status: 201 });
 }

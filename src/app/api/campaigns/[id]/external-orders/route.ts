@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-auth";
+import { denyOrderFileReplace } from "@/lib/operator-guard";
 import { getExternalOrderSummary, replaceCampaignExternalOrders } from "@/lib/external-orders/store";
 import { parseUploadRequest } from "@/lib/external-orders/upload-request";
 
@@ -21,6 +22,8 @@ export async function POST(request: Request, context: Context) {
   const auth = await requireAuth();
   if (!auth.authenticated) return auth.response;
   const { id } = await context.params;
+  const denied = await denyOrderFileReplace(auth.context.role, id);
+  if (denied) return denied;
   const parsed = await parseUploadRequest(request, id);
   if (!parsed.ok) return parsed.response;
   try {

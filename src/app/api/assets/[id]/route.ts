@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { recordCampaignActivity } from "@/lib/campaign-activity";
 import { getStorageProvider, isSupabaseStorageConfigured } from "@/lib/asset-storage";
-import { toCampaignRow } from "@/lib/campaign-row";
+import { toClientCampaignRow } from "@/lib/client-campaign-row";
 import { toAssetRow } from "@/lib/assets";
 import type { AssetProvider } from "@/lib/crm-types";
 import { getPrisma } from "@/lib/prisma";
@@ -27,7 +27,7 @@ async function loadCampaignRow(campaignId: string) {
     },
   });
 
-  return campaign ? toCampaignRow(campaign) : null;
+  return campaign ? toClientCampaignRow(campaign) : null;
 }
 
 export async function GET(request: Request, context: Context) {

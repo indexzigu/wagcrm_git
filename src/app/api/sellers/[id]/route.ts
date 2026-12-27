@@ -3,6 +3,8 @@ import { getPrisma } from "@/lib/prisma";
 import { updateSellerSchema } from "@/lib/validations/seller";
 import { recordActivityDelete } from "@/lib/activity-log";
 import { getAuthContext } from "@/lib/auth-context";
+import { adminOnlyResponse, denySellerPartnerChange } from "@/lib/operator-guard";
+import { sellerPatchLimit } from "@/lib/operator-limits";
 import { revalidateMasterDataCaches } from "@/lib/cache-tags";
 import { decryptOrNull } from "@/lib/encryption";
 import { applySellerPatch } from "@/services/sellerPatchService";
@@ -34,6 +36,11 @@ export async function PATCH(request: Request, context: Context) {
 
   // 본체(자동 파싱·적합성 판정·암호화·감사 기록·저장)는 `applySellerPatch` 가 소유한다 —
   // 에이전트 `update_record` 승인 실행이 같은 함수를 탄다. 라우트는 캐시·응답만 한다.
+  const denied =
+    adminOnlyResponse(sellerPatchLimit(auth?.role, parsed.data)) ??
+    (await denySellerPartnerChange(auth?.role, id, parsed.data.agencyId));
+  if (denied) return denied;
+
   const outcome = await applySellerPatch({ id, data: parsed.data, actor });
   if (outcome.kind === "error") {
     return NextResponse.json({ error: outcome.error }, { status: outcome.status });
@@ -50,8 +57,10 @@ export async function PATCH(request: Request, context: Context) {
   // 막은 것과 같은 피해다("부가 기능이 주 기능을 죽여서는 안 된다"). 못 연 값은 빈칸으로
   // 나가고(암호문이 화면에 새지 않는다) 실패는 경고로 남는다.
   if (updated && updated.residentNumber) {
-    updated.residentNumber = decryptOrNull(updated.residentNumber);
+    updated.residentNumber = auth?.role === "operator" ? null : decryptOrNull(updated.residentNumber);
   }
+
+  if (updated && auth?.role === "operator") updated.realName = null;
 
   return NextResponse.json(updated);
 }

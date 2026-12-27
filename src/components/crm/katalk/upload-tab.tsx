@@ -13,7 +13,6 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { SearchableDropdown } from "@/components/crm/searchable-dropdown";
-import { useUserRole } from "@/hooks/use-user-role";
 import { summarizeCommitResult } from "./commit-summary";
 import { buildMappingOptions } from "./mapping-options";
 import type {
@@ -96,17 +95,8 @@ export function KatalkUploadTab() {
   const [previewing, setPreviewing] = React.useState(false);
   const [committing, setCommitting] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
-  // 귀속 대상 드롭다운은 전 거래처·셀러·캠페인 **이름 목록**이다 — operator 에게는 이
-  // 작업이 막으려는 바로 그 데이터라, 미들웨어가 세 조회 API 를 차단하고 여기서는 조회
-  // 자체를 하지 않는다(빈 드롭다운을 띄우면 "고를 게 없다"는 오해만 남는다).
-  // 미매핑 업로드는 정상 경로이고, 귀속 지정은 오너가 「방 관리」탭에서 처리한다.
-  const role = useUserRole();
-  const isOperator = role === "operator";
 
   React.useEffect(() => {
-    // 역할이 확정되기 전(null)에는 쏘지 않는다 — operator 의 첫 프레임이 차단된 API 3건을
-    // 때리고 403 을 받는 것을 막는다(데이터는 안 새지만 매 로드마다 실패가 쌓인다).
-    if (role !== "admin") return;
     fetch("/api/partners")
       .then((res) => res.json())
       .then((data) => setPartners(data.partners ?? []))
@@ -119,7 +109,7 @@ export function KatalkUploadTab() {
       .then((res) => res.json())
       .then((data) => setCampaigns(data.campaigns ?? []))
       .catch(() => setCampaigns([]));
-  }, [role]);
+  }, []);
 
   const mappingOptions = React.useMemo(
     () => buildMappingOptions(partners, sellers, campaigns),
@@ -335,7 +325,6 @@ export function KatalkUploadTab() {
                 key={f.id}
                 fileState={f}
                 mappingOptions={mappingOptions}
-                canAssignMapping={!isOperator}
                 onMappingChange={(patch) => updateMapping(f.id, patch)}
               />
             ))}
@@ -433,13 +422,10 @@ const NONE_OPTION: MappingOption = {
 function FileRow({
   fileState,
   mappingOptions,
-  canAssignMapping,
   onMappingChange,
 }: {
   fileState: UploadFileState;
   mappingOptions: MappingOption[];
-  /** false 면 귀속 대상 드롭다운 대신 안내만 보여준다(operator — 목록 자체가 비공개). */
-  canAssignMapping: boolean;
   onMappingChange: (
     patch: Partial<Pick<UploadFileState, "mappingEntityType" | "mappingEntityId" | "mappingCampaignId">>
   ) => void;
@@ -493,14 +479,7 @@ function FileRow({
         </div>
       )}
 
-      {needsMapping && !canAssignMapping && (
-        <p className="text-xs text-muted-foreground">
-          아직 등록되지 않은 방입니다. 그대로 업로드하시면 되고, 어디에 속한 방인지는
-          관리자가 나중에 지정합니다.
-        </p>
-      )}
-
-      {needsMapping && canAssignMapping && (
+      {needsMapping && (
         <div className="flex items-center gap-2">
           <span className="shrink-0 text-xs text-muted-foreground">미매핑 방 귀속 대상 지정(선택):</span>
           <div className="w-72">

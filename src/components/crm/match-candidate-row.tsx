@@ -8,6 +8,7 @@
 // ⛔ `fitLevel` 과 거래 리듬을 하나의 점수로 합치지 않는다(D10) — 나란히 둔다.
 
 import Link from "next/link";
+import { useUserRole } from "@/hooks/use-user-role";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { StatusDot } from "@/components/crm/status-dot";
@@ -55,6 +56,7 @@ export function ProposalSlot({
   onPropose: () => void;
   align?: "start" | "end";
 }) {
+  const isOperator = useUserRole() === "operator";
   return (
     <span
       className={cn(
@@ -65,13 +67,15 @@ export function ProposalSlot({
       {proposed ? (
         <span className="inline-flex items-center gap-1.5">
           <StatusDot tone="neutral" label="기안됨" className="text-[10px]" />
-          <Link
-            href="/approvals"
-            // 누를 면적 24px(WCAG 2.5.8) — 10px 글자만으로는 14px 남짓이다.
-            className="inline-flex h-6 items-center rounded-sm px-1 text-[10px] font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus-ring"
-          >
-            승인함
-          </Link>
+          {!isOperator && (
+            <Link
+              href="/approvals"
+              // 누를 면적 24px(WCAG 2.5.8) — 10px 글자만으로는 14px 남짓이다.
+              className="inline-flex h-6 items-center rounded-sm px-1 text-[10px] font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus-ring"
+            >
+              승인함
+            </Link>
+          )}
         </span>
       ) : (
         <Button

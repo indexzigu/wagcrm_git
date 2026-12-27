@@ -7,7 +7,7 @@
 // 허용한다 ③ 실명 미등록이어도 활동명으로 대신 채우지 않고 「미입력」으로 표시한다
 // ④ 하단에 "이 캠페인 1건 자료를 월 합계 신고서에 그대로 옮기면 틀린다"는 경고가
 // 지급월을 명시하며 항상 뜬다.
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { WithholdingHelperDialog } from "../withholding-helper-dialog";
 import type { CampaignRow } from "@/lib/crm-types";
@@ -30,8 +30,6 @@ function makeCampaign(overrides: Partial<CampaignRow> = {}): CampaignRow {
     dealName: "테스트딜",
     campaignName: "테스트딜 - 셀러1",
     sellerName: "달콤한하루",
-    sellerRealName: "김철수",
-    sellerResidentNumber: "900101-9234567",
     sellerTaxType: "INDIVIDUAL",
     salesChannel: "OWN_MALL",
     actualSales: 1_100_000,
@@ -40,6 +38,13 @@ function makeCampaign(overrides: Partial<CampaignRow> = {}): CampaignRow {
     ...overrides,
   } as CampaignRow;
 }
+
+/** 주민등록번호는 창을 연 뒤 관리자 전용 단건 조회로만 온다. */
+function stubResidentNumber(residentNumber: string | null, ok = true, realName: string | null = "김철수") {
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok, status: ok ? 200 : 403, json: async () => ({ realName, residentNumber }) })));
+}
+
+beforeEach(() => stubResidentNumber("900101-9234567"));
 
 describe("원천징수 입력 도우미", () => {
   it("금액을 computeIndividualWithholding 기준으로 계산해 보여준다", () => {
@@ -88,38 +93,42 @@ describe("원천징수 입력 도우미", () => {
     expect(screen.queryByText("1,100,000원")).not.toBeInTheDocument();
   });
 
-  it("실명 미등록이면 활동명으로 대신 채우지 않고 「미입력」으로 표시하되, 활동명을 병기해 식별 가능하게 한다", () => {
+  it("실명 미등록이면 활동명으로 대신 채우지 않고 「미입력」으로 표시하되, 활동명을 병기해 식별 가능하게 한다", async () => {
+    stubResidentNumber("900101-9234567", true, null);
     render(
       <WithholdingHelperDialog
         open
-        campaign={makeCampaign({ sellerRealName: null })}
+        campaign={makeCampaign()}
         onOpenChange={() => {}}
       />,
     );
-    expect(screen.getAllByText("미입력").length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("미입력")).length).toBeGreaterThan(0);
     expect(screen.getByText(/달콤한하루/)).toBeInTheDocument();
     expect(screen.queryByText("김철수")).not.toBeInTheDocument();
   });
 
-  it("주민등록번호는 기본 마스킹이고, 펼침 버튼을 눌러야 원본이 보인다", () => {
+  it("주민등록번호는 기본 마스킹이고, 펼침 버튼을 눌러야 원본이 보인다", async () => {
     render(<WithholdingHelperDialog open campaign={makeCampaign()} onOpenChange={() => {}} />);
+    expect(await screen.findByText("900101-9******")).toBeInTheDocument();
     expect(screen.queryByText("900101-9234567")).not.toBeInTheDocument();
-    expect(screen.getByText("900101-9******")).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith("/api/sellers/s1/settlement-info");
 
     fireEvent.click(screen.getByRole("button", { name: "주민등록번호 보기" }));
     expect(screen.getByText("900101-9234567")).toBeInTheDocument();
     expect(screen.queryByText("900101-9******")).not.toBeInTheDocument();
   });
 
-  it("주민등록번호 미등록이면 「미입력」으로 표시한다", () => {
-    render(
-      <WithholdingHelperDialog
-        open
-        campaign={makeCampaign({ sellerResidentNumber: null })}
-        onOpenChange={() => {}}
-      />,
-    );
-    expect(screen.getAllByText("미입력").length).toBeGreaterThan(0);
+  it("주민등록번호 미등록이면 「미입력」으로 표시한다", async () => {
+    stubResidentNumber(null);
+    render(<WithholdingHelperDialog open campaign={makeCampaign()} onOpenChange={() => {}} />);
+    expect(await screen.findByText("미입력")).toBeInTheDocument();
+  });
+
+  it("조회에 실패하면 「미입력」이라고 하지 않는다", async () => {
+    stubResidentNumber(null, false);
+    render(<WithholdingHelperDialog open campaign={makeCampaign()} onOpenChange={() => {}} />);
+    expect(await screen.findAllByText("불러오지 못했습니다")).toHaveLength(2);
+    expect(screen.queryByText("미입력")).not.toBeInTheDocument();
   });
 
   it("월 합계 경고가 항상 뜨고 지급월을 명시한다", () => {
