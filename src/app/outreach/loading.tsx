@@ -6,9 +6,9 @@ export default function OutreachLoading() {
     <CrmShell>
       <div className="flex min-h-[calc(100dvh+1px)] md:min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-ambient">
-          {/* Filters Bar Skeleton */}
-          <div className="crm-topbar flex flex-col gap-4 border-b border-border px-5 py-3 md:flex-row md:items-center md:justify-between shrink-0 bg-card">
-            {/* 도구줄: 검색 · 보기 전환 · 테스크 등록(오른쪽 정렬, 페이지 머리 없음) */}
+          {/* 도구줄: 단계 탭 · 검색 · 보기 전환 · 테스크 등록이 한 줄(페이지 머리 없음) */}
+          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-3">
+            <Skeleton className="h-9 w-48 rounded-lg" />
             <div className="flex flex-1 items-center justify-end gap-2">
               <Skeleton className="h-9 w-full sm:w-64 rounded-lg" />
               <Skeleton className="h-9 w-28 rounded-lg" />

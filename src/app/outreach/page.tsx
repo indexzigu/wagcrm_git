@@ -19,9 +19,6 @@ import {
   Check,
   Upload,
   Link2,
-  Target,
-  TrendingUp,
-  TrendingDown,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -37,7 +34,13 @@ import { needsAcquisitionPrompt } from "@/lib/acquisition-prompt";
 import { AcquisitionChannelPrompt } from "@/components/crm/acquisition-channel-prompt";
 import { SellerIdentityInfo } from "@/components/crm/seller-identity-info";
 import { getDealIdentityParts } from "@/lib/deal-display";
-import { OutreachList, OutreachCardContent, type OutreachRow } from "@/components/crm/outreach-list";
+import {
+  getDaysInStatus,
+  OutreachList,
+  OutreachCardContent,
+  type OutreachRow,
+} from "@/components/crm/outreach-list";
+import { OutreachMetricsPanel, useOutreachMetricsOpen } from "@/components/crm/outreach-metrics-panel";
 import {
   DndContext,
   PointerSensor,
@@ -143,6 +146,17 @@ const OUTREACH_ATTENTION_ITEMS: ReadonlyArray<{
   },
 ];
 
+const METRICS_PANEL_ID = "outreach-metrics-panel";
+
+/**
+ * 진행 중 열의 순서 — 오래 멈춘 건이 먼저(오너 승인 2026-12-28, 시안 2번). 카드의 「정체 N일」과 같은
+ * 함수로 세고, 일수가 같으면 서버가 준 순서(다음 리마인드 → 최근 등록)를 그대로 둔다. 영업 테스크에는
+ * 손으로 정한 순서가 없어(드래그는 단계만 바꾼다) 이 정렬과 다툴 값이 없다.
+ */
+function longestStalledFirst(tasks: OutreachRow[], now: number): OutreachRow[] {
+  const days = (task: OutreachRow) => getDaysInStatus(task.updatedAt, task.proposedAt, now);
+  return [...tasks].sort((a, b) => days(b) - days(a));
+}
 
 /** 보기 전환(칸반/목록) — 카드 도구줄의 분할 버튼. */
 const OUTREACH_VIEW_OPTIONS = [
@@ -189,6 +203,9 @@ export default function OutreachPage() {
     // 세 종류 모두 진행 중 상태라 「종료됨」 탭에 남아 있으면 빈 화면이 된다.
     setStageFilter("IN_PROGRESS");
   }, []);
+
+  // 지표 패널 펼침 — 기본 접힘, 펼친 상태는 브라우저에 기억한다.
+  const { open: metricsOpen, toggle: toggleMetrics } = useOutreachMetricsOpen();
 
   // Collapsed Stages state
   const [collapsedStages, setCollapsedStages] = useState<Record<string, boolean>>(() => {
@@ -533,20 +550,20 @@ export default function OutreachPage() {
   }, [tasks, attentionNowMs]);
 
   const proposedTasks = useMemo(() => {
-    return filteredTasks.filter((item) => item.status === "PROPOSED");
-  }, [filteredTasks]);
+    return longestStalledFirst(filteredTasks.filter((item) => item.status === "PROPOSED"), boardNow);
+  }, [filteredTasks, boardNow]);
 
   const negotiationTasks = useMemo(() => {
-    return filteredTasks.filter((item) => item.status === "NEGOTIATION");
-  }, [filteredTasks]);
+    return longestStalledFirst(filteredTasks.filter((item) => item.status === "NEGOTIATION"), boardNow);
+  }, [filteredTasks, boardNow]);
 
   const testingTasks = useMemo(() => {
-    return filteredTasks.filter((item) => item.status === "TESTING");
-  }, [filteredTasks]);
+    return longestStalledFirst(filteredTasks.filter((item) => item.status === "TESTING"), boardNow);
+  }, [filteredTasks, boardNow]);
 
   const pendingApprovalTasks = useMemo(() => {
-    return filteredTasks.filter((item) => item.status === "PENDING_APPROVAL");
-  }, [filteredTasks]);
+    return longestStalledFirst(filteredTasks.filter((item) => item.status === "PENDING_APPROVAL"), boardNow);
+  }, [filteredTasks, boardNow]);
 
   const convertedTasks = useMemo(() => {
     return filteredTasks.filter((item) => item.status === "CONVERTED");
@@ -555,88 +572,6 @@ export default function OutreachPage() {
   const droppedTasks = useMemo(() => {
     return filteredTasks.filter((item) => item.status === "DROPPED");
   }, [filteredTasks]);
-
-  // Outreach Metrics — 전체 + 최근30일, 딜/셀러 전환율 높은/낮은
-  const metrics = useMemo(() => {
-    const now = new Date();
-    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 3600 * 1000);
-
-    // 딜별 집계 (전체 + 30일)
-    const dealAll: Record<string, { total: number; converted: number; name: string }> = {};
-    // 셀러별 집계 (전체 + 30일)
-    const sellerAll: Record<string, { total: number; converted: number; name: string }> = {};
-
-    // 전체 카운트
-    let allCompleted = 0, allConverted = 0;
-    let allDaysSum = 0, allDaysCount = 0;
-    // 최근30일 카운트
-    let r30Completed = 0, r30Converted = 0;
-    let r30DaysSum = 0, r30DaysCount = 0;
-
-    for (const t of tasks) {
-      const isTerminal = t.status === "CONVERTED" || t.status === "DROPPED";
-      const isConverted = t.status === "CONVERTED";
-      const proposedDate = t.proposedAt ? new Date(t.proposedAt) : null;
-      const isRecent = proposedDate && proposedDate >= thirtyDaysAgo;
-
-      // 딜별
-      const dealKey = t.dealId ?? t.dealName ?? "미연결";
-      const dealLabel = t.dealName ?? "미연결";
-      if (!dealAll[dealKey]) dealAll[dealKey] = { total: 0, converted: 0, name: dealLabel };
-      dealAll[dealKey].total++;
-      if (isConverted) dealAll[dealKey].converted++;
-
-      // 셀러별
-      const sellerKey = t.sellerId ?? t.sellerName ?? "미연결";
-      const sellerLabel = t.sellerName || "미연결";
-      if (!sellerAll[sellerKey]) sellerAll[sellerKey] = { total: 0, converted: 0, name: sellerLabel };
-      sellerAll[sellerKey].total++;
-      if (isConverted) sellerAll[sellerKey].converted++;
-
-      // 전체 전환율
-      if (isTerminal) { allCompleted++; if (isConverted) allConverted++; }
-      // 최근30일 전환율
-      if (isTerminal && isRecent) { r30Completed++; if (isConverted) r30Converted++; }
-
-      // 전환 소요일
-      if (isConverted && t.proposedAt && t.acceptedAt) {
-        const days = (new Date(t.acceptedAt).getTime() - new Date(t.proposedAt).getTime()) / (1000 * 3600 * 24);
-        if (days >= 0) {
-          allDaysSum += days; allDaysCount++;
-          if (isRecent) { r30DaysSum += days; r30DaysCount++; }
-        }
-      }
-    }
-
-    // 딜 전환율 순위 (2건 이상)
-    const dealRanked = Object.values(dealAll)
-      .filter((d) => d.total >= 2)
-      .map((d) => ({ name: d.name, rate: d.converted / d.total, total: d.total, converted: d.converted }));
-    const topDeals = [...dealRanked].sort((a, b) => b.rate - a.rate || b.total - a.total).slice(0, 3);
-    const bottomDeals = [...dealRanked].sort((a, b) => a.rate - b.rate || b.total - a.total).slice(0, 3);
-
-    // 셀러 전환율 순위 (2건 이상)
-    const sellerRanked = Object.values(sellerAll)
-      .filter((s) => s.total >= 2)
-      .map((s) => ({ name: s.name, rate: s.converted / s.total, total: s.total, converted: s.converted }));
-    const topSellers = [...sellerRanked].sort((a, b) => b.rate - a.rate || b.total - a.total).slice(0, 3);
-    const bottomSellers = [...sellerRanked].sort((a, b) => a.rate - b.rate || b.total - a.total).slice(0, 3);
-
-    return {
-      // 전환율
-      allRate: allCompleted > 0 ? allConverted / allCompleted : 0,
-      allConverted, allCompleted,
-      r30Rate: r30Completed > 0 ? r30Converted / r30Completed : 0,
-      r30Converted, r30Completed,
-      // 전환일
-      allDays: allDaysCount > 0 ? allDaysSum / allDaysCount : null,
-      r30Days: r30DaysCount > 0 ? r30DaysSum / r30DaysCount : null,
-      // 딜 순위
-      topDeals, bottomDeals,
-      // 셀러 순위
-      topSellers, bottomSellers,
-    };
-  }, [tasks]);
 
   const outreachColumns = useMemo<GridColumn<OutreachRow>[]>(() => {
     return [
@@ -755,12 +690,41 @@ export default function OutreachPage() {
                 <button
                   type="button"
                   onClick={() => setAttentionFilter(null)}
-                  className="ml-auto inline-flex h-8 items-center gap-1 rounded-lg px-2 text-muted-foreground hover:bg-slate-100 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring dark:hover:bg-slate-800"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-muted-foreground hover:bg-slate-100 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring dark:hover:bg-slate-800"
                 >
                   <X className="size-3" aria-hidden="true" />
                   필터 해제
                 </button>
               ) : null}
+              <button
+                type="button"
+                aria-expanded={metricsOpen}
+                aria-controls={METRICS_PANEL_ID}
+                onClick={toggleMetrics}
+                className={cn(
+                  "ml-auto inline-flex h-8 items-center gap-1 rounded-lg px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
+                  metricsOpen ? SELECTED_TOGGLE : cn(UNSELECTED_TOGGLE, "hover:bg-slate-100 dark:hover:bg-slate-800"),
+                )}
+              >
+                {metricsOpen ? "지표 접기" : "지표 보기"}
+                {metricsOpen ? (
+                  <ChevronUp className="size-3" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="size-3" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+
+            {/* 자리(id)는 접혀 있어도 남겨 버튼의 aria-controls 가 늘 실제 요소를 가리키게 한다. */}
+            <div id={METRICS_PANEL_ID} hidden={!metricsOpen} className="mb-4 shrink-0">
+              {!metricsOpen ? null : tasksQuery.data ? (
+                <OutreachMetricsPanel tasks={tasks} nowMs={attentionNowMs} />
+              ) : (
+                // 조회에 실패한 채 계산하면 「끝난 건이 없다」고 말해 버린다(불러오는 중은 위에서 골격으로 갈린다).
+                <p role="status" className="text-xs text-muted-foreground">
+                  영업 지표를 불러오지 못했습니다
+                </p>
+              )}
             </div>
 
             {/* F1 재캠페인 적기 — 대시보드에서 이관(§F1). 알림이 없으면 스스로 렌더하지 않는다 */}
@@ -768,204 +732,9 @@ export default function OutreachPage() {
 
             {/* 카드 컨테이너 */}
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-ambient">
-              <div className="flex flex-col gap-4 border-b border-border px-5 py-4">
-                {/* 카드 도구줄 — 검색·보기 전환·테스크 등록(리뉴얼 전 순서, 오른쪽 정렬). 페이지 머리(제목·설명)는
-                    두지 않는다(오너 방침 2026-10-21). */}
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <div className="relative w-full sm:w-64">
-                    <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-                    <Input
-                      placeholder="셀러, 판매 조건, 거래처 검색..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-9 h-9 w-full text-xs bg-white shadow-soft-sm"
-                    />
-                  </div>
-                  <SegmentToggle
-                    options={OUTREACH_VIEW_OPTIONS}
-                    value={viewMode}
-                    onValueChange={(value) => setViewMode(value === "table" ? "table" : "board")}
-                    ariaLabel="보기 전환"
-                  />
-                  <Button
-                    variant="default"
-                    size="sm"
-                    className="rounded-lg bg-primary px-3.5 text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/95 h-9 text-xs"
-                    onClick={() => setCreateOpen(true)}
-                  >
-                    <Plus className="mr-1.5 size-4" />
-                    테스크 등록
-                  </Button>
-                </div>
-
-                {/* Dashboard Metrics */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
-                  {/* 1. 전체 전환율 도넛 */}
-                  <div className="rounded-xl border border-border bg-card p-4 shadow-soft-sm flex flex-col">
-                    <p className="text-[11px] font-semibold text-slate-700 mb-3 flex items-center gap-1.5 shrink-0">
-                      <TrendingUp className="size-3.5 text-primary" />전환율
-                    </p>
-                    <div className="flex flex-col gap-3">
-                      {/* 전체 */}
-                      <div className="flex items-center gap-2.5">
-                        <div className="relative size-8 shrink-0">
-                          <svg viewBox="0 0 36 36" className="size-8 -rotate-90">
-                            <circle cx="18" cy="18" r="15.5" fill="none" className="stroke-slate-200" strokeWidth="3.5" />
-                            <circle cx="18" cy="18" r="15.5" fill="none" className="stroke-chart-1" strokeWidth="3.5"
-                              strokeDasharray={`${metrics.allRate * 97.4} 97.4`}
-                              strokeLinecap="round" />
-                          </svg>
-                          <span className="absolute inset-0 flex items-center justify-center text-[8px] font-bold text-slate-700 tabular-nums">
-                            {(metrics.allRate * 100).toFixed(0)}%
-                          </span>
-                        </div>
-                        <div className="min-w-0 text-[11px] font-medium text-slate-600 flex items-center gap-1 whitespace-nowrap">
-                          <span className="text-muted-foreground">전체</span>
-                          <span className="tabular-nums">({metrics.allConverted}/{metrics.allCompleted})</span>
-                        </div>
-                      </div>
-                      {/* 최근 30일 */}
-                      <div className="flex items-center gap-2.5">
-                        <div className="relative size-8 shrink-0">
-                          <svg viewBox="0 0 36 36" className="size-8 -rotate-90">
-                            <circle cx="18" cy="18" r="15.5" fill="none" className="stroke-slate-200" strokeWidth="3.5" />
-                            <circle cx="18" cy="18" r="15.5" fill="none" className="stroke-chart-1" strokeWidth="3.5"
-                              strokeDasharray={`${metrics.r30Rate * 97.4} 97.4`}
-                              strokeLinecap="round" />
-                          </svg>
-                          <span className="absolute inset-0 flex items-center justify-center text-[8px] font-bold text-slate-700 tabular-nums">
-                            {(metrics.r30Rate * 100).toFixed(0)}%
-                          </span>
-                        </div>
-                        <div className="min-w-0 text-[11px] font-medium text-slate-600 flex items-center gap-1 whitespace-nowrap">
-                          <span className="text-muted-foreground">최근30일</span>
-                          <span className="tabular-nums">({metrics.r30Converted}/{metrics.r30Completed})</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 2. 평균 전환일 — 방향성 없는 서술 지표(호불호 無) → info, PALETTE_IMPL_SPEC.md 인디고 분류 2026-07-09 */}
-                  <div className="rounded-xl border border-border bg-card p-4 shadow-soft-sm flex flex-col">
-                    <p className="text-[11px] font-semibold text-slate-700 mb-3 flex items-center gap-1.5 shrink-0">
-                      <Target className="size-3.5 text-status-info" />평균 전환일
-                    </p>
-                    <div className="flex flex-col gap-3">
-                      {/* 전체 */}
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex items-center justify-center size-8 rounded-full bg-status-info/10 shrink-0">
-                          <span className="text-[12px] font-bold text-status-info tabular-nums">
-                            {metrics.allDays !== null ? metrics.allDays.toFixed(0) : "—"}
-                          </span>
-                        </div>
-                        <div className="min-w-0 text-[11px] font-medium text-slate-600 flex items-center gap-1 whitespace-nowrap">
-                          <span className="text-muted-foreground">전체</span>
-                          <span>평균일</span>
-                        </div>
-                      </div>
-                      {/* 최근 30일 — 위 "전체" 행과 **같은 status-info** 다(오너 결정 2026-07-30).
-                          창(전체/최근30일)은 좋고 나쁨이 없는 범주라 hue 를 받지 않는다(P8 §4): 구
-                          violet 은 "최근 30일"이라는 범주만 나르고 있었고, 자매 카드 "전환율"은 이미
-                          두 창을 같은 차트 청록(stroke-chart-1)으로 그리고 라벨로만 구분한다. 이 타일은 장식이 아니라
-                          **값 캐리어**라 무채색화 대신 hue 통일을 택했다 — 전체만 유채색이고 최근30일만
-                          회색이면 없던 위계가 생긴다. 대비: status-info on /10 틴트 = 4.86 ✅ */}
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex items-center justify-center size-8 rounded-full bg-status-info/10 shrink-0">
-                          <span className="text-[12px] font-bold text-status-info tabular-nums">
-                            {metrics.r30Days !== null ? metrics.r30Days.toFixed(0) : "—"}
-                          </span>
-                        </div>
-                        <div className="min-w-0 text-[11px] font-medium text-slate-600 flex items-center gap-1 whitespace-nowrap">
-                          <span className="text-muted-foreground">최근30일</span>
-                          <span>평균일</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 3. 전환율 높은 딜 */}
-                  <div className="rounded-xl border border-border bg-card p-4 shadow-soft-sm flex flex-col">
-                    <p className="text-[11px] font-semibold text-slate-800 mb-3 flex items-center gap-1.5 shrink-0 border-b border-slate-100 pb-2">
-                      <TrendingUp className="size-3.5 text-primary" />전환율 높은 판매 조건
-                    </p>
-                    <div className="space-y-2 flex-1">
-                      {metrics.topDeals.length > 0 ? metrics.topDeals.map((d) => (
-                        <div key={`h-${d.name}`} className="mb-2 last:mb-0">
-                          <div className="flex items-center justify-between text-[10px] mb-1">
-                            <span className="text-slate-600 truncate min-w-0 mr-2">{d.name}</span>
-                            <span className="shrink-0 font-bold text-status-success tabular-nums">{(d.rate * 100).toFixed(0)}%</span>
-                          </div>
-                          <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                            <div className="h-full bg-chart-1 rounded-full transition-[width]" style={{ width: `${Math.max(d.rate * 100, 2)}%` }} />
-                          </div>
-                        </div>
-                      )) : <div className="text-[10px] text-muted-foreground mb-1">데이터 부족</div>}
-                    </div>
-                  </div>
-
-                  {/* 4. 전환율 낮은 딜 */}
-                  <div className="rounded-xl border border-border bg-card p-4 shadow-soft-sm flex flex-col">
-                    <p className="text-[11px] font-semibold text-slate-800 mb-3 flex items-center gap-1.5 shrink-0 border-b border-slate-100 pb-2">
-                      <TrendingDown className="size-3.5 text-rose-500" />전환율 낮은 판매 조건
-                    </p>
-                    <div className="space-y-2 flex-1">
-                      {metrics.bottomDeals.length > 0 ? metrics.bottomDeals.map((d) => (
-                        <div key={`l-${d.name}`} className="mb-2 last:mb-0">
-                          <div className="flex items-center justify-between text-[10px] mb-1">
-                            <span className="text-slate-600 truncate min-w-0 mr-2">{d.name}</span>
-                            <span className="shrink-0 font-bold text-status-urgent-text tabular-nums">{(d.rate * 100).toFixed(0)}%</span>
-                          </div>
-                          <div className="h-1.5 w-full bg-rose-100 rounded-full overflow-hidden">
-                            <div className="h-full bg-rose-500 rounded-full transition-[width]" style={{ width: `${Math.max(d.rate * 100, 2)}%` }} />
-                          </div>
-                        </div>
-                      )) : <div className="text-[10px] text-muted-foreground mb-1">데이터 부족</div>}
-                    </div>
-                  </div>
-
-                  {/* 5. 전환율 높은 셀러 */}
-                  <div className="rounded-xl border border-border bg-card p-4 shadow-soft-sm flex flex-col">
-                    <p className="text-[11px] font-semibold text-slate-800 mb-3 flex items-center gap-1.5 shrink-0 border-b border-slate-100 pb-2">
-                      <Target className="size-3.5 text-primary" />전환율 높은 셀러
-                    </p>
-                    <div className="space-y-2 flex-1">
-                      {metrics.topSellers.length > 0 ? metrics.topSellers.map((s) => (
-                        <div key={`h-${s.name}`} className="mb-2 last:mb-0">
-                          <div className="flex items-center justify-between text-[10px] mb-1">
-                            <span className="text-slate-600 truncate min-w-0 mr-2">{s.name}</span>
-                            <span className="shrink-0 font-bold text-status-success tabular-nums">{(s.rate * 100).toFixed(0)}%</span>
-                          </div>
-                          <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                            <div className="h-full bg-chart-1 rounded-full transition-[width]" style={{ width: `${Math.max(s.rate * 100, 2)}%` }} />
-                          </div>
-                        </div>
-                      )) : <div className="text-[10px] text-muted-foreground mb-1">데이터 부족</div>}
-                    </div>
-                  </div>
-
-                  {/* 6. 전환율 낮은 셀러 */}
-                  <div className="rounded-xl border border-border bg-card p-4 shadow-soft-sm flex flex-col">
-                    <p className="text-[11px] font-semibold text-slate-800 mb-3 flex items-center gap-1.5 shrink-0 border-b border-slate-100 pb-2">
-                      <Target className="size-3.5 text-rose-500" />전환율 낮은 셀러
-                    </p>
-                    <div className="space-y-2 flex-1">
-                      {metrics.bottomSellers.length > 0 ? metrics.bottomSellers.map((s) => (
-                        <div key={`l-${s.name}`} className="mb-2 last:mb-0">
-                          <div className="flex items-center justify-between text-[10px] mb-1">
-                            <span className="text-slate-600 truncate min-w-0 mr-2">{s.name}</span>
-                            <span className="shrink-0 font-bold text-status-urgent-text tabular-nums">{(s.rate * 100).toFixed(0)}%</span>
-                          </div>
-                          <div className="h-1.5 w-full bg-rose-100 rounded-full overflow-hidden">
-                            <div className="h-full bg-rose-500 rounded-full transition-[width]" style={{ width: `${Math.max(s.rate * 100, 2)}%` }} />
-                          </div>
-                        </div>
-                      )) : <div className="text-[10px] text-muted-foreground mb-1">데이터 부족</div>}
-                    </div>
-                  </div>
-                </div>
-
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-3">
                 {/* Stage Filter Tabs */}
-                <div className="flex items-center gap-1.5 pt-2">
+                <div className="flex items-center gap-1.5">
                   <Button
                     variant="ghost"
                     aria-pressed={stageFilter === "ALL"}
@@ -1001,6 +770,36 @@ export default function OutreachPage() {
                     <span className={cn("ml-1 inline-flex items-center justify-center rounded-md px-1.5 text-xs tabular-nums", stageFilter === "CLOSED" ? "bg-primary/10 text-primary" : "bg-muted text-slate-600")}>
                       {tasks.filter(t => ["CONVERTED", "DROPPED"].includes(t.status)).length}
                     </span>
+                  </Button>
+                </div>
+
+                {/* 카드 도구줄 — 검색·보기 전환·테스크 등록. 단계 탭과 한 줄을 써서 칸반을 위로 올린다(오너 승인
+                    2026-12-28, 시안 2번) — 좁으면 이 묶음이 다음 줄로 내려간다. 페이지 머리(제목·설명)는
+                    두지 않는다(오너 방침 2026-10-21). */}
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                  <div className="relative w-full sm:w-64">
+                    <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                    <Input
+                      placeholder="셀러, 판매 조건, 거래처 검색..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="pl-9 h-9 w-full text-xs bg-white shadow-soft-sm"
+                    />
+                  </div>
+                  <SegmentToggle
+                    options={OUTREACH_VIEW_OPTIONS}
+                    value={viewMode}
+                    onValueChange={(value) => setViewMode(value === "table" ? "table" : "board")}
+                    ariaLabel="보기 전환"
+                  />
+                  <Button
+                    variant="default"
+                    size="sm"
+                    className="rounded-lg bg-primary px-3.5 text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/95 h-9 text-xs"
+                    onClick={() => setCreateOpen(true)}
+                  >
+                    <Plus className="mr-1.5 size-4" />
+                    테스크 등록
                   </Button>
                 </div>
               </div>
