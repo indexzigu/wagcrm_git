@@ -2,6 +2,7 @@ import {
   LEDGER_CATEGORIES,
   LEDGER_EVIDENCES,
   doubleAccountOf,
+  isCard,
   toBookLines,
   toJournal,
   type BookLine,
@@ -68,7 +69,7 @@ export function buildLedgerSheets(year: number, rows: LedgerRow[]): { name: stri
           .filter((line) => line.kind === "expense")
           .map((line): Cell[] => [
             line.row.date, monthLabel(line.row.date), doubleAccountOf(line), line.row.counterparty, evidenceLabel(line),
-            line.row.method === "체크" ? "사업용카드" : "사업용계좌",
+            isCard(line.row) ? "사업용카드" : "사업용계좌",
             line.supply, line.vat, line.supply + line.vat, line.vat !== 0 ? "공제" : "불공제", "인정", "완료", noteOf(line),
           ]),
       ],
