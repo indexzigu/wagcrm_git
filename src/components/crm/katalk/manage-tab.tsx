@@ -82,6 +82,7 @@ export function KatalkManageTab() {
   const [partners, setPartners] = React.useState<PartnerOption[]>([]);
   const [sellers, setSellers] = React.useState<SellerOption[]>([]);
   const [campaigns, setCampaigns] = React.useState<CampaignOption[]>([]);
+  const [retrying, setRetrying] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [switching, setSwitching] = React.useState<{ room: ManageRoom; next: CollectorType } | null>(null);
@@ -91,7 +92,7 @@ export function KatalkManageTab() {
 
   // 다시 불러올 때는 표를 그대로 둔다. 누를 때마다 표가 사라지면 보던 자리를 잃는다.
   // 여러 방을 잇달아 누르면 먼저 보낸 조회가 늦게 올 수 있어 마지막 것만 쓴다.
-  const loadRooms = React.useCallback(async () => {
+  const loadRooms = React.useCallback(async (failMessage = LOAD_ERROR) => {
     const load = ++latestLoad.current;
     try {
       const res = await fetch("/api/chat-room-mappings/manage");
@@ -102,7 +103,7 @@ export function KatalkManageTab() {
       setFailed(false);
     } catch {
       setFailed(true);
-      toast.error(LOAD_ERROR);
+      toast.error(failMessage);
     } finally {
       setLoading(false);
     }
@@ -145,7 +146,7 @@ export function KatalkManageTab() {
           toast.error(data.error ?? "저장에 실패했습니다.");
           return;
         }
-        await loadRooms();
+        await loadRooms("저장했지만 목록을 새로 불러오지 못했습니다.");
       } catch {
         toast.error("저장 중 오류가 발생했습니다.");
       } finally {
@@ -154,6 +155,13 @@ export function KatalkManageTab() {
     },
     [loadRooms]
   );
+
+  // 캠페인에 연결한 방은 셀러가 아니라 고른 캠페인을 보여 준다. 목록에 없는 캠페인이면 셀러로 보인다.
+  const mappingValueOf = (room: ManageRoom) => {
+    const campaign = `CAMPAIGN:${room.campaignId}`;
+    if (room.campaignId && mappingOptions.some((opt) => opt.compositeValue === campaign)) return campaign;
+    return room.entityType && room.entityId ? `${room.entityType}:${room.entityId}` : NONE_OPTION.compositeValue;
+  };
 
   const changeMapping = (room: ManageRoom, value: string) => {
     if (value === "__none__") {
@@ -171,7 +179,14 @@ export function KatalkManageTab() {
     );
   };
 
-  if (failed && rooms.length === 0) return <DataLoadError title={LOAD_ERROR} onRetry={() => void loadRooms()} />;
+  if (failed && rooms.length === 0) {
+    const retry = async () => {
+      setRetrying(true);
+      await loadRooms();
+      setRetrying(false);
+    };
+    return <DataLoadError title={LOAD_ERROR} retrying={retrying} onRetry={() => void retry()} />;
+  }
   if (!loading && rooms.length === 0) return <DataEmpty title="모으는 방이 없습니다" />;
 
   return (
@@ -234,7 +249,7 @@ export function KatalkManageTab() {
                     ariaLabel={`${name} 연결`}
                     triggerClassName={cn(CONTROL, "[&>div]:block")}
                     items={optionsWithNone}
-                    value={room.entityType && room.entityId ? `${room.entityType}:${room.entityId}` : NONE_OPTION.compositeValue}
+                    value={mappingValueOf(room)}
                     disabled={isSaving || !room.mapped}
                     getSearchableText={(opt) => opt.searchableText}
                     getLabel={(opt) => opt.label}
@@ -253,7 +268,7 @@ export function KatalkManageTab() {
                       setConfirming(true);
                     }}
                   >
-                    <SelectTrigger aria-label={`${name} 수집 방법`} className={cn(CONTROL, "w-full bg-background")}>
+                    <SelectTrigger aria-label={`${name} 수집 방법`} className={cn(CONTROL, "w-full border-border bg-background bg-clip-padding")}>
                       <SelectValue placeholder={NO_VALUE} />
                     </SelectTrigger>
                     <SelectContent position="popper" align="start">
@@ -334,7 +349,7 @@ export function KatalkManageTab() {
       <ConfirmActionDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={`수집 방법을 「${switching ? COLLECTOR_LABELS[switching.next] : ""}」로 바꿀까요?`}
+        title={switching?.next === "KATOK_AUTO" ? "자동 수집으로 바꿀까요?" : "직접 업로드로 바꿀까요?"}
         description={
           switching?.next === "KATOK_AUTO"
             ? "매일 아침 자동으로 모읍니다. 바꾼 뒤에도 대화를 직접 올리면 같은 대화가 두 번 쌓일 수 있습니다."
