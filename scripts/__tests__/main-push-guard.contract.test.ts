@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, it, expect } from "vitest";
@@ -233,7 +233,8 @@ describe("문② deploy.sh 배포 직전 CI 게이트(안전장치 ⑦)", () => 
       expect(end, to).toBeGreaterThan(start);
       return src.slice(start, end);
     };
-    // 확인 스크립트는 HOME 아래 고정 위치에서만 찾는다 — 가짜 HOME 에 가짜 스크립트를 둔다.
+    // 확인 스크립트는 HOME 아래 고정 위치에서만 찾는다 — 가짜 HOME 의 그 자리에 시스템 bash 를 잇는다.
+    // 첫 인자 `check` 가 작업 폴더의 같은 이름 본문(데이터 파일)을 읽으므로 새 실행파일이 생기지 않는다.
     const homes: string[] = [];
     afterAll(() => homes.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
     const run = (check: string | null, env: Record<string, string> = {}, gate = "on") => {
@@ -241,7 +242,8 @@ describe("문② deploy.sh 배포 직전 CI 게이트(안전장치 ⑦)", () => 
       homes.push(home);
       if (check !== null) {
         mkdirSync(path.join(home, ".gemini/config/hooks"), { recursive: true });
-        writeFileSync(path.join(home, ".gemini/config/hooks/pr-gpt-review.sh"), `#!/bin/bash\n${check}\n`, { mode: 0o755 });
+        symlinkSync("/bin/bash", path.join(home, ".gemini/config/hooks/pr-gpt-review.sh"));
+        writeFileSync(path.join(home, "check"), check);
       }
       return spawnSync(
         "/bin/bash",
@@ -256,12 +258,12 @@ describe("문② deploy.sh 배포 직전 CI 게이트(안전장치 ⑦)", () => 
             "echo REACHED",
           ].join("\n"),
         ],
-        { encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: home, ...env } },
+        { cwd: home, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: home, ...env } },
       );
     };
 
     it("통과하면 PR 번호·head·머지 커밋을 넘기고 계속한다", () => {
-      const r = run('echo "${@/#$HOME/HOME}"', { GPT_REVIEW_NOTES_REPO: "/elsewhere" });
+      const r = run('echo "check ${@/#$HOME/HOME}"', { GPT_REVIEW_NOTES_REPO: "/elsewhere" });
       expect(r.stderr).toBe("");
       expect(r.status).toBe(0);
       expect(r.stdout).toContain("[deploy] check --notes-repo HOME/Projects/wag-crm 7 headsha mergesha");
