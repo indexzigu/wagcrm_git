@@ -49,27 +49,28 @@
      `GATE_OK` 부착 금지).
   ② 작성 세션이 아닌 리뷰어가 심각(HIGH 이상) 지적 0건으로 판정하고 「삭제 동작 변경 없음」을 명시
      확인했다. 머지하는 세션은 리뷰어의 심각도를 다시 분류하지 않는다.
-  ③ 이번 반영 구간(`~/selfhost/logs/deployed.sha`..origin/main) 전체에 `prisma/` · `.env*` ·
-     경로에 `settlement` 가 든 파일(정산) · `ygrd-link/`(링크 서버 — 되돌리는 절차가 없음) · `infra/` ·
-     규칙 문서(`AGENTS.md`·`CLAUDE.md`·`docs/agents/`·`.claude/`·`.github/`·`.githooks/`·`scripts/commit-guard*` —
-     이 기준을 스스로 넓히지 못하게) 변경이 없다 — 이 PR 만이 아니라 함께 나가는 앞선 머지분까지
-     `git diff --stat` 으로 본다. 단 운영 상태를 읽기만 하는 파일 — `infra/selfhost/` 의 `restore-drill.sh` ·
-     `status.sh` · `release-status.sh` · `metrics.sh` · `repo-footprint.sh` · `menubar/` — 은 `infra/` 에서 뺀다
-     (허용 목록 — 목록에 없는 새 파일은 막힌 채로 둔다; 근거: log 2026-12-13#05).
-     단 `infra/selfhost/expansion-loop.sh` 한 파일은 `infra/` 에서 뺀다(배포 경로 밖의 크론 래퍼). 이 단서는
-     ⓐ 반영 구간에서 그 파일을 바꾼 커밋이 이번 PR 것 하나뿐이고(`git log --oneline <deployed.sha>..origin/main -- infra/selfhost/expansion-loop.sh`)
-     ⓑ 리뷰어가 「확장 회차의 권한 방식·`--add-dir` 범위·모델·타임아웃·잠금을 넓히는 변경 없음」을 명시한 때만 쓴다
-     (확장 회차가 자기 실행 래퍼로 스스로 한도를 풀지 못하게 — 근거: log 2026-11-19#03).
-     또 `infra/selfhost/deploy.sh`·`release-deploy.sh`(배포 실행 스크립트)와 `infra/selfhost/expansion-merge.mjs`(확장 봇 PR
-     머지 실행기) 세 파일도 `infra/` 에서 뺀다 — 이 세 파일만이며 목록에 없는 새 파일은 막힌 채로 둔다. 이 단서는
-     ⓒ ② 의 리뷰어가 바뀐 줄을 인용해 「배포 직전 관문(머지된 PR 의 필수 검사 확인·GPT 검토 기록 확인)·`P0 안전장치` 블록·고정 배포 sha·
-        잠금을 삭제·약화·우회하는 변경 없음, 그 가드를 고정하는 계약 테스트(`scripts/__tests__/`)를 약화하는 변경 없음」을
-        명시하고(실행기를 바꿨으면 「경로 관문 목록·승인 서명 검증·승인자·sha 고정·정지 표지·토큰 취급을 넓히거나 노출하는
-        변경 없음」도), 바뀐 파일이 `bash -n`(실행기는 `node --check`)을 통과한 때만 쓴다(근거: log 2026-12-18#01).
-     ⓓ 반영 보고에 「바뀐 스크립트는 이번 반영이 아니라 다음 반영부터 실행된다」와 스크립트를 되돌리는 절차(그 PR 의
-        revert 머지 → 운영 체크아웃을 직전 sha 로 복귀)를 적는다 — ④ 의 릴리스 연결 교체는 스크립트를 되돌리지 못한다.
-     위 세 파일·읽기 전용 허용 목록·expansion-loop.sh 단서에 없는 `infra/` 파일(회차 래퍼·푸시 래퍼·백업·크론·launchd·
-     알림·`rollback.sh`·`cutover.sh` 포함)은 그대로 막는다.
+  ③ 이번 반영 구간(`~/selfhost/logs/deployed.sha`..origin/main) 전체에 아래 「오너에게 묻는 변경」이 없다 — 이 PR 만이
+     아니라 함께 나가는 앞선 머지분까지 `git diff --stat` 으로 본다. 목록에 없는 변경은 막지 않는다.
+     - **DB:** `prisma/migrations/` 의 새 SQL 에 다음 밖의 문장이 있다 — `CREATE TABLE`·`CREATE TYPE` 과 그 새 표의 제약·
+       색인·RLS 켜기, NULL 허용이거나 SQL `DEFAULT` 가 있는 `ADD COLUMN`, UNIQUE 가 아닌 `CREATE INDEX`. 이미 있는
+       마이그레이션 파일의 수정·삭제도 묻는다. ④ 의 절차는 DB 를 되돌리지 않는다.
+     - **되돌리는 절차가 없는 것:** `ygrd-link/`(링크 서버) · `.env*` · `infra/selfhost/rollback.sh` · `cutover.sh`.
+     - **검사·승인 장치:** `.claude/` · `.github/` · `.githooks/` · `scripts/commit-guard*`.
+     - **규칙 문서**(`AGENTS.md`·`CLAUDE.md`·`docs/agents/`): 이 PR 의 변경이 오너가 승인한 diff 와 같음을 이 대화의 오너
+       메시지나 거버넌스 로그의 `승인 지문:` 으로 확인하지 못했다.
+     - **접근·발송 범위:** 로그인·권한·공개 경로·셀러 노출 데이터·외부 발송 코드에서 볼 수 있는 사람·할 수 있는 일·발송
+       대상이 늘어나는데, 오너가 그 확대를 요청한 것이 아니다.
+     아래는 묻지 않되 ② 의 리뷰어가 바뀐 줄(앞선 머지분 포함)을 인용해 추가로 확인한 때만 진행한다. 확인하지 못한 항목이
+     있으면 묻는다.
+     ⓐ 금액(정산·원장·현금흐름·원천세·세금계산서·수수료)을 계산·저장하는 코드: 계산이 바뀌었는지, 바뀌었으면 의도한
+        값이 시험으로 고정됐는지.
+     ⓑ `infra/`: 배포 직전 관문(머지된 PR 의 필수 검사 확인·GPT 검토 기록 확인)·`P0 안전장치` 블록·고정 배포 sha·잠금·
+        백업·장애 알림을 삭제·약화·우회하지 않고, 그것을 고정하는 계약 테스트(`scripts/__tests__/`)도 약화하지 않는다.
+        `infra/selfhost/expansion-*` 이면 확장 회차의 권한 방식·`--add-dir` 범위·모델·타임아웃·잠금과 실행기의 경로 관문
+        목록·승인 서명 검증·승인자·정지 표지·토큰 취급·push 제한·읽기 전용 SQL 제한을 넓히거나 노출하지 않는다. 바뀐
+        스크립트는 `bash -n`(`.mjs` 는 `node --check`)을 통과한다. 보고에 「배포 스크립트는 다음 반영부터 바뀐 내용으로
+        돈다」와 스크립트를 되돌리는 절차(그 PR 의 revert 머지 → 운영 체크아웃을 직전 sha 로 복귀)를 적는다.
+     (근거: log 2026-12-13#05, 2026-12-18#01, 2026-12-27#03)
   ④ 보고에 되돌리는 절차를 적는다(릴리스 연결 교체 → 서비스 재시작 → 반영 기록 갱신). `rollback.sh`
      (클라우드 전환 되돌리기)는 이 절차가 아니다.
   ⑤ 승격 레인(`promote-prod.sh`)은 이 예외에 들지 않는다.
@@ -90,7 +91,7 @@
   head SHA 가 승인한 SHA 와 같음(머지도 그 SHA 조건부) · 필수 체크 guard·preflight·test 성공·충돌 없음 · 보호 경로 —
   `.env`·`ygrd-link/`·`infra/selfhost/` 아래 이름에 `expansion` 이 든 경로(실행기·회차 래퍼·그 launchd)·규칙 문서(`AGENTS.md`·
   `CLAUDE.md`·`docs/agents/`)·`.claude/`·`.github/`·`.githooks/`·공개 노출 점검(`scripts/expansion-*`·`scripts/commit-guard*`),
-  대소문자 무시, 영문·숫자 밖 글자가 든 경로 포함 — 가 그 PR 에 없음. ③ 의 나머지 경로(`prisma/`·정산·그 밖의 `infra/`)는 이 실행기에서는 막지 않는다
+  대소문자 무시, 영문·숫자 밖 글자가 든 경로 포함 — 가 그 PR 에 없음. ③ 의 DB·정산·`infra/` 확인은 이 실행기가 하지 않는다
   (DB 구조 변경은 배포 때 운영 DB 에 되돌릴 수 없이 적용된다). 반영 구간의 앞선 머지분(다른 세션이 머지한 변경 포함)도 함께
   운영에 나간다. 봇 PR 자신이 보호 경로를 건드리면 거부한다. 반영 구간에 앞선 머지분의 보호 경로가 있으면 머지하지 않고 「배포 승인」 카드를 올린다 — 운영 sha·대상 sha·링크 서버
   배포 기록 sha·걸린 경로 전부·구간 커밋을 적는다. 이 카드도 게시 단계가 곧바로 세 sha 에 묶어 서명하고(머지와 다른
