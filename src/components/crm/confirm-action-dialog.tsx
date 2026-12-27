@@ -27,6 +27,8 @@ type ConfirmActionDialogProps = {
   pendingLabel?: string;
   onConfirm: () => Promise<void>;
   loading?: boolean;
+  /** 되돌릴 수 있는 조작을 확인만 받을 때 false. */
+  destructive?: boolean;
 };
 
 // 되돌릴 수 없는 조작(삭제·반려)의 공용 확인 창. 확인 버튼은 destructive 변형으로 구분한다.
@@ -41,6 +43,7 @@ export function ConfirmActionDialog({
   pendingLabel = "처리 중...",
   onConfirm,
   loading = false,
+  destructive = true,
 }: ConfirmActionDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -52,7 +55,7 @@ export function ConfirmActionDialog({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={loading}>취소</AlertDialogCancel>
           <AlertDialogAction
-            variant="destructive"
+            variant={destructive ? "destructive" : "default"}
             disabled={loading}
             onClick={(e) => {
               e.preventDefault();
