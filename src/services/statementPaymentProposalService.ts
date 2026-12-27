@@ -180,7 +180,6 @@ export async function proposeStatementPayments(
   const units = await loadPaymentUnits(db, now);
   const open = units.filter(isOpenPaymentUnit);
   report.openUnits = open.length;
-  const existing = await loadExisting(db);
 
   let plan: ReturnType<typeof planStatementPayments> = { proposals: [], unmatched: 0, ambiguous: 0 };
   // 비어 있는 금액이 없으면 메일함을 열지 않는다.
@@ -195,14 +194,16 @@ export async function proposeStatementPayments(
   report.ambiguous = plan.ambiguous;
   const planned = plan.proposals.map((proposal) => ({ proposal, fingerprint: statementPaymentFingerprint(proposal) }));
 
+  // 메일을 읽는 동안 사람이 처리했을 수 있어 여기서 읽는다.
+  const existing = await loadExisting(db);
   // 지금 정산서·캠페인과 더는 맞지 않는 결재 대기 기안을 닫는다 — 고쳐진 정산서가 온 뒤 옛 금액·날짜가 승인되지 않게.
   const current = new Set(planned.map((p) => p.fingerprint));
   const applying = new Set(existing.filter((e) => e.status === "APPROVED").map((e) => e.unitKey));
   if (!options.dryRun) {
     for (const row of existing) {
       if (row.status !== "PENDING_APPROVAL" || current.has(row.fingerprint)) continue;
-      const closed = await rejectProposal(row.id, STATEMENT_MAIL_CREATED_BY, "정산서나 캠페인 내용이 바뀌어 닫습니다.");
-      if (closed.ok) report.closedStale += 1;
+      const closed = await rejectProposal(row.id, STATEMENT_MAIL_CREATED_BY, "정산서나 캠페인 내용이 바뀌어 닫습니다.").catch(() => null);
+      if (closed?.ok) report.closedStale += 1;
       // 그 사이 사람이 처리했다 — 이번 회차에는 새로 올리지 않는다.
       else applying.add(row.unitKey);
     }
