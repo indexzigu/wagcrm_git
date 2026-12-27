@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
+import { useUserRole } from "@/hooks/use-user-role";
 import { toast } from "@/lib/toast";
 
 import {
@@ -122,9 +123,15 @@ export function StatusStepper({
   const [isLoading, setIsLoading] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState<CampaignStatus | null>(null);
 
-  const steps = classifySteps(currentStatus).filter(
-    (step) => !visibleStatuses || visibleStatuses.includes(step.status),
-  );
+  // 정산 완료로 넘기거나 되돌리는 것은 관리자 몫이다(서버도 막는다).
+  const isOperator = useUserRole() === "operator";
+  const steps = classifySteps(currentStatus)
+    .filter((step) => !visibleStatuses || visibleStatuses.includes(step.status))
+    .map((step) =>
+      isOperator && (currentStatus === "COMPLETED" || step.status === "COMPLETED")
+        ? { ...step, isInteractive: false }
+        : step,
+    );
   const currentIndex = STATUS_ORDER.indexOf(currentStatus);
 
   async function handleStatusChange(targetStatus: CampaignStatus) {

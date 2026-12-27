@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 
-import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { parseWon } from "@/lib/cash-flow-plan";
 import { formatCurrency } from "@/lib/format";
 import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
@@ -41,7 +39,7 @@ export function FilterChips<T extends string>({
   onChange: (next: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="mt-5 flex gap-0.5">
+    <div role="group" aria-label={label} className="mt-5 flex gap-0.5 first:mt-0">
       {items.map(([key, text]) => (
         <button
           key={key}
@@ -58,21 +56,6 @@ export function FilterChips<T extends string>({
         </button>
       ))}
     </div>
-  );
-}
-
-/** 볼 수 없는 잔액의 자리. */
-export function HiddenBalance({ className }: { className?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="inline-block align-middle">
-          <Skeleton className={cn("h-3.5 w-20", className)} aria-hidden />
-          <span className="sr-only">잔액 숨김</span>
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>잔액은 관리자만 볼 수 있어요</TooltipContent>
-    </Tooltip>
   );
 }
 

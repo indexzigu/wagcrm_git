@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { PartnerService } from "@/services/partnerService";
 import { updatePartnerSchema } from "@/lib/validations/partner";
 import { getAuthContext } from "@/lib/auth-context";
+import { ADMIN_ONLY_REASON } from "@/lib/auth-roles";
+import { partnerAccountLimit } from "@/lib/operator-limits";
+import { getPrisma } from "@/lib/prisma";
 import { revalidateMasterDataCaches } from "@/lib/cache-tags";
 
 type Context = {
@@ -20,6 +23,12 @@ export async function PATCH(request: Request, context: Context) {
 
     const auth = await getAuthContext();
     const actor = auth?.email ?? "SYSTEM";
+
+    if (auth?.role === "operator" && parsed.data.bankAccount !== undefined) {
+      const current = await getPrisma().partner.findUnique({ where: { id }, select: { bankAccount: true } });
+      const limit = partnerAccountLimit(auth.role, parsed.data.bankAccount, current?.bankAccount);
+      if (limit) return NextResponse.json({ error: limit, reason: ADMIN_ONLY_REASON }, { status: 403 });
+    }
 
     const updated = await PartnerService.updatePartner(id, parsed.data, actor);
     revalidateMasterDataCaches();

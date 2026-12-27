@@ -11,11 +11,14 @@
 // 남의 구현에 걸어두지 말고 여기서 직접 판정한다(역할 게이트 리뷰 지적 2026-08-06).
 import { revalidatePath } from "next/cache";
 import { getPrisma } from "@/lib/prisma";
-import { getAuthContext } from "@/lib/auth-context";
+import { resolveAccess } from "@/lib/auth-allowlist";
+import { createClient } from "@/lib/supabase/server";
 
 export async function classifyStory(id: string, classification: "CAMPAIGN" | "OTHER" | "UNREVIEWED") {
-  const auth = await getAuthContext();
-  if (auth?.role !== "admin") {
+  // 승인 여부를 세션에서 직접 본다 — 신뢰 헤더의 역할만으로는 미승인 계정도 operator 로 보인다.
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user || !resolveAccess(user.app_metadata).approved) {
     throw new Error("Forbidden");
   }
 

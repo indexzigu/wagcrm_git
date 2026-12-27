@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PATCH } from "./route";
+import { getAuthContext } from "@/lib/auth-context";
 import { encrypt } from "@/lib/encryption";
 
 /**
@@ -162,5 +163,20 @@ describe("PATCH /api/sellers/[id] — 열리지 않는 주민등록번호가 저
 
     expect(body.residentNumber).toBe("주민등록번호-평문-자리표시자");
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it("operator 에게는 읽히는 번호도 보내지 않고, 번호·계좌 수정은 저장 전에 막는다", async () => {
+    vi.mocked(getAuthContext).mockResolvedValue({ userId: "u2", email: "", role: "operator" });
+    sellerUpdateMock.mockResolvedValue({ id: SELLER_ID, name: "셀러", alias: "새 활동명", residentNumber: encrypt("평문-자리표시자") });
+
+    const allowed = await PATCH(patchRequest({ alias: "새 활동명" }), context());
+    expect(allowed.status).toBe(200);
+    expect((await allowed.json()).residentNumber).toBeNull();
+
+    sellerUpdateMock.mockClear();
+    const denied = await PATCH(patchRequest({ accountNumber: "가상은행 1" }), context());
+    expect(denied.status).toBe(403);
+    expect(sellerUpdateMock).not.toHaveBeenCalled();
+    vi.mocked(getAuthContext).mockResolvedValue(null);
   });
 });

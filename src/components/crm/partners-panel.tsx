@@ -4,6 +4,7 @@ import { FormDialogActions, FormDialogFrame } from "./form-dialog-frame";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, RefreshCw, Trash2, X, HelpCircle, Archive, ExternalLink, FileText, Upload } from "lucide-react";
+import { useUserRole } from "@/hooks/use-user-role";
 import { toast } from "@/lib/toast";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -203,6 +204,7 @@ export function PartnersPanel({
   onPatchPartner,
 }: PartnersPanelProps) {
   const router = useRouter();
+  const isOperator = useUserRole() === "operator";
   const isDesktop = useDesktop();
   const syncBusinessInfoFn = onSyncBusinessInfo ?? defaultSyncBusinessInfo;
   const uploadBusinessCardOcrFn = onUploadBusinessCardOcr ?? defaultUploadBusinessCardOcr;
@@ -1456,7 +1458,7 @@ export function PartnersPanel({
         )}
 
         {/* 월정산(T-240) — 공급사(BRAND/VENDOR) 또는 이미 켜진 거래처에만 노출. */}
-        {(partner.type === "BRAND" || partner.type === "VENDOR" || partner.monthlySettlement) && (
+        {!isOperator && (partner.type === "BRAND" || partner.type === "VENDOR" || partner.monthlySettlement) && (
           <>
             <PartnerMonthlySettlementToggle
               partnerId={partner.id}

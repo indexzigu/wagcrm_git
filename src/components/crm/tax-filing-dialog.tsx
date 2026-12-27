@@ -53,6 +53,7 @@
  * 축이 아니다. 상한에 걸리면 「기간을 줄여 나눠 보라」가 처방이다.
  */
 import { useCallback, useEffect, useState } from "react";
+import { useUserRole } from "@/hooks/use-user-role";
 import { toast } from "@/lib/toast";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
@@ -805,6 +806,13 @@ export function TaxFilingDialog({
   month: string;
   onMonthChange: (month: string) => void;
 }) {
+  // 세무 처리는 관리자 전용이다(자료 API 도 막힌다) — 빈 창 대신 이유를 말하고 닫는다.
+  const isOperator = useUserRole() === "operator";
+  useEffect(() => {
+    if (!open || !isOperator) return;
+    toast.info("세무 처리는 관리자만 할 수 있습니다.");
+    onOpenChange(false);
+  }, [open, isOperator, onOpenChange]);
   const [board, setBoard] = useState<Board | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

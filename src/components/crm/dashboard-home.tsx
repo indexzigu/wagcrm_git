@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts";
 import { useReducedMotion } from "motion/react";
 
+import { useUserRole } from "@/hooks/use-user-role";
 import {
   ChartContainer,
   ChartTooltip,
@@ -425,6 +426,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
     };
   }, []);
 
+  const isOperator = useUserRole() === "operator";
   const orderWork = useOrderWorkSummary();
   const approvals = useApprovalInbox("PENDING_APPROVAL");
   const automationWaiting = useWaitingAutomationIncidents();
@@ -598,12 +600,14 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                   <div className="flex items-baseline justify-between gap-2 text-[11px] text-white/60">
                     <span className="tabular-nums">
                       목표 {initialData.goals.monthTarget == null ? "미설정" : formatCurrency(initialData.goals.monthTarget)}
-                      <Link
-                        href="/settings/operations?section=goals"
-                        className="ml-1 underline text-white/70 hover:text-white rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-white"
-                      >
-                        설정
-                      </Link>
+                      {!isOperator && (
+                        <Link
+                          href="/settings/operations?section=goals"
+                          className="ml-1 underline text-white/70 hover:text-white rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+                        >
+                          설정
+                        </Link>
+                      )}
                     </span>
                     <span className="leading-none text-white/80">
                       {monthlyActionHint(monthRate, initialData.goals.monthTarget != null)}

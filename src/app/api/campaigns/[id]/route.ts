@@ -1,5 +1,5 @@
 import { NextResponse, after } from "next/server";
-import { toCampaignRow } from "@/lib/campaign-row";
+import { toClientCampaignRow } from "@/lib/client-campaign-row";
 import { getPrisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth-context";
 import { revalidateCampaignCaches } from "@/lib/cache-tags";
@@ -16,19 +16,19 @@ type Context = {
   params: Promise<{ id: string }>;
 };
 
-// PATCH 응답 조립 — "salesTask 조회 → toCampaignRow → groupScheduleSyncedCount 조건부
+// PATCH 응답 조립 — "salesTask 조회 → toClientCampaignRow → groupScheduleSyncedCount 조건부
 // 부착(>0 일 때만) → salesTask 6필드 부착 → NextResponse.json" 패턴을 통합한다
 // (behavior-preserving 리팩터 1단계). ⚠️ no-op 단락(변경 없음, 재조회 없이 previous 그대로)도
 // 이 헬퍼로 표현 가능 — previous 자체가 CAMPAIGN_DETAIL_INCLUDE 로 조회된 행이라 그대로 넘긴다.
 async function buildCampaignRowResponse(
   prisma: ReturnType<typeof getPrisma>,
-  campaign: Parameters<typeof toCampaignRow>[0],
+  campaign: Parameters<typeof toClientCampaignRow>[0],
   opts: { fannedOutSiblings?: number; propagatedStatusSiblingIds?: string[]; monthlyCompletionBlocked?: string | null } = {},
 ) {
   const salesTask = await prisma.salesTask.findFirst({
     where: { linkedCampaignId: campaign.id },
   });
-  const row = toCampaignRow(campaign);
+  const row = toClientCampaignRow(campaign);
   if (opts.fannedOutSiblings && opts.fannedOutSiblings > 0) {
     row.groupScheduleSyncedCount = opts.fannedOutSiblings;
   }
@@ -70,7 +70,7 @@ export async function GET(_request: Request, context: Context) {
     where: { linkedCampaignId: id },
   });
 
-  const row = toCampaignRow(campaign);
+  const row = toClientCampaignRow(campaign);
   row.salesTask = salesTask
     ? {
         id: salesTask.id,

@@ -15,6 +15,7 @@
  * 재유입은 `campaign-patch.contract.test.ts` 의 소스 전수 스캔이 막는다.
  */
 
+import { ADMIN_ONLY_REASON } from "@/lib/auth-roles";
 import { CAMPAIGN_FINANCIAL_STALE_CODE } from "@/lib/campaign-financial-guard";
 import { CAMPAIGN_PERIOD_REQUIRED_CODE, CAMPAIGN_PERIOD_REQUIRED_MESSAGE } from "@/lib/campaign-period";
 
@@ -126,9 +127,10 @@ async function requestCampaignPatch<T>(
       };
     }
     let message = fallbackError;
-    if (preferServerError) {
-      const payload = (await response.json().catch(() => ({}))) as { error?: unknown };
-      if (typeof payload.error === "string" && payload.error) message = payload.error;
+    // 관리자 전용 거절은 서버가 화면용 한국어 문구를 준다 — 「저장 실패」로 뭉개면 다시 눌러 본다.
+    if (preferServerError || response.status === 403) {
+      const payload = (await response.json().catch(() => ({}))) as { error?: unknown; reason?: unknown };
+      if ((preferServerError || payload.reason === ADMIN_ONLY_REASON) && typeof payload.error === "string" && payload.error) message = payload.error;
     }
     return { ok: false, error: message, status: response.status, conflict: false };
   }

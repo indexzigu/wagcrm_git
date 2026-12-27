@@ -25,7 +25,7 @@
  * 보내는 문구를 담고 있으므로, 두 화면이 같은 칸을 다른 이름으로 부르면 옮겨 간 곳에서
  * 다시 헷갈린다. 한쪽만 고치지 말 것.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, Copy, Eye, EyeOff } from "lucide-react";
 import { toast } from "@/lib/toast";
 import {
@@ -97,8 +97,27 @@ function RealNameRow({ realName, alias }: { realName: string | null; alias: stri
 /** 주민등록번호 행 — 기본 마스킹, 이 행에서만 펼침(P0). 캠페인이 바뀌면 이 컴포넌트가
  *  포함된 다이얼로그 트리(부모 `open` 토글)가 다시 마운트되므로, 펼침 상태를 로컬
  *  useState 로 둬도 다른 캠페인으로 전환됐을 때 초기값(마스킹)으로 항상 돌아온다. */
-function ResidentNumberRow({ residentNumber }: { residentNumber: string | null }) {
+function ResidentNumberRow({ sellerId }: { sellerId: string }) {
   const [revealed, setRevealed] = useState(false);
+  // 번호는 캠페인 행에 실려 오지 않는다(`client-campaign-row.ts`) — 창을 연 순간 한 건만 읽는다.
+  const [residentNumber, setResidentNumber] = useState<string | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/sellers/${sellerId}/settlement-info`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+      .then((info: { residentNumber?: string | null }) => {
+        if (cancelled) return;
+        setResidentNumber(info.residentNumber ?? null);
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("failed");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sellerId]);
   const hasValue = residentNumber != null && residentNumber !== "";
 
   const handleCopy = async () => {
@@ -119,8 +138,12 @@ function ResidentNumberRow({ residentNumber }: { residentNumber: string | null }
           <div className="truncate font-mono text-sm font-medium text-slate-800">
             {revealed ? residentNumber : maskResidentNumber(residentNumber)}
           </div>
-        ) : (
+        ) : status === "ready" ? (
           <StatusDot tone="urgent" label="미입력" className="flex text-sm font-semibold" />
+        ) : (
+          <div className="text-sm text-muted-foreground">
+            {status === "loading" ? "불러오는 중" : "불러오지 못했습니다"}
+          </div>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
@@ -201,7 +224,7 @@ export function WithholdingHelperDialog({
               <h3 className="text-sm font-semibold text-foreground">소득자</h3>
               <div className="mt-2 flex flex-col gap-2">
                 <RealNameRow realName={realName} alias={campaign.sellerName} />
-                <ResidentNumberRow residentNumber={campaign.sellerResidentNumber ?? null} />
+                <ResidentNumberRow key={campaign.sellerId} sellerId={campaign.sellerId} />
               </div>
             </section>
 

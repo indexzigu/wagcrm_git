@@ -6,11 +6,10 @@ import { useRouter } from "next/navigation";
 import { ChevronDownIcon } from "lucide-react";
 
 import { CashFlowGraph } from "./cash-flow-graph";
-import { DayText, FOCUS_RING, FilterChips, HiddenBalance, WonInput, dayLabel, shortDay, weekday, won } from "./cash-flow-parts";
+import { DayText, FOCUS_RING, FilterChips, WonInput, dayLabel, shortDay, weekday, won } from "./cash-flow-parts";
 import { InlineDateField } from "./inline-date-field";
 import { Button } from "@/components/ui/button";
 import { DataEmpty } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { CashFlowPageData } from "@/lib/cash-flow-data";
 import {
@@ -28,6 +27,8 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 const GRID = "grid grid-cols-[148px_minmax(0,1fr)_repeat(4,128px)_96px] items-center gap-2.5";
+/** 잔액 칸이 없는 표 — operator 에게는 잔액 자리 자체를 두지 않는다. */
+const GRID_NO_BALANCE = "grid grid-cols-[148px_minmax(0,1fr)_repeat(3,128px)_96px] items-center gap-2.5";
 const CELL_BUTTON = cn("rounded px-1 py-1 hover:bg-muted", FOCUS_RING);
 const SETTLEMENT_LINK = (row: CashFlowRow) => `/settlement?campaign=${encodeURIComponent(row.campaignId ?? "")}`;
 
@@ -61,6 +62,7 @@ export function CashFlowSchedule({
   onShowOthers: (month: string) => void;
 }) {
   const { plan, today, isOperator } = data;
+  const grid = isOperator ? GRID_NO_BALANCE : GRID;
   const weeks = buildWeeks(plan, today, filter, query);
   // 찾는 중에는 접힌 주에 있는 줄도 보여야 한다.
   const isOpen = (key: string) => query.trim() !== "" || !folded.has(key);
@@ -71,21 +73,17 @@ export function CashFlowSchedule({
 
   return (
     <>
-      {isOperator ? (
-        <Skeleton className="h-[168px] w-full" aria-hidden />
-      ) : (
-        plan.balance != null && <CashFlowGraph plan={plan} today={today} selected={day} onSelect={onDay} />
-      )}
+      {!isOperator && plan.balance != null && <CashFlowGraph plan={plan} today={today} selected={day} onSelect={onDay} />}
       <FilterChips label="일정 보기" items={FILTERS} value={filter} onChange={onFilter} />
       <div className="overflow-x-auto">
         <div className="min-w-[920px] text-[13px]">
-          <div className={cn(GRID, "mt-2 h-8 border-b border-border text-xs text-muted-foreground")}>
+          <div className={cn(grid, "mt-2 h-8 border-b border-border text-xs text-muted-foreground")}>
             <span className="pl-2">날짜</span>
             <span>거래처</span>
             <span>구분</span>
             <span className="text-right">지급</span>
             <span className="text-right">입금</span>
-            <span className="text-right">잔액</span>
+            {!isOperator && <span className="text-right">잔액</span>}
             <span />
           </div>
           {weeks.length === 0 && (
@@ -100,7 +98,7 @@ export function CashFlowSchedule({
                   aria-expanded={open}
                   onClick={() => onFold(week.key)}
                   className={cn(
-                    GRID,
+                    grid,
                     "h-8 w-full border-b border-card bg-muted text-left tabular-nums text-slate-700 hover:bg-slate-200",
                     FOCUS_RING,
                   )}
@@ -110,9 +108,11 @@ export function CashFlowSchedule({
                   <span className="font-semibold text-status-caution-text">{week.unknown > 0 && `금액 미정 ${week.unknown}`}</span>
                   <span className="text-right font-semibold">{week.out > 0 && won(week.out)}</span>
                   <span className="text-right font-semibold">{week.in > 0 && won(week.in)}</span>
-                  <span className={cn("text-right font-bold", week.balance != null && week.balance < 0 ? "text-status-urgent-text" : "text-foreground")}>
-                    {week.range && (isOperator ? <HiddenBalance /> : week.balance == null ? "—" : won(week.balance))}
-                  </span>
+                  {!isOperator && (
+                    <span className={cn("text-right font-bold", week.balance != null && week.balance < 0 ? "text-status-urgent-text" : "text-foreground")}>
+                      {week.range && (week.balance == null ? "—" : won(week.balance))}
+                    </span>
+                  )}
                   <ChevronDownIcon aria-hidden className={cn("mx-auto size-4 text-muted-foreground", open && "rotate-180")} />
                 </button>
                 {open &&
@@ -236,7 +236,7 @@ function ScheduleRow({
     <div
       data-cash-day={first ? row.placed : undefined}
       className={cn(
-        GRID,
+        isOperator ? GRID_NO_BALANCE : GRID,
         "min-h-10 border-b border-border tabular-nums",
         row.done ? MONEY_ROW_SETTLED_MUTED : MONEY_ROW_AMOUNT_NEUTRAL,
         selected ? "bg-primary/10" : balance != null && balance < 0 && !row.done ? "bg-status-urgent-bg" : "hover:bg-muted/50",
@@ -268,19 +268,21 @@ function ScheduleRow({
       <span className="text-xs">{row.kindLabel}</span>
       {amount("out")}
       {amount("in")}
-      <span className={cn("text-right font-semibold", balance != null && balance < 0 && "text-status-urgent-text")}>
-        {row.placed ? (
-          isOperator ? <HiddenBalance /> : balance == null ? "—" : won(balance)
-        ) : (
-          row.overdue && (
-            <Hint text="입금을 확인하기 전이라 잔액에 넣지 않았어요">
-              <span tabIndex={0} className={cn("cursor-help rounded-sm text-muted-foreground underline decoration-dotted underline-offset-4", FOCUS_RING)}>
-                제외
-              </span>
-            </Hint>
-          )
-        )}
-      </span>
+      {!isOperator && (
+        <span className={cn("text-right font-semibold", balance != null && balance < 0 && "text-status-urgent-text")}>
+          {row.placed
+            ? balance == null
+              ? "—"
+              : won(balance)
+            : row.overdue && (
+                <Hint text="입금을 확인하기 전이라 잔액에 넣지 않았어요">
+                  <span tabIndex={0} className={cn("cursor-help rounded-sm text-muted-foreground underline decoration-dotted underline-offset-4", FOCUS_RING)}>
+                    제외
+                  </span>
+                </Hint>
+              )}
+        </span>
+      )}
       <span className="flex items-center justify-center text-xs">
         {row.others ? (
           <Button type="button" variant="ghost" onClick={() => onShowOthers(row.date!.slice(0, 7))} className="h-7 w-[76px] px-0 text-xs font-medium">

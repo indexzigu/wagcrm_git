@@ -17,7 +17,7 @@ import { loadSellerEngagementRates } from "@/lib/seller-engagement-rates";
 import { CRM_CACHE_TAGS } from "@/lib/cache-tags";
 import { CRM_CACHE_LIFE } from "@/lib/cache-policy";
 import { toAssetRow } from "@/lib/assets";
-import { toCampaignRow } from "@/lib/campaign-row";
+import { toClientCampaignRow } from "@/lib/client-campaign-row";
 import {
   SUPABASE_FREE_STORAGE_LIMIT_BYTES,
   SUPABASE_STORAGE_WARNING_BYTES,
@@ -174,7 +174,7 @@ export async function getCachedMobileTodayData(): Promise<DashboardData> {
   return {
     deals: [],
     sellers: [],
-    campaigns: campaigns.map((campaign) => toCampaignRow(campaign)),
+    campaigns: campaigns.map((campaign) => toClientCampaignRow(campaign)),
     apiCallLogs: [] satisfies ApiCallLogRow[],
     assets: recentAssets,
     storage: {

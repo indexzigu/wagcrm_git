@@ -8,7 +8,7 @@ import {
   SUPABASE_DIRECT_UPLOAD_LIMIT_BYTES,
 } from "@/lib/asset-storage";
 import { estimateSupabaseAssetBytes, resolveAssetEntity, toAssetRow } from "@/lib/assets";
-import { toCampaignRow } from "@/lib/campaign-row";
+import { toClientCampaignRow } from "@/lib/client-campaign-row";
 import type { AssetEntityType, AssetProvider, AssetSection } from "@/lib/crm-types";
 import { getPrisma } from "@/lib/prisma";
 import { isUniqueViolation } from "@/lib/prisma-errors";
@@ -98,7 +98,7 @@ async function loadCampaignRow(campaignId: string) {
     },
   });
 
-  return campaign ? toCampaignRow(campaign) : null;
+  return campaign ? toClientCampaignRow(campaign) : null;
 }
 
 export async function GET(request: Request) {

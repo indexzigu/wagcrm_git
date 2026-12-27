@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { navSections } from "../crm-sidebar";
+import { navSections, operatorSections } from "../crm-sidebar";
 
 /**
  * 「도구」 섹션의 어시스턴트 → 결재함 교체 계약.
@@ -22,5 +22,13 @@ describe("CrmSidebar 도구 섹션 — 결재함 교체", () => {
   it("어시스턴트 항목은 더 이상 없다", () => {
     expect(allItems.find((item) => item.href === "/assistant")).toBeUndefined();
     expect(allItems.find((item) => item.label === "AI 어시스턴트")).toBeUndefined();
+  });
+});
+
+describe("operator 메뉴", () => {
+  it("결재함만 빠지고 나머지는 관리자와 같다", () => {
+    const hrefs = (sections: typeof navSections) => sections.flatMap((section) => section.items.map((item) => item.href));
+    expect(hrefs(operatorSections)).toEqual(hrefs(navSections).filter((href) => href !== "/approvals"));
+    expect(operatorSections.every((section) => section.items.length > 0)).toBe(true);
   });
 });

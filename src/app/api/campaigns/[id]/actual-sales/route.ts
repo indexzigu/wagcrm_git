@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { recordCampaignActivity } from "@/lib/campaign-activity";
-import { toCampaignRow } from "@/lib/campaign-row";
+import { toClientCampaignRow } from "@/lib/client-campaign-row";
 import { getPrisma } from "@/lib/prisma";
 import { applySlideMargin, parseMarginPolicy } from "@/lib/margin";
 import { revalidateCampaignCaches } from "@/lib/cache-tags";
@@ -136,7 +136,7 @@ export async function PATCH(
       },
     });
     revalidateCampaignCaches();
-    return NextResponse.json(toCampaignRow(refreshed));
+    return NextResponse.json(toClientCampaignRow(refreshed));
   }
 
   const rate = applySlideMargin(
@@ -201,5 +201,5 @@ export async function PATCH(
     },
   });
   revalidateCampaignCaches();
-  return NextResponse.json(toCampaignRow(refreshed));
+  return NextResponse.json(toClientCampaignRow(refreshed));
 }

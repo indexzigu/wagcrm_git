@@ -74,7 +74,6 @@ function makeCampaign(
     ...(isIndividual
       ? {
           sellerRealName: "김철수",
-          sellerResidentNumber: "900101-9234567",
           sellerCompanyBusinessNumber: null,
         }
       : {

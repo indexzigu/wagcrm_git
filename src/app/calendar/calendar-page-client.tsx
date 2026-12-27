@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useUserRole } from "@/hooks/use-user-role";
 import { toast } from "@/lib/toast";
 import { z } from "zod";
 import {
@@ -123,6 +124,8 @@ export function CalendarPageClient({
   const [loadError, setLoadError] = useState(false);
   const latestLoadRequestRef = useRef(0);
   const [syncing, setSyncing] = useState(false);
+  // 결과가 결재함 기안이라 「캘린더에서 가져오기」는 관리자만 쓴다.
+  const isOperator = useUserRole() === "operator";
   const [importing, setImporting] = useState(false);
 
   // 예비 일정 생성 다이얼로그 — 날짜 셀/헤더 어포던스에서 진입, 클릭일 프리필.
@@ -359,27 +362,29 @@ export function CalendarPageClient({
         </Button>
         {/* [캘린더수집] 반대 방향(캘린더 → CRM). 결과는 결재함 기안이고 승인 전에는 아무것도 바뀌지 않는다 —
             그 사실을 설명창으로 단다(마우스·키보드 포커스 둘 다로 열림). */}
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleInboundScan}
-                disabled={importing}
-                className="h-9 gap-1.5 rounded-lg px-3.5 text-xs"
-              >
-                {importing ? (
-                  <Loader2 className="size-3.5 shrink-0 animate-spin" />
-                ) : (
-                  <CloudDownload className="size-3.5 shrink-0" />
-                )}
-                {importing ? "가져오는 중..." : "캘린더에서 가져오기"}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">승인하기 전에는 CRM이 바뀌지 않습니다</TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        {!isOperator && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleInboundScan}
+                  disabled={importing}
+                  className="h-9 gap-1.5 rounded-lg px-3.5 text-xs"
+                >
+                  {importing ? (
+                    <Loader2 className="size-3.5 shrink-0 animate-spin" />
+                  ) : (
+                    <CloudDownload className="size-3.5 shrink-0" />
+                  )}
+                  {importing ? "가져오는 중..." : "캘린더에서 가져오기"}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">승인하기 전에는 CRM이 바뀌지 않습니다</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
         <Button
           size="sm"
           className="h-9 gap-1.5 rounded-lg bg-primary px-3.5 text-xs text-white hover:bg-primary/90"

@@ -4,7 +4,7 @@ import { requireAuth } from "@/lib/api-auth";
 import { getPrisma } from "@/lib/prisma";
 import { revalidateCampaignCaches } from "@/lib/cache-tags";
 import { syncCampaignToCalendar } from "@/lib/google-calendar-sync";
-import { toCampaignRow } from "@/lib/campaign-row";
+import { toClientCampaignRow } from "@/lib/client-campaign-row";
 import { campaignService, recalculateCampaignRounds } from "@/services/campaignService";
 import { campaignRepository } from "@/repositories/campaignRepository";
 import { campaignGroupService, CampaignGroupError } from "@/services/campaignGroupService";
@@ -133,7 +133,7 @@ export async function POST(request: Request) {
 
     // 방금 그룹핑되었으므로 응답 행에 소속 정보를 즉시 반영(보드/배지 낙관 갱신용).
     const createdRows = created.map((campaign) => {
-      const row = toCampaignRow(campaign);
+      const row = toClientCampaignRow(campaign);
       row.groupId = group.id;
       row.groupMemberCount = groupRow.memberCount;
       return row;

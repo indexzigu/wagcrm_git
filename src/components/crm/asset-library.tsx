@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useUserRole } from "@/hooks/use-user-role";
 import { useFilterParams } from "@/hooks/use-filter-params";
 import {
   Archive,
@@ -606,6 +607,8 @@ export function AssetLibrary({
     });
   };
 
+  const isOperator = useUserRole() === "operator";
+
   async function connectDrive() {
     setBusy(true);
     const response = await fetch("/api/integrations/google-drive/connect", {
@@ -912,15 +915,17 @@ export function AssetLibrary({
                   캠페인
                 </Link>
               </Button>
-              <Button
-                size="sm"
-                className="h-9 rounded-lg bg-primary px-3.5 text-xs text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/95 shrink-0"
-                onClick={connectDrive}
-                disabled={busy}
-              >
-                <RefreshCcw data-icon="inline-start" />
-                Drive 연결
-              </Button>
+              {!isOperator && (
+                <Button
+                  size="sm"
+                  className="h-9 rounded-lg bg-primary px-3.5 text-xs text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/95 shrink-0"
+                  onClick={connectDrive}
+                  disabled={busy}
+                >
+                  <RefreshCcw data-icon="inline-start" />
+                  Drive 연결
+                </Button>
+              )}
             </div>
           </section>
           

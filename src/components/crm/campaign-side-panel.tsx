@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Activity, Building2, Copy, DollarSign, ExternalLink, FileText, ImageDown, Info, Link2, MessageSquareTextIcon, Pencil, SendHorizonal, Trash2, TrendingUp, UserRound, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useUserRole } from "@/hooks/use-user-role";
 import {
   Accordion,
   AccordionContent,
@@ -432,6 +433,7 @@ export function CampaignSidePanel({
 }: CampaignSidePanelProps) {
   const sheetTitleRef = useRef<HTMLHeadingElement>(null);
   const isDesktop = useDesktop();
+  const isOperator = useUserRole() === "operator";
   const [noteContent, setNoteContent] = useState("");
   const [isSellerSearchOpen, setIsSellerSearchOpen] = useState(false);
   const [isDealSearchOpen, setIsDealSearchOpen] = useState(false);
@@ -919,10 +921,13 @@ export function CampaignSidePanel({
               isFreshnessPending={isFreshnessPending}
             />
             <SettlementInfo campaign={campaign} onCampaignUpdated={onCampaignUpdated} />
-            <SettlementSection
-              campaign={campaign}
-              onCampaignUpdated={onCampaignUpdated}
-            />
+            {/* 입금·지급 처리와 계산서는 관리자 몫이다(서버도 막는다) — operator 는 보기만 한다. */}
+            <fieldset disabled={isOperator} className="min-w-0">
+              <SettlementSection
+                campaign={campaign}
+                onCampaignUpdated={onCampaignUpdated}
+              />
+            </fieldset>
           </>
         ) : null}
 
@@ -1307,17 +1312,19 @@ export function CampaignSidePanel({
         ) : null}
 
         {/* [캠페인 삭제] 버튼 (본문 맨 하단 배치) */}
-        <div className="pt-4 border-t border-slate-100 flex justify-center">
-          <Button
-            variant="destructive"
-            size="sm"
-            className="w-full max-w-xs gap-1.5 rounded-xl h-9"
-            onClick={() => setCampaignDeleteOpen(true)}
-          >
-            <Trash2 className="size-4" />
-            캠페인 삭제
-          </Button>
-        </div>
+        {!isOperator && (
+          <div className="pt-4 border-t border-slate-100 flex justify-center">
+            <Button
+              variant="destructive"
+              size="sm"
+              className="w-full max-w-xs gap-1.5 rounded-xl h-9"
+              onClick={() => setCampaignDeleteOpen(true)}
+            >
+              <Trash2 className="size-4" />
+              캠페인 삭제
+            </Button>
+          </div>
+        )}
 
       </div>
     </div>
@@ -1406,16 +1413,18 @@ export function CampaignSidePanel({
               </DrawerDescription>
             </div>
             <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0"
-                onClick={() => setCampaignDeleteOpen(true)}
-                title="캠페인 삭제"
-                aria-label="캠페인 삭제"
-              >
-                <Trash2 className="size-4" aria-hidden="true" />
-              </Button>
+              {!isOperator && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0"
+                  onClick={() => setCampaignDeleteOpen(true)}
+                  title="캠페인 삭제"
+                  aria-label="캠페인 삭제"
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </Button>
+              )}
               <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} aria-label="닫기">
                 <X aria-hidden="true" />
               </Button>
@@ -1816,6 +1825,7 @@ function SettlementFinancialSummary({
   /** 패널이 열 때 최신 행을 확인하는 중이면 편집을 열지 않는다(옛 값이 기준선이 되지 않게). */
   isFreshnessPending: boolean;
 }) {
+  const isOperator = useUserRole() === "operator";
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   // 초안을 채운 그 행(편집 시작 시점). 저장 기대값의 기준선이다(`saveSettlementFinancialFields`).
@@ -2327,18 +2337,22 @@ function SettlementFinancialSummary({
           ) : (
             <>
               <span aria-hidden="true" />
-              <Button
-                type="button"
-                size="xs"
-                className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-soft-sm transition-colors hover:bg-primary/95 disabled:opacity-45"
-                onClick={handleEdit}
-                // 칸이 56px 고정이라 글자는 바꾸지 않는다(「확인 중…」은 잘린다) — 잠금 + 이유는 title·aria-busy 로.
-                disabled={isFreshnessPending}
-                aria-busy={isFreshnessPending || undefined}
-                title={isFreshnessPending ? "최신 값을 확인하는 중입니다" : undefined}
-              >
-                편집
-              </Button>
+              {isOperator ? (
+                <span aria-hidden="true" />
+              ) : (
+                <Button
+                  type="button"
+                  size="xs"
+                  className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-soft-sm transition-colors hover:bg-primary/95 disabled:opacity-45"
+                  onClick={handleEdit}
+                  // 칸이 56px 고정이라 글자는 바꾸지 않는다(「확인 중…」은 잘린다) — 잠금 + 이유는 title·aria-busy 로.
+                  disabled={isFreshnessPending}
+                  aria-busy={isFreshnessPending || undefined}
+                  title={isFreshnessPending ? "최신 값을 확인하는 중입니다" : undefined}
+                >
+                  편집
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -2885,6 +2899,7 @@ function SettlementInfo({
   campaign: CampaignRow;
   onCampaignUpdated: (campaign: CampaignRow) => void;
 }) {
+  const isOperator = useUserRole() === "operator";
   const [isSavingTaxType, setIsSavingTaxType] = useState(false);
   const [helperOpen, setHelperOpen] = useState(false);
   const [withholdingHelperOpen, setWithholdingHelperOpen] = useState(false);
@@ -2999,7 +3014,7 @@ function SettlementInfo({
             테두리를 포함하므로(box-border) 버튼 높이를 그대로 예약하지 못한다(실측:
             `min-h-8` 을 걸고도 12px 차이가 그대로 남았다). 빈 슬롯을 두는 쪽이 정확하다. */}
         <div data-slot="settlement-info-header-action" className="flex h-8 shrink-0 items-center">
-          {isIndividualWithholdingSubject ? (
+          {isOperator ? null : isIndividualWithholdingSubject ? (
             <Button
               type="button"
               variant="outline"

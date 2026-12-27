@@ -9,6 +9,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const setCheckedMock = vi.fn();
 const revalidateMock = vi.fn();
 const itemUpdateMock = vi.fn();
+const itemFindMock = vi.fn();
+const authMock = vi.fn();
 
 const { FakeMonthlyInvoiceManagedError } = vi.hoisted(() => ({
   FakeMonthlyInvoiceManagedError: class extends Error {
@@ -29,9 +31,14 @@ vi.mock("@/lib/cache-tags", () => ({
 
 vi.mock("@/lib/prisma", () => ({
   getPrisma: () => ({
-    campaignChecklistItem: { update: (...a: unknown[]) => itemUpdateMock(...a) },
+    campaignChecklistItem: {
+      update: (...a: unknown[]) => itemUpdateMock(...a),
+      findUnique: (...a: unknown[]) => itemFindMock(...a),
+    },
   }),
 }));
+
+vi.mock("@/lib/auth-context", () => ({ getAuthContext: () => authMock() }));
 
 import { PATCH } from "./route";
 
@@ -50,6 +57,19 @@ beforeEach(() => {
   setCheckedMock.mockReset();
   revalidateMock.mockReset();
   itemUpdateMock.mockReset();
+  itemFindMock.mockReset();
+  authMock.mockReset().mockResolvedValue({ userId: "u1", email: "", role: "admin" });
+});
+
+describe("operator", () => {
+  it("정산 단계 항목은 403 이고 아무것도 쓰지 않는다", async () => {
+    authMock.mockResolvedValue({ userId: "u2", email: "", role: "operator" });
+    itemFindMock.mockResolvedValue({ status: "SETTLEMENT_IN_PROGRESS" });
+    expect((await patch({ isChecked: true })).status).toBe(403);
+    expect((await patch({ title: "바꿈" })).status).toBe(403);
+    expect(setCheckedMock).not.toHaveBeenCalled();
+    expect(itemUpdateMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("PATCH /api/campaign-checklist/items/[itemId] — 체크 토글", () => {

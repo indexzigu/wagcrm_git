@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import { DayText, FOCUS_RING, FilterChips, HiddenBalance, won } from "./cash-flow-parts";
+import { DayText, FOCUS_RING, FilterChips, won } from "./cash-flow-parts";
 import { Button } from "@/components/ui/button";
 import { DataEmpty } from "@/components/ui/empty";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -26,6 +26,8 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 const GRID = "grid grid-cols-[96px_minmax(0,1fr)_150px_116px_150px_repeat(3,112px)] items-center gap-2.5";
+/** 잔액 칸이 없는 표 — operator 에게는 잔액 자리 자체를 두지 않는다. */
+const GRID_NO_BALANCE = "grid grid-cols-[96px_minmax(0,1fr)_150px_116px_150px_repeat(2,112px)] items-center gap-2.5 pr-2";
 const TODO = "분류 전";
 const TOP_CATEGORIES = 7;
 
@@ -163,7 +165,7 @@ export function CashFlowTransactions({
       </div>
       <div className="overflow-x-auto">
         <div className="min-w-[1080px] text-[13px]">
-          <div className={cn(GRID, "mt-2 h-8 border-b border-border text-xs text-muted-foreground")}>
+          <div className={cn(isOperator ? GRID_NO_BALANCE : GRID, "mt-2 h-8 border-b border-border text-xs text-muted-foreground")}>
             <span className="pl-2">날짜</span>
             <span>거래처</span>
             <span>분류</span>
@@ -178,7 +180,7 @@ export function CashFlowTransactions({
             <span>캠페인</span>
             <span className="text-right">나간 돈</span>
             <span className="text-right">들어온 돈</span>
-            <span className="pr-2 text-right">잔액</span>
+            {!isOperator && <span className="pr-2 text-right">잔액</span>}
           </div>
           {shown.length === 0 && <DataEmpty title="찾는 거래가 없습니다" />}
           {shown.map((item) => (
@@ -315,7 +317,7 @@ function TransactionRow({
     });
 
   return (
-    <div className={cn(GRID, "min-h-10 border-b border-border tabular-nums hover:bg-muted/50", busy && "opacity-60")}>
+    <div className={cn(isOperator ? GRID_NO_BALANCE : GRID, "min-h-10 border-b border-border tabular-nums hover:bg-muted/50", busy && "opacity-60")}>
       <span className="pl-2">
         <DayText date={item.date} />
       </span>
@@ -348,7 +350,9 @@ function TransactionRow({
       )}
       <span className="text-right font-semibold">{!deposit && won(-item.amount)}</span>
       <span className="text-right font-semibold">{deposit && won(item.amount)}</span>
-      <span className="pr-2 text-right font-semibold text-muted-foreground">{item.balance == null ? <HiddenBalance /> : won(item.balance)}</span>
+      {!isOperator && (
+        <span className="pr-2 text-right font-semibold text-muted-foreground">{item.balance == null ? "—" : won(item.balance)}</span>
+      )}
     </div>
   );
 }

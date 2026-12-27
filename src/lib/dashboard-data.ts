@@ -19,7 +19,8 @@ import {
   SUPABASE_STORAGE_WARNING_BYTES,
 } from "./asset-storage";
 import { estimateSupabaseAssetBytes, toAssetRow } from "./assets";
-import { numberFromDecimal, toCampaignRow } from "./campaign-row";
+import { numberFromDecimal } from "./campaign-row";
+import { toClientCampaignRow } from "./client-campaign-row";
 import {
   buildViolatedCampaignSummaries,
   resolveLatestVerdictByDeal,
@@ -242,7 +243,7 @@ export async function getDashboardData(
           postsCount: history.postsCount ?? null,
         })),
       })),
-      campaigns: campaigns.map((campaign) => toCampaignRow(campaign, violationSummaryByCampaignId)),
+      campaigns: campaigns.map((campaign) => toClientCampaignRow(campaign, violationSummaryByCampaignId)),
       apiCallLogs: apiCallLogs.map<ApiCallLogRow>((log) => ({
         id: log.id,
         provider: log.provider as ApiProvider,

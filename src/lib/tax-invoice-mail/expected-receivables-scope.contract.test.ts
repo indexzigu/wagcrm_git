@@ -220,6 +220,7 @@ const RAW_FIELD_ALLOWED: Record<string, string> = {
   "lib/cash-flow-plan.ts":
     "자금 일정 — 합계는 SSOT(sumMoneySlotAmounts)에 위임, 여기서는 입력 여부(null≠0) 판정과 저장 칸 이름뿐. 손익 불반영",
   "lib/__tests__/cash-flow-plan.test.ts": "위 판정의 3-상태 픽스처. 값 통과만",
+  "lib/operator-limits.ts": "operator 가 못 고치는 칸 이름 열거(값 미사용)",
 
 };
 

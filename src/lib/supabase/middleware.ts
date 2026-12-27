@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { resolveAccess } from "@/lib/auth-allowlist";
 import {
-  isOperatorAllowedPath,
+  ADMIN_ONLY_MESSAGE,
+  ADMIN_ONLY_REASON,
   isPendingAllowedPath,
   OPERATOR_HOME,
   PENDING_HOME,
@@ -12,6 +13,7 @@ import {
 import { isBotScanPath } from "@/lib/bot-scan-paths";
 import { DEMO_READONLY_MESSAGE, DEMO_USER, isDemoMode } from "@/lib/demo-mode";
 import { extractPortalSlug, isPortalPublicPath } from "@/lib/portal-slug";
+import { isOperatorAllowed } from "@/lib/operator-routes";
 import { portalSlugExists } from "@/lib/portal-slug-existence";
 import { PORTAL_NOT_FOUND_HTML } from "@/lib/portal-not-found";
 import { isSentryTunnelPath } from "@/lib/sentry-tunnel";
@@ -40,7 +42,7 @@ function isApiPath(pathname: string): boolean {
 function denyOperator(request: NextRequest): NextResponse {
   if (isApiPath(request.nextUrl.pathname)) {
     return NextResponse.json(
-      { error: "Forbidden", reason: "operator-scope" },
+      { error: ADMIN_ONLY_MESSAGE, reason: ADMIN_ONLY_REASON },
       { status: 403 },
     );
   }
@@ -177,7 +179,7 @@ export async function updateSession(request: NextRequest) {
   // `/api/authors` 같은 미래 라우트를 함께 통과시키는데, 이 조건은 허가목록 게이트와
   // 역할 게이트를 **둘 다** 건너뛰게 하므로 그런 라우트만 비로그인·operator 에게 열린다
   // (fail-closed 성질이 이 접두사 아래에서만 뒤집힌다 — 리뷰 지적 2026-08-06).
-  // `auth-roles.ts` 의 operator 화이트리스트는 이미 슬래시 고정이라 단위 테스트는
+  // operator 화이트리스트는 이미 슬래시 고정이라 단위 테스트는
   // 통과하는데 실제 집행점에서만 뚫리는, 눈에 안 띄는 형태였다.
   const isAuthExchangePath =
     pathname === "/auth" ||
@@ -210,11 +212,11 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // 역할 게이트: operator(카톡 업로드 전담 직원)는 화이트리스트 밖의 모든 페이지·API 를
-  // 여기서 잃는다. **이 레포에서 역할을 집행하는 유일한 지점이다** —
+  // 역할 게이트: operator 는 화이트리스트(`operator-routes.ts`, 주소 + 메서드) 밖의 모든 페이지·API 를
+  // 여기서 잃는다. **라우트 단위 역할을 집행하는 유일한 지점이다**(칸 단위는 `operator-limits.ts`) —
   // `src/proxy.ts` matcher 가 정적 자산을 뺀 전 경로(`/api` 포함)를 받으므로, 라우트
   // 핸들러·페이지 렌더에 도달하기 전에 끊긴다. 그래서 신규 라우트는 별도 조치 없이
-  // 기본 차단이고(fail-closed), operator 에게 열 때만 `auth-roles.ts` 목록에 추가한다.
+  // 기본 차단이고(fail-closed), operator 에게 열 때만 `operator-routes.ts` 목록에 추가한다.
   // ⚠️ 라우트마다 `requireRole` 을 복사하는 방식으로 되돌리지 말 것 — 크론 인증이 18개
   // 라우트에 복사돼 2건이 fail-open 으로 갈라진 선례가 있다(P0, `cron-auth.ts` 참조).
   const role: UserRole = access ? access.role : "admin";
@@ -222,12 +224,11 @@ export async function updateSession(request: NextRequest) {
   // 🪤 대기 경로는 **역할과 무관하게** 통과시킨다. 이 예외가 없으면 두 게이트가 서로를
   // 되받아 무한 리다이렉트가 된다: 미승인 사용자의 역할은 거의 항상 operator 이므로
   // (`resolveUserRole` 은 app_metadata.role 이 없으면 operator) `/pending` 이
-  // 역할 게이트에 걸려 `/assets/katalk` 로 가고, 그건 다시 인가 게이트가 `/pending` 으로
+  // 역할 게이트에 걸려 `OPERATOR_HOME` 으로 가고, 그건 다시 인가 게이트가 `/pending` 으로
   // 되돌린다 → 미승인 사용자 전원이 ERR_TOO_MANY_REDIRECTS 이고 대기 화면을 아무도 못 본다.
   //
-  // `OPERATOR_ALLOWED_EXACT` 에 `/pending` 을 넣지 않고 여기서 제외하는 이유:
-  // 그 목록은 "카톡 업로드 직원에게 여는 업무 표면"이라는 **제품 결정** 목록이고
-  // (auth-roles.ts 주석), 대기 화면은 업무 표면이 아니라 승인 여부라는 **다른 축**의
+  // operator 목록에 `/pending` 을 넣지 않고 여기서 제외하는 이유:
+  // 그 목록은 "직원에게 여는 업무 표면"이라는 **제품 결정** 목록이고, 대기 화면은 업무 표면이 아니라 승인 여부라는 **다른 축**의
   // 착지 지점이다. 인가 게이트의 목적지는 역할 게이트가 가로채면 안 된다는 것이 여기서
   // 표현하려는 불변식이다. `isPendingAllowedPath` 도 화이트리스트라 fail-closed 는 유지된다
   // (신규 라우트가 기본 공개가 되지 않는다).
@@ -237,7 +238,7 @@ export async function updateSession(request: NextRequest) {
     !isAuthExchangePath &&
     !isSentryTunnelPath(pathname) &&
     !isPendingAllowedPath(pathname) &&
-    !isOperatorAllowedPath(pathname)
+    !isOperatorAllowed(pathname, request.method)
   ) {
     return denyOperator(request);
   }

@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 
 import { BankImportDialog } from "./bank-import-dialog";
-import { FOCUS_RING, HiddenBalance, WonInput, dayLabel, won } from "./cash-flow-parts";
+import { FOCUS_RING, WonInput, dayLabel, won } from "./cash-flow-parts";
 import { CashFlowSchedule } from "./cash-flow-schedule";
 import { CashFlowTransactions, type TransactionFilter } from "./cash-flow-transactions";
 import { CrmShell } from "./crm-shell";
@@ -90,7 +90,7 @@ export function CashFlowClient({ data, initialTab }: { data: CashFlowPageData; i
     <CrmShell>
       <div className="flex w-full flex-col px-5 pb-5 pt-5 md:px-8">
         <div role="group" aria-label="금액 요약" className={cn(MONEY_STRIP_CLASS, "mb-4")}>
-          <Balance data={data} />
+          {!isOperator && <Balance data={data} />}
           {tab === "schedule" ? (
             <ScheduleStats data={data} onDay={goToDay} onFilter={showSchedule} />
           ) : (
@@ -214,7 +214,12 @@ function Stat({
 }
 
 function StatGroup({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-l border-border pl-6">{children}</div>;
+  // 잔액 칸이 앞에 없으면(operator) 이 묶음이 첫 칸이라 구분선이 필요 없다.
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-l border-border pl-6 first:border-l-0 first:pl-0">
+      {children}
+    </div>
+  );
 }
 
 function asOfText({ asOf, source }: NonNullable<CashFlowPageData["balanceFrom"]>): string {
@@ -227,7 +232,7 @@ function asOfText({ asOf, source }: NonNullable<CashFlowPageData["balanceFrom"]>
 function Balance({ data }: { data: CashFlowPageData }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
-  const { plan, balanceFrom, isOperator } = data;
+  const { plan, balanceFrom } = data;
 
   async function save(amount: number) {
     const response = await fetch("/api/cash-balance", {
@@ -239,13 +244,6 @@ function Balance({ data }: { data: CashFlowPageData }) {
     router.refresh();
   }
 
-  if (isOperator) {
-    return (
-      <Stat icon={WalletIcon} label="통장 잔액">
-        <HiddenBalance />
-      </Stat>
-    );
-  }
   if (editing) {
     return (
       <div className={STAT_CLASS}>
@@ -279,7 +277,7 @@ function Balance({ data }: { data: CashFlowPageData }) {
 }
 
 function ScheduleStats({
-  data: { plan, today, isOperator },
+  data: { plan, today },
   onDay,
   onFilter,
 }: {
@@ -295,22 +293,16 @@ function ScheduleStats({
   ].filter(Boolean);
   return (
     <StatGroup>
-      {isOperator ? (
-        <Stat icon={TrendingDownIcon} label="가장 적은 날">
-          <HiddenBalance />
+      {lowest && (
+        <Stat
+          icon={TrendingDownIcon}
+          label={short ? `${dayLabel(lowest.date)} 모자라는 돈` : `가장 적은 날 ${lowest.date === today ? "오늘" : dayLabel(lowest.date)}`}
+          tone={short ? "urgent" : undefined}
+          hint={unknown > 0 ? "날짜나 금액을 모르는 돈은 빼고 계산했어요" : undefined}
+          onClick={() => onDay(lowest.date)}
+        >
+          {won(Math.abs(lowest.balance))}원
         </Stat>
-      ) : (
-        lowest && (
-          <Stat
-            icon={TrendingDownIcon}
-            label={short ? `${dayLabel(lowest.date)} 모자라는 돈` : `가장 적은 날 ${lowest.date === today ? "오늘" : dayLabel(lowest.date)}`}
-            tone={short ? "urgent" : undefined}
-            hint={unknown > 0 ? "날짜나 금액을 모르는 돈은 빼고 계산했어요" : undefined}
-            onClick={() => onDay(lowest.date)}
-          >
-            {won(Math.abs(lowest.balance))}원
-          </Stat>
-        )
       )}
       <Stat icon={ArrowUpRightIcon} label="7일 안에 보낼 돈" onClick={() => onFilter("out")}>
         {won(soon.amount)}원{soon.unknown > 0 && <span className="font-medium text-status-caution-text"> + 미정 {soon.unknown}건</span>}

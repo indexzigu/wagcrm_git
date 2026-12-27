@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { z } from "zod";
-import { toCampaignRow } from "@/lib/campaign-row";
+import { toClientCampaignRow } from "@/lib/client-campaign-row";
 import { getAuthContext } from "@/lib/auth-context";
 import { requireAuth } from "@/lib/api-auth";
 import { revalidateCampaignCaches } from "@/lib/cache-tags";
@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
       sortBy,
       sortDir,
     });
-    return NextResponse.json({ campaigns: campaigns.map((campaign) => toCampaignRow(campaign)) });
+    return NextResponse.json({ campaigns: campaigns.map((campaign) => toClientCampaignRow(campaign)) });
   } catch (error) {
     console.error("GET Campaigns error:", error);
     return NextResponse.json({ error: "Failed to fetch campaigns" }, { status: 500 });
@@ -99,7 +99,7 @@ export async function POST(request: Request) {
       ),
     );
 
-    return NextResponse.json(toCampaignRow(responseCampaign), { status: 201 });
+    return NextResponse.json(toClientCampaignRow(responseCampaign), { status: 201 });
   } catch (error: any) {
     console.error("POST Campaigns error:", error);
     if (error.message === "Deal or seller not found") {

@@ -10,6 +10,7 @@ import {
   Boxes,
   type LucideIcon,
 } from "lucide-react";
+import { useUserRole } from "@/hooks/use-user-role";
 import { Button } from "@/components/ui/button";
 import { Badge, badgeSizeClassName } from "@/components/ui/badge";
 import {
@@ -202,7 +203,12 @@ export function CampaignCard({
   moveTargets,
   onMove,
 }: CampaignCardProps) {
-  const stageTargets = onMove ? (moveTargets ?? []).filter((t) => t.status !== campaign.status) : [];
+  const isOperator = useUserRole() === "operator";
+  // 정산 완료로 넘기거나 되돌리는 것은 관리자 몫이다(서버도 막는다).
+  const canMove = Boolean(onMove) && !(isOperator && campaign.status === "COMPLETED");
+  const stageTargets = canMove
+    ? (moveTargets ?? []).filter((t) => t.status !== campaign.status && !(isOperator && t.status === "COMPLETED"))
+    : [];
   // 기간 미정(T-313)이면 날짜는 자리표시다 — 「미정」만 쓰고 긴급도도 매기지 않는다.
   const dateRange = campaign.periodUnset ? "미정" : formatDateRange(campaign.startDate, campaign.endDate);
   const urgency: DateUrgency = campaign.periodUnset ? "unset" : getDateUrgency(campaign.endDate);
@@ -363,15 +369,17 @@ export function CampaignCard({
                   >
                     복제
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onSelect={(e) => {
-                      e.stopPropagation?.();
-                      onDelete(campaign);
-                    }}
-                  >
-                    삭제
-                  </DropdownMenuItem>
+                  {!isOperator && (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onSelect={(e) => {
+                        e.stopPropagation?.();
+                        onDelete(campaign);
+                      }}
+                    >
+                      삭제
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>

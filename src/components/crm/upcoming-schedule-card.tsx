@@ -6,6 +6,7 @@
 
 import Link from "next/link";
 import { Banknote } from "lucide-react";
+import { useUserRole } from "@/hooks/use-user-role";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusDot } from "@/components/crm/status-dot";
 
@@ -165,17 +166,20 @@ export function UpcomingScheduleBody({
 // 끊김만 점+낱말 「연동실패」(③)이고, 고치는 조작은 낱말이 아니라 옆의 「다시 연결」 링크가
 // 맡는다(④ 상태 라벨은 누르는 요소가 아니다). 두 자리 모두 버튼·링크 안이 아니라 hint 를 단다.
 export function CalendarSyncBadge({ connected }: { connected: boolean }) {
+  const isOperator = useUserRole() === "operator";
   return connected ? (
     <span className="text-[11px] text-muted-foreground">연동됨</span>
   ) : (
     <span className="inline-flex items-center gap-2">
       <StatusDot tone="caution" label="연동실패" hint="구글 캘린더 연결이 끊겼습니다." className="text-[11px]" />
-      <Link
-        href="/settings/integrations"
-        className="rounded-sm text-[11px] font-medium text-slate-600 underline underline-offset-2 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus-ring"
-      >
-        다시 연결
-      </Link>
+      {!isOperator && (
+        <Link
+          href="/settings/integrations"
+          className="rounded-sm text-[11px] font-medium text-slate-600 underline underline-offset-2 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus-ring"
+        >
+          다시 연결
+        </Link>
+      )}
     </span>
   );
 }
