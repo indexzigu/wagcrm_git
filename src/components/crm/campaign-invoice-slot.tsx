@@ -14,6 +14,7 @@
  * 낱말·풀이·색의 정본은 `campaign-invoices.ts` 의 표다 — 여기서 문구를 새로 쓰지 말 것.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useUserRole } from "@/hooks/use-user-role";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
@@ -934,18 +935,20 @@ export function CampaignInvoiceSlot({
   attachment: ReactNode;
 }) {
   const [dialogOpen, setDialogOpen] = useState(false);
+  // 메일함 조회는 관리자 전용 주소다 — 역할을 알기 전에도 부르지 않는다.
+  const canAutoLookup = useUserRole() === "admin" && autoLookup;
   const { view, loadFailed, applicable, months, review, busy, run, requestScan, scanAttempted, statementsFailed, statementsLoading, hasOpenMonth } = useCampaignInvoices({
     campaignId,
     scan,
     onRequestScan,
     onChanged,
-    autoLoadStatements: autoLookup,
+    autoLoadStatements: canAutoLookup,
   });
 
   // 열 때 메일함을 한 번 본다 — 확인 전에는 지난 달을 「미발견」으로 단정할 수 없어서다. 단 자동 조회 대상
   // (월정산: 판매중부터 · 판매 시작일 ~ 종료 +60일)이고 아직 빈 달이 있을 때만 — 다 끝난 캠페인에서 메일함 전체를
   // 다시 훑지 않는다(오너 확정 2026-10-21 · 2026-10-27). 대상이 아니어도 「조회」 버튼은 그대로 쓸 수 있다.
-  const autoScan = autoLookup && hasOpenMonth;
+  const autoScan = canAutoLookup && hasOpenMonth;
   useEffect(() => {
     if (!autoScan || scan || scanLoading || scanAttempted) return;
     requestScan("auto");

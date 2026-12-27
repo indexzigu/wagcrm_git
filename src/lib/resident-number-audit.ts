@@ -26,6 +26,9 @@ function mask(plain: string): string {
  */
 export const UNDECRYPTABLE_MARK = "(복호화 불가)";
 
+/** 감사 로그의 항목 이름. operator 조회에서 이 이름으로 거르므로 함께 바뀌어야 한다. */
+export const AUDIT_FIELD_LABEL = "주민등록번호";
+
 export type ResidentNumberAuditEntry = {
   fieldLabel: string;
   curVal: string | null;
@@ -46,7 +49,7 @@ export function buildResidentNumberAuditEntry(
 
   if (!currentCipher) {
     // 이전 값 없음 → 새 값이 있을 때만 변경이다.
-    return next === null ? null : { fieldLabel: "주민등록번호", curVal: null, val: mask(next) };
+    return next === null ? null : { fieldLabel: AUDIT_FIELD_LABEL, curVal: null, val: mask(next) };
   }
 
   let current: string | null;
@@ -55,14 +58,14 @@ export function buildResidentNumberAuditEntry(
   } catch {
     // 못 열었다 = 이전 값이 무엇이었는지 알 수 없다. 같은 값인지 판정할 수 없으므로
     // 항상 변경으로 기록한다(모르는 것을 "변경 없음"으로 단정하지 않는다).
-    return { fieldLabel: "주민등록번호", curVal: UNDECRYPTABLE_MARK, val: next ? mask(next) : null };
+    return { fieldLabel: AUDIT_FIELD_LABEL, curVal: UNDECRYPTABLE_MARK, val: next ? mask(next) : null };
   }
 
   const currentNormalized = current ? current : null;
   if (currentNormalized === next) return null;
 
   return {
-    fieldLabel: "주민등록번호",
+    fieldLabel: AUDIT_FIELD_LABEL,
     curVal: currentNormalized ? mask(currentNormalized) : null,
     val: next ? mask(next) : null,
   };

@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPrisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/api-auth";
 import { getAuthContext } from "@/lib/auth-context";
 import { FIELD_LABELS } from "@/lib/field-labels";
 import { SELLER_IDENTITY_FIELDS } from "@/lib/operator-limits";
 import { createMemoSchema } from "@/lib/validations/activity-log";
 import { recordActivityMemo } from "@/lib/activity-log";
+import { AUDIT_FIELD_LABEL } from "@/lib/resident-number-audit";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -28,7 +30,8 @@ export async function GET(request: NextRequest) {
 
   // 실명·주민등록번호가 바뀐 기록에는 그 값이 남아 있다.
   if (entityType === "SELLER" && (await getAuthContext())?.role === "operator") {
-    where.OR = [{ fieldName: null }, { fieldName: { notIn: [...SELLER_IDENTITY_FIELDS, ...SELLER_IDENTITY_FIELDS.flatMap((field) => FIELD_LABELS[field] || [])] } }];
+    const identityNames = [...SELLER_IDENTITY_FIELDS, ...SELLER_IDENTITY_FIELDS.flatMap((field) => FIELD_LABELS[field] || []), AUDIT_FIELD_LABEL];
+    where.OR = [{ fieldName: null }, { fieldName: { notIn: identityNames } }];
   }
 
   const [entries, total] = await Promise.all([
@@ -47,6 +50,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireAuth();
+  if (!auth.authenticated) return auth.response;
+
   const parsed = createMemoSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json(
@@ -55,7 +61,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { entityType, entityId, content, actor } = parsed.data;
-  const entry = await recordActivityMemo(entityType, entityId, content, actor);
+  const { entityType, entityId, content } = parsed.data;
+  const entry = await recordActivityMemo(entityType, entityId, content, auth.context.email);
   return NextResponse.json(entry, { status: 201 });
 }

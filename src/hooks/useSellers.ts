@@ -51,8 +51,9 @@ export function useSellers(initialSellers: SellerRow[]) {
         });
         if (!response.ok) throw new Error("셀러 수정에 실패했습니다");
         const updated = (await response.json()) as SellerRow;
+        // 응답에 없는 칸(포털 주소·집계)은 화면에 있던 값을 지킨다.
         setSellers((previous) =>
-          previous.map((row) => (row.id === id ? updated : row))
+          previous.map((row) => (row.id === id ? { ...row, ...updated } : row))
         );
         return updated;
       })(),
