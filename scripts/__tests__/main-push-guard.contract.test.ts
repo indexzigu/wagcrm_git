@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, it, expect } from "vitest";
+import { afterAll, describe, it, expect } from "vitest";
 
 /**
  * T-069 — GitHub 브랜치 보호 소실의 로컬 대체 방어 2문을 고정한다.
@@ -219,6 +220,91 @@ describe("문② deploy.sh 배포 직전 CI 게이트(안전장치 ⑦)", () => 
     });
     it("첫 답에 연결이 있으면 다시 묻지 않는다", () => {
       expect(runLoop(0).stdout).toContain("PR=[377 abc] calls=1");
+    });
+  });
+
+  // 클라우드에서 만들어 웹에서 머지한 복잡한 PR 은 이 맥의 PR 관문을 거치지 않는다. 배포 직전에 GPT 검토
+  // 기록을 한 번 더 본다. 실제 deploy.sh 에서 두 구간(우회 판정, PR 별 확인~종료)을 잘라 가짜 확인 스크립트로 돌린다.
+  describe("GPT 검토 기록 확인", () => {
+    const cut = (from: string, to: string) => {
+      const start = src.indexOf(from);
+      const end = src.indexOf(to, start);
+      expect(start, from).toBeGreaterThan(-1);
+      expect(end, to).toBeGreaterThan(start);
+      return src.slice(start, end);
+    };
+    // 확인 스크립트는 HOME 아래 고정 위치에서만 찾는다 — 가짜 HOME 의 그 자리에 시스템 bash 를 잇는다.
+    // 첫 인자 `check` 가 작업 폴더의 같은 이름 본문(데이터 파일)을 읽으므로 새 실행파일이 생기지 않는다.
+    const homes: string[] = [];
+    afterAll(() => homes.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+    const run = (check: string | null, env: Record<string, string> = {}, gate = "on") => {
+      const home = mkdtempSync(path.join(tmpdir(), "gpt-gate-"));
+      homes.push(home);
+      if (check !== null) {
+        mkdirSync(path.join(home, ".gemini/config/hooks"), { recursive: true });
+        symlinkSync("/bin/bash", path.join(home, ".gemini/config/hooks/pr-gpt-review.sh"));
+        writeFileSync(path.join(home, "check"), check);
+      }
+      return spawnSync(
+        "/bin/bash",
+        [
+          "-c",
+          [
+            "set -euo pipefail",
+            `GPT_GATE=${gate}`,
+            cut('if [ "${SKIP_GPT_GATE:-0}" = "1" ]; then', "    for GATE_SHA in"),
+            "for GATE_PR_NUM in 7 8; do GATE_HEAD_SHA=headsha; GATE_SHA=mergesha",
+            cut('if [ "$GPT_GATE" = "on" ]; then', '\ngit checkout "$TRACK_BRANCH"').replace(/\n  fi\nfi\s*$/, "\n"),
+            "echo REACHED",
+          ].join("\n"),
+        ],
+        { cwd: home, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: home, ...env } },
+      );
+    };
+
+    it("통과하면 PR 번호·head·머지 커밋을 넘기고 계속한다", () => {
+      const r = run('echo "check ${@/#$HOME/HOME}"', { GPT_REVIEW_NOTES_REPO: "/elsewhere" });
+      expect(r.stderr).toBe("");
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain("[deploy] check --notes-repo HOME/Projects/wag-crm 7 headsha mergesha");
+      expect(r.stdout).toContain("REACHED");
+    });
+    it("막히면 걸린 PR 을 모두 알리고 배포를 멈춘다", () => {
+      const r = run("exit 3");
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("#7 #8");
+      expect(r.stdout).not.toContain("REACHED");
+    });
+    it("확인 스크립트가 없으면 통과가 아니라 멈춘다", () => {
+      const r = run(null);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("GPT 검토 확인 스크립트가 없습니다");
+    });
+    it("우회는 로그에 남는다", () => {
+      const r = run("exit 3", { SKIP_GPT_GATE: "1" });
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain("SKIP_GPT_GATE=1");
+    });
+    it("환경변수로 기준·기록 위치·스크립트를 바꿀 수 없다", () => {
+      const r = run('[ -n "${PR_REVIEW_GPT_MIN_LINES:-}${PR_REVIEW_NOTES_REF:-}" ] || exit 3', {
+        GPT_REVIEW_CHECK: "/usr/bin/true",
+        PR_REVIEW_GPT_MIN_LINES: "99999",
+        PR_REVIEW_NOTES_REF: "refs/notes/x",
+      });
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("#7 #8");
+    });
+    it("끄는 곳은 마커 유실과 명시 우회 둘뿐이고, 막힌 목록은 한 번만 비운다", () => {
+      expect(src.match(/GPT_GATE=off/g)).toHaveLength(2);
+      expect(src.match(/GPT_BLOCKED=""/g)).toHaveLength(1);
+    });
+    it("마커가 있을 때만 확인하고, 유실됐을 때는 미검증이라고 말한다", () => {
+      const known = cut('GATE_COMMITS="$(git rev-list --first-parent "$MARKER_SHA..$LATEST")"', "    else");
+      const lost = cut("GATE_FALLBACK_MAX=20", "GATE_COMMITS=");
+      expect(known).toContain("GPT_GATE=on");
+      expect(lost).toContain("GPT_GATE=off");
+      expect(lost).toContain("미검증");
+      expect(run("exit 3", {}, "off").status).toBe(0);
     });
   });
 
