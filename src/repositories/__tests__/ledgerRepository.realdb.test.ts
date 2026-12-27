@@ -106,6 +106,18 @@ describe("ledgerRepository (실 SQLite)", () => {
     expect(await prisma.ledgerEntry.findUniqueOrThrow({ where: { id } })).toMatchObject({ evidence: "CARD" });
   });
 
+  it("쓴 사람을 적고 지운다. 자동 분류와 확인은 건드리지 않는다", async () => {
+    await ledgerRepository.addNew(paste(LAST), "owner@example.com");
+    const read = async () => (await ledgerRepository.listRange(new Date("2026-12-01T00:00:00+09:00"), new Date("2027-01-01T00:00:00+09:00")))[0];
+    const { id, spentBy } = await read();
+    expect(spentBy).toBeNull();
+    expect(await ledgerRepository.setSpender(id, "STAFF")).toBe(1);
+    await ledgerRepository.classifyAuto([id], { category: "AD", evidence: "CARD" }, null);
+    expect(await read()).toMatchObject({ spentBy: "STAFF", category: "AD", confirmed: false });
+    await ledgerRepository.setSpender(id, null);
+    expect((await read()).spentBy).toBeNull();
+  });
+
   it("고른 분류는 같은 거래처의 손대지 않은 거래만 따라가고, 나중에 고른 것을 배운다", async () => {
     const other = "2026-12-30\t10:00:00\t3000\t0\t10000\t가\t체크\t\t가";
     const refund = "2026-12-29\t10:00:00\t0\t500\t13000\t가\t체크\t\t가";

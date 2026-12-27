@@ -8,6 +8,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CircleHelpIcon,
+  CreditCardIcon,
   PencilIcon,
   SearchIcon,
   TrendingDownIcon,
@@ -18,7 +19,7 @@ import {
 import { BankImportDialog } from "./bank-import-dialog";
 import { FOCUS_RING, WonInput, dayLabel, won } from "./cash-flow-parts";
 import { CashFlowSchedule } from "./cash-flow-schedule";
-import { CashFlowTransactions, type TransactionFilter } from "./cash-flow-transactions";
+import { CashFlowTransactions, lacksSpender, type TransactionFilter } from "./cash-flow-transactions";
 import { CrmShell } from "./crm-shell";
 import { MONEY_STRIP_CLASS } from "./money-summary-strip";
 import { Button } from "@/components/ui/button";
@@ -323,6 +324,9 @@ function TransactionStats({ data: { ledger }, onFilter }: { data: CashFlowPageDa
   const month = `${Number(ledger.month.slice(5))}월`;
   const total = (sign: 1 | -1) => ledger.items.reduce((sum, { amount }) => (amount * sign > 0 ? sum + amount * sign : sum), 0);
   const todo = ledger.items.filter((item) => !item.category).length;
+  // 취소되어 돌아온 돈은 뺀다.
+  const staff = ledger.items.reduce((sum, { amount, spentBy }) => (spentBy === "STAFF" ? sum - amount : sum), 0);
+  const noSpender = ledger.items.filter(lacksSpender).length;
   return (
     <StatGroup>
       <Stat icon={ArrowDownLeftIcon} label={`${month} 들어온 돈`} onClick={() => onFilter("in")}>
@@ -333,6 +337,14 @@ function TransactionStats({ data: { ledger }, onFilter }: { data: CashFlowPageDa
       </Stat>
       <Stat icon={CircleHelpIcon} label="분류 전" onClick={() => onFilter("todo")}>
         {todo}건
+      </Stat>
+      <Stat
+        icon={CreditCardIcon}
+        label="직원 카드"
+        hint={noSpender > 0 ? `카드 사용자를 고르지 않은 ${noSpender}건은 빠져 있어요` : undefined}
+        onClick={() => onFilter("staff")}
+      >
+        {won(staff)}원
       </Stat>
     </StatGroup>
   );

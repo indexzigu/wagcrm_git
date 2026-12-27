@@ -10,6 +10,9 @@ import { cn } from "@/lib/utils";
 
 export const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
 
+/** 두 탭의 표가 같은 높이에서 시작하게 하는 표 위 영역(그래프·분류별 막대)의 높이. */
+export const TOP_AREA_HEIGHT = "h-[168px]";
+
 /** 음수는 붙임표가 아니라 뺄셈 기호로 적는다. */
 export const won = (value: number) => (value < 0 ? `−${formatCurrency(-value)}` : formatCurrency(value));
 

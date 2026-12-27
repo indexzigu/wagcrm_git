@@ -1500,6 +1500,8 @@ model LedgerEntry {
   /// 그 캠페인의 어느 대금 칸인가(deposit·payout·supplierPayout). 칸이 없는 판매 입금은 null
   moneySlot    String?
   campaign     SalesCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  /// 카드를 쓴 사람(OWNER·STAFF) — 고른 것만 적는다. 비어 있으면 가게 이름으로 정한다
+  spentBy      String?
   createdAt    DateTime  @default(now())
   createdBy    String    @default("SYSTEM")
 

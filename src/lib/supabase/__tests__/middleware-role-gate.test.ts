@@ -146,6 +146,7 @@ describe("operator — 화이트리스트 밖은 전부 차단된다", () => {
       ["GET", "/api/chat-room-mappings/manage"],
       ["POST", "/api/cash-balance"],
       ["PATCH", "/api/ledger"],
+      ["PATCH", "/api/ledger/spender"],
       ["GET", "/api/ledger/export"],
     ]) {
       expect(await gateResultFor(path, method), `${method} ${path}`).toBe("403");
