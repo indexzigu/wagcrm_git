@@ -3,6 +3,7 @@
 import * as React from "react";
 import { toast } from "@/lib/toast";
 import { AlertTriangleIcon } from "lucide-react";
+import { ConfirmActionDialog } from "@/components/crm/confirm-action-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,8 +14,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SearchableDropdown } from "@/components/crm/searchable-dropdown";
 import { ROOM_STATUS_LABELS, type RoomStatus } from "@/lib/kakao/room-status";
+import { formatDate, formatNumber } from "@/lib/format";
+import { SELECTED_TOGGLE } from "@/lib/selection-tone";
 import { cn } from "@/lib/utils";
 import { buildMappingOptions } from "./mapping-options";
 import type { CampaignOption, CollectorType, ManageRoom, MappingOption, PartnerOption, SellerOption } from "./types";
@@ -27,39 +31,41 @@ function daysSince(dateStr: string | null): number | null {
   return diffMs / (1000 * 60 * 60 * 24);
 }
 
-function roomTypeLabel(roomType: string | null): string {
-  if (roomType === "GROUP") return "그룹";
-  if (roomType === "OPEN") return "오픈채팅";
-  if (roomType === "DIRECT") return "1:1";
-  return "-";
+const ROOM_TYPE_LABELS: Record<string, string> = { GROUP: "그룹", OPEN: "오픈채팅", DIRECT: "1:1" };
+
+const COLLECTOR_LABELS: Record<CollectorType, string> = {
+  KATOK_AUTO: "자동",
+  TXT_UPLOAD: "직접 업로드",
+  EXCLUDED: "-",
+};
+
+const STATUS_HINTS: Record<RoomStatus, string> = {
+  ACTIVE: "매일 아침 새 대화를 모읍니다",
+  ENDED: "거래가 끝난 방. 새 대화는 모으지 않고 지난 대화는 계속 봅니다",
+  EXCLUDED: "업무와 상관없는 방. 모으지 않고 대화 탭에도 나오지 않습니다",
+};
+const FOLDER_PAUSED_HINT = "수집하는 카톡 폴더에서 빠져 멈춘 방. 폴더에 다시 넣으면 다시 모읍니다";
+const STOP_STATUSES = ["ENDED", "EXCLUDED"] as const;
+
+const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
+const HEAD = "h-9 px-3 text-xs font-medium text-muted-foreground";
+const CELL = "px-3 py-1.5 text-xs text-slate-600";
+const ACTION = "h-7 px-0 text-xs";
+
+function Hint({ text, children }: { text: string; children: React.ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{text}</TooltipContent>
+    </Tooltip>
+  );
 }
-
-function collectorTypeLabel(collectorType: CollectorType): { label: string; variant: "status-active" | "status-info" | "outline" } {
-  switch (collectorType) {
-    case "KATOK_AUTO":
-      return { label: "자동(사장)", variant: "status-active" };
-    case "TXT_UPLOAD":
-      return { label: "txt 업로드(직원)", variant: "status-info" };
-    case "EXCLUDED":
-      return { label: "제외", variant: "outline" };
-  }
-}
-
-/** 다른 상태로 가는 버튼. 폴더에서 빠져 멈춘 방은 폴더가 다시 끄므로 「다시 수집」 대신 「정지」로 굳히게 한다. */
-const STATUS_ACTIONS: readonly { status: RoomStatus; label: string; hint: string }[] = [
-  { status: "ACTIVE", label: "다시 수집", hint: "새 대화를 다시 모읍니다" },
-  { status: "ENDED", label: ROOM_STATUS_LABELS.ENDED, hint: "거래가 끝난 방. 새 대화는 모으지 않고 지난 대화는 계속 봅니다" },
-  { status: "EXCLUDED", label: ROOM_STATUS_LABELS.EXCLUDED, hint: "업무와 상관없는 방. 모으지 않고 대화 탭에도 나오지 않습니다" },
-];
-
-const offers = (room: ManageRoom, status: RoomStatus) =>
-  room.folderPaused ? status !== "ACTIVE" : status !== room.status;
 
 const NONE_OPTION: MappingOption = {
   compositeValue: "__none__",
   kind: "PARTNER",
   entityId: "",
-  label: "미매핑",
+  label: "연결 안 함",
   searchableText: "",
 };
 
@@ -69,10 +75,11 @@ export function KatalkManageTab() {
   const [sellers, setSellers] = React.useState<SellerOption[]>([]);
   const [campaigns, setCampaigns] = React.useState<CampaignOption[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [switching, setSwitching] = React.useState<ManageRoom | null>(null);
   const [savingRoomKey, setSavingRoomKey] = React.useState<string | null>(null);
 
+  // 다시 불러올 때는 표를 그대로 둔다. 누를 때마다 표가 사라지면 보던 자리를 잃는다.
   const loadRooms = React.useCallback(async () => {
-    setLoading(true);
     try {
       const res = await fetch("/api/chat-room-mappings/manage");
       const data = await res.json();
@@ -107,7 +114,7 @@ export function KatalkManageTab() {
   const optionsWithNone = React.useMemo(() => [NONE_OPTION, ...mappingOptions], [mappingOptions]);
 
   const patchRoom = React.useCallback(
-    async (room: ManageRoom, patch: Record<string, unknown>) => {
+    async (room: ManageRoom, patch: Record<string, unknown>, done = "저장되었습니다.") => {
       setSavingRoomKey(room.roomKey);
       try {
         const res = await fetch("/api/chat-room-mappings/manage", {
@@ -120,7 +127,7 @@ export function KatalkManageTab() {
           toast.error(data.error ?? "저장에 실패했습니다.");
           return;
         }
-        toast.success("저장되었습니다.");
+        toast.success(done);
         await loadRooms();
       } catch {
         toast.error("저장 중 오류가 발생했습니다.");
@@ -131,171 +138,161 @@ export function KatalkManageTab() {
     [loadRooms]
   );
 
-  if (loading) {
-    return (
-      <div className="flex flex-col gap-3">
-        <ManageGuideNote />
-        <p className="p-6 text-sm text-muted-foreground">불러오는 중...</p>
-      </div>
+  const changeMapping = (room: ManageRoom, value: string) => {
+    if (value === "__none__") {
+      patchRoom(room, { entityType: null, entityId: null, campaignId: null });
+      return;
+    }
+    const option = mappingOptions.find((opt) => opt.compositeValue === value);
+    if (!option) return;
+    // 캠페인은 항상 특정 셀러에 속한다 — SELLER로 귀속 + campaignId 태깅.
+    patchRoom(
+      room,
+      option.kind === "CAMPAIGN"
+        ? { entityType: "SELLER", entityId: option.campaignSellerId ?? null, campaignId: option.entityId }
+        : { entityType: option.kind, entityId: option.entityId, campaignId: null },
     );
-  }
+  };
 
-  if (rooms.length === 0) {
-    return (
-      <div className="flex flex-col gap-3">
-        <ManageGuideNote />
-        <p className="p-6 text-sm text-muted-foreground">등록된 방 없음</p>
-      </div>
-    );
-  }
+  if (loading) return <p className="p-6 text-sm text-muted-foreground">불러오는 중...</p>;
+  if (rooms.length === 0) return <p className="p-6 text-sm text-muted-foreground">등록된 방 없음</p>;
+
+  const nextCollector: CollectorType = switching?.collectorType === "KATOK_AUTO" ? "TXT_UPLOAD" : "KATOK_AUTO";
 
   return (
-    <div className="flex flex-col gap-3">
-      <ManageGuideNote />
-      <div className="overflow-x-auto rounded-xl border border-border/60 bg-white">
-      <Table>
+    <>
+      <Table className="min-w-[1000px] table-fixed">
+        <colgroup>
+          <col />
+          <col className="w-56" />
+          <col className="w-24" />
+          <col className="w-24" />
+          <col className="w-28" />
+          <col className="w-20" />
+          <col className="w-52" />
+        </colgroup>
         <TableHeader>
-          <TableRow>
-            <TableHead>방 이름</TableHead>
-            <TableHead>유형</TableHead>
-            <TableHead>수집 담당</TableHead>
-            <TableHead>매핑</TableHead>
-            <TableHead>활동량</TableHead>
-            <TableHead>마지막 업로드/동기화</TableHead>
-            <TableHead>액션</TableHead>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className={HEAD}>방 이름</TableHead>
+            <TableHead className={HEAD}>
+              <Hint text="거래처·셀러·캠페인에 연결하면 그 방의 대화가 그 업체 기록으로 정리됩니다">
+                <span tabIndex={0} className={cn("cursor-help rounded-sm underline decoration-dotted underline-offset-4", FOCUS_RING)}>
+                  연결
+                </span>
+              </Hint>
+            </TableHead>
+            <TableHead className={HEAD}>수집 방법</TableHead>
+            <TableHead className={cn(HEAD, "text-right")}>모은 대화</TableHead>
+            <TableHead className={cn(HEAD, "text-right")}>마지막 대화</TableHead>
+            <TableHead className={cn(HEAD, "text-center")}>상태</TableHead>
+            <TableHead className={cn(HEAD, "text-center")}>관리</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {rooms.map((room) => {
             const stopped = room.status !== "ACTIVE";
+            const idleDays = daysSince(room.lastSyncedAt);
             const stale =
-              !stopped &&
-              room.collectorType === "TXT_UPLOAD" &&
-              (() => {
-                const days = daysSince(room.lastSyncedAt);
-                return days !== null && days > STALE_THRESHOLD_DAYS;
-              })();
-            const collector = stopped
-              ? { label: ROOM_STATUS_LABELS[room.status], variant: "outline" as const }
-              : collectorTypeLabel(room.collectorType);
+              !stopped && room.collectorType === "TXT_UPLOAD" && idleDays !== null && idleDays > STALE_THRESHOLD_DAYS;
             const isSaving = savingRoomKey === room.roomKey;
-
-            const mappingValue =
-              room.entityType && room.entityId ? `${room.entityType}:${room.entityId}` : "__none__";
+            const name = room.roomName ?? room.roomKey;
 
             return (
               <TableRow key={`${room.source}:${room.roomKey}`} className={stopped ? "bg-muted/50" : stale ? "bg-status-caution-bg" : undefined}>
-                <TableCell
-                  className={cn(
-                    "max-w-[220px] truncate font-medium",
-                    stopped ? "text-slate-600" : "text-foreground",
-                  )}
-                >
-                  {room.roomName ?? room.roomKey}
-                  {stale && (
-                    <span className="ml-1 inline-flex items-center gap-1 text-[10px] text-status-caution-text">
-                      <AlertTriangleIcon className="size-3" /> 7일 이상 미갱신
+                <TableCell className={CELL}>
+                  <div className="flex items-center gap-2">
+                    <span title={name} className={cn("truncate text-[13px] font-semibold", stopped ? "text-slate-600" : "text-foreground")}>
+                      {name}
                     </span>
-                  )}
+                    {room.roomType && <span className="shrink-0 text-muted-foreground">{ROOM_TYPE_LABELS[room.roomType]}</span>}
+                  </div>
                 </TableCell>
-                <TableCell>
-                  <Badge variant="outline" className="text-[11px]">
-                    {roomTypeLabel(room.roomType)}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant={collector.variant}
-                    className="text-[11px]"
-                    title={room.folderPaused ? "수집하는 카톡 폴더에서 빠진 방. 폴더에 다시 넣으면 다시 모읍니다" : undefined}
-                  >
-                    {collector.label}
-                  </Badge>
-                </TableCell>
-                <TableCell>
+                <TableCell className={CELL}>
                   {room.mapped ? (
-                    <div className="w-56">
+                    <div className="[&>button]:h-8 [&>button]:py-0 [&>button]:text-xs">
                       <SearchableDropdown
                         items={optionsWithNone}
-                        value={mappingValue}
+                        value={room.entityType && room.entityId ? `${room.entityType}:${room.entityId}` : "__none__"}
                         disabled={isSaving}
                         getSearchableText={(opt) => opt.searchableText}
                         getLabel={(opt) => opt.label}
                         getValue={(opt) => opt.compositeValue}
                         placeholder="거래처/셀러/캠페인 검색"
                         emptyMessage="검색 결과 없음"
-                        onValueChange={(value) => {
-                          if (value === "__none__") {
-                            patchRoom(room, { entityType: null, entityId: null, campaignId: null });
-                            return;
-                          }
-                          const option = mappingOptions.find((opt) => opt.compositeValue === value);
-                          if (!option) return;
-                          if (option.kind === "CAMPAIGN") {
-                            // 캠페인은 항상 특정 셀러에 속한다 — SELLER로 귀속 + campaignId 태깅.
-                            patchRoom(room, {
-                              entityType: "SELLER",
-                              entityId: option.campaignSellerId ?? null,
-                              campaignId: option.entityId,
-                            });
-                            return;
-                          }
-                          patchRoom(room, {
-                            entityType: option.kind,
-                            entityId: option.entityId,
-                            campaignId: null,
-                          });
-                        }}
+                        onValueChange={(value) => changeMapping(room, value)}
                       />
                     </div>
                   ) : (
-                    <Badge variant="outline" className="text-[11px] text-muted-foreground">
-                      미매핑
-                    </Badge>
+                    <span className="px-2.5 text-muted-foreground">연결 안 함</span>
                   )}
                 </TableCell>
-                <TableCell className="text-xs text-muted-foreground">
-                  {room.messageCount !== null ? `${room.messageCount}건` : "-"}
+                <TableCell className={CELL}>{COLLECTOR_LABELS[room.collectorType]}</TableCell>
+                <TableCell className={cn(CELL, "text-right tabular-nums")}>
+                  {room.messageCount === null ? "-" : `${formatNumber(room.messageCount)}건`}
                 </TableCell>
-                <TableCell className="text-xs text-muted-foreground">
-                  {room.lastSyncedAt ? new Date(room.lastSyncedAt).toLocaleString("ko-KR") : "-"}
-                </TableCell>
-                <TableCell>
-                  <div className="flex gap-1">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 px-2 text-[11px]"
-                      disabled={isSaving || !room.mapped || stopped}
-                      onClick={() => {
-                        const nextCollectorType =
-                          room.collectorType === "KATOK_AUTO" ? "TXT_UPLOAD" : "KATOK_AUTO";
-                        // m10 리뷰 반영: KATOK_AUTO로 전환하면 사장 Mac 러너가 이 방을 자동
-                        // 수집하기 시작한다 — 직원이 계속 txt 업로드를 하면 이중 수집이 될 수
-                        // 있으므로 전환 전 확인을 받는다.
-                        const confirmMessage =
-                          nextCollectorType === "KATOK_AUTO"
-                            ? "자동 수집 담당(사장 Mac)으로 전환하시겠습니까? 전환 후 직원이 이 방을 txt로 계속 업로드하면 이중 수집이 발생할 수 있습니다."
-                            : "txt 업로드 담당(직원)으로 전환하시겠습니까? 사장 Mac 자동 수집이 이 방에서 중단됩니다.";
-                        if (!window.confirm(confirmMessage)) return;
-                        patchRoom(room, { collectorType: nextCollectorType });
-                      }}
-                    >
-                      담당 전환
-                    </Button>
-                    {STATUS_ACTIONS.filter((action) => offers(room, action.status)).map((action) => (
-                      <Button
-                        key={action.status}
-                        size="sm"
-                        variant="outline"
-                        className="h-7 px-2 text-[11px]"
-                        title={action.hint}
-                        disabled={isSaving || !room.mapped}
-                        onClick={() => patchRoom(room, { status: action.status })}
+                <TableCell className={cn(CELL, "text-right tabular-nums")}>
+                  {stale ? (
+                    <Hint text="7일 넘게 올린 대화가 없습니다. 최근 대화가 있으면 다시 올려 주세요">
+                      <span
+                        tabIndex={0}
+                        className={cn("inline-flex cursor-help items-center gap-1 rounded-sm align-middle font-semibold text-status-caution-text", FOCUS_RING)}
                       >
-                        {action.label}
-                      </Button>
-                    ))}
+                        <AlertTriangleIcon role="img" aria-label="7일 이상 미갱신" className="size-3.5" />
+                        {formatDate(room.lastSyncedAt)}
+                      </span>
+                    </Hint>
+                  ) : (
+                    <span title={room.lastSyncedAt ? new Date(room.lastSyncedAt).toLocaleString("ko-KR") : undefined}>
+                      {formatDate(room.lastSyncedAt)}
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell className={cn(CELL, "text-center")}>
+                  <Hint text={room.folderPaused ? FOLDER_PAUSED_HINT : STATUS_HINTS[room.status]}>
+                    <Badge variant={stopped ? "outline" : "status-active"}>{ROOM_STATUS_LABELS[room.status]}</Badge>
+                  </Hint>
+                </TableCell>
+                <TableCell className={CELL}>
+                  <div className="flex justify-center gap-1.5">
+                    <Button
+                      variant="outline"
+                      className={cn(ACTION, "w-20")}
+                      disabled={isSaving || !room.mapped || stopped}
+                      onClick={() => setSwitching(room)}
+                    >
+                      방법 바꾸기
+                    </Button>
+                    {STOP_STATUSES.map((status) => {
+                      const on = room.status === status;
+                      // 폴더에서 빠져 멈춘 방은 여기서 켜도 다음 수집 때 폴더가 다시 끈다.
+                      const locked = on && room.folderPaused;
+                      return (
+                        <Hint
+                          key={status}
+                          text={locked ? FOLDER_PAUSED_HINT : on ? "다시 누르면 수집합니다" : STATUS_HINTS[status]}
+                        >
+                          <Button
+                            variant="outline"
+                            aria-pressed={on}
+                            aria-disabled={locked || undefined}
+                            className={cn(
+                              ACTION,
+                              "w-12",
+                              on && cn(SELECTED_TOGGLE, "border-primary/30 hover:bg-primary/15 hover:text-primary"),
+                              locked && "cursor-not-allowed opacity-60",
+                            )}
+                            disabled={isSaving || !room.mapped}
+                            onClick={() => {
+                              if (locked) return;
+                              const next = on ? "ACTIVE" : status;
+                              patchRoom(room, { status: next }, `「${ROOM_STATUS_LABELS[next]}」 상태로 바꿨습니다.`);
+                            }}
+                          >
+                            {ROOM_STATUS_LABELS[status]}
+                          </Button>
+                        </Hint>
+                      );
+                    })}
                   </div>
                 </TableCell>
               </TableRow>
@@ -303,24 +300,25 @@ export function KatalkManageTab() {
           })}
         </TableBody>
       </Table>
-      </div>
-    </div>
-  );
-}
-
-/**
- * 비개발자 직원용 방 관리 안내 문구. 방을 거래처/셀러/캠페인에 연결(매핑)하면 대화 기록이
- * 자동으로 해당 업체 기록으로 정리된다는 것, 주황 강조는 "오래 업로드 안 된 방"임을 설명한다.
- */
-function ManageGuideNote() {
-  return (
-    <p className="text-xs leading-relaxed text-muted-foreground">
-      방을 거래처·셀러·캠페인에 연결(매핑)하면 그 방의 대화 기록이 해당 업체 기록으로 자동
-      정리됩니다.{" "}
-      <span className="inline-flex items-center gap-1 rounded bg-status-caution-bg px-1.5 py-0.5 text-status-caution-text">
-        주황색 표시
-      </span>
-      는 7일 이상 업로드가 없었던 방이라는 뜻이니, 최근 대화가 있다면 다시 업로드해주세요.
-    </p>
+      {/* 자동으로 바꾼 방을 직원이 계속 올리면 두 번 모인다. 그래서 바꾸기 전에 묻는다. */}
+      <ConfirmActionDialog
+        open={switching !== null}
+        onOpenChange={(open) => !open && setSwitching(null)}
+        title={`「${COLLECTOR_LABELS[nextCollector]}」 수집으로 바꿀까요?`}
+        description={
+          nextCollector === "KATOK_AUTO"
+            ? "매일 아침 자동으로 모읍니다. 바꾼 뒤에도 대화를 직접 올리면 같은 대화가 두 번 쌓일 수 있습니다."
+            : "자동 수집이 멈추고, 업로드 탭에서 대화를 직접 올려야 합니다."
+        }
+        confirmLabel="방법 바꾸기"
+        destructive={false}
+        onConfirm={async () => {
+          if (!switching) return;
+          const room = switching;
+          setSwitching(null);
+          await patchRoom(room, { collectorType: nextCollector });
+        }}
+      />
+    </>
   );
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/api-auth";
+import { roomId } from "@/lib/kakao/archive-types";
 import { roomStatusOf } from "@/lib/kakao/room-status";
 import { getPrisma } from "@/lib/prisma";
 import { ChatRoomMappingRepository, WorkRecordRepository } from "@/repositories/workRecordRepository";
@@ -28,7 +29,7 @@ export async function GET() {
   }
 
   const prisma = getPrisma();
-  const [partners, sellers] = await Promise.all([
+  const [partners, sellers, counts] = await Promise.all([
     entityIds.PARTNER.size > 0
       ? prisma.partner.findMany({
           where: { id: { in: Array.from(entityIds.PARTNER) } },
@@ -41,7 +42,15 @@ export async function GET() {
           select: { id: true, name: true, alias: true },
         })
       : Promise.resolve([]),
+    prisma.workRecord.groupBy({
+      by: ["source", "roomKey"],
+      where: { source: { in: ["KAKAO", "KAKAO_TXT"] }, roomKey: { not: null } },
+      _count: { _all: true },
+    }),
   ]);
+  const countByRoom = new Map(
+    counts.flatMap(({ source, roomKey, _count }) => (roomKey ? [[roomId({ source, roomKey }), _count._all] as const] : [])),
+  );
   const partnerNameById = new Map(partners.map((p) => [p.id, p.name]));
   const sellerNameById = new Map(sellers.map((s) => [s.id, s.alias || s.name]));
 
@@ -64,7 +73,7 @@ export async function GET() {
           : null,
     campaignId: m.campaignId,
     lastSyncedAt: m.lastSyncedAt,
-    messageCount: null as number | null,
+    messageCount: countByRoom.get(roomId(m)) ?? 0,
     mapped: true,
   }));
 

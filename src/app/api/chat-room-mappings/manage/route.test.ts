@@ -8,6 +8,7 @@ const chatRoomUpsertMock = vi.fn();
 const attributeByRoomMock = vi.fn();
 const partnerFindManyMock = vi.fn();
 const sellerFindManyMock = vi.fn();
+const recordGroupByMock = vi.fn();
 
 vi.mock("@/lib/api-auth", () => ({
   requireAuth: () => requireAuthMock(),
@@ -34,6 +35,7 @@ vi.mock("@/lib/prisma", () => ({
   getPrisma: () => ({
     partner: { findMany: (...args: unknown[]) => partnerFindManyMock(...args) },
     seller: { findMany: (...args: unknown[]) => sellerFindManyMock(...args) },
+    workRecord: { groupBy: (...args: unknown[]) => recordGroupByMock(...args) },
   }),
 }));
 
@@ -57,6 +59,7 @@ describe("GET /api/chat-room-mappings/manage", () => {
     listUnmappedRoomsMock.mockResolvedValue([]);
     partnerFindManyMock.mockResolvedValue([]);
     sellerFindManyMock.mockResolvedValue([]);
+    recordGroupByMock.mockResolvedValue([]);
   });
 
   it("세션이 없으면 401을 반환한다", async () => {
@@ -92,6 +95,8 @@ describe("GET /api/chat-room-mappings/manage", () => {
     );
     partnerFindManyMock.mockResolvedValue([{ id: "partner-1", name: "테스트 파트너" }]);
 
+    recordGroupByMock.mockResolvedValue([{ source: "KAKAO", roomKey: "room-a", _count: { _all: 12 } }]);
+
     const response = await GET();
     const body = await response.json();
 
@@ -100,7 +105,7 @@ describe("GET /api/chat-room-mappings/manage", () => {
     const mappedRoom = body.rooms.find((r: { roomKey: string }) => r.roomKey === "room-a");
     expect(mappedRoom.entityName).toBe("테스트 파트너");
     expect(mappedRoom.mapped).toBe(true);
-    expect(mappedRoom).toMatchObject({ status: "ENDED", folderPaused: false });
+    expect(mappedRoom).toMatchObject({ status: "ENDED", folderPaused: false, messageCount: 12 });
     const unmappedRoom = body.rooms.find((r: { roomKey: string }) => r.roomKey === "TXT:xyz");
     expect(unmappedRoom.mapped).toBe(false);
     expect(unmappedRoom.messageCount).toBe(5);
