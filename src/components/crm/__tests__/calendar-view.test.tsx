@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { CalendarView, type CalendarCampaign } from "../calendar-view";
+import { campaignStatusLabels, type CampaignStatus } from "@/lib/crm-types";
 
 // 팝오버는 열릴 때 매출 한 줄을 부른다(T-225). 기본은 「네이버 미연동」 응답 — 매출과
 // 무관한 테스트가 실제 네트워크나 실패 로그에 기대지 않게 한다.
@@ -40,7 +41,7 @@ function campaign(over: Partial<CalendarCampaign> & { id: string }): CalendarCam
 }
 
 function conflictBarCount(container: HTMLElement): number {
-  // 충돌 링은 하드코딩 red에서 시맨틱 토큰으로 이관됨(ring-status-urgent/50).
+  // 충돌 링은 하드코딩 red에서 시맨틱 토큰으로 이관됨(ring-status-urgent).
   return container.querySelectorAll('[class*="ring-status-urgent"]').length;
 }
 
@@ -519,5 +520,98 @@ describe("CalendarView 자금 마커 — 지연은 색 말고 모양으로도 �
     expect(pending.length).toBeGreaterThan(0);
     for (const marker of overdue) expect(marker.querySelector(".lucide-circle-alert")).not.toBeNull();
     for (const marker of pending) expect(marker.querySelector(".lucide-circle-alert")).toBeNull();
+  });
+});
+
+describe("CalendarView 주별 레인 (2026-12-28 시안 5번)", () => {
+  const day = (d: string) => `2026-07-${d}T00:00:00.000Z`;
+  const weekOf = (bar: HTMLElement) => bar.parentElement!.parentElement as HTMLElement;
+
+  it("이어지는 바가 하나뿐인 주에서는 맨 위 줄로 올라오고 주 높이도 최소로 돌아온다", () => {
+    render(
+      <CalendarView
+        month="2026-07"
+        campaigns={[
+          campaign({ id: "a", sellerId: "s1", startDate: day("06"), endDate: day("11") }),
+          campaign({ id: "b", sellerId: "s2", startDate: day("06"), endDate: day("11") }),
+          campaign({ id: "c", sellerId: "s3", startDate: day("06"), endDate: day("11") }),
+          campaign({ id: "tail", sellerId: "s4", startDate: day("09"), endDate: day("14") }),
+        ]}
+      />,
+    );
+    const [first, second] = screen.getAllByTitle(/^딜-tail · /);
+    expect(first.style.top).toBe("88px"); // 넷째 줄
+    expect(second.style.top).toBe("4px"); // 다음 주에는 첫 줄
+    expect(weekOf(first).style.height).toBe("120px");
+    expect(weekOf(second).style.height).toBe("64px"); // 최소 높이
+  });
+
+  it("한 주에 20건이 넘어도 전부 그리고, 주 높이가 그만큼 늘어난다", () => {
+    render(
+      <CalendarView
+        month="2026-07"
+        campaigns={Array.from({ length: 23 }, (_, i) =>
+          campaign({ id: `n${i}`, sellerId: `s${i}`, startDate: day("06"), endDate: day("08") }),
+        )}
+      />,
+    );
+    const bars = screen.getAllByTitle(/^딜-n/);
+    expect(bars).toHaveLength(23);
+    expect(new Set(bars.map((b) => b.style.top)).size).toBe(23);
+    expect(weekOf(bars[0]).style.height).toBe(`${23 * 28 + 8}px`);
+  });
+});
+
+describe("CalendarView 바 색 — 끝난 판매는 물러난다 (2026-12-28 시안 5번)", () => {
+  const statuses = Object.keys(campaignStatusLabels) as CampaignStatus[];
+  const FINISHED: CampaignStatus[] = [
+    "CLOSED",
+    "SETTLEMENT_WAIT",
+    "SETTLEMENT_IN_PROGRESS",
+    "COMPLETED",
+  ];
+  const toneClasses = (el: Element) =>
+    [...el.classList].filter((c) => /^(bg|border)(-|$)/.test(c)).sort();
+
+  function renderAll() {
+    render(
+      <CalendarView
+        month="2026-07"
+        campaigns={statuses.map((status, i) =>
+          campaign({
+            id: status,
+            status,
+            sellerId: `s${i}`,
+            startDate: "2026-07-06T00:00:00.000Z",
+            endDate: "2026-07-08T00:00:00.000Z",
+          }),
+        )}
+      />,
+    );
+    return new Map(
+      statuses.map((s) => [s, screen.getByTitle(new RegExp(`\\(${campaignStatusLabels[s]}\\)$`))]),
+    );
+  }
+
+  it("판매중은 진한 채움, 끝난 네 상태는 흰 글자를 쓰지 않는 옅은 채움이다", () => {
+    const bars = renderAll();
+    expect([...bars.get("ACTIVE")!.classList]).toEqual(
+      expect.arrayContaining(["bg-status-active", "text-white"]),
+    );
+    for (const status of FINISHED) {
+      const classes = [...bars.get(status)!.classList];
+      expect(classes, status).not.toContain("text-white");
+      expect(classes, status).toContain("border");
+    }
+  });
+
+  it("범례 표식은 여덟 상태 모두 바와 같은 채움·테두리다", () => {
+    const bars = renderAll();
+    for (const status of statuses) {
+      const swatch = [...document.querySelectorAll("span.inline-flex")]
+        .find((el) => el.textContent === campaignStatusLabels[status])!
+        .querySelector("span")!;
+      expect(toneClasses(swatch), status).toEqual(toneClasses(bars.get(status)!));
+    }
   });
 });

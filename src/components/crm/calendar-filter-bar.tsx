@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { statusBarClassName } from "@/components/crm/status-badge";
+import { calendarBarClassName } from "@/components/crm/calendar-bar-tone";
 import { campaignStatusLabels, type CampaignStatus } from "@/lib/crm-types";
 import { cn } from "@/lib/utils";
 
@@ -110,7 +110,7 @@ export function CalendarFilterBar({
               onCheckedChange={() => onStatusToggle(status)}
             >
               <span
-                className={cn("size-2.5 shrink-0 rounded-[3px]", statusBarClassName[status])}
+                className={cn("size-2.5 shrink-0 rounded-[3px]", calendarBarClassName[status])}
               />
               {label}
             </DropdownMenuCheckboxItem>
