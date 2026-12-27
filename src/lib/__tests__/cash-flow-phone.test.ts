@@ -57,9 +57,16 @@ describe("홈 카드와 7일 안에 받을 돈", () => {
     expect(buildHomeCash(all, TODAY)).toEqual({
       balance: 1000,
       due: { count: 2, amount: 100, unknown: 1 },
-      nextIncome: { date: "2026-03-13", amount: 300 },
+      nextIncome: { date: "2026-03-13", count: 1, amount: 300, unknown: 0 },
     });
     expect(buildHomeCash(plan([]), TODAY)).toEqual({ balance: 1000, due: { count: 0, amount: 0, unknown: 0 }, nextIncome: null });
+  });
+
+  it("금액을 모르는 입금이 더 이르면 그날을 다음 입금으로 낸다", () => {
+    const unknown = row("미정입금", { direction: "in", date: "2026-03-12", placed: "2026-03-12", amount: null });
+    expect(buildHomeCash(plan([income, unknown]), TODAY).nextIncome).toEqual({ date: "2026-03-12", count: 1, amount: 0, unknown: 1 });
+    const sameDay = { ...unknown, date: "2026-03-13", placed: "2026-03-13" };
+    expect(buildHomeCash(plan([income, sameDay]), TODAY).nextIncome).toEqual({ date: "2026-03-13", count: 2, amount: 300, unknown: 1 });
   });
 
   it("8일째 입금과 지난 입금은 빼고 센다", () => {

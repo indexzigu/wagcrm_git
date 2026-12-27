@@ -680,11 +680,12 @@ export function incomeSoon(plan: CashFlowPlan, today: string): { amount: number;
 /** 휴대폰 홈 카드에 적는 값. */
 export function buildHomeCash(plan: CashFlowPlan, today: string) {
   const due = plan.rows.filter((row) => isDueNow(row, today));
-  const income = expectedIncome(plan, today).filter((row) => row.amount != null);
+  const income = expectedIncome(plan, today);
   const date = income.reduce<string | null>((min, row) => (min == null || row.placed! < min ? row.placed : min), null);
+  const next = income.filter((row) => row.placed === date);
   return {
     balance: plan.balance,
     due: { count: due.length, amount: sumAmounts(due), unknown: due.filter((row) => row.amount == null).length },
-    nextIncome: date == null ? null : { date, amount: sumAmounts(income.filter((row) => row.placed === date)) },
+    nextIncome: date == null ? null : { date, count: next.length, amount: sumAmounts(next), unknown: next.filter((row) => row.amount == null).length },
   };
 }
