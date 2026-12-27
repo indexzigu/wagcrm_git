@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminOnly } from "@/components/crm/admin-only";
 import * as React from "react";
 import { toast } from "@/lib/toast";
 import { CheckIcon, Trash2Icon } from "lucide-react";
@@ -454,16 +455,18 @@ export function ReviewTable({
                       <RawCellsTooltip rawCells={row.rawCells} />
                     </TableCell>
                     <TableCell>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                        aria-label={`${row.optionName ?? row.productName ?? "행"} 삭제`}
-                        disabled={savingRowId === row.id || row.mappingStatus === "APPLIED"}
-                        onClick={() => void deleteRow(row.id)}
-                      >
-                        <Trash2Icon className="size-3.5" />
-                      </Button>
+                      <AdminOnly>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          aria-label={`${row.optionName ?? row.productName ?? "행"} 삭제`}
+                          disabled={savingRowId === row.id || row.mappingStatus === "APPLIED"}
+                          onClick={() => void deleteRow(row.id)}
+                        >
+                          <Trash2Icon className="size-3.5" />
+                        </Button>
+                      </AdminOnly>
                     </TableCell>
                   </TableRow>
                 ))}

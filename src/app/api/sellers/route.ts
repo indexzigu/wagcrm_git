@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { createSellerSchema } from "@/lib/validations/seller";
 import { requireAuth } from "@/lib/api-auth";
+import { adminOnlyResponse } from "@/lib/operator-guard";
+import { sellerCreateLimit } from "@/lib/operator-limits";
 import { getAuthContext } from "@/lib/auth-context";
 import { revalidateMasterDataCaches } from "@/lib/cache-tags";
 import { sellerService } from "@/services/sellerService";
@@ -58,6 +60,9 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
+
+  const denied = adminOnlyResponse(sellerCreateLimit(auth.context.role, parsed.data));
+  if (denied) return denied;
 
   const authCtx = await getAuthContext();
   const actor = authCtx?.email ?? "SYSTEM";

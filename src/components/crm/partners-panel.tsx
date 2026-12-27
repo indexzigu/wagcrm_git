@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminOnly } from "@/components/crm/admin-only";
 import { FormDialogActions, FormDialogFrame } from "./form-dialog-frame";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -685,59 +686,61 @@ export function PartnersPanel({
                   className="flex-1"
                   aria-invalid={!!createErrors.businessNumber}
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-9 shrink-0 text-xs"
-                  disabled={createForm.businessNumber.length !== 10 || bizPreviewing}
-                  aria-label={bizPreviewing ? "사업자 정보 조회 중" : undefined}
-                  onClick={async () => {
-                    const bn = createForm.businessNumber;
-                    if (bn.length !== 10) return;
-                    setBizPreviewing(true);
-                    setBizPreview(null);
-                    try {
-                      // 임시로 저장 없이 국세청 API를 직접 호출할 수 없으므로
-                      // 빈 거래처를 만들어서 조회 후 결과를 프리뷰에 표시
-                      const tempRes = await fetch("/api/partners", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          name: "__biz_preview_temp__",
-                          type: "BRAND",
-                          businessNumber: bn,
-                        }),
-                      });
-                      if (!tempRes.ok) throw new Error();
-                      const temp = await tempRes.json();
-                      const infoRes = await fetch(`/api/partners/${temp.id}/business-info?force=true`);
-                      const info = await infoRes.json();
-                      // 임시 거래처 삭제
-                      await fetch(`/api/partners/${temp.id}`, { method: "DELETE" }).catch(() => null);
-                      if (info.companyStatus) {
-                        setBizPreview({
-                          companyStatus: info.companyStatus,
-                          companyRole: info.companyRole ?? "",
-                          ceoName: info.ceoName,
-                          address: info.address,
+                <AdminOnly>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 shrink-0 text-xs"
+                    disabled={createForm.businessNumber.length !== 10 || bizPreviewing}
+                    aria-label={bizPreviewing ? "사업자 정보 조회 중" : undefined}
+                    onClick={async () => {
+                      const bn = createForm.businessNumber;
+                      if (bn.length !== 10) return;
+                      setBizPreviewing(true);
+                      setBizPreview(null);
+                      try {
+                        // 임시로 저장 없이 국세청 API를 직접 호출할 수 없으므로
+                        // 빈 거래처를 만들어서 조회 후 결과를 프리뷰에 표시
+                        const tempRes = await fetch("/api/partners", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            name: "__biz_preview_temp__",
+                            type: "BRAND",
+                            businessNumber: bn,
+                          }),
                         });
-                      } else {
-                        toast.error("사업자 정보를 조회하지 못했습니다.");
+                        if (!tempRes.ok) throw new Error();
+                        const temp = await tempRes.json();
+                        const infoRes = await fetch(`/api/partners/${temp.id}/business-info?force=true`);
+                        const info = await infoRes.json();
+                        // 임시 거래처 삭제
+                        await fetch(`/api/partners/${temp.id}`, { method: "DELETE" }).catch(() => null);
+                        if (info.companyStatus) {
+                          setBizPreview({
+                            companyStatus: info.companyStatus,
+                            companyRole: info.companyRole ?? "",
+                            ceoName: info.ceoName,
+                            address: info.address,
+                          });
+                        } else {
+                          toast.error("사업자 정보를 조회하지 못했습니다.");
+                        }
+                      } catch {
+                        toast.error("사업자 정보 조회에 실패했습니다.");
+                      } finally {
+                        setBizPreviewing(false);
                       }
-                    } catch {
-                      toast.error("사업자 정보 조회에 실패했습니다.");
-                    } finally {
-                      setBizPreviewing(false);
-                    }
-                  }}
-                >
-                  {bizPreviewing ? (
-                    <RefreshCw className="size-3.5 animate-spin" aria-hidden="true" />
-                  ) : (
-                    "조회"
-                  )}
-                </Button>
+                    }}
+                  >
+                    {bizPreviewing ? (
+                      <RefreshCw className="size-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      "조회"
+                    )}
+                  </Button>
+                </AdminOnly>
               </div>
               <FieldError>{createErrors.businessNumber}</FieldError>
               {bizPreview && (
@@ -1285,14 +1288,16 @@ export function PartnersPanel({
                   key={contact.id}
                   className="relative rounded-lg border border-border bg-card px-3 py-3"
                 >
-                  <button
-                    type="button"
-                    className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
-                    onClick={() => setPendingContactDelete({ id: contact.id, name: contact.name })}
-                    aria-label={`${contact.name} 삭제`}
-                  >
-                    <X className="size-3.5" />
-                  </button>
+                  <AdminOnly>
+                    <button
+                      type="button"
+                      className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                      onClick={() => setPendingContactDelete({ id: contact.id, name: contact.name })}
+                      aria-label={`${contact.name} 삭제`}
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </AdminOnly>
                   <div className="space-y-0.5 pr-6">
                     <InlineEditField
                       label="이름"
@@ -1504,14 +1509,16 @@ export function PartnersPanel({
         {/* 거래처 삭제 */}
         <Separator />
         <div className="flex justify-end pb-4">
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => setDeleteDialogOpen(true)}
-          >
-            <Trash2 className="mr-1.5 size-4" />
-            거래처 삭제
-          </Button>
+          <AdminOnly>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setDeleteDialogOpen(true)}
+            >
+              <Trash2 className="mr-1.5 size-4" />
+              거래처 삭제
+            </Button>
+          </AdminOnly>
         </div>
       </div>
     </div>

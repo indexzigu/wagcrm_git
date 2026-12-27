@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminOnly } from "@/components/crm/admin-only";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Activity, Building2, Copy, DollarSign, ExternalLink, FileText, ImageDown, Info, Link2, MessageSquareTextIcon, Pencil, SendHorizonal, Trash2, TrendingUp, UserRound, X } from "lucide-react";
 
@@ -1204,17 +1205,19 @@ export function CampaignSidePanel({
                         </div>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      className="ml-1 flex size-7 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring hover:text-destructive"
-                      onClick={() =>
-                        setPendingNoteDelete({ id: note.id, preview: previewText(note.content) })
-                      }
-                      aria-label="노트 삭제"
-                      title="노트 삭제"
-                    >
-                      <Trash2 className="size-3.5" aria-hidden />
-                    </button>
+                    <AdminOnly>
+                      <button
+                        type="button"
+                        className="ml-1 flex size-7 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring hover:text-destructive"
+                        onClick={() =>
+                          setPendingNoteDelete({ id: note.id, preview: previewText(note.content) })
+                        }
+                        aria-label="노트 삭제"
+                        title="노트 삭제"
+                      >
+                        <Trash2 className="size-3.5" aria-hidden />
+                      </button>
+                    </AdminOnly>
                   </div>
                   <p className="mt-3 whitespace-pre-wrap text-[13px] leading-6 text-foreground">
                     {note.content}

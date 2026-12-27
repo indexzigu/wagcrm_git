@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { updateDealSchema } from "@/lib/validations/deal";
 import { getAuthContext } from "@/lib/auth-context";
+import { denyDealPartnerChange } from "@/lib/operator-guard";
 import { revalidateMasterDataCaches } from "@/lib/cache-tags";
 import {
   dealService,
@@ -43,6 +44,9 @@ export async function PATCH(request: Request, context: Context) {
 
     const auth = await getAuthContext();
     const actor = auth?.email ?? "SYSTEM";
+
+    const denied = await denyDealPartnerChange(auth?.role, id, parsed.data.partnerId);
+    if (denied) return denied;
 
     const updatedDeal = await dealService.updateDeal(id, parsed.data, actor);
     revalidateMasterDataCaches();

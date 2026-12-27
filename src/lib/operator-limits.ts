@@ -21,6 +21,8 @@ export const ADMIN_ONLY_CAMPAIGN_FIELDS = [
   "supplierInvoiceIssuedAt",
   "sellerInvoiceIssuedAt",
   "invoiceInfo",
+  // `invoiceInfo` 의 다른 이름이다(`resolveSettlementStates`).
+  "notesFromImport",
   "accountingCompletedAt",
   "isManualSettlementSales",
   "isManualSellerExpense",
@@ -36,6 +38,7 @@ export const ADMIN_ONLY_CAMPAIGN_FIELDS = [
 
 /** 정산 금액을 다시 계산하게 만드는 칸 — 매출을 적는 정산 대기까지는 operator 의 일이고, 정산이 시작되면 잠긴다. */
 export const LOCKED_ONCE_SETTLING_FIELDS = [
+  "returnPeriodEndDate",
   "sellerTaxType",
   "actualSales",
   "operatingExpense",
@@ -53,7 +56,7 @@ export const LOCKED_ONCE_SETTLING_FIELDS = [
 ] as const satisfies readonly (keyof CampaignPatchData)[];
 
 /** 조합 캠페인은 이 칸을 형제에게도 쓴다(`fanOutMemberSchedule`·`propagateGroupStatus`). */
-const GROUP_SHARED_FIELDS = ["status", "startDate", "endDate"] as const satisfies readonly (keyof CampaignPatchData)[];
+const GROUP_SHARED_FIELDS = ["status", "startDate", "endDate", "returnPeriodEndDate"] as const satisfies readonly (keyof CampaignPatchData)[];
 
 const SETTLING: CampaignStatus = "SETTLEMENT_IN_PROGRESS";
 const FINISHED: CampaignStatus = "COMPLETED";
@@ -106,6 +109,9 @@ type SettlementMarks = {
   supplierInvoiceIssuedAt: Date | null;
   sellerInvoiceIssuedAt: Date | null;
   accountingCompletedAt: Date | null;
+  expectedDepositDate: Date | null;
+  expectedPayoutDate: Date | null;
+  expectedSupplierPayoutDate: Date | null;
 };
 
 export function groupMembershipLimit(
@@ -117,7 +123,8 @@ export function groupMembershipLimit(
     row.isDepositReceived ||
     row.isPayoutCompleted ||
     row.isSupplierPayoutCompleted ||
-    Boolean(row.supplierInvoiceIssuedAt || row.sellerInvoiceIssuedAt || row.accountingCompletedAt);
+    Boolean(row.supplierInvoiceIssuedAt || row.sellerInvoiceIssuedAt || row.accountingCompletedAt) ||
+    Boolean(row.expectedDepositDate || row.expectedPayoutDate || row.expectedSupplierPayoutDate);
   return campaigns.some(
     (row) => isSettlementLocked(row.status) || hasMarks(row) || (row.group !== null && hasMarks(row.group)),
   )
@@ -142,6 +149,10 @@ export function partnerAccountLimit(
     : null;
 }
 
+export function sellerCreateLimit(role: UserRole | undefined, data: { residentNumber?: string }): string | null {
+  return role === "operator" && data.residentNumber ? "주민등록번호는 관리자만 넣을 수 있습니다." : null;
+}
+
 /** 셀러의 소속 거래처를 바꾸면 돈 받을 계좌가 바뀐다(거래처 계좌가 셀러 계좌보다 먼저다). 계좌가 적혀 있으면 막는다. */
 export function sellerPartnerLimit(
   role: UserRole | undefined,
@@ -151,6 +162,18 @@ export function sellerPartnerLimit(
   if (role !== "operator" || !current || nextPartnerId === undefined || (nextPartnerId || null) === current.agencyId) return null;
   return current.agency?.bankAccount || current.accountNumber
     ? "정산 계좌가 적힌 셀러의 거래처 연결은 관리자만 바꿀 수 있습니다."
+    : null;
+}
+
+/** 거래처를 바꾸면 공급 대금을 받을 계좌가 바뀐다. 정산이 시작된 캠페인이 하나라도 쓰는 판매 조건이면 막는다. */
+export function dealPartnerLimit(
+  role: UserRole | undefined,
+  nextPartnerId: string | null | undefined,
+  current: { partnerId: string | null; campaigns: readonly { status: string }[] } | null,
+): string | null {
+  if (role !== "operator" || !current || nextPartnerId === undefined || (nextPartnerId || null) === current.partnerId) return null;
+  return current.campaigns.some((campaign) => isSettlementLocked(campaign.status))
+    ? "정산이 시작된 캠페인이 있는 판매 조건의 거래처는 관리자만 바꿀 수 있습니다."
     : null;
 }
 

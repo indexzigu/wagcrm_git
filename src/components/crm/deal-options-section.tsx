@@ -1,3 +1,4 @@
+import { AdminOnly } from "@/components/crm/admin-only";
 import React from "react";
 import { ChevronDown, ArrowUp, ArrowDown, Pencil, Trash2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -135,15 +136,17 @@ export function DealOptionsSection({ deal, fetchDealDetails }: DealOptionsSectio
                     >
                       <Pencil className="size-3.5 text-muted-foreground" />
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-7 hover:bg-status-urgent-bg hover:text-status-urgent-text"
-                      aria-label={`${formatOptionDealName(deal.dealName, opt.dealName)} 삭제`}
-                      onClick={() => void handleRemoveOption(opt.id)}
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
+                    <AdminOnly>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 hover:bg-status-urgent-bg hover:text-status-urgent-text"
+                        aria-label={`${formatOptionDealName(deal.dealName, opt.dealName)} 삭제`}
+                        onClick={() => void handleRemoveOption(opt.id)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </AdminOnly>
                   </div>
                 </div>
               ))}

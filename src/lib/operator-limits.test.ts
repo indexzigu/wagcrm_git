@@ -4,6 +4,8 @@ import {
   LOCKED_ONCE_SETTLING_FIELDS,
   campaignCreateLimit,
   campaignPatchLimit,
+  dealPartnerLimit,
+  sellerCreateLimit,
   checklistLimit,
   groupMembershipLimit,
   groupSiblingLimit,
@@ -36,7 +38,7 @@ describe("campaignPatchLimit", () => {
       expect(campaignPatchLimit("operator", { [field]: null }, "SETTLEMENT_IN_PROGRESS"), field).not.toBeNull();
     }
     expect(campaignPatchLimit("operator", { status: "SETTLEMENT_WAIT" }, "SETTLEMENT_IN_PROGRESS")).not.toBeNull();
-    expect(campaignPatchLimit("operator", { notesFromImport: "메모" }, "SETTLEMENT_IN_PROGRESS")).toBeNull();
+    expect(campaignPatchLimit("operator", { campaignName: "이름" }, "SETTLEMENT_IN_PROGRESS")).toBeNull();
   });
 
   it("처음부터 정산 완료로 만들 수 없다", () => {
@@ -54,6 +56,7 @@ describe("조합 캠페인", () => {
   it("형제에게 번지는 수정은 형제가 끝났거나 정산 중이면 막힌다", () => {
     expect(groupSiblingLimit("operator", { status: "ACTIVE" }, ["COMPLETED"])).not.toBeNull();
     expect(groupSiblingLimit("operator", { endDate: "2026-03-05" }, ["ACTIVE", "COMPLETED"])).not.toBeNull();
+    expect(groupSiblingLimit("operator", { returnPeriodEndDate: "2026-03-05" }, ["COMPLETED"])).not.toBeNull();
     expect(groupSiblingLimit("operator", { status: "ACTIVE" }, ["SETTLEMENT_IN_PROGRESS"])).not.toBeNull();
     expect(groupSiblingLimit("operator", { status: "ACTIVE" }, ["PROPOSAL"])).toBeNull();
     expect(groupSiblingLimit("operator", { campaignName: "이름" }, ["COMPLETED"])).toBeNull();
@@ -64,6 +67,7 @@ describe("조합 캠페인", () => {
     const clean = {
       isDepositReceived: false, isPayoutCompleted: false, isSupplierPayoutCompleted: false,
       supplierInvoiceIssuedAt: null, sellerInvoiceIssuedAt: null, accountingCompletedAt: null,
+      expectedDepositDate: null, expectedPayoutDate: null, expectedSupplierPayoutDate: null,
     };
     const row = { ...clean, status: "ACTIVE", group: null };
     expect(groupMembershipLimit("operator", [row, { ...row, group: clean }])).toBeNull();
@@ -71,11 +75,29 @@ describe("조합 캠페인", () => {
     expect(groupMembershipLimit("operator", [{ ...row, isPayoutCompleted: true }])).not.toBeNull();
     expect(groupMembershipLimit("operator", [{ ...row, group: { ...clean, isDepositReceived: true } }])).not.toBeNull();
     expect(groupMembershipLimit("operator", [{ ...row, group: { ...clean, supplierInvoiceIssuedAt: new Date(0) } }])).not.toBeNull();
+    expect(groupMembershipLimit("operator", [{ ...row, group: { ...clean, expectedPayoutDate: new Date(0) } }])).not.toBeNull();
     expect(groupMembershipLimit("admin", [{ ...row, status: "COMPLETED" }])).toBeNull();
   });
 });
 
 describe("계좌·주민등록번호·점검표", () => {
+  it("정산이 시작된 캠페인이 쓰는 판매 조건은 거래처를 바꿀 수 없다", () => {
+    const deal = { partnerId: "p1", campaigns: [{ status: "ACTIVE" }] };
+    const settling = { partnerId: "p1", campaigns: [{ status: "SETTLEMENT_IN_PROGRESS" }] };
+    expect(dealPartnerLimit("operator", "p2", deal)).toBeNull();
+    expect(dealPartnerLimit("operator", "p2", settling)).not.toBeNull();
+    expect(dealPartnerLimit("operator", null, settling)).not.toBeNull();
+    expect(dealPartnerLimit("operator", "p1", settling)).toBeNull();
+    expect(dealPartnerLimit("operator", undefined, settling)).toBeNull();
+    expect(dealPartnerLimit("admin", "p2", settling)).toBeNull();
+  });
+
+  it("셀러를 등록할 때도 주민등록번호는 관리자만 넣는다", () => {
+    expect(sellerCreateLimit("operator", { residentNumber: "가짜" })).not.toBeNull();
+    expect(sellerCreateLimit("operator", {})).toBeNull();
+    expect(sellerCreateLimit("admin", { residentNumber: "가짜" })).toBeNull();
+  });
+
   it("계좌가 적힌 셀러의 거래처 연결은 관리자만 바꾼다", () => {
     const blank = { agencyId: null, accountNumber: null, agency: null };
     const linked = { agencyId: "p1", accountNumber: null, agency: { bankAccount: "가상은행 1" } };

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminOnly } from "@/components/crm/admin-only";
 import { useEffect, useState } from "react";
 import { withMutationFeedback } from "@/lib/use-mutation-feedback";
 import { Button } from "@/components/ui/button";
@@ -137,31 +138,33 @@ export function CampaignTemplatePicker({ onSelect }: CampaignTemplatePickerProps
                   .join(" · ") || "설정 없음"}
               </p>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="ml-2 h-7 w-7 shrink-0 p-0 opacity-0 transition-opacity group-hover:opacity-100"
-              disabled={deletingId === template.id}
-              onClick={(e) => handleDelete(e, template.id)}
-              aria-label={`${template.name} 삭제`}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="text-muted-foreground"
+            <AdminOnly>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-2 h-7 w-7 shrink-0 p-0 opacity-0 transition-opacity group-hover:opacity-100"
+                disabled={deletingId === template.id}
+                onClick={(e) => handleDelete(e, template.id)}
+                aria-label={`${template.name} 삭제`}
               >
-                <path d="M3 6h18" />
-                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-              </svg>
-            </Button>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-muted-foreground"
+                >
+                  <path d="M3 6h18" />
+                  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                </svg>
+              </Button>
+            </AdminOnly>
           </button>
         ))}
       </div>

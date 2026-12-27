@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminOnly } from "@/components/crm/admin-only";
 import { useDealPanelData } from "@/hooks/useDealPanelData";
 import { DealAssetSection } from "./deal-asset-section";
 import { DealOptionsSection } from "./deal-options-section";
@@ -828,39 +829,41 @@ function DealsPanelContent({
         </div>
 
         {/* Delete Deal */}
-        <div className="pb-4">
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button
-                variant="destructive"
-                size="sm"
-                className="w-full"
-                disabled={deleting}
-              >
-                <Trash2 className="mr-1.5 size-4" />판매 조건 삭제
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>판매 조건을 삭제하시겠습니까?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  이 작업은 되돌릴 수 없습니다. 판매 조건 &quot;{deal.dealName}
-                  &quot;이(가) 영구적으로 삭제됩니다.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel disabled={deleting}>취소</AlertDialogCancel>
-                <AlertDialogAction
+        <AdminOnly>
+          <div className="pb-4">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
                   variant="destructive"
-                  onClick={handleDelete}
+                  size="sm"
+                  className="w-full"
                   disabled={deleting}
                 >
-                  {deleting ? "삭제 중..." : "삭제"}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
+                  <Trash2 className="mr-1.5 size-4" />판매 조건 삭제
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>판매 조건을 삭제하시겠습니까?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    이 작업은 되돌릴 수 없습니다. 판매 조건 &quot;{deal.dealName}
+                    &quot;이(가) 영구적으로 삭제됩니다.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={deleting}>취소</AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="destructive"
+                    onClick={handleDelete}
+                    disabled={deleting}
+                  >
+                    {deleting ? "삭제 중..." : "삭제"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+        </AdminOnly>
       </div>
 
       {/* Sticky save button */}

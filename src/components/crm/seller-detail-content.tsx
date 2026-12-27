@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminOnly } from "@/components/crm/admin-only";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link2, Loader2, Trash2, Archive, ExternalLink, FileText, Upload, Building2, Plus, X, Eye, EyeOff } from "lucide-react";
 import { useUserRole } from "@/hooks/use-user-role";
@@ -1230,16 +1231,18 @@ export function SellerDetailContent({
                                   )}
                                 </td>
                                 <td className="px-3 py-2 text-center">
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-6 w-6 text-muted-foreground hover:text-status-urgent-text hover:bg-status-urgent-bg rounded"
-                                    onClick={() => handleDeleteHistory(snapshot.id)}
-                                    aria-label={`${formatDate(snapshot.snapshotDate)} 기록 삭제`}
-                                  >
-                                    <Trash2 className="h-3 w-3" aria-hidden="true" />
-                                  </Button>
+                                  <AdminOnly>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6 text-muted-foreground hover:text-status-urgent-text hover:bg-status-urgent-bg rounded"
+                                      onClick={() => handleDeleteHistory(snapshot.id)}
+                                      aria-label={`${formatDate(snapshot.snapshotDate)} 기록 삭제`}
+                                    >
+                                      <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                    </Button>
+                                  </AdminOnly>
                                 </td>
                               </tr>
                             ))}
@@ -1363,14 +1366,16 @@ export function SellerDetailContent({
 
           {/* Delete Button */}
           <div className="border-t border-border/70 pt-4">
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => setDeleteDialogOpen(true)}
-            >
-              <Trash2 className="mr-1 size-3.5" />
-              셀러 삭제
-            </Button>
+            <AdminOnly>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeleteDialogOpen(true)}
+              >
+                <Trash2 className="mr-1 size-3.5" />
+                셀러 삭제
+              </Button>
+            </AdminOnly>
           </div>
         </div>
       </div>

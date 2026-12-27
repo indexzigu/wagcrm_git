@@ -39,6 +39,22 @@ const ADMIN_ONLY_APIS: Record<string, string> = {
   "/api/campaigns/[id]/actual-sales": "PATCH",
   "/api/campaigns/[id]/invoices": "POST",
   "/api/campaigns/[id]": "DELETE",
+  "/api/sellers/[id]/history": "DELETE",
+  "/api/sellers/[id]": "DELETE",
+  "/api/price-sheets/[id]/rows/[rowId]": "DELETE",
+  "/api/price-monitoring/official-mall": "DELETE",
+  "/api/price-monitoring/labels": "DELETE",
+  "/api/price-monitoring/channel-prices": "DELETE",
+  "/api/partners/contacts/[contactId]": "DELETE",
+  "/api/partners/[id]/order-rules": "DELETE",
+  "/api/partners/[id]": "DELETE",
+  "/api/deals/[id]/claims": "DELETE",
+  "/api/deals/[id]": "DELETE",
+  "/api/campaigns/templates/[id]": "DELETE",
+  "/api/campaigns/[id]/notes": "DELETE",
+  "/api/campaign-groups/[id]": "DELETE",
+  "/api/campaign-checklist/items/[itemId]": "DELETE",
+  "/api/assets/[id]": "DELETE",
   "/api/campaigns/[id]/settlement-status": "PATCH",
   "/api/cash-balance": "POST",
   "/api/chat-room-mappings/manage": "GET PATCH",
@@ -191,6 +207,14 @@ describe("operator 라우트 목록", () => {
         .map((variant) => `${method} ${variant}`);
     });
     expect(open).toEqual([]);
+  });
+
+  it("지우는 요청은 연결 풀기와 되돌릴 수 있는 기각만 열린다", () => {
+    expect(apis.filter(({ path, method }) => method === "DELETE" && isOperatorAllowed(fill(path), method)).map(({ path }) => path).sort()).toEqual([
+      "/api/links/deal/[dealId]",
+      "/api/links/seller-partner",
+      "/api/reference-inbox/[id]",
+    ]);
   });
 
   it("모르는 주소와 메서드는 막힌다", () => {

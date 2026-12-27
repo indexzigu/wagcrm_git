@@ -1,7 +1,7 @@
 /** `operator-limits.ts` 의 판정에 필요한 현재 값을 읽어 403 응답까지 만드는 서버 쪽 절반. 막히지 않으면 null. */
 import { NextResponse } from "next/server";
 import { ADMIN_ONLY_REASON, type UserRole } from "@/lib/auth-roles";
-import { campaignPatchLimit, groupMembershipLimit, sellerPartnerLimit } from "@/lib/operator-limits";
+import { campaignPatchLimit, dealPartnerLimit, groupMembershipLimit, sellerPartnerLimit } from "@/lib/operator-limits";
 import { getPrisma } from "@/lib/prisma";
 
 const MARKS = {
@@ -11,6 +11,9 @@ const MARKS = {
   supplierInvoiceIssuedAt: true,
   sellerInvoiceIssuedAt: true,
   accountingCompletedAt: true,
+  expectedDepositDate: true,
+  expectedPayoutDate: true,
+  expectedSupplierPayoutDate: true,
 } as const;
 
 export function adminOnlyResponse(limit: string | null): NextResponse | null {
@@ -34,6 +37,20 @@ export async function denyCampaignRelink(role: UserRole | undefined, id: string,
   if (role !== "operator") return null;
   const campaign = await getPrisma().salesCampaign.findUnique({ where: { id }, select: { status: true } });
   return adminOnlyResponse(campaign && campaignPatchLimit(role, { dealId }, campaign.status));
+}
+
+export async function denyDealPartnerChange(
+  role: UserRole | undefined,
+  dealId: string,
+  partnerId: string | null | undefined,
+): Promise<NextResponse | null> {
+  if (role !== "operator" || partnerId === undefined) return null;
+  const settling = { status: { in: ["SETTLEMENT_IN_PROGRESS", "COMPLETED"] } };
+  const [deal, viaItems] = await Promise.all([
+    getPrisma().deal.findUnique({ where: { id: dealId }, select: { partnerId: true, campaigns: { where: settling, select: { status: true }, take: 1 } } }),
+    getPrisma().salesCampaign.findMany({ where: { ...settling, campaignDeals: { some: { dealId } } }, select: { status: true }, take: 1 }),
+  ]);
+  return adminOnlyResponse(dealPartnerLimit(role, partnerId, deal && { ...deal, campaigns: [...deal.campaigns, ...viaItems] }));
 }
 
 export async function denySellerPartnerChange(
