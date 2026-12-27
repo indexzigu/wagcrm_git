@@ -174,7 +174,7 @@ export function buildRetroMessage(facts: RetroFacts): CampaignMessage {
   if (facts.orders !== null) totals.push(`주문 ${facts.orders.toLocaleString("ko-KR")}건`);
   const lines = [...dateWarning(facts.period), `• ${totals.join(" · ")}`];
   if (facts.sales !== null && facts.salesMissing > 0) {
-    lines.push(`• 매출이 0이거나 기록되지 않은 상품이 ${facts.salesMissing}개 있습니다`);
+    lines.push(`• 매출이 0이거나 기록되지 않은 상품이 ${facts.salesMissing}개 있어 위 매출은 전체가 아닐 수 있습니다`);
   }
   lines.push(comparisonLine(facts), inflowLine(facts.inflow));
   if (facts.posts > 0) lines.push(`• 홍보 게시물: ${facts.posts}건 등록`);

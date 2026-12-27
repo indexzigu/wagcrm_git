@@ -241,10 +241,15 @@ async function loadOrderFigures(prisma: AppPrismaClient, members: UnitMember[]) 
     },
   });
   const memberIds = new Set(members.map((member) => member.id));
-  const usable = rows.every((row) => !row.isActive && row.salesCampaigns.every(({ id }) => memberIds.has(id)));
-  const orders = usable ? rows.reduce((sum, row) => sum + (row.cachedDistinctOrderCount ?? 0), 0) : 0;
-  // 마감 때 집계가 0 이면 「주문 0건」과 「집계 전」을 가를 수 없다 — 모르는 것으로 둔다.
-  if (orders === 0) return { orders: null, paths: [] };
+  // 집계가 0 이면 「주문 0건」과 「집계 전」을 가를 수 없다. 하나라도 그러면 합이 일부일 수 있어 모르는 것으로 둔다.
+  const usable = rows.every(
+    (row) =>
+      !row.isActive &&
+      isRecorded(row.cachedDistinctOrderCount) &&
+      row.salesCampaigns.every(({ id }) => memberIds.has(id)),
+  );
+  if (!usable) return { orders: null, paths: [] };
+  const orders = rows.reduce((sum, row) => sum + (row.cachedDistinctOrderCount ?? 0), 0);
   const byPath = new Map<string, number>();
   for (const row of rows) {
     for (const entry of parseStoredJson<StoredInsights>(row.cachedInsights)?.inflow ?? []) {

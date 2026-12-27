@@ -215,7 +215,7 @@ describe("회고", () => {
     expect(await run()).toMatchObject({ retroSent: 0 });
     await db.salesCampaign.update({ where: { id: second.id }, data: { status: "SETTLEMENT_WAIT" } });
     expect(await run()).toMatchObject({ retroSent: 1 });
-    expect(sent[0]).toContain("매출이 0이거나 기록되지 않은 상품이 1개");
+    expect(sent[0]).toContain("기록되지 않은 상품이 1개 있어 위 매출은 전체가 아닐 수 있습니다");
   });
 
   it("지난 회차의 매출이 일부만 있으면 그렇다고 밝히고 비율을 만들지 않는다", async () => {
@@ -237,6 +237,16 @@ describe("회고", () => {
     const common = { groupId: "g1", salesChannel: "OWN_MALL_NAVER", actualSales: 1_000, status: "SETTLEMENT_WAIT" };
     await ended({ ...common, orderCampaignId: order.id });
     await ended({ ...common, dealId: "d2" });
+    expect(await run()).toMatchObject({ retroSent: 1 });
+    expect(sent[0]).not.toContain("주문 7건");
+  });
+
+  it("조합의 주문 캠페인 하나가 아직 집계 전이면 나머지 건수를 전체처럼 적지 않는다", async () => {
+    await db.campaignGroup.create({ data: { id: "g1", sellerId: "s1" } });
+    for (const [dealId, count] of [["d1", 7], ["d2", 0]] as const) {
+      const order = await db.orderCampaign.create({ data: { name: dealId, sellerName: "셀러A", isActive: false, cachedDistinctOrderCount: count } });
+      await ended({ groupId: "g1", dealId, salesChannel: "OWN_MALL_NAVER", actualSales: 1_000, orderCampaignId: order.id });
+    }
     expect(await run()).toMatchObject({ retroSent: 1 });
     expect(sent[0]).not.toContain("주문 7건");
   });
