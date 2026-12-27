@@ -29,7 +29,7 @@ import {
   type CandidateEvent,
   type CandidateListResult,
 } from "@/lib/google-calendar-sync";
-import { isReadOnlyInboundCalendar, listMergedInboundCandidateEvents } from "./icloud-ics";
+import { ICLOUD_FINANCE_CALENDAR_ID, isReadOnlyInboundCalendar, listMergedInboundCandidateEvents } from "./icloud-ics";
 import { getPrisma } from "@/lib/prisma";
 import { isSqliteDatabaseUrl } from "@/lib/prisma-client";
 import { parseStoredJsonObject } from "@/lib/stored-json";
@@ -48,7 +48,7 @@ import { LOCAL_HINT_TIMEOUT_MS, extractTitleHintsLocal, resetLocalHintWarnings }
 import { parseCalendarTitle } from "./parse-title";
 import { resolveInboundTarget, type ProposalDraft, type ResolveResult } from "./resolve-target";
 import { INBOUND_SKIP_ALREADY_CURRENT, INBOUND_SKIP_OPEN_PROPOSAL, INBOUND_STATUS } from "./status";
-import type { InboundDictionary, ParsedCalendarIntent, ParseFailure } from "./types";
+import type { InboundDictionary, ParsedCalendarIntent, ParseFailure, TitleHints } from "./types";
 
 /**
  * 한 회차 기안 상한. 평시엔 하루 몇 건이라 걸리지 않는다 — 데이터 결함(대량 붙여넣기 등)이 결재함
@@ -389,6 +389,14 @@ function rowWriter(work: Work, now: Date, deps: CalendarInboundScanDeps) {
   return { save, base, detach };
 }
 
+/** 회계 캘린더에는 돈이 오가는 날만 적는다 — 입금·지급으로 읽히지 않은 일정을 판매 회차로 만들지 않는다. */
+function parseEvent(event: CandidateEvent, dict: InboundDictionary, hints?: TitleHints): ParseResult {
+  const parsed = parseCalendarTitle(event.summary, dict, hints);
+  return parsed.ok && parsed.intent.kind === "campaign" && event.calendarId === ICLOUD_FINANCE_CALENDAR_ID
+    ? { ok: false, reason: "money_transfer" }
+    : parsed;
+}
+
 /** 아직 못 푼 제목을 해석 대기로 적는다 — 다음 회차가 `stage` 부터 잇는다. 조건부 쓰기(승인과 겹치면 손뗀다). */
 async function saveAwaiting(
   work: Work,
@@ -650,8 +658,8 @@ async function scanOnce(opts: ScanOptions): Promise<ScanSummary> {
         summary.dropped++;
         continue;
       }
-      const byRule = parseCalendarTitle(work.event.summary, dict);
-      if (byRule.ok) {
+      const byRule = parseEvent(work.event, dict);
+      if (byRule.ok || byRule.reason === "money_transfer") {
         record(await settleParsed(work, byRule, now, deps));
         continue;
       }
@@ -700,7 +708,7 @@ async function scanOnce(opts: ScanOptions): Promise<ScanSummary> {
           const hint = result.results.get(String(i)) ?? NONE;
           let parsed: ParseResult = b.ruleFailure;
           if (hint.kind === "hints") {
-            parsed = parseCalendarTitle(b.work.event.summary, dict, hint.hints);
+            parsed = parseEvent(b.work.event, dict, hint.hints);
             if (parsed.ok) summary.geminiResolved++;
           }
           // none·힌트로도 유일하게 안 맞음 → 마지막 단계라 SKIPPED 로 닫는다(사유는 그 해석의 실패 사유).
@@ -727,8 +735,8 @@ async function scanOnce(opts: ScanOptions): Promise<ScanSummary> {
         summary.dropped++;
         continue;
       }
-      const byRule = parseCalendarTitle(work.event.summary, dict);
-      if (byRule.ok) {
+      const byRule = parseEvent(work.event, dict);
+      if (byRule.ok || byRule.reason === "money_transfer") {
         record(await settleParsed(work, byRule, now, deps));
         continue;
       }
@@ -753,7 +761,7 @@ async function scanOnce(opts: ScanOptions): Promise<ScanSummary> {
         localDown = true;
       }
       if (local.kind === "hints") {
-        const byLocal = parseCalendarTitle(work.event.summary, dict, local.hints);
+        const byLocal = parseEvent(work.event, dict, local.hints);
         if (byLocal.ok) {
           summary.localResolved++;
           record(await settleParsed(work, byLocal, now, deps));

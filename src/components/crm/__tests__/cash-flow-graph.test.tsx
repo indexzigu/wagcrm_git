@@ -27,6 +27,10 @@ function todayLabel(rows: CashFlowRow[], others: CashFlowPlan["others"]) {
 }
 
 describe("그래프의 날짜별 설명", () => {
+  it("화면보다 앞서 통장에서 나간 지급은 오늘 나갈 돈으로 적지 않는다", () => {
+    expect(todayLabel([{ ...row, seenInBank: "2026-02-18" }], [])).not.toContain("지급");
+  });
+
   it("통장에 이미 찍힌 지급은 캠페인 외 출금으로만 적는다", () => {
     const label = todayLabel([{ ...row, seenInBank: TODAY, bankLine: "others:2026-03-09" }], [{ date: TODAY, amount: 300 }]);
     expect(label).toContain("캠페인 외 300");

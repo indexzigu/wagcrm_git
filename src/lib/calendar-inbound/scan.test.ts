@@ -352,6 +352,19 @@ describe("runCalendarInboundScan", () => {
     }
   });
 
+  it.each([
+    ["돈 이동 표시가 있는 제목", { summary: "와이그라운드 → 샘플셀러 테스트브랜드 (100)" }],
+    ["회계 캘린더의 종류 없는 제목", { calendarId: "icloud:finance" }],
+  ])("%s 은 새 회차로 올리지 않고 힌트도 묻지 않은 채 닫는다", async (_, over) => {
+    const h = makeHarness([ev("e1", over)]);
+
+    const summary = await runCalendarInboundScan({ now: NOW, deps: h.deps });
+
+    expect(summary).toMatchObject({ proposed: 0, skippedUnparsed: 1, awaitingHint: 0 });
+    expect(h.extractHintsLocal).not.toHaveBeenCalled();
+    expect(h.rows.get("e1")).toMatchObject({ status: "SKIPPED", skipReason: "money_transfer" });
+  });
+
   it("규칙 실패 → 로컬 1회 → 못 풀면 해석 대기(gemini) → 다음 회차 일괄 → none 이면 SKIPPED · 같은 지문은 다시 해석하지 않는다", async () => {
     const h = makeHarness([ev("e1", { summary: "치과 예약" })]);
 

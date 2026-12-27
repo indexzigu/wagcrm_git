@@ -217,6 +217,7 @@ describe("통장 거래와 대금 칸", () => {
     const old = move({ at: "2026-02-18T01:00:00Z" });
     for (const result of [plan([open], 1000, [], [], [], [old]), plan([open], 1000, [], [], [{ ...old, campaignId: open.id, moneySlot: "payout" }])]) {
       expect(result.rows[0]).toMatchObject({ done: false, seenInBank: "2026-02-18", bankLine: null });
+      expect(buildWeeks(result, TODAY, "all", "").map((week) => week.out)).toEqual([0]);
       expect(result.lowest?.balance).toBe(1000);
     }
   });

@@ -612,9 +612,9 @@ export function buildWeeks(plan: CashFlowPlan, today: string, filter: CashFlowFi
   const rank = (row: CashFlowRow) => (row.done ? 0 : row.placed == null ? 1 : row.direction === "out" ? 2 : 3);
   const order = (a: CashFlowRow, b: CashFlowRow) =>
     (a.placed ?? today).localeCompare(b.placed ?? today) || rank(a) - rank(b) || (a.date ?? "").localeCompare(b.date ?? "");
-  // 통장에 이미 찍힌 돈은 통장 거래 줄이 센다. 그 줄이 이 보기에 없으면 대금 줄이 센다.
+  // 통장에 이미 찍힌 돈은 통장 거래 줄이 센다. 그 줄이 이 보기에 없으면 대금 줄이 세고, 화면보다 앞선 거래면 아무도 세지 않는다.
   const lines = new Set([...buckets.values()].flat().map((row) => row.key));
-  const countedByBank = (row: CashFlowRow) => row.bankLine != null && lines.has(row.bankLine);
+  const countedByBank = (row: CashFlowRow) => row.seenInBank != null && (row.bankLine == null || lines.has(row.bankLine));
   const total = (rows: CashFlowRow[], direction: "in" | "out") =>
     rows.reduce(
       (sum, row) => (row.direction === direction && (row.placed || row.date == null) && !countedByBank(row) ? sum + (row.amount ?? 0) : sum),
