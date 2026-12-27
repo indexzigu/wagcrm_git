@@ -30,6 +30,7 @@ import { campaignStatusLabels, partnerTypeLabels, salesChannelLabels } from "@/l
 import { FIELD_LABELS } from "@/lib/field-labels";
 import { SETTLEMENT_COUNTERPARTY_LABEL, SETTLEMENT_INVOICE_MODE_LABEL } from "@/lib/settlement-items";
 import { readCalendarInboundRef, type CalendarInboundRef } from "@/lib/calendar-inbound/ref";
+import { applyStatementPaymentArgsSchema } from "@/lib/statement-payment-ref";
 import type { ProposalArgLabels } from "@/lib/agent/resolve-entity-label";
 import { AlertTriangleIcon, ExternalLinkIcon } from "lucide-react";
 
@@ -1103,6 +1104,59 @@ function UpdateCampaignItemsPreview({
 }
 
 /**
+ * 공급사 대금 입력(브랜드 정산서 메일) — 총액·지급 예정일의 「지금 → 바뀔」, 정산서 달별 내역, 캠페인별로 나눠 넣을 금액.
+ * 앞선 달 대금은 이미 보냈을 수 있어 달마다 지급일을 함께 보인다.
+ */
+function ApplyStatementPaymentPreview({ args, targetEntityName }: { args: Record<string, unknown>; targetEntityName: string | null | undefined }) {
+  const parsed = applyStatementPaymentArgsSchema.safeParse(args);
+  if (!parsed.success) return null;
+  const { members, lines, totalKrw, payoutDate, expectedPayoutDate, sellerMatched } = parsed.data;
+  const label = (value: string) => (value.trim() === "" ? "이름 없음" : value);
+  return (
+    <>
+      <Rows
+        rows={[
+          ["캠페인", members.length > 1 ? `${label(members[0].name)} 외 ${members.length - 1}건` : asText(targetEntityName) ?? label(members[0].name)],
+          ["물품대금", `미입력 → ${asMoney(totalKrw)}`],
+          [
+            "지급 예정일",
+            payoutDate === null || payoutDate === expectedPayoutDate
+              ? (expectedPayoutDate ?? "미정")
+              : `${expectedPayoutDate ?? "미정"} → ${payoutDate}`,
+          ],
+          ["정산서", lines.length === 1 ? lines[0].label : null],
+        ]}
+      />
+      {!sellerMatched && <CautionLine>정산서의 셀러 이름이 이 캠페인과 다릅니다. 거래처와 금액만 같습니다.</CautionLine>}
+      {lines.length > 1 && (
+        <>
+          <SectionTitle>정산서 {lines.length}통</SectionTitle>
+          <Rows
+            rows={lines.map((line) => [
+              `${Number(line.yearMonth.slice(5))}월분`,
+              `${asMoney(line.amountKrw)} · 지급일 ${line.dueDate ?? "미정"}`,
+            ])}
+          />
+        </>
+      )}
+      {members.length > 1 && (
+        <>
+          <SectionTitle>캠페인별 금액</SectionTitle>
+          <dl className="grid w-fit max-w-full grid-cols-[minmax(0,auto)_auto] gap-x-6 gap-y-1">
+            {members.map((member) => (
+              <div key={member.campaignId} className="contents">
+                <dt className="min-w-0 break-words text-muted-foreground">{label(member.name)}</dt>
+                <dd className="text-right text-foreground tabular-nums">{asMoney(member.goodsCostKrw)}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+    </>
+  );
+}
+
+/**
  * 저장될 값의 미리보기. 미리보기를 가진 action 만 그리고, 나머지는 `null` 을 돌려
  * 기존 표시(제목 한 줄)를 그대로 둔다.
  *
@@ -1150,6 +1204,8 @@ export function ProposalPayloadPreview({
       <CreateSalesCampaignGroupRoundPreview args={args} />
     ) : action === "update_campaign_items" ? (
       <UpdateCampaignItemsPreview args={args} targetEntityName={targetEntityName} />
+    ) : action === "apply_statement_payment" ? (
+      <ApplyStatementPaymentPreview args={args} targetEntityName={targetEntityName} />
     ) : null;
   if (!body && !origin) return null;
   return (

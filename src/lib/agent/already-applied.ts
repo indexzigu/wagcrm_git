@@ -11,6 +11,7 @@ import {
   sameComparable,
 } from "./record-update-entities";
 import { matchesExpected } from "./settlement-amount-guards";
+import { applyStatementPaymentArgsSchema } from "@/lib/statement-payment-ref";
 
 /**
  * 실패(FAILED)한 기안이 **다른 경로로 이미 반영됐는가** — 결재함 실패 탭이 「반영완료」 배지와 종결 버튼을 띄우는 근거.
@@ -72,10 +73,24 @@ async function updateSettlementAmountApplied(args: unknown, db: AlreadyAppliedDb
   return matchesExpected(campaign[parsed.data.field], parsed.data.newAmountKrw);
 }
 
+async function applyStatementPaymentApplied(args: unknown, db: AlreadyAppliedDb): Promise<boolean> {
+  const parsed = applyStatementPaymentArgsSchema.safeParse(args);
+  if (!parsed.success) return false;
+  const { members, payoutDate } = parsed.data;
+  for (const member of members) {
+    const snapshot = await readRecordSnapshot(db as Prisma.TransactionClient, "CAMPAIGN", member.campaignId);
+    if (!snapshot) return false;
+    if (!sameComparable(currentValueOf("CAMPAIGN", snapshot, "settlementGoodsCost"), member.goodsCostKrw)) return false;
+    if (payoutDate && !sameComparable(currentValueOf("CAMPAIGN", snapshot, "expectedSupplierPayoutDate"), payoutDate)) return false;
+  }
+  return true;
+}
+
 const DETECTORS: Record<string, (args: unknown, db: AlreadyAppliedDb) => Promise<boolean>> = {
   confirm_settlement: confirmSettlementApplied,
   update_record: updateRecordApplied,
   update_settlement_amount: updateSettlementAmountApplied,
+  apply_statement_payment: applyStatementPaymentApplied,
 };
 
 export async function detectAlreadyApplied(payload: unknown, db: AlreadyAppliedDb): Promise<boolean> {

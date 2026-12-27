@@ -900,3 +900,37 @@ describe("update_campaign_items preview", () => {
     expect(screen.getByText(/브랜드 정산 합계와 브랜드에 발행할 매출계산서 예상 금액에서 함께 빠집니다/)).toBeTruthy();
   });
 });
+
+describe("공급사 대금 입력(정산서 메일)", () => {
+  const args = {
+    groupId: "g1",
+    totalKrw: 550_000,
+    members: [
+      { campaignId: "c1", name: "샘플 상품 A", goodsCostKrw: 400_000 },
+      { campaignId: "c2", name: "샘플 상품 B", goodsCostKrw: 150_000 },
+    ],
+    payoutDate: "2026-11-30",
+    expectedPayoutDate: "2026-10-20",
+    lines: [
+      { yearMonth: "2026-09", amountKrw: 200_000, dueDate: "2026-10-20", label: "9월 공구" },
+      { yearMonth: "2026-10", amountKrw: 350_000, dueDate: "2026-11-30", label: "10월 공구" },
+    ],
+    sellerMatched: true,
+  };
+
+  it("총액·날짜 변화, 정산서 달별 내역, 캠페인별 금액을 모두 보여준다", () => {
+    render(<ProposalPayloadPreview action="apply_statement_payment" args={args} />);
+    for (const text of [
+      "샘플 상품 A 외 1건", "미입력 → 550,000원", "2026-10-20 → 2026-11-30",
+      "200,000원 · 지급일 2026-10-20", "350,000원 · 지급일 2026-11-30", "400,000원", "150,000원",
+    ]) expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.queryByText(/셀러 이름이 이 캠페인과 다릅니다/)).toBeNull();
+  });
+
+  it("셀러 이름이 다르면 알리고, 모양이 깨진 기안은 그리지 않는다", () => {
+    const { container, rerender } = render(<ProposalPayloadPreview action="apply_statement_payment" args={{ ...args, sellerMatched: false }} />);
+    expect(screen.getByText(/셀러 이름이 이 캠페인과 다릅니다/)).toBeTruthy();
+    rerender(<ProposalPayloadPreview action="apply_statement_payment" args={{ ...args, totalKrw: 1 }} />);
+    expect(container.textContent).toBe("");
+  });
+});

@@ -42,6 +42,15 @@ export type StatementInvoice = {
   dueDate: string | null;
 };
 
+/** 정산서의 대금 행이 말하는 「우리가 브랜드에 보낼 돈」 — 표 형식(「<우리> ▶<브랜드> 금액 날짜」)만. */
+export type StatementOutgoingPayment = {
+  /** 몇 월분인가(정산월, "YYYY-MM") */
+  yearMonth: string;
+  amount: number;
+  /** 지급 요청일 — 못 읽었으면 null */
+  dueDate: string | null;
+};
+
 export type ParsedSettlementStatement = {
   format: StatementFormat;
   /** 프로모션명(표) 또는 제목의 대괄호 라벨(평문) — 캠페인 대조에 쓴다 */
@@ -54,6 +63,11 @@ export type ParsedSettlementStatement = {
   counterpartyLabel: string | null;
   subject: string;
   invoices: StatementInvoice[];
+  /**
+   * 우리가 브랜드에 보낼 대금. 브랜드가 우리에게 주는 정산서이거나, 대금 행이 여럿이거나, 정산월이 섞여
+   * 하나로 정할 수 없으면 없다(지어내지 않는다).
+   */
+  outgoingPayment?: StatementOutgoingPayment;
 };
 
 /** 정산서 메일일 수 있는 제목인가 — 본문을 받기 전 헤더 단계 거름망. */
@@ -184,8 +198,11 @@ function parseClosingTable(subject: string, text: string, ourName: string): Pars
   if (!header) return null;
   const promotion = /프로모션명\s+(.+?)\s+세금계산서\s*발행/.exec(text)?.[1]?.trim() ?? null;
 
-  // 대금 행: 「<지급자> ▶<수령자> 686,235 10월 20일」
-  const payment = /([^\s▶]+)\s*▶\s*([^\s▶]+)\s+([\d,]+)\s+(\d{1,2})월\s*(\d{1,2})일/.exec(text);
+  // 대금 행: 「<지급자> ▶<수령자> 686,235 10월 20일(화)」 — 「일」을 빠뜨린 「10월 20(화)」도 온다.
+  const payments = [
+    ...text.matchAll(/([^\s▶]+)\s*▶\s*([^\s▶]+)\s+([\d,]+)\s+(\d{1,2})월\s*(\d{1,2})\s*(?:일|(?=\())/g),
+  ];
+  const payment = payments[0] ?? null;
 
   const rowRe = /(총\s*매출|판매\s*수수료)\s+(\d{1,2})월\s+([\d,]+)\s+([^\s]+)/g;
   const rows = [...text.matchAll(rowRe)];
@@ -224,7 +241,22 @@ function parseClosingTable(subject: string, text: string, ourName: string): Pars
   const counterpartyLabel =
     invoices.find((invoice) => invoice.direction === "RECEIVE")?.issuerLabel ??
     (payment ? [payment[1], payment[2]].find((label) => !oursOrAlias(label)) ?? null : null);
-  return { format: "CLOSING_TABLE", promotionLabel: promotion, counterpartyLabel, subject, invoices };
+  // 「▶」 줄은 있는데 날짜를 못 읽어 `payments` 에서 빠진 것도 센다 — 둘 중 하나만 읽고 확정하지 않는다.
+  const arrowRows = [...text.matchAll(/▶\s*[^\s▶]+\s+[\d,]+/g)].length;
+  const amount = payment ? toAmount(payment[3]) : null;
+  const oneMonth = new Set(invoices.map((invoice) => invoice.yearMonth)).size === 1;
+  const outgoing =
+    payment && arrowRows === 1 && amount !== null && oneMonth && oursOrAlias(payment[1]) && !oursOrAlias(payment[2]);
+  return {
+    format: "CLOSING_TABLE",
+    promotionLabel: promotion,
+    counterpartyLabel,
+    subject,
+    invoices,
+    ...(outgoing
+      ? { outgoingPayment: { yearMonth: invoices[0].yearMonth, amount, dueDate: invoices[0].dueDate } }
+      : {}),
+  };
 }
 
 function parseOwnMallNotice(subject: string, text: string, ourName: string): ParsedSettlementStatement | null {

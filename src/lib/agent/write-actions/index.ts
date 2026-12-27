@@ -9,6 +9,7 @@
 import type { Prisma } from "@prisma/client";
 import { addCampaignItemsAction } from "./add-campaign-items";
 import { addEntityMemoAction } from "./add-entity-memo";
+import { applyStatementPaymentAction } from "./apply-statement-payment";
 import { changeDealStatusAction } from "./change-deal-status";
 import { confirmSettlementAction } from "./confirm-settlement";
 import { createCampaignRoundAction } from "./create-campaign-round";
@@ -33,7 +34,8 @@ import type { WriteActionDefinition, WriteActionEffectSpec, WriteActionResult } 
  * 하위품목을 덧붙이는 add_campaign_items(T-271)를 더하고, 네이버 상품에 연결된 주문캠페인을 새로 만드는 create_order_campaign 을
  * 더하고, 이전 회차와 스토어 상품으로 판매캠페인 다음 회차를 만드는 create_sales_campaign_round 를 더하고, 지난 캠페인 그룹을 이어
  * 다음 회차 캠페인들과 새 그룹을 만드는 create_sales_campaign_group_round 를 더하고, 브랜드 정산서로 이미 있는 판매캠페인 품목 줄의
- * 수량·요율을 채우는 update_campaign_items 를 더한 14종이다(승인은 언제나 수동, 사람만 — `approval-policy.ts`).
+ * 수량·요율을 채우는 update_campaign_items 를 더하고, 정산서 메일의 공급사 대금·지급일을 넣는 apply_statement_payment(메일
+ * 수집만 기안, 봇 도구 아님)를 더한 15종이다(승인은 언제나 수동, 사람만 — `approval-policy.ts`).
  */
 export const WRITE_ACTIONS: Record<string, WriteActionDefinition> = {
   add_entity_memo: addEntityMemoAction,
@@ -50,6 +52,7 @@ export const WRITE_ACTIONS: Record<string, WriteActionDefinition> = {
   create_sales_campaign_round: createSalesCampaignRoundAction,
   create_sales_campaign_group_round: createSalesCampaignGroupRoundAction,
   update_campaign_items: updateCampaignItemsAction,
+  apply_statement_payment: applyStatementPaymentAction,
 };
 
 export type WriteActionName = keyof typeof WRITE_ACTIONS;

@@ -52,8 +52,12 @@ export const SLACK_DECIDABLE_ACTIONS: ReadonlySet<WriteActionName> = new Set<Wri
  * - `update_campaign_items`(2026-12-06): 품목마다 「지금 → 바뀔 값」(수량·수수료율·셀러 수수료율·공급가)과 캠페인 합계 전후를
  *   함께 봐야 판단되는 돈 기안인데, 슬랙 카드 명세(`slack-approval-brief.ts`)에 그 표가 없다. 카드 명세를 더하기 전까지 결재함
  *   미리보기에서 승인한다. 원가·요율을 슬랙 카드에 싣는 것 자체도 별도 판단이다(봇 DB 역할이 그 칸을 못 읽게 막아 둔 이유와 같다).
+ * - `apply_statement_payment`: 정산서 메일 수집만 기안한다(위 ①에서 이미 걸러진다). 달별 금액 표를 봐야 판단되는 돈 기안이라 결재함에서만.
  */
-export const SLACK_EXCLUDED_ACTIONS: ReadonlySet<WriteActionName> = new Set<WriteActionName>(["update_campaign_items"]);
+export const SLACK_EXCLUDED_ACTIONS: ReadonlySet<WriteActionName> = new Set<WriteActionName>([
+  "update_campaign_items",
+  "apply_statement_payment",
+]);
 
 const ALREADY_DECIDED_CODES = new Set(["CONFLICT", "INVALID_STATUS", "SUPERSEDED"]);
 

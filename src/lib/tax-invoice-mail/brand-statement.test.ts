@@ -244,3 +244,30 @@ describe("실제 우리 상호(SUPPLIER.name)", () => {
     expect(parsed?.invoices.map((i) => i.direction)).toEqual(["RECEIVE", "ISSUE"]);
   });
 });
+
+describe("parseSettlementStatement — 우리가 보낼 대금(outgoingPayment)", () => {
+  const parse = (text: string) => parseSettlementStatement({ subject: "[브랜드A] 26년 9월 가나다님 마감정산서", text, ourName: OURS });
+
+  it("표의 대금 행에서 금액·지급일·정산월을 읽는다", () => {
+    expect(parse(CLOSING_TABLE)?.outgoingPayment).toEqual({ yearMonth: "2026-09", amount: 550_000, dueDate: "2026-10-20" });
+  });
+
+  it("「일」이 빠진 날짜(10월 20(화))도 읽는다", () => {
+    const parsed = parse(CLOSING_TABLE.replace("550,000 10월 20일(화)", "550,000 10월 20(화)"));
+    expect(parsed?.outgoingPayment?.dueDate).toBe("2026-10-20");
+    expect(parsed?.invoices.every((i) => i.dueDate === "2026-10-20")).toBe(true);
+  });
+
+  it("브랜드가 우리에게 주는 대금이면 없다", () => {
+    expect(parse(CLOSING_TABLE.replace("우리상사 ▶브랜드A", "브랜드A ▶우리상사"))?.outgoingPayment).toBeUndefined();
+  });
+
+  it("대금 행이 둘이면 하나를 고르지 않는다(날짜를 못 읽은 행도 센다)", () => {
+    const row = "우리상사 ▶브랜드A 550,000 10월 20일(화)";
+    expect(parse(CLOSING_TABLE.replace(row, `${row}\n우리상사 ▶브랜드A 10,000 미정`))?.outgoingPayment).toBeUndefined();
+  });
+
+  it("정산월이 섞이면 없다", () => {
+    expect(parse(CLOSING_TABLE.replace("판매 수수료 9월", "판매 수수료 8월"))?.outgoingPayment).toBeUndefined();
+  });
+});
