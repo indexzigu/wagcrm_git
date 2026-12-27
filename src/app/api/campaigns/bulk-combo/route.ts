@@ -1,6 +1,8 @@
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/api-auth";
+import { adminOnlyResponse } from "@/lib/operator-guard";
+import { campaignCreateLimit } from "@/lib/operator-limits";
 import { getPrisma } from "@/lib/prisma";
 import { revalidateCampaignCaches } from "@/lib/cache-tags";
 import { syncCampaignToCalendar } from "@/lib/google-calendar-sync";
@@ -63,6 +65,8 @@ export async function POST(request: Request) {
   }
 
   const { sellerId, startDate, endDate, salesChannel, status } = parsed.data;
+  const denied = adminOnlyResponse(campaignCreateLimit(auth.context.role, status));
+  if (denied) return denied;
   const dealIds = [...new Set(parsed.data.dealIds)];
   if (dealIds.length < 2) {
     return NextResponse.json(

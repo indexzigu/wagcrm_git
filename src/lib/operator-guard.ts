@@ -1,0 +1,50 @@
+/** `operator-limits.ts` 의 판정에 필요한 현재 값을 읽어 403 응답까지 만드는 서버 쪽 절반. 막히지 않으면 null. */
+import { NextResponse } from "next/server";
+import { ADMIN_ONLY_REASON, type UserRole } from "@/lib/auth-roles";
+import { campaignPatchLimit, groupMembershipLimit, sellerPartnerLimit } from "@/lib/operator-limits";
+import { getPrisma } from "@/lib/prisma";
+
+const MARKS = {
+  isDepositReceived: true,
+  isPayoutCompleted: true,
+  isSupplierPayoutCompleted: true,
+  supplierInvoiceIssuedAt: true,
+  sellerInvoiceIssuedAt: true,
+  accountingCompletedAt: true,
+} as const;
+
+export function adminOnlyResponse(limit: string | null): NextResponse | null {
+  return limit ? NextResponse.json({ error: limit, reason: ADMIN_ONLY_REASON }, { status: 403 }) : null;
+}
+
+/** 그룹을 만들거나 멤버를 넣고 빼고 해체하기 전 — 그룹의 멤버와 새로 넣을 캠페인을 모두 본다. */
+export async function denyGroupMembership(
+  role: UserRole | undefined,
+  { groupId, campaignIds = [] }: { groupId?: string; campaignIds?: string[] },
+): Promise<NextResponse | null> {
+  if (role !== "operator") return null;
+  const campaigns = await getPrisma().salesCampaign.findMany({
+    where: { OR: [{ id: { in: campaignIds } }, ...(groupId ? [{ groupId }] : [])] },
+    select: { status: true, ...MARKS, group: { select: MARKS } },
+  });
+  return adminOnlyResponse(groupMembershipLimit(role, campaigns));
+}
+
+export async function denyCampaignRelink(role: UserRole | undefined, id: string, dealId: string): Promise<NextResponse | null> {
+  if (role !== "operator") return null;
+  const campaign = await getPrisma().salesCampaign.findUnique({ where: { id }, select: { status: true } });
+  return adminOnlyResponse(campaign && campaignPatchLimit(role, { dealId }, campaign.status));
+}
+
+export async function denySellerPartnerChange(
+  role: UserRole | undefined,
+  sellerId: string,
+  partnerId: string | null | undefined,
+): Promise<NextResponse | null> {
+  if (role !== "operator" || partnerId === undefined) return null;
+  const seller = await getPrisma().seller.findUnique({
+    where: { id: sellerId },
+    select: { agencyId: true, accountNumber: true, agency: { select: { bankAccount: true } } },
+  });
+  return adminOnlyResponse(sellerPartnerLimit(role, partnerId, seller));
+}

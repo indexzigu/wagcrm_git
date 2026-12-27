@@ -9,7 +9,7 @@ const updateMock = vi.fn();
 
 vi.mock("@/lib/prisma", () => ({
   getPrisma: () => ({
-    salesCampaign: { findUnique: (...args: unknown[]) => findUniqueMock(...args), update: (...args: unknown[]) => updateMock(...args) },
+    salesCampaign: { findUnique: (...args: unknown[]) => findUniqueMock(...args), findMany: async () => [{ status: "COMPLETED" }], update: (...args: unknown[]) => updateMock(...args) },
     $transaction: (...args: unknown[]) => transactionMock(...args),
   }),
 }));
@@ -43,6 +43,13 @@ describe("PATCH /api/campaigns/[id] — operator", () => {
       expect(updateMock).not.toHaveBeenCalled();
     },
   );
+
+  it("조합의 다른 캠페인이 끝났으면 일정·상태를 바꿀 수 없다", async () => {
+    findUniqueMock.mockResolvedValue({ id: "c1", status: "ACTIVE", groupId: "g1", campaignDeals: [] });
+    expect((await patch({ status: "SETTLEMENT_WAIT" })).status).toBe(403);
+    expect((await patch({ startDate: "2026-03-05" })).status).toBe(403);
+    expect(transactionMock).not.toHaveBeenCalled();
+  });
 
   it("끝난 캠페인은 일정도 고칠 수 없다", async () => {
     findUniqueMock.mockResolvedValue({ id: "c1", status: "COMPLETED", campaignDeals: [] });

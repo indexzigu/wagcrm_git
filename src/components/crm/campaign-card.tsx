@@ -11,6 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useUserRole } from "@/hooks/use-user-role";
+import { isSettlementLocked } from "@/lib/operator-limits";
 import { Button } from "@/components/ui/button";
 import { Badge, badgeSizeClassName } from "@/components/ui/badge";
 import {
@@ -204,8 +205,8 @@ export function CampaignCard({
   onMove,
 }: CampaignCardProps) {
   const isOperator = useUserRole() === "operator";
-  // 정산 완료로 넘기거나 되돌리는 것은 관리자 몫이다(서버도 막는다).
-  const canMove = Boolean(onMove) && !(isOperator && campaign.status === "COMPLETED");
+  // 정산 완료로 넘기거나 정산이 시작된 뒤 되돌리는 것은 관리자 몫이다(서버도 막는다).
+  const canMove = Boolean(onMove) && !(isOperator && isSettlementLocked(campaign.status));
   const stageTargets = canMove
     ? (moveTargets ?? []).filter((t) => t.status !== campaign.status && !(isOperator && t.status === "COMPLETED"))
     : [];

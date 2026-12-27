@@ -3,6 +3,8 @@ import { z } from "zod";
 import { toClientCampaignRow } from "@/lib/client-campaign-row";
 import { getAuthContext } from "@/lib/auth-context";
 import { requireAuth } from "@/lib/api-auth";
+import { adminOnlyResponse } from "@/lib/operator-guard";
+import { campaignCreateLimit } from "@/lib/operator-limits";
 import { revalidateCampaignCaches } from "@/lib/cache-tags";
 import { campaignService } from "@/services/campaignService";
 import { syncCampaignToCalendar } from "@/lib/google-calendar-sync";
@@ -82,6 +84,9 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
+
+  const denied = adminOnlyResponse(campaignCreateLimit(authContext.role, parsed.data.status));
+  if (denied) return denied;
 
   try {
     const responseCampaign = await campaignService.createCampaign(parsed.data, {

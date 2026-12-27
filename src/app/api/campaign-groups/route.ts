@@ -1,6 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/api-auth";
+import { denyGroupMembership } from "@/lib/operator-guard";
 import { revalidateCampaignCaches } from "@/lib/cache-tags";
 import { campaignGroupService, CampaignGroupError } from "@/services/campaignGroupService";
 import { campaignGroupRepository } from "@/repositories/campaignGroupRepository";
@@ -27,6 +28,9 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
+
+  const denied = await denyGroupMembership(auth.context.role, { campaignIds: parsed.data.campaignIds });
+  if (denied) return denied;
 
   try {
     const group = await campaignGroupService.createGroup(parsed.data.campaignIds);

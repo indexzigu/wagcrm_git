@@ -10,6 +10,7 @@ const setCheckedMock = vi.fn();
 const revalidateMock = vi.fn();
 const itemUpdateMock = vi.fn();
 const itemFindMock = vi.fn();
+const itemDeleteMock = vi.fn();
 const authMock = vi.fn();
 
 const { FakeMonthlyInvoiceManagedError } = vi.hoisted(() => ({
@@ -34,13 +35,14 @@ vi.mock("@/lib/prisma", () => ({
     campaignChecklistItem: {
       update: (...a: unknown[]) => itemUpdateMock(...a),
       findUnique: (...a: unknown[]) => itemFindMock(...a),
+      delete: (...a: unknown[]) => itemDeleteMock(...a),
     },
   }),
 }));
 
 vi.mock("@/lib/auth-context", () => ({ getAuthContext: () => authMock() }));
 
-import { PATCH } from "./route";
+import { DELETE, PATCH } from "./route";
 
 const context = { params: Promise.resolve({ itemId: "item-1" }) };
 const patch = (body: unknown) =>
@@ -64,9 +66,13 @@ beforeEach(() => {
 describe("operator", () => {
   it("정산 단계 항목은 403 이고 아무것도 쓰지 않는다", async () => {
     authMock.mockResolvedValue({ userId: "u2", email: "", role: "operator" });
-    itemFindMock.mockResolvedValue({ status: "SETTLEMENT_IN_PROGRESS" });
+    itemFindMock.mockResolvedValue({ status: "SETTLEMENT_IN_PROGRESS", campaign: { status: "ACTIVE" } });
     expect((await patch({ isChecked: true })).status).toBe(403);
-    expect((await patch({ title: "바꿈" })).status).toBe(403);
+    expect((await patch({ label: "바꿈" })).status).toBe(403);
+    expect((await DELETE(new Request("http://localhost/x", { method: "DELETE" }), context)).status).toBe(403);
+    itemFindMock.mockResolvedValue({ status: "ACTIVE", campaign: { status: "ACTIVE" } });
+    expect((await patch({ status: "SETTLEMENT_IN_PROGRESS" })).status).toBe(403);
+    expect(itemDeleteMock).not.toHaveBeenCalled();
     expect(setCheckedMock).not.toHaveBeenCalled();
     expect(itemUpdateMock).not.toHaveBeenCalled();
   });

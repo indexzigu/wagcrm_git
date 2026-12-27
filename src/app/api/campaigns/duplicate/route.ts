@@ -89,7 +89,8 @@ export async function POST(request: Request) {
     data: { generatedTrackingLink },
     include: {
       deal: { include: { partner: true } },
-      seller: true,
+      // 셀러 행을 통째로 싣지 않는다 — 신원·계좌 칸이 응답으로 나간다.
+      seller: { select: { id: true, name: true, alias: true, snsHandle: true, snsType: true } },
     },
   });
 

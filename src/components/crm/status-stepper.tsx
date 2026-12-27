@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { useUserRole } from "@/hooks/use-user-role";
+import { isSettlementLocked } from "@/lib/operator-limits";
 import { toast } from "@/lib/toast";
 
 import {
@@ -123,12 +124,12 @@ export function StatusStepper({
   const [isLoading, setIsLoading] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState<CampaignStatus | null>(null);
 
-  // 정산 완료로 넘기거나 되돌리는 것은 관리자 몫이다(서버도 막는다).
+  // 정산 완료로 넘기거나 정산이 시작된 뒤 되돌리는 것은 관리자 몫이다(서버도 막는다).
   const isOperator = useUserRole() === "operator";
   const steps = classifySteps(currentStatus)
     .filter((step) => !visibleStatuses || visibleStatuses.includes(step.status))
     .map((step) =>
-      isOperator && (currentStatus === "COMPLETED" || step.status === "COMPLETED")
+      isOperator && (isSettlementLocked(currentStatus) || step.status === "COMPLETED")
         ? { ...step, isInteractive: false }
         : step,
     );

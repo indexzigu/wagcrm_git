@@ -1021,11 +1021,16 @@ export function PartnersPanel({
     }
     setSellerConfirmLoading(true);
     try {
-      await fetch("/api/links/seller-partner", {
+      const res = await fetch("/api/links/seller-partner", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sellerId: pendingSellerLink.sellerId }),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        toast.error(data?.error ?? "연결 취소에 실패했습니다.");
+        return;
+      }
       // Remove from local list
       setLinkedSellers((prev) =>
         prev.filter((s) => s.id !== pendingSellerLink.sellerId)

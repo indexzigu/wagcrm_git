@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-auth";
+import { denyCampaignRelink } from "@/lib/operator-guard";
 import { changeCampaignDeal } from "@/lib/link-manager";
 import { linkCampaignRequestSchema } from "@/lib/validations/link";
 
@@ -47,6 +48,9 @@ export async function PATCH(
   }
 
   const { dealId } = parsed.data;
+
+  const denied = await denyCampaignRelink(auth.context.role, campaignId, dealId);
+  if (denied) return denied;
 
   // 4. Call LinkManager service
   try {

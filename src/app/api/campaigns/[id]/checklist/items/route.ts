@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { createCampaignChecklistItemSchema } from "@/lib/validations/campaign-checklist";
 import { getPrisma } from "@/lib/prisma";
+import { getAuthContext } from "@/lib/auth-context";
+import { adminOnlyResponse } from "@/lib/operator-guard";
+import { checklistLimit } from "@/lib/operator-limits";
 
 type Context = {
   params: Promise<{ id: string }>;
@@ -25,6 +28,9 @@ export async function POST(request: Request, context: Context) {
   }
 
   const status = parsed.data.status ?? campaign.status;
+  const denied = adminOnlyResponse(checklistLimit((await getAuthContext())?.role, status, campaign.status));
+  if (denied) return denied;
+
   const latest = await prisma.campaignChecklistItem.findFirst({
     where: { campaignId: id, status },
     orderBy: { sortOrder: "desc" },

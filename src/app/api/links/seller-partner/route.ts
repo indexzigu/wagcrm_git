@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-auth";
+import { denySellerPartnerChange } from "@/lib/operator-guard";
 import { getPrisma } from "@/lib/prisma";
 
 /**
@@ -37,6 +38,9 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+
+  const denied = await denySellerPartnerChange(auth.context.role, sellerId, partnerId);
+  if (denied) return denied;
 
   const prisma = getPrisma();
 
@@ -108,6 +112,9 @@ export async function DELETE(request: Request) {
       { status: 400 }
     );
   }
+
+  const denied = await denySellerPartnerChange(auth.context.role, sellerId, null);
+  if (denied) return denied;
 
   const prisma = getPrisma();
 

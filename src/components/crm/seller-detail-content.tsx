@@ -1399,7 +1399,11 @@ export function SellerDetailContent({
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ sellerId: seller.id, partnerId: item.id }),
             });
-            if (!res.ok) throw new Error("연결 실패");
+            if (!res.ok) {
+              const data = await res.json().catch(() => null);
+              toast.error(data?.error ?? "거래처 연결에 실패했습니다.");
+              return;
+            }
             setLinkedPartner({
               id: item.id,
               name: item.label,

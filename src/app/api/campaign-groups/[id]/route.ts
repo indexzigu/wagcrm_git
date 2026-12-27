@@ -1,6 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/api-auth";
+import { denyGroupMembership } from "@/lib/operator-guard";
 import { revalidateCampaignCaches } from "@/lib/cache-tags";
 import { campaignGroupService, CampaignGroupError } from "@/services/campaignGroupService";
 import { campaignGroupRepository } from "@/repositories/campaignGroupRepository";
@@ -90,6 +91,10 @@ export async function PATCH(request: Request, context: Context) {
   }
 
   const { name, addCampaignIds, removeCampaignIds } = parsed.data;
+  if (addCampaignIds?.length || removeCampaignIds?.length) {
+    const denied = await denyGroupMembership(auth.context.role, { groupId: id, campaignIds: addCampaignIds });
+    if (denied) return denied;
+  }
 
   try {
     // 해체될 수 있는 조작 전에 장부·멤버를 확보한다(해체되면 그룹 행이 사라짐).
@@ -154,6 +159,9 @@ export async function DELETE(_request: Request, context: Context) {
   if (!auth.authenticated) return auth.response;
 
   const { id } = await context.params;
+  const denied = await denyGroupMembership(auth.context.role, { groupId: id });
+  if (denied) return denied;
+
   try {
     // 해체 전에 장부·멤버를 확보(해체되면 그룹 행이 사라짐).
     const prior = await campaignGroupRepository.findById(id);

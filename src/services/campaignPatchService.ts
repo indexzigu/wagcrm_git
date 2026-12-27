@@ -22,7 +22,7 @@ import {
   blocksStatusForUnsetPeriod,
 } from "@/lib/campaign-period";
 import { ADMIN_ONLY_REASON } from "@/lib/auth-roles";
-import { campaignPatchLimit } from "@/lib/operator-limits";
+import { campaignPatchLimit, groupSiblingLimit } from "@/lib/operator-limits";
 import { getPrisma } from "@/lib/prisma";
 import { getCrmUsers } from "@/lib/user-registry";
 import {
@@ -130,7 +130,13 @@ export async function applyCampaignPatch(params: {
     return { kind: "error", status: 404, body: { error: "Campaign not found" } };
   }
 
-  const limit = campaignPatchLimit(authContext?.role, data, previous.status);
+  const siblings =
+    authContext?.role === "operator" && previous.groupId
+      ? await prisma.salesCampaign.findMany({ where: { groupId: previous.groupId, NOT: { id } }, select: { status: true } })
+      : [];
+  const limit =
+    campaignPatchLimit(authContext?.role, data, previous.status) ??
+    groupSiblingLimit(authContext?.role, data, siblings.map((sibling) => sibling.status));
   if (limit) return { kind: "error", status: 403, body: { error: limit, reason: ADMIN_ONLY_REASON } };
 
   // 기간 미정(T-313) 캠페인은 날짜를 정하기 전까지 제안·준비·드랍 밖으로 가지 못한다 — 이전 상태와

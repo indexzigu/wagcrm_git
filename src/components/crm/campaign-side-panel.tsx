@@ -40,6 +40,7 @@ import {
   formatCampaignActionDate,
   getCampaignAction,
 } from "@/lib/campaign-actions";
+import { isSettlementLocked } from "@/lib/operator-limits";
 import { apiProviderLabels, campaignStatusLabels, salesChannelLabels } from "@/lib/crm-types";
 import type { SalesChannel } from "@/lib/crm-types";
 import type { ApiCallLogRow, AssetRow, CampaignRow, StorageSummary } from "@/lib/crm-types";
@@ -910,11 +911,13 @@ export function CampaignSidePanel({
 
         {settlementWorkspace ? (
           <>
-            <CampaignDealsTable
-              campaign={campaign}
-              onCampaignUpdated={onCampaignUpdated}
-              isFreshnessPending={isFreshnessPending}
-            />
+            <fieldset disabled={isOperator && isSettlementLocked(campaign.status)} className="min-w-0">
+              <CampaignDealsTable
+                campaign={campaign}
+                onCampaignUpdated={onCampaignUpdated}
+                isFreshnessPending={isFreshnessPending}
+              />
+            </fieldset>
             <SettlementFinancialSummary
               campaign={campaign}
               onCampaignUpdated={onCampaignUpdated}
@@ -934,11 +937,13 @@ export function CampaignSidePanel({
         
         {!settlementWorkspace && (
           <>
-            <CampaignDealsTable
-              campaign={campaign}
-              onCampaignUpdated={onCampaignUpdated}
-              isFreshnessPending={isFreshnessPending}
-            />
+            <fieldset disabled={isOperator && isSettlementLocked(campaign.status)} className="min-w-0">
+              <CampaignDealsTable
+                campaign={campaign}
+                onCampaignUpdated={onCampaignUpdated}
+                isFreshnessPending={isFreshnessPending}
+              />
+            </fieldset>
 
             {/* 배송비 설정 (카드 스타일) */}
             <div className="rounded-xl border border-slate-200 bg-white shadow-soft-sm mt-4 p-4">
@@ -3054,7 +3059,7 @@ function SettlementInfo({
           <InfoCell label="세무 유형">
             <select
               value={campaign.sellerTaxType ?? ""}
-              disabled={isSavingTaxType}
+              disabled={isSavingTaxType || (isOperator && isSettlementLocked(campaign.status))}
               onChange={(event) => void handleTaxTypeChange(event.target.value)}
               className="h-6 w-full min-w-0 rounded-md border border-slate-200 bg-white px-1.5 text-xs font-medium text-slate-700 outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-focus-ring disabled:opacity-60"
               aria-label="세무 유형"

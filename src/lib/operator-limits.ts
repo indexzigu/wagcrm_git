@@ -34,7 +34,32 @@ export const ADMIN_ONLY_CAMPAIGN_FIELDS = [
   "settlementItems",
 ] as const satisfies readonly (keyof CampaignPatchData)[];
 
+/** 정산 금액을 다시 계산하게 만드는 칸 — 매출을 적는 정산 대기까지는 operator 의 일이고, 정산이 시작되면 잠긴다. */
+export const LOCKED_ONCE_SETTLING_FIELDS = [
+  "sellerTaxType",
+  "actualSales",
+  "operatingExpense",
+  "miscExpense",
+  "quantity",
+  "itemCount",
+  "campaignDeals",
+  "totalMarginRate",
+  "sellerMarginRate",
+  "netMarginRate",
+  "isManualMargin",
+  "salesChannel",
+  "dealId",
+  "sellerId",
+] as const satisfies readonly (keyof CampaignPatchData)[];
+
+/** 조합 캠페인은 이 칸을 형제에게도 쓴다(`fanOutMemberSchedule`·`propagateGroupStatus`). */
+const GROUP_SHARED_FIELDS = ["status", "startDate", "endDate"] as const satisfies readonly (keyof CampaignPatchData)[];
+
+const SETTLING: CampaignStatus = "SETTLEMENT_IN_PROGRESS";
 const FINISHED: CampaignStatus = "COMPLETED";
+
+/** 정산이 시작돼 operator 에게 금액과 단계가 잠긴 상태인가. */
+export const isSettlementLocked = (status: string) => status === SETTLING || status === FINISHED;
 
 /** 막히면 화면에 그대로 보여줄 문구, 괜찮으면 null. */
 export function campaignPatchLimit(
@@ -45,14 +70,64 @@ export function campaignPatchLimit(
   if (role !== "operator") return null;
   if (currentStatus === FINISHED) return "정산이 끝난 캠페인은 관리자만 고칠 수 있습니다.";
   if (data.status === FINISHED) return "정산 완료 처리는 관리자만 할 수 있습니다.";
+  // 단계를 되돌리면 잠긴 금액이 다시 열리므로 상태도 함께 잠근다.
+  if (
+    currentStatus === SETTLING &&
+    ((data.status !== undefined && data.status !== SETTLING) || LOCKED_ONCE_SETTLING_FIELDS.some((field) => data[field] !== undefined))
+  ) {
+    return "정산 중인 캠페인의 금액과 단계는 관리자만 바꿀 수 있습니다.";
+  }
   return ADMIN_ONLY_CAMPAIGN_FIELDS.some((field) => data[field] !== undefined)
     ? "정산 금액과 입금·지급 처리는 관리자만 고칠 수 있습니다."
     : null;
 }
 
+/** 조합 캠페인의 일정·상태 수정이 정산 중이거나 끝난 형제까지 바꾸는지 본다. */
+export function groupSiblingLimit(
+  role: UserRole | string | undefined,
+  data: CampaignPatchData,
+  siblingStatuses: readonly string[],
+): string | null {
+  const shared = Object.fromEntries(GROUP_SHARED_FIELDS.filter((field) => data[field] !== undefined).map((field) => [field, data[field]]));
+  if (role !== "operator" || Object.keys(shared).length === 0) return null;
+  const limited = siblingStatuses.some((status) => campaignPatchLimit(role, shared as CampaignPatchData, status) !== null);
+  return limited ? "조합에 정산 중이거나 정산이 끝난 캠페인이 있어 관리자만 바꿀 수 있습니다." : null;
+}
+
+export function campaignCreateLimit(role: UserRole | undefined, status: string): string | null {
+  return role === "operator" && status === FINISHED ? "정산 완료 처리는 관리자만 할 수 있습니다." : null;
+}
+
+/** 묶거나 풀면 입금·지급·계산서 기록의 주인이 바뀐다(그룹이 있으면 그룹 행이 정본). */
+type SettlementMarks = {
+  isDepositReceived: boolean;
+  isPayoutCompleted: boolean;
+  isSupplierPayoutCompleted: boolean;
+  supplierInvoiceIssuedAt: Date | null;
+  sellerInvoiceIssuedAt: Date | null;
+  accountingCompletedAt: Date | null;
+};
+
+export function groupMembershipLimit(
+  role: UserRole | undefined,
+  campaigns: readonly (SettlementMarks & { status: string; group: SettlementMarks | null })[],
+): string | null {
+  if (role !== "operator") return null;
+  const hasMarks = (row: SettlementMarks) =>
+    row.isDepositReceived ||
+    row.isPayoutCompleted ||
+    row.isSupplierPayoutCompleted ||
+    Boolean(row.supplierInvoiceIssuedAt || row.sellerInvoiceIssuedAt || row.accountingCompletedAt);
+  return campaigns.some(
+    (row) => isSettlementLocked(row.status) || hasMarks(row) || (row.group !== null && hasMarks(row.group)),
+  )
+    ? "정산이 시작된 캠페인은 관리자만 묶거나 풀 수 있습니다."
+    : null;
+}
+
 export function sellerPatchLimit(role: UserRole | undefined, data: UpdateSellerInput): string | null {
-  return role === "operator" && (data.residentNumber !== undefined || data.accountNumber !== undefined)
-    ? "주민등록번호와 정산 계좌는 관리자만 고칠 수 있습니다."
+  return role === "operator" && (data.residentNumber !== undefined || data.accountNumber !== undefined || data.realName !== undefined)
+    ? "실명·주민등록번호·정산 계좌는 관리자만 고칠 수 있습니다."
     : null;
 }
 
@@ -67,7 +142,19 @@ export function partnerAccountLimit(
     : null;
 }
 
-/** 정산 단계 점검표는 계산서 발행일을 함께 바꾼다(`setChecklistItemChecked`). */
-export function checklistLimit(role: UserRole | undefined, itemStatus: string): string | null {
-  return role === "operator" && itemStatus === "SETTLEMENT_IN_PROGRESS" ? ADMIN_ONLY_MESSAGE : null;
+/** 셀러의 소속 거래처를 바꾸면 돈 받을 계좌가 바뀐다(거래처 계좌가 셀러 계좌보다 먼저다). 계좌가 적혀 있으면 막는다. */
+export function sellerPartnerLimit(
+  role: UserRole | undefined,
+  nextPartnerId: string | null | undefined,
+  current: { agencyId: string | null; accountNumber: string | null; agency: { bankAccount: string | null } | null } | null,
+): string | null {
+  if (role !== "operator" || !current || nextPartnerId === undefined || (nextPartnerId || null) === current.agencyId) return null;
+  return current.agency?.bankAccount || current.accountNumber
+    ? "정산 계좌가 적힌 셀러의 거래처 연결은 관리자만 바꿀 수 있습니다."
+    : null;
+}
+
+/** 정산 단계 점검표는 계산서 발행일을 함께 바꾼다(`setChecklistItemChecked`). 항목·옮길 단계·캠페인의 상태를 함께 넘긴다. */
+export function checklistLimit(role: UserRole | undefined, ...statuses: (string | undefined)[]): string | null {
+  return role === "operator" && statuses.some((status) => status !== undefined && isSettlementLocked(status)) ? ADMIN_ONLY_MESSAGE : null;
 }
