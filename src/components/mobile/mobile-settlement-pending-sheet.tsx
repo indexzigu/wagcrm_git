@@ -1,14 +1,9 @@
-"use client";
-
-import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { formatCurrency, formatDateWithWeekday } from "@/lib/format";
 import {
   foldGroupMoney,
   moneySlotAmountDisplay,
   sumMoneySlotAmounts,
   toMoneySlotAmountDisplay,
 } from "@/lib/calendar-entities";
-import { MONEY_DIRECTION_ICON, MONEY_DIRECTION_TEXT } from "@/lib/money-direction";
 import type { MobileSettlementCampaign } from "@/lib/mobile-settlement-data";
 import { type CampaignMoneySlot, type MoneySlotAmountDisplay } from "@/lib/tax-filing-board";
 import {
@@ -16,21 +11,11 @@ import {
   foldByGroup,
   foldedUnitLabel,
 } from "@/lib/settlement-stage";
-import {
-  MobileSheetAmount,
-  MobileSheetCard,
-  MobileSheetRow,
-} from "./mobile-sheet-card";
-import { MobileSheetHeader } from "./mobile-sheet-header";
 
 /**
- * 정산 대기 목록 시트 (MOBILE_UX_PLAN §6 · Phase 3, v3.1 조회 전용).
+ * 정산 대기 계산. 휴대폰 정산 화면과 PC 정산 헤더의 대기 건수·합계가 함께 쓴다.
+ * (휴대폰 홈의 대기 목록 시트는 자금 일정 화면으로 바뀌며 없앴다 — 오너 확정 2026-12-27)
  *
- * - 읽기 전용: 버튼·토글 일절 없음. 입금 확인·지급 완료 처리는 PC 전용(소유자 확정).
- * - 홈 자금 칩(입금/지급 대기) 탭으로 진입. 행 탭 → 캠페인 상세 시트(§5).
- * - 데이터는 전용 정산 스냅샷 MobileSettlementCampaign[](#149 리뷰 — 파이프라인
- *   kitchen-sink 대체)에서 클라이언트 계산 — 신규 API 없음. CampaignRow의 Pick이라
- *   전체 행도 그대로 대입 가능하다.
  * - 금액은 슬롯 SSOT 가 정한다(`moneySlotAmount` — 채널마다 근거가 다르다). 홈 칩과 시트가
  *   같은 함수를 쓰므로 합계가 항상 일치한다. ⛔ 종전 서술 「입금=settlementSales /
  *   셀러 지급=sellerExpense」는 **SUPERSEDED**(T-057) — 그건 이 파일이 들고 있던 손수 사본의
@@ -196,117 +181,4 @@ export function buildSettlementPending(
   });
 
   return { deposit: toSection(deposit), payout: toSection(payout) };
-}
-
-/**
- * 행 아래줄 — "7월 20일 (월) 예정".
- *
- * ⛔ 예정일이 지나도 **문구를 바꾸지 않는다**(오너 지시 2026-08-26 — 색·배지·서브텍스트
- * 어느 것으로도 경과를 표기하지 않는다). 종전 주석은 *"지연 여부는 배지가 말한다"* 였는데
- * 그 배지는 제거됐다 — 그 공백을 여기 텍스트로 메우려 하지 말 것.
- */
-function formatDueLabel(dueYmd: string | null): string {
-  if (!dueYmd) return "예정일 미정";
-  return `${formatDateWithWeekday(dueYmd)} 예정`;
-}
-
-type MobileSettlementPendingSheetProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  campaigns: MobileSettlementCampaign[];
-  todayYmd: string;
-  /** 행 탭 → 캠페인 상세 시트(§5) 열기 */
-  onOpenCampaign: (campaign: MobileSettlementCampaign) => void;
-};
-
-export function MobileSettlementPendingSheet({
-  open,
-  onOpenChange,
-  campaigns,
-  todayYmd,
-  onOpenCampaign,
-}: MobileSettlementPendingSheetProps) {
-  const pending = buildSettlementPending(campaigns, todayYmd);
-
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="bottom"
-        showCloseButton={false}
-        // top-0: side=bottom 기본(inset-x-0 bottom-0)에 상단 고정을 더해 풀스크린으로 확장
-        className="mobile-sheet-safe-bottom top-0 gap-0 overflow-y-auto rounded-none border-0 bg-slate-50 p-0"
-      >
-        <MobileSheetHeader
-          title="정산대기"
-          description="조회 전용 · 입금·지급 처리는 PC에서"
-          closeLabel="대기 목록 닫기"
-        />
-
-        <div className="flex flex-col gap-2.5 px-3 py-3">
-          <PendingSection
-            title="입금대기"
-            kind="deposit"
-            section={pending.deposit}
-            onOpenCampaign={onOpenCampaign}
-          />
-          <PendingSection
-            title="지급대기"
-            kind="payout"
-            section={pending.payout}
-            onOpenCampaign={onOpenCampaign}
-          />
-        </div>
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-function PendingSection({
-  title,
-  kind,
-  section,
-  onOpenCampaign,
-}: {
-  title: string;
-  kind: "deposit" | "payout";
-  section: SettlementPendingSection;
-  onOpenCampaign: (campaign: MobileSettlementCampaign) => void;
-}) {
-  // 방향 아이콘: 입금 ↓ / 지급 ↑ — 색은 규칙 SSOT(lib/money-direction).
-  // 구 리터럴 emerald-500 은 흰 배경 2.54:1 로 **비텍스트 3:1 도 미달**이었다(짝인 rose-500
-  // 3.67 과 시각 무게도 안 맞았다) — 목업이 약속한 색 아이콘이 착지했는데도 밋밋했던 이유다.
-  const Icon = MONEY_DIRECTION_ICON[kind === "deposit" ? "in" : "out"];
-  const iconTone = MONEY_DIRECTION_TEXT[kind === "deposit" ? "in" : "out"];
-
-  return (
-    <MobileSheetCard
-      title={title}
-      chip={`${section.count}건 · ₩${formatCurrency(section.total)}`}
-      ariaLabel={title}
-    >
-      {section.rows.length === 0 ? (
-        <p className="border-t border-slate-100 px-6 py-3 text-[11px] text-muted-foreground">
-          대기 없음
-        </p>
-      ) : (
-        section.rows.map((row) => (
-          <MobileSheetRow
-            // 한 묶음이 같은 섹션에 두 행(공급사·셀러 지급)을 낼 수 있으므로 칸까지 key 에 넣는다.
-            key={`${row.campaign.id}:${row.flagField}`}
-            icon={<Icon aria-hidden="true" className={`size-4 shrink-0 ${iconTone}`} />}
-            label={`${row.title} · ${row.counterpartLabel}`}
-            value={formatDueLabel(row.dueYmd)}
-            overdue={row.overdue}
-            onClick={() => onOpenCampaign(row.campaign)}
-            // ⛔ 예정일 경과를 색·배지·서브텍스트로 표기하지 않는다(오너 지시 2026-08-26,
-            // "전부 다 제거"). 종전에는 금액 앞에 「지연」 배지가 붙었다 — 되살리지 말 것.
-            // ⚠️ 위 `overdue={row.overdue}` 와 67줄의 **연체 우선 정렬은 유지한다**: 오너가
-            // 금지한 것은 표기이지 순서가 아니고, 이 화면은 대기 건을 처리하러 오는 곳이라
-            // 순서까지 잃으면 목적 자체가 무너진다.
-            trailing={<MobileSheetAmount amount={row.amountDisplay} />}
-          />
-        ))
-      )}
-    </MobileSheetCard>
-  );
 }

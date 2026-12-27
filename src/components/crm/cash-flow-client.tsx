@@ -17,9 +17,9 @@ import {
 } from "lucide-react";
 
 import { BankImportDialog } from "./bank-import-dialog";
-import { FOCUS_RING, WonInput, dayLabel, won } from "./cash-flow-parts";
+import { FOCUS_RING, WonInput, cashFlowUrl, dayLabel, monthAround, ledgerTotals, won, type CashFlowTab } from "./cash-flow-parts";
 import { CashFlowSchedule } from "./cash-flow-schedule";
-import { CashFlowTransactions, lacksSpender, type TransactionFilter } from "./cash-flow-transactions";
+import { CashFlowTransactions, type TransactionFilter } from "./cash-flow-transactions";
 import { CrmShell } from "./crm-shell";
 import { MONEY_STRIP_CLASS } from "./money-summary-strip";
 import { Button } from "@/components/ui/button";
@@ -27,13 +27,10 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { CashFlowPageData } from "@/lib/cash-flow-data";
-import { addDays, firstShownDay, weekStart, type CashFlowFilter } from "@/lib/cash-flow-plan";
-import { isReadyForBook } from "@/lib/ledger-book";
-import { FIRST_LEDGER_YEAR } from "@/lib/ledger-year";
+import { firstShownDay, weekStart, type CashFlowFilter } from "@/lib/cash-flow-plan";
+import { isReadyForBook, lacksSpender } from "@/lib/ledger-book";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-
-type Tab = "schedule" | "transactions";
 
 const TAB_CLASS =
   "h-9 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 text-xs text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none!";
@@ -42,11 +39,11 @@ const TAB_CLASS =
  * 자금 일정 — 「언제까지 얼마가 필요하고, 지금 얼마가 있는가」와 통장 거래 분류.
  * 판정은 `cash-flow-plan.ts`(일정·잔액)와 `ledger-book.ts`(분류·장부)가 한다.
  */
-export function CashFlowClient({ data, initialTab }: { data: CashFlowPageData; initialTab: Tab }) {
+export function CashFlowClient({ data, initialTab }: { data: CashFlowPageData; initialTab: CashFlowTab }) {
   const router = useRouter();
   const [loadingMonth, startMonth] = useTransition();
   const { today, ledger, isOperator } = data;
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab, setTab] = useState<CashFlowTab>(initialTab);
   const [filter, setFilter] = useState<CashFlowFilter>("all");
   const [query, setQuery] = useState("");
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set([firstShownDay(today)]));
@@ -54,13 +51,8 @@ export function CashFlowClient({ data, initialTab }: { data: CashFlowPageData; i
   const [moveFilter, setMoveFilter] = useState<TransactionFilter>("all");
   const [moveQuery, setMoveQuery] = useState("");
 
-  const urlOf = (nextTab: Tab, month: string) => {
-    const params = new URLSearchParams();
-    if (nextTab === "transactions") params.set("tab", nextTab);
-    if (month !== today.slice(0, 7)) params.set("month", month);
-    return params.size > 0 ? `/cash-flow?${params}` : "/cash-flow";
-  };
-  function openTab(next: Tab) {
+  const urlOf = (nextTab: CashFlowTab, month: string) => cashFlowUrl(nextTab, month, today);
+  function openTab(next: CashFlowTab) {
     setTab(next);
     window.history.replaceState(null, "", urlOf(next, ledger.month));
   }
@@ -100,7 +92,7 @@ export function CashFlowClient({ data, initialTab }: { data: CashFlowPageData; i
         </div>
         <Tabs
           value={tab}
-          onValueChange={(next) => openTab(next as Tab)}
+          onValueChange={(next) => openTab(next as CashFlowTab)}
           className="gap-0 rounded-2xl border border-border bg-card shadow-ambient"
         >
           <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
@@ -322,18 +314,16 @@ function ScheduleStats({
 
 function TransactionStats({ data: { ledger }, onFilter }: { data: CashFlowPageData; onFilter: (filter: TransactionFilter) => void }) {
   const month = `${Number(ledger.month.slice(5))}월`;
-  const total = (sign: 1 | -1) => ledger.items.reduce((sum, { amount }) => (amount * sign > 0 ? sum + amount * sign : sum), 0);
+  const totals = ledgerTotals(ledger.items);
   const todo = ledger.items.filter((item) => !item.category).length;
-  // 취소되어 돌아온 돈은 뺀다.
-  const staff = ledger.items.reduce((sum, { amount, spentBy }) => (spentBy === "STAFF" ? sum - amount : sum), 0);
   const noSpender = ledger.items.filter(lacksSpender).length;
   return (
     <StatGroup>
       <Stat icon={ArrowDownLeftIcon} label={`${month} 들어온 돈`} onClick={() => onFilter("in")}>
-        {won(total(1))}원
+        {won(totals.in)}원
       </Stat>
       <Stat icon={ArrowUpRightIcon} label={`${month} 나간 돈`} onClick={() => onFilter("out")}>
-        {won(total(-1))}원
+        {won(totals.out)}원
       </Stat>
       <Stat icon={CircleHelpIcon} label="분류 전" onClick={() => onFilter("todo")}>
         {todo}건
@@ -344,7 +334,7 @@ function TransactionStats({ data: { ledger }, onFilter }: { data: CashFlowPageDa
         hint={noSpender > 0 ? `카드 사용자를 고르지 않은 ${noSpender}건은 빠져 있어요` : undefined}
         onClick={() => onFilter("staff")}
       >
-        {won(staff)}원
+        {won(totals.staff)}원
       </Stat>
     </StatGroup>
   );
@@ -361,14 +351,13 @@ function MonthNav({
   disabled: boolean;
   onChange: (month: string) => void;
 }) {
-  const previous = addDays(`${month}-01`, -1).slice(0, 7);
-  const next = addDays(`${month}-01`, 31).slice(0, 7);
-  const step = (target: string, label: string, Icon: LucideIcon, blocked: boolean) => (
+  const { previous, next } = monthAround(month, today);
+  const step = (label: string, Icon: LucideIcon, target: string | null) => (
     <button
       type="button"
       aria-label={label}
-      disabled={disabled || blocked}
-      onClick={() => onChange(target)}
+      disabled={disabled || !target}
+      onClick={() => target && onChange(target)}
       className={cn("grid size-7 place-items-center rounded-lg text-slate-700 hover:bg-muted disabled:pointer-events-none disabled:text-slate-300", FOCUS_RING)}
     >
       <Icon aria-hidden className="size-3.5" />
@@ -376,11 +365,11 @@ function MonthNav({
   );
   return (
     <div role="group" aria-label="달 고르기" className="flex h-9 items-center rounded-lg border border-border/80 bg-white px-1 shadow-soft-sm">
-      {step(previous, "앞 달", ChevronLeftIcon, previous < `${FIRST_LEDGER_YEAR}-01`)}
+      {step("앞 달", ChevronLeftIcon, previous)}
       <span aria-live="polite" className="min-w-20 text-center text-xs font-semibold tabular-nums">
         {month.slice(0, 4)}년 {Number(month.slice(5))}월
       </span>
-      {step(next, "다음 달", ChevronRightIcon, next > today.slice(0, 7))}
+      {step("다음 달", ChevronRightIcon, next)}
     </div>
   );
 }

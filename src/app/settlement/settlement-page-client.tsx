@@ -365,7 +365,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
   );
 
   // 목록이 리포트로 걸러지므로 리포트가 없으면(대기·실패) 합계를 모른다 — 0원이 아니라 「-」다.
-  // 합계는 모바일 정산 대기 시트·홈 자금 칩과 **같은 SSOT**(`buildSettlementPending`)로 센다 —
+  // 합계는 휴대폰 정산 화면과 **같은 SSOT**(`buildSettlementPending`)로 센다 —
   // 칸 구성은 채널 슬롯이 정하므로 자사몰의 공급사 지급도 「지급 대기」에 들어간다.
   // ⛔ `!isPayoutCompleted` × `sellerExpense` 로 되돌리지 말 것: 공급사 지급 다리가 통째로
   // 빠지고 데스크톱·모바일 숫자가 갈린다. 날짜 인자는 연체 표시에만 쓰여 합계와 무관하다.
@@ -479,7 +479,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
 
   // 휴대폰도 같은 선택 상태·같은 닫기 핸들러로 상세를 연다 — 카드 탭과 주소(`?campaign=`) 두 경로 모두
   // 위 상태를 거치는데, 전에는 그릴 부품이 데스크톱 분기에만 있어서 휴대폰에선 아무것도 열리지 않았다.
-  // 변환은 홈 정산 카드(`mobile-home-settlement-card.tsx`)와 같은 `campaignRowToDetailData`.
+  // 변환은 `campaignRowToDetailData` 하나를 쓴다.
   const mobileDetail = useMemo(
     () => (isMobile && selectedCampaign ? campaignRowToDetailData(selectedCampaign) : null),
     [isMobile, selectedCampaign],

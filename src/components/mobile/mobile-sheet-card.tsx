@@ -1,8 +1,5 @@
 "use client";
 
-import { formatCurrency } from "@/lib/format";
-import { MONEY_ROW_AMOUNT_NEUTRAL, MONEY_ROW_SETTLED_MUTED } from "@/lib/money-direction";
-import type { MoneySlotAmountDisplay } from "@/lib/tax-filing-board";
 import { cn } from "@/lib/utils";
 
 /**
@@ -131,55 +128,6 @@ export function MobileSheetRow({
     >
       {content}
     </button>
-  );
-}
-
-/**
- * 행 우측 금액 — 대기 건은 진하게, 완료 건은 한 단계 낮은 무채 랭크(`MONEY_ROW_SETTLED_MUTED`).
- *
- * 강등해도 #64748B 까지만 내린다. 금액은 비활성 컨트롤이 아니라 읽히라고 있는
- * 정보라 WCAG 1.4.3 면제 대상이 아니다 — 흰 카드 위 4.6:1 로 AA 를 유지한다.
- *
- * ⛔ **굵기를 함께 내리지 말 것**(구 `font-medium text-slate-500`). 종전 주석은
- * *"강등은 굵기와 톤이 함께 만든다"* 고 선언했지만, 같은 개념을 구현한 다른 두 표면
- * (`MobileScheduleDayList` · 상세 시트 `SettlementRow`)은 **색만** 내린다 — 굵기가 갈리면
- * tabular-nums 정렬이 광학적으로 흔들린다. 세 표면이 서로 다른 처방을 각자 주석으로
- * 선언하고 있던 것이 이 통합(2026-08-26, 오너 승인)이 고친 드리프트다.
- *
- * ⚠️ `dim` 은 이 통합 시점에 **소비처가 0곳**이었다 — 그래서 함께 맞췄다. 죽은 분기를
- * 옛 처방인 채로 남기면 다음 세션이 그걸 소비하는 순간 세 번째 사본이 생긴다.
- */
-export function MobileSheetAmount({
-  amount,
-  dim,
-}: {
-  /**
-   * 숫자가 아니라 **판정**을 받는다 — 합산 이관은 금액이 아니라 상태라 `₩0` 으로 적으면
-   * 「확인된 0원」으로 읽힌다(`MoneySlotAmountDisplay`, T-057).
-   */
-  amount: MoneySlotAmountDisplay;
-  dim?: boolean;
-}) {
-  return (
-    <span
-      className={cn(
-        "shrink-0 text-xs tabular-nums",
-        // 목록 행 금액은 무채색이다 — 방향은 왼쪽 아이콘이 말한다(규칙·근거는 lib/money-direction).
-        // 여기에 방향색을 넣으면 행마다 색이 붙어 아무것도 안 튄다(P8 §2).
-        // ⚠️ 종전 주석의 *"색은 지연 배지에 양보한다"* 는 근거는 소멸했다 — 그 배지는 제거됐다
-        // (아래 🪦). 양보할 대상이 없어졌다고 여기에 색을 넣는 것은 규칙의 오독이다.
-        "font-bold",
-        // 상태 문구는 숫자가 아니므로 굵기를 한 단계 낮춘다(자릿수 정렬은 무해해서 둔다).
-        amount.kind === "STATE" && "font-medium",
-        dim ? MONEY_ROW_SETTLED_MUTED : MONEY_ROW_AMOUNT_NEUTRAL,
-      )}
-    >
-      {amount.kind === "AMOUNT"
-        ? `₩${formatCurrency(amount.amount)}`
-        : amount.kind === "STATE"
-          ? amount.text
-          : "금액미확정"}
-    </span>
   );
 }
 

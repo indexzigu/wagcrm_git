@@ -15,6 +15,7 @@ import type { CashFlowPageData } from "@/lib/cash-flow-data";
 import {
   buildAmountPatch,
   buildWeeks,
+  isMarkable,
   type CashFlowAccount,
   type CashFlowFilter,
   type CashFlowPlan,
@@ -301,7 +302,7 @@ function ScheduleRow({
         ) : row.done ? (
           row.direction === "in" ? "입금완료" : "지급완료"
         ) : (
-          (due || row.seenInBank) && row.amount != null && row.flagField && (
+          isMarkable(row, today) && (
             <MarkButton row={row} name={name} disabled={busy} onClick={() => mark(true)} />
           )
         )}

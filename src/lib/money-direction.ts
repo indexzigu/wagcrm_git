@@ -52,7 +52,6 @@ export type MoneyDirection = "in" | "out";
  * 갈렸다. `money-direction-icon.contract.test.ts` 가 직접 import 를 소스 스캔으로 막는다.
  *
  * 소비처: `settlement-selection-bar` · `settlement-page-client`(정산 헤더) ·
- * `mobile-home-settlement-card` · `mobile-settlement-pending-sheet` ·
  * `mobile-schedule-day-list` · `mobile-campaign-detail-sheet`.
  */
 export const MONEY_DIRECTION_ICON = {
@@ -97,7 +96,7 @@ export const MONEY_DIRECTION_STROKE: Record<MoneyDirection, string> = {
  * 그 절반은 소멸했지만 규칙은 P8 §2(무채색은 랭크 선언) 위에 그대로 선다 — 배지가 사라졌으니
  * 금액을 칠해도 된다는 뜻이 **아니다.**
  *
- * 소비처: `MobileSheetAmount`(정산 대기 시트·캠페인 상세 시트 공용) · `MobileScheduleDayList`.
+ * 소비처: `MobileScheduleDayList` · 자금 일정(PC 표·휴대폰 목록).
  * 상수로 **실제 소비**시키는 이유: 주석만 남기면 드리프트를 못 잡는다 — 착지 전 이 값이
  * 소비처 0곳이었고, 그건 이 PR 이 고치는 `--money-in`(정의만 되고 소비처 0곳이라 아무도
  * 안 쓰던 토큰)과 정확히 같은 실패다.
@@ -126,7 +125,7 @@ export const MONEY_ROW_AMOUNT_NEUTRAL = "text-slate-800";
  * 무게는 **색 값**으로만 낮춘다. #64748B 는 P8 데이터 텍스트 하한(slate-500)과 같은 급이다.
  *
  * 소비처: `MobileScheduleDayList` 의 완료 대금 줄 · `MobileCampaignDetailSheet` 의
- * `SettlementRow`(방향 아이콘 tone + 금액) · `MobileSheetAmount`(`dim`).
+ * `SettlementRow`(방향 아이콘 tone + 금액) · 자금 일정(PC 표·휴대폰 목록).
  * 주석만 남기면 드리프트를 못 잡으므로 위 `MONEY_ROW_AMOUNT_NEUTRAL` 과 같은 형식으로
  * **전 소비처를 나열한다** — 소비처가 늘 때 이 줄도 함께 갱신할 것.
  */

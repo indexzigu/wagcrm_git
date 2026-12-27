@@ -12,7 +12,7 @@ const PAD_TOP = 26;
 const PAD_BOTTOM = 32;
 
 /** 점을 부드럽게 잇되 실제 값보다 튀어 오르거나 꺼지지 않게 한다(단조 3차 곡선). */
-function smoothLine(points: [number, number][]): string {
+export function smoothLine(points: [number, number][]): string {
   const slopes = points.slice(1).map(([x, y], i) => (y - points[i][1]) / (x - points[i][0]));
   const tangents = points.map((_, i) => {
     const [a, b] = [slopes[i - 1], slopes[i]];

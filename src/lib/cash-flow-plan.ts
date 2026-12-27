@@ -629,3 +629,55 @@ export function buildWeeks(plan: CashFlowPlan, today: string, filter: CashFlowFi
     };
   });
 }
+
+/** 화면에서 입금·지급 처리를 누를 수 있는 줄인가 — 날이 됐거나 통장에 이미 찍혔고, 금액을 안다. */
+export function isMarkable(row: CashFlowRow, today: string): boolean {
+  return !row.done && (row.overdue || row.date === today || row.seenInBank != null) && row.amount != null && row.flagField != null;
+}
+
+/** 오늘까지 보냈어야 하는데 아직 나가지 않은 돈. 통장에서 이미 나간 것은 다시 보내면 안 되므로 넣지 않는다. */
+const isDueNow = (row: CashFlowRow, today: string) =>
+  !row.done && row.direction === "out" && !row.seenInBank && row.placed != null && row.placed <= today;
+
+/** 처리 표시만 남은 돈 — 통장에 이미 찍혔거나, 받을 날이 지난 입금. */
+const needsCheck = (row: CashFlowRow) => !row.done && (row.seenInBank != null || (row.direction === "in" && row.overdue));
+
+export type CashFlowPhoneGroup = Pick<CashFlowWeek, "key" | "label" | "range" | "rows" | "balance">;
+
+/** 휴대폰 지급일정: 지금 할 일이 먼저, 그다음 이번 주부터 한 주씩. 지난주에 끝난 일과 캠페인 외 출금은 거래내역에서 본다. */
+export function buildPhoneGroups(plan: CashFlowPlan, today: string, filter: CashFlowFilter, query: string): CashFlowPhoneGroup[] {
+  const weeks = buildWeeks(plan, today, filter, query);
+  const rows = weeks.flatMap((week) => week.rows);
+  const group = (key: string, label: string, picked: CashFlowRow[]): CashFlowPhoneGroup => ({ key, label, range: null, rows: picked, balance: null });
+  return [
+    group("due", "지금 보낼 돈", rows.filter((row) => isDueNow(row, today))),
+    group("check", "확인할 돈", rows.filter(needsCheck)),
+    ...weeks
+      .filter((week) => week.key >= weekStart(today))
+      .map((week) => ({ ...week, rows: week.rows.filter((row) => !row.others && !isDueNow(row, today) && !needsCheck(row)) })),
+  ].filter((item) => item.rows.length > 0);
+}
+
+const sumAmounts = (rows: readonly CashFlowRow[]) => rows.reduce((sum, row) => sum + (row.amount ?? 0), 0);
+
+/** 오늘부터 받을 돈. 이미 통장에 들어온 것은 뺀다. */
+const expectedIncome = (plan: CashFlowPlan, today: string) =>
+  plan.rows.filter((row) => !row.done && !row.seenInBank && row.direction === "in" && row.placed != null && row.placed >= today);
+
+/** 오늘부터 7일 안에 받을 돈 — `plan.soon`(보낼 돈)의 짝이다. */
+export function incomeSoon(plan: CashFlowPlan, today: string): { amount: number; unknown: number } {
+  const rows = expectedIncome(plan, today).filter((row) => row.placed! <= addDays(today, 6));
+  return { amount: sumAmounts(rows), unknown: rows.filter((row) => row.amount == null).length };
+}
+
+/** 휴대폰 홈 카드에 적는 값. */
+export function buildHomeCash(plan: CashFlowPlan, today: string) {
+  const due = plan.rows.filter((row) => isDueNow(row, today));
+  const income = expectedIncome(plan, today).filter((row) => row.amount != null);
+  const date = income.reduce<string | null>((min, row) => (min == null || row.placed! < min ? row.placed : min), null);
+  return {
+    balance: plan.balance,
+    due: { count: due.length, amount: sumAmounts(due), unknown: due.filter((row) => row.amount == null).length },
+    nextIncome: date == null ? null : { date, amount: sumAmounts(income.filter((row) => row.placed === date)) },
+  };
+}

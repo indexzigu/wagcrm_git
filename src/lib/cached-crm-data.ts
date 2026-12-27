@@ -11,7 +11,6 @@ import type {
 } from "@/lib/crm-types";
 import { getPrisma } from "@/lib/prisma";
 import { findDealsNeedingReviewLink } from "@/lib/order-converter/review-link";
-import { getMobileSettlementCampaigns } from "@/lib/mobile-settlement-data";
 import { loadSellerSummaries } from "@/lib/seller-summary";
 import { loadSellerEngagementRates } from "@/lib/seller-engagement-rates";
 import { CRM_CACHE_TAGS } from "@/lib/cache-tags";
@@ -62,22 +61,6 @@ export async function getCachedDesktopDashboardData() {
   );
 
   return getDesktopDashboardData();
-}
-
-/**
- * Cached settlement-pending snapshot for the mobile home settlement card.
- */
-export async function getCachedMobileSettlementCampaigns() {
-  "use cache";
-  cacheLife(CRM_CACHE_LIFE.hot);
-  // 홈 정산 대기 카드·대기 목록 시트 전용 경량 스냅샷(2026-07-15, #149 리뷰 후속) —
-  // 기존 getCachedDashboardData("pipeline") kitchen-sink 소비를 대체한다. pipeline
-  // (캠페인 상태 전이·쓰기)과 settlement(정산 크론·주문 동기화) 태그가 즉시 깨준다.
-  // dashboard 태그는 의도적으로 제외(자산·아웃리치·목표 등 무관 쓰기의 재생성 fan-in
-  // 차단) — 딜명/셀러명 rename은 hot 재검증 창(≤5분)에 수렴한다.
-  cacheTag(CRM_CACHE_TAGS.pipeline, CRM_CACHE_TAGS.settlement);
-
-  return getMobileSettlementCampaigns();
 }
 
 /**

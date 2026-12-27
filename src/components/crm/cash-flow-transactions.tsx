@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { DayText, FOCUS_RING, FilterChips, TOP_AREA_HEIGHT, won } from "./cash-flow-parts";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DataEmpty } from "@/components/ui/empty";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useSpender } from "@/hooks/use-spender";
 import type { CampaignOption, LedgerItem } from "@/lib/cash-flow-data";
 import { sameAmount } from "@/lib/cash-flow-plan";
 import { patchCampaignSettlementStatus } from "@/lib/campaign-patch";
@@ -19,13 +20,13 @@ import {
   SPENDERS,
   SPENDER_KEYS,
   hasSpender,
-  spenderOf,
+  lacksSpender,
   needsEvidence,
   usualEvidence,
   type LedgerCategory,
   type LedgerEvidence,
-  type Spender,
 } from "@/lib/ledger-book";
+import { patchLedger } from "@/lib/ledger-client";
 import { WITHHOLDING_RATE } from "@/lib/seller-tax-utils";
 import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 import { toast } from "@/lib/toast";
@@ -62,25 +63,10 @@ const EVIDENCE_HINT = `세금계산서·사업용카드·현금영수증은 부�
 /** 자동으로 넣고 아직 확인하지 않은 분류인가. */
 const isAuto = (item: LedgerItem) => item.category != null && !item.confirmed;
 
-/** 카드 거래인데 누가 썼는지 아직 모르는가. */
-export const lacksSpender = (item: LedgerItem) => hasSpender(item) && !item.spentBy;
-
 const categoryName = (item: LedgerItem) => (item.category ? LEDGER_CATEGORIES[item.category].label : TODO);
 
-/** 저장한 결과를 돌려준다. 실패하면 알리고 null 이다. */
-async function patchJson(url: string, body: unknown): Promise<{ updated: number; followed?: number } | null> {
-  const response = await fetch(url, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }).catch(() => null);
-  if (response?.ok) return response.json();
-  toast.error("저장하지 못했습니다. 다시 시도해주세요.");
-  return null;
-}
-
 const confirmItems = (items: LedgerItem[]) =>
-  patchJson("/api/ledger/confirm", { items: items.map(({ id, category, evidence }) => ({ id, category, evidence })) });
+  patchLedger("/api/ledger/confirm", { items: items.map(({ id, category, evidence }) => ({ id, category, evidence })) });
 
 type Bar = { name: string; amount: number; members: string[] };
 
@@ -276,7 +262,7 @@ function TransactionRow({
     startRefresh(() => router.refresh());
   }
   const classify = (ids: string[], category: LedgerCategory | null, evidence: LedgerEvidence | null) =>
-    patchJson("/api/ledger", { ids, category, evidence });
+    patchLedger("/api/ledger", { ids, category, evidence });
 
   const pickCategory = (value: string) =>
     run(async () => {
@@ -293,7 +279,7 @@ function TransactionRow({
 
   const link = (value: string) => {
     const [campaignId, slot] = value === NONE ? [null, null] : value.split("|");
-    return patchJson("/api/ledger/link", { id: item.id, campaignId, slot: slot || null });
+    return patchLedger("/api/ledger/link", { id: item.id, campaignId, slot: slot || null });
   };
   async function mark({ campaignId, flagField }: CampaignOption, done: boolean): Promise<boolean> {
     const result = await patchCampaignSettlementStatus(
@@ -451,19 +437,9 @@ function EvidenceSelect({ item, disabled, onPick }: { item: LedgerItem; disabled
 
 /** 한 번 눌러 고르고, 고른 것을 다시 누르면 지운다. 여러 줄을 이어서 누르므로 다른 줄은 저장을 기다리지 않는다. */
 function SpenderToggle({ item, onPick }: { item: LedgerItem; onPick: () => void }) {
-  const router = useRouter();
-  const [saving, startSave] = useTransition();
-  const [spentBy, showSpender] = useOptimistic(item.spentBy);
+  const { spentBy, saving, pick } = useSpender(item);
   if (!hasSpender(item)) return <span />;
 
-  const pick = (next: Spender | null) => {
-    onPick();
-    startSave(async () => {
-      showSpender(next ?? spenderOf({ ...item, spentBy: null }));
-      await patchJson("/api/ledger/spender", { id: item.id, spentBy: next });
-      startSave(() => router.refresh());
-    });
-  };
   return (
     <span role="group" aria-label={`${item.counterparty} 카드 사용자`} className="-ml-1.5 flex gap-0.5">
       {SPENDER_KEYS.map((key) => (
@@ -472,7 +448,10 @@ function SpenderToggle({ item, onPick }: { item: LedgerItem; onPick: () => void 
           type="button"
           aria-pressed={spentBy === key}
           disabled={saving}
-          onClick={() => pick(spentBy === key ? null : key)}
+          onClick={() => {
+            onPick();
+            pick(spentBy === key ? null : key);
+          }}
           className={cn("h-7 rounded-md px-2 text-xs", FOCUS_RING, spentBy === key ? SELECTED_TOGGLE : cn(UNSELECTED_TOGGLE, "hover:bg-muted"))}
         >
           {SPENDERS[key]}

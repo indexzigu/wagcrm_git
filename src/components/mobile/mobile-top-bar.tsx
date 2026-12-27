@@ -15,11 +15,14 @@ import { cn } from "@/lib/utils";
  */
 export function MobileTopBar({
   title,
+  left,
   right,
   children,
   className,
 }: {
   title: string;
+  /** 탭이 아닌 하위 화면의 뒤로 가기 */
+  left?: React.ReactNode;
   right?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
@@ -32,6 +35,7 @@ export function MobileTopBar({
       )}
     >
       <div className="flex items-center justify-between gap-3">
+        {left}
         <div className="min-w-0 flex-1">
           <h1 className="text-lg font-semibold tracking-tight text-foreground">{title}</h1>
           {children}
