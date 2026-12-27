@@ -27,7 +27,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { calendarBarClassName } from "@/components/crm/calendar-bar-tone";
+import { calendarBarClassName, calendarConflictRing } from "@/components/crm/calendar-bar-tone";
 import { StatusBadge } from "@/components/crm/status-badge";
 import { MONEY_DIRECTION_ICON } from "@/lib/money-direction";
 import { cn } from "@/lib/utils";
@@ -551,6 +551,10 @@ function CalendarLegend({ showFinance }: { showFinance?: boolean }) {
           </span>
         ),
       )}
+      <span className="inline-flex items-center gap-1">
+        <span className="size-2.5 rounded-[3px] border border-status-urgent bg-card" aria-hidden="true" />
+        일정 겹침
+      </span>
       <span className="mx-1 h-3 w-px bg-border" aria-hidden="true" />
       <span className="inline-flex items-center gap-1">
         <MONEY_DIRECTION_ICON.in className="size-3 text-status-caution" aria-hidden="true" />
@@ -738,7 +742,7 @@ export function CalendarView({
                           segment.continuesLeft && "rounded-l-none",
                           segment.continuesRight && "rounded-r-none",
                           // 반투명(/50) 링은 흰 바탕에서 2:1 남짓이라 옅은 바 둘레에서 묻힌다 — 원색으로 그린다.
-                          hasConflict && "ring-2 ring-status-urgent ring-offset-1",
+                          hasConflict && calendarConflictRing(entity.status),
                         )}
                         style={{
                           left: `calc(${((segment.colStart - 1) / 7) * 100}% + ${BAR_GUTTER}px)`,
@@ -753,7 +757,10 @@ export function CalendarView({
                         // 가운뎃점을 쓰므로 상태는 괄호로 떼어 셋이 한 줄로 섞이지 않게 한다.
                         title={`${entity.label} (${campaignStatusLabels[entity.status]})`}
                       >
-                        <span className="sr-only">{campaignStatusLabels[entity.status]}: </span>
+                        <span className="sr-only">
+                          {campaignStatusLabels[entity.status]}
+                          {hasConflict ? ", 일정 겹침" : ""}:{" "}
+                        </span>
                         {entity.kind === "group" && (
                           <span
                             // 칩 바탕은 글자색의 10% — 15% 면 옅은 초록 바(정산완료)에서 글자 대비가 4.5 아래로 떨어진다.
@@ -771,7 +778,7 @@ export function CalendarView({
                       <Tooltip>
                         <TooltipTrigger asChild>{bar}</TooltipTrigger>
                         <TooltipContent>
-                          <p className="text-xs font-medium">일정 충돌:</p>
+                          <p className="text-xs font-medium">일정 겹침:</p>
                           {conflictNames.map((name) => (
                             <p key={name} className="text-xs">
                               {name}

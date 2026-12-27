@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { CalendarView, type CalendarCampaign } from "../calendar-view";
+import { calendarConflictRing } from "../calendar-bar-tone";
 import { campaignStatusLabels, type CampaignStatus } from "@/lib/crm-types";
 
 // 팝오버는 열릴 때 매출 한 줄을 부른다(T-225). 기본은 「네이버 미연동」 응답 — 매출과
@@ -602,6 +603,14 @@ describe("CalendarView 바 색 — 끝난 판매는 물러난다 (2026-12-28 시
       const classes = [...bars.get(status)!.classList];
       expect(classes, status).not.toContain("text-white");
       expect(classes, status).toContain("border");
+    }
+  });
+
+  it("겹친 일정의 테는 끝난 판매에서만 얇다", () => {
+    expect(calendarConflictRing("ACTIVE")).toContain("ring-2");
+    expect(calendarConflictRing("PREPARATION")).toContain("ring-2");
+    for (const ended of ["CLOSED", "SETTLEMENT_WAIT", "SETTLEMENT_IN_PROGRESS", "COMPLETED"] as const) {
+      expect(calendarConflictRing(ended)).toBe("ring-1 ring-status-urgent");
     }
   });
 

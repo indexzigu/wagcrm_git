@@ -187,7 +187,8 @@ function NetBlock({
     <div
       role="group"
       aria-label="남는 돈"
-      className="flex min-w-0 flex-col justify-center gap-1 border-t border-border pt-5 @[720px]:min-w-56 @[720px]:max-w-80 @[720px]:border-t-0 @[720px]:border-l @[720px]:pt-0 @[720px]:pl-6"
+      // 좁은 카드에서는 결론인 「남는 돈」이 막대 아래로 밀리지 않게 맨 위에 둔다.
+      className="order-first flex min-w-0 flex-col justify-center gap-1 border-b border-border pb-5 @[720px]:order-none @[720px]:min-w-56 @[720px]:max-w-80 @[720px]:border-b-0 @[720px]:border-l @[720px]:pb-0 @[720px]:pl-6"
     >
       <span className="text-[13px] text-muted-foreground">남는 돈</span>
       <strong

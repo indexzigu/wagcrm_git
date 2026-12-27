@@ -56,8 +56,10 @@ function describeSales(row: SellerSummary, rhythm: SellerRhythmView | null, now:
 
   let state: string;
   if (dormant) state = dormant;
-  // 막대 범례와 같은 낱말을 쓴다(「진행중」이 아니라 「판매중」).
-  else if (recency?.kind === "active") state = SALES_TRACK_KIND_LABEL.active;
+  // 판매중 막대가 있을 때만 범례와 같은 「판매중」이라 적는다. 기간은 됐는데 아직 제안·세팅 단계인 셀러는
+  // 막대도 진행 횟수도 없으니 종전 낱말(「진행중」)로 둔다 — 팔고 있지 않은데 판매중이라 하지 않는다.
+  else if (recency?.kind === "active")
+    state = segments?.some((s) => s.kind === "active") ? SALES_TRACK_KIND_LABEL.active : recency.label;
   else if (recency?.kind === "upcoming") {
     const next = segments?.find((s) => s.kind === "upcoming");
     state = next?.nextStartLabel ? `${next.nextStartLabel} ${SALES_TRACK_KIND_LABEL.upcoming}` : SALES_TRACK_KIND_LABEL.upcoming;
@@ -67,7 +69,9 @@ function describeSales(row: SellerSummary, rhythm: SellerRhythmView | null, now:
 
   // 진행 횟수 집계가 실패하면 누적 횟수를 그 이름으로 보인다 — 0회로 그리면 이력을 지워 보이게 된다.
   const count = row.runCount === undefined ? `누적 ${total}회` : `${row.runCount}회`;
-  const extra = dormant ? recency?.label : (rhythm?.excludedLabel ?? (unknown !== state ? unknown : null));
+  // 판매중이거나 다음 일정이 잡힌 셀러에게 「판정불가」는 할 일이 없는 말이다.
+  const booked = recency?.kind === "active" || recency?.kind === "upcoming";
+  const extra = dormant ? recency?.label : (rhythm?.excludedLabel ?? (booked || unknown === state ? null : unknown));
 
   const counts = KINDS.map((kind) => ({ kind, n: segments?.filter((s) => s.kind === kind).length ?? 0 })).filter(
     (c) => c.n > 0,
@@ -92,6 +96,9 @@ function describeSales(row: SellerSummary, rhythm: SellerRhythmView | null, now:
   return { segments, state, dormant: dormant !== null, second: [count, extra].filter(Boolean).join(" · "), summary };
 }
 
+/** 터치는 누르는 순간 포커스로 열린 뒤 이어지는 click 이 곧바로 닫는다 — 그 닫기만 막는다(행 열기는 그대로). */
+const keepOpenOnTap = (event: React.MouseEvent) => event.preventDefault();
+
 export function SellerSalesTrackCell({
   row,
   rhythm,
@@ -107,7 +114,7 @@ export function SellerSalesTrackCell({
       <TooltipProvider>
         <Tooltip>
           {/* 누적 횟수·판매 조건 수·경과일은 여기에만 있으므로 마우스뿐 아니라 키보드 포커스로도 열려야 한다. */}
-          <TooltipTrigger asChild>
+          <TooltipTrigger asChild onClick={keepOpenOnTap}>
             <div
               role="img"
               tabIndex={0}

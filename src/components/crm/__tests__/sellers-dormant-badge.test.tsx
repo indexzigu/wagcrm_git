@@ -99,6 +99,16 @@ describe("「최근 12개월 판매」 칸 — 합치기 전 두 칸이 알려 �
     expect(trackLabel()).toContain("누적 4회 · 7개 판매 조건 · 진행 3회");
   });
 
+  it("기간은 됐지만 아직 제안·세팅 단계면 「판매중」이라 하지 않는다 — 막대도 없다", () => {
+    const { container } = renderTrack(
+      seller("prep", { hasActiveCampaign: true, runCount: 0, lastRunStartAt: null, salesSpans: [span(3, -3, false)] }),
+    );
+    expect(kinds(container)).toEqual([]);
+    expect(screen.getByText("진행중")).toBeInTheDocument();
+    expect(container.textContent).not.toContain("판매중");
+    expect(trackLabel()).not.toContain("판매중");
+  });
+
   it("제외·판정불가도 글자로 남는다", () => {
     const { unmount } = renderTrack(
       seller("ex", { lastRunStartAt: daysAgo(400), lastCampaignEndAt: daysAgo(395), salesSpans: [] }),
@@ -108,6 +118,14 @@ describe("「최근 12개월 판매」 칸 — 합치기 전 두 칸이 알려 �
     unmount();
     renderTrack(seller("un", { runCount: 0, lastRunStartAt: null, salesSpans: [] }));
     expect(screen.getByText("0회 · 판정불가")).toBeInTheDocument();
+  });
+
+  it("다음 일정이 잡힌 셀러에게는 판정불가를 붙이지 않는다", () => {
+    renderTrack(
+      seller("first", { runCount: 0, lastRunStartAt: null, hasUpcomingCampaign: true, lastCampaignEndAt: null, salesSpans: [span(-5, -9, false)] }),
+    );
+    expect(screen.getByText("10.23 시작예정")).toBeInTheDocument();
+    expect(screen.queryByText(/판정불가/)).not.toBeInTheDocument();
   });
 
   it("기간 집계 실패(undefined)는 「—」이고 나머지 글자는 그대로다", () => {

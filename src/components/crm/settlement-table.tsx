@@ -39,7 +39,7 @@ import { getSettlementProgress } from "@/lib/settlement-progress";
  * ⚠️ 두 열이 **다른 낱말**을 쓰는 것이 방향 혼동(접근성 검토 2026-08-26)의 해법이다 — 계산서는 「발행·수취」,
  * 돈은 「입금·지급」. ⛔ 두 열을 같은 화살표·기호 어휘로 압축하지 말 것.
  *
- * ⚠️ 낱말이 방향을 지고 색은 **완료 여부**만 진다(오너 결정 2026-07-30). `money-direction.ts` 위반이 아니다 —
+ * ⚠️ 낱말이 방향을 지고 색은 **진행 여부**만 진다: 초록 = 완료, 청록 = 다음 할 단계(오너 결정 2026-07-30 · 승인 시안 2026-12-28). `money-direction.ts` 위반이 아니다 —
  * 방향 토큰으로 옮기는 안은 대비 미달(3.93)로 기각됐다.
  *
  * ⛔ **이름을 여기서 조립하지 말 것** — `resolveSlotBadgeText`(tax-filing-board SSOT)가 축약 표를 소유한다.
@@ -52,14 +52,14 @@ type StepTone = "done" | "next" | "todo" | "na";
 
 const STEP_BAR_CLASS: Record<StepTone, string> = {
   done: "bg-status-success",
-  next: "border border-slate-600 bg-card",
+  next: "border border-primary bg-primary-tint",
   todo: "bg-slate-300",
   na: "border-t border-dashed border-slate-400",
 };
 
 const STEP_TEXT_CLASS: Record<StepTone, string> = {
   done: "text-slate-600",
-  next: "font-semibold text-slate-900",
+  next: "font-semibold text-primary",
   todo: "text-slate-600",
   na: "text-slate-600",
 };

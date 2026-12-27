@@ -133,7 +133,7 @@ describe("셀러 관리 — 합치기 전 두 칸의 정렬이 남아 있다", (
     render(<SellersManagement initialSellers={[]} />);
     fireEvent.click(screen.getByRole("button", { name: "최근 12개월 판매" }));
     expect(order()).toEqual(["low", "mid", "high"]);
-    fireEvent.click(screen.getByRole("button", { name: "마지막 진행" }));
+    fireEvent.click(screen.getByRole("button", { name: "지금" }));
     expect(order()).toEqual(["high", "mid", "low"]);
   });
 
@@ -141,6 +141,6 @@ describe("셀러 관리 — 합치기 전 두 칸의 정렬이 남아 있다", (
     localStorage.setItem("sellers-grid-sort", JSON.stringify({ key: "lastRunStartAt", direction: "desc" }));
     render(<SellersManagement initialSellers={[]} />);
     expect(order()).toEqual(["low", "mid", "high"]);
-    expect(screen.getByRole("button", { name: "마지막 진행" }).className).toContain("text-primary");
+    expect(screen.getByRole("button", { name: "지금" }).className).toContain("text-primary");
   });
 });

@@ -13,8 +13,8 @@ export function FollowerBarCell({ count }: FollowerBarCellProps) {
   const value = count ?? 0;
 
   return (
-    <div className="flex w-[150px] shrink-0 items-center gap-2">
-      <span className="inline-block w-[68px] shrink-0 text-xs tabular-nums text-right select-none">
+    <div className="flex w-full items-center gap-1.5">
+      <span className="inline-block w-11 shrink-0 text-xs tabular-nums text-right select-none">
         {formatFollowerCount(value)}
       </span>
       <div className="relative h-3 flex-1 overflow-hidden rounded-sm bg-slate-100">

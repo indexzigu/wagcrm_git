@@ -1209,7 +1209,7 @@ function DroppableColumn({
     // (WorkspaceSection)에 직접 적용한다(판매 관리 ExecutionColumn과 동일 규약).
     // 이 래퍼에 ring을 그리면 카드 바깥에 뜬 헤일로가 되어 판매 칸반과 시각적으로
     // 어긋난다.
-    <div ref={setNodeRef} className="flex flex-col gap-5 w-[300px] shrink-0">
+    <div ref={setNodeRef} className="flex flex-col gap-5 min-w-[256px] max-w-[300px] flex-1">
       <OutreachDropTargetContext.Provider value={isDropTarget}>
         {children}
       </OutreachDropTargetContext.Provider>

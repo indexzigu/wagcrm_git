@@ -155,13 +155,13 @@ type SellersManagementProps = {
 /** 셀러 표 컬럼 팩토리 — 테스트가 셀 렌더(휴면 배지 등)를 직접 확인하려고 내보낸다. */
 export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<SellerRow>[] {
   const showTrack = ctx.history !== "columns";
-  // 막대 칸이 있을 때만 나머지 칸을 줄인다 — 폭 합(체크박스 44 포함)이 1149px 를 넘으면 1280px 창에서
+  // 폭 합(체크박스 44 포함)이 1149px 를 넘으면 1280px 창에서
   // 표 안에 가로 스크롤이 생긴다. 창이 넓으면 남는 폭은 모든 칸이 나눠 갖는다.
   return [
   {
     key: "name",
     label: "이름",
-    width: showTrack ? 168 : 200,
+    width: 168,
     render: (row) => {
       const displayName = row.alias || row.name;
       const subName = row.alias ? ` (${row.name})` : "";
@@ -211,7 +211,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
   {
     key: "channelUrl",
     label: "채널",
-    width: showTrack ? 144 : 160,
+    width: 144,
     render: (row) => {
       const targetUrl = row.channelUrl || (
         row.snsType === "YOUTUBE"
@@ -226,7 +226,8 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-primary hover:underline font-mono overflow-hidden"
+          title={`@${row.snsHandle}`}
+          className="inline-flex max-w-full items-center gap-1.5 text-xs text-slate-600 hover:text-primary hover:underline font-mono overflow-hidden"
         >
           {row.snsType === "INSTAGRAM" ? (
             <InstagramIcon className="size-3.5 text-muted-foreground shrink-0" />
@@ -243,11 +244,11 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
   {
     key: "currentFollowers",
     label: "팔로워",
-    width: showTrack ? 172 : 180,
+    width: 112,
     align: "center",
     render: (row) => <FollowerBarCell count={row.currentFollowers} />,
   },
-  { key: "category", label: "카테고리", width: showTrack ? 84 : 100, align: "center" },
+  { key: "category", label: "카테고리", width: 84, align: "center" },
   ...(!showTrack
     ? ([
   {
@@ -355,10 +356,10 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
     // 막대는 보여주기만 한다: 점수·정렬에 쓰지 않는다. 정렬 키는 합치기 전 두 칸의 것을 그대로 잇는다.
     key: "campaignCount",
     label: "최근 12개월 판매",
-    width: 276,
+    width: 336,
     header: {
       sortTitle: "누적 캠페인 수로 정렬",
-      secondSort: { key: "lastRunStartAt", label: "마지막 진행", title: "마지막 진행 시작일로 정렬" },
+      secondSort: { key: "lastRunStartAt", label: "지금", title: "마지막 진행 시작일로 정렬" },
       below: <SellerSalesTrackScale now={new Date()} />,
     },
     render: (row) => <SellerSalesTrackCell row={row} rhythm={resolveSellerRhythm(row)} now={new Date()} />,
@@ -367,7 +368,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
   {
     key: "collaborationScore",
     label: "평가",
-    width: showTrack ? 72 : 90,
+    width: 72,
     align: "center",
     render: (row) => {
       // 값이 없으면 「—」다. ⛔ 종전 `|| "비추천"` 은 아직 평가하지 않은 셀러를 비추천으로 보였다
@@ -492,7 +493,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
   {
     key: "lastSyncedAt",
     label: "정보 갱신일",
-    width: showTrack ? 104 : 124,
+    width: 104,
     align: "center",
     render: (row) => {
       // 미수집: 한 번도 프로필/팔로워를 긁은 적 없음 → 재수집 최우선 후보로 caution 강조
