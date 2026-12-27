@@ -42,7 +42,7 @@ SERVICE_FEE 는 소프트웨어와 온라인 서비스 구독료에만 쓴다. �
 나눌 가게: ${JSON.stringify(shops.map((name, id) => ({ id, name })))}`;
 }
 
-/** 준 순서대로 답한다. 모르는 것과 엉뚱한 답은 null, 답을 받지 못한 묶음은 undefined 이고 `failed` 다. */
+/** 준 순서대로 답한다. 모르는 것과 엉뚱한 답은 null, 답이 빠진 것은 undefined 이고 `failed` 다. */
 export async function askCategories(
   shops: readonly string[],
   examples: readonly ShopExample[],
@@ -69,7 +69,11 @@ export async function askCategories(
         console.error("[ledger] 분류 응답을 읽지 못했습니다");
         return chunk.map(() => undefined);
       }
-      return chunk.map((_, id) => choices.find((key) => key === picked.get(id)) ?? null);
+      return chunk.map((_, id) => {
+        if (picked.has(id)) return choices.find((key) => key === picked.get(id)) ?? null;
+        failed = true;
+        return undefined;
+      });
     }),
   );
   return { categories: answers.flat(), failed };

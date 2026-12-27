@@ -70,13 +70,13 @@ describe("suggestCategory", () => {
   });
 
   it("하이패스 충전은 차량이고, 증권 계좌에서 온 돈은 매출이 아니다", () => {
-    expect(suggestCategory({ amount: -1, counterparty: "에스엠하이플러스_자", method: "체크" }, [])?.category).toBe("VEHICLE");
+    expect(suggestCategory({ amount: -1, counterparty: "예시하이플러스", method: "체크" }, [])?.category).toBe("VEHICLE");
     expect(suggestCategory({ amount: 1, counterparty: "(주)카카오페이증권", method: "타행이체" }, [])).toBeNull();
   });
 
   it("해외 카드 결제의 증빙은 해외 결제다", () => {
     const evidence = (counterparty: string, method = "체크") => usualEvidence({ counterparty, method });
-    expect([evidence("EXAMPLE*VIDEO TOKYO JP"), evidence("EXAMPLE SEOUL KR"), evidence("예시상점"), evidence("EXAMPLE US", "인터넷")]).toEqual([
+    expect([evidence("EXAMPLE*VIDEO TOKYO JP"), evidence("EXAMPLE COFFEE CO"), evidence("예시상점"), evidence("EXAMPLE US", "인터넷")]).toEqual([
       "OVERSEAS", "CARD", "CARD", null,
     ]);
   });

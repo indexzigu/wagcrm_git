@@ -188,7 +188,7 @@ export function suggestCategory(
 /** 체크카드로 낸 돈의 증빙은 카드 전표다. 해외 결제는 영문 이름 끝에 나라 코드가 붙고, 공제받을 부가세가 없다. */
 export function usualEvidence(row: Pick<LedgerRow, "method" | "counterparty">): LedgerEvidence | null {
   if (row.method !== "체크") return null;
-  return /^[\x20-\x7e]+ (?!KR)[A-Z]{2}$/.test(row.counterparty) ? "OVERSEAS" : "CARD";
+  return /^[\x20-\x7e]+ (US|CA|GB|IE|NL|DE|FR|LU|SE|EE|AU|JP|SG|HK|CN|TW)$/.test(row.counterparty) ? "OVERSEAS" : "CARD";
 }
 
 /** 장부에 적을 만큼 다 골랐는가 — 증빙을 모르면 부가세를 나눌 수 없다. */

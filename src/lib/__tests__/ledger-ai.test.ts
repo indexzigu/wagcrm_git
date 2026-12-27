@@ -11,11 +11,11 @@ const answer = (value: unknown) =>
   );
 
 describe("askCategories", () => {
-  it("목록에 없는 분류, 수입 분류, 빠진 답과 깨진 줄만 비운다", async () => {
+  it("목록에 없는 분류와 수입 분류는 비우고, 빠진 답은 답을 못 받은 것으로 본다", async () => {
     const fetchImpl = answer([{ id: 0, category: "AD" }, { id: 1, category: "없는분류" }, { id: 2, category: "SALES" }, "깨진 줄", { id: 9, category: "AD" }]);
     expect(await askCategories(["가", "나", "다", "라"], [], { apiKey: "k", fetchImpl })).toEqual({
-      categories: ["AD", null, null, null],
-      failed: false,
+      categories: ["AD", null, null, undefined],
+      failed: true,
     });
   });
 
@@ -38,7 +38,7 @@ describe("askCategories", () => {
     const fetchImpl = answer([{ id: 0, category: "AD" }]);
     const { categories } = await askCategories(Array.from({ length: 41 }, (_, i) => `상점${i}`), [], { apiKey: "k", fetchImpl });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
-    expect([categories[0], categories[1], categories[40]]).toEqual(["AD", null, "AD"]);
+    expect([categories[0], categories[1], categories[40]]).toEqual(["AD", undefined, "AD"]);
 
     const down = vi.fn(async () => new Response("no", { status: 400 }));
     expect(await askCategories(["가"], [], { apiKey: "k", fetchImpl: down })).toEqual({ categories: [undefined], failed: true });
