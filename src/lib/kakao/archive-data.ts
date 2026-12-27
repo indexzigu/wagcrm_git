@@ -5,7 +5,6 @@
  * 것은 전화·계좌·메일·주민번호뿐) 로그인 밖으로는 내보내지 않는다. 봇이 읽는 길은 따로 있다(`agent-worker/executor.ts`).
  */
 import type { Prisma } from "@prisma/client";
-import type { UserRole } from "@/lib/auth-roles";
 import { getPrisma } from "@/lib/prisma";
 import { containsSearch, normalizedForms } from "@/lib/prisma-search";
 import {
@@ -36,9 +35,8 @@ const SYSTEM_RECORD: Prisma.WorkRecordWhereInput = {
   OR: [{ rawText: { contains: '"feedType"' } }, { rawText: { contains: '"callId"' } }],
 };
 
-/** 모든 조회가 거는 조건. 「제외」한 방은 관리자만 본다 — 제외해도 이미 모인 대화는 남아 있다. */
-async function readable(viewer: UserRole): Promise<Pick<Prisma.WorkRecordWhereInput, "NOT">> {
-  if (viewer === "admin") return { NOT: [SYSTEM_RECORD] };
+/** 모든 조회가 거는 조건. 「제외」한 방은 업무와 상관없는 방이라 누구에게도 내지 않는다(제외하기 전에 모인 대화가 남아 있다). */
+async function readable(): Promise<Pick<Prisma.WorkRecordWhereInput, "NOT">> {
   const excluded = await getPrisma().chatRoomMapping.findMany({ where: { excluded: true }, select: { source: true, roomKey: true } });
   return { NOT: [SYSTEM_RECORD, ...excluded] };
 }
@@ -61,8 +59,8 @@ const senderOf = ({ source, sender }: { source: string; sender: string | null })
 
 const oneLine = (text: string) => readableMasks(text).replace(/\s+/g, " ").trim().slice(0, 120);
 
-export async function listArchiveRooms(viewer: UserRole): Promise<ArchiveRoom[]> {
-  const shown = await readable(viewer);
+export async function listArchiveRooms(): Promise<ArchiveRoom[]> {
+  const shown = await readable();
   const prisma = getPrisma();
   const [groups, mappings] = await Promise.all([
     prisma.workRecord.groupBy({
@@ -112,8 +110,8 @@ export async function listArchiveRooms(viewer: UserRole): Promise<ArchiveRoom[]>
 }
 
 /** 방 하나의 한 달 대화. 기록을 주면 그 기록이 있는 달, 둘 다 없으면 마지막 달이다. 대화가 없는 방은 null. */
-export async function readArchiveMonth(room: RoomRef, at: { month?: string; recordId?: string }, viewer: UserRole): Promise<ArchiveMonth | null> {
-  const shown = await readable(viewer);
+export async function readArchiveMonth(room: RoomRef, at: { month?: string; recordId?: string }): Promise<ArchiveMonth | null> {
+  const shown = await readable();
   const prisma = getPrisma();
   const days = await prisma.workRecord.findMany({ where: { ...room, ...shown }, select: { id: true, sentAt: true }, orderBy: NEWEST_FIRST });
   const months = [...new Set(days.map(({ sentAt }) => kstMonth(sentAt)))];
@@ -139,8 +137,8 @@ export async function readArchiveMonth(room: RoomRef, at: { month?: string; reco
 }
 
 /** 방 하나에 나온 파일 이름과 링크, 최근 것부터. */
-export async function listArchiveAttachments(room: RoomRef, viewer: UserRole): Promise<ArchiveAttachments> {
-  const shown = await readable(viewer);
+export async function listArchiveAttachments(room: RoomRef): Promise<ArchiveAttachments> {
+  const shown = await readable();
   const rows = await getPrisma().workRecord.findMany({
     where: { ...room, ...shown, ...containsAny([...FILE_NEEDLES, ...LINK_NEEDLES]) },
     select: { id: true, sentAt: true, rawText: true },
@@ -170,14 +168,13 @@ const beside = (side: "lt" | "gt", { id, sentAt }: Row): Prisma.WorkRecordWhereI
 
 export async function searchArchive(
   { query, kind, period, offset }: { query: string; kind: ArchiveKind; period: ArchivePeriod; offset: number },
-  viewer: UserRole,
   now: Date = new Date(),
 ): Promise<ArchiveSearch> {
   const words = searchWords(query);
   const empty: ArchiveSearch = { counts: { talk: 0, file: 0, link: 0 }, capped: { talk: false, file: false, link: false }, roomCounts: {}, hits: [], nextOffset: null };
   if (words.length === 0) return empty;
   const prisma = getPrisma();
-  const shown = await readable(viewer);
+  const shown = await readable();
   const start = periodStart(period, now);
   const where: Prisma.WorkRecordWhereInput = {
     source: { in: SOURCES },

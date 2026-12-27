@@ -26,36 +26,33 @@ beforeEach(() => {
   workRecord.findFirst.mockResolvedValue(null);
   workRecord.groupBy.mockResolvedValue([]);
   mappings.mockResolvedValue([]);
-  requireAuth.mockResolvedValue({ authenticated: true, context: { role: "operator" } });
+  requireAuth.mockResolvedValue({ authenticated: true });
 });
 
 const everyWhere = () => Object.values(workRecord).flatMap((mock) => mock.mock.calls.map(([args]) => JSON.stringify(args.where)));
 
-async function readAll(viewer: "admin" | "operator") {
-  await listArchiveRooms(viewer);
-  await readArchiveMonth(room, {}, viewer);
-  await listArchiveAttachments(room, viewer);
-  await searchArchive({ query: "단가", kind: "talk", period: "all", offset: 0 }, viewer);
+async function readAll() {
+  await listArchiveRooms();
+  await readArchiveMonth(room, {});
+  await listArchiveAttachments(room);
+  await searchArchive({ query: "단가", kind: "talk", period: "all", offset: 0 });
 }
 
-it("「제외」한 방은 관리자에게만 보인다", async () => {
+it("「제외」한 방은 어느 조회에도 나오지 않는다", async () => {
   const hit = record("a", "2026-12-01T00:00:00Z", "단가");
   workRecord.groupBy.mockResolvedValue([{ ...room, _count: { _all: 1 }, _max: { sentAt: hit.sentAt } }]);
   workRecord.findMany.mockResolvedValue([hit]);
   mappings.mockResolvedValue([{ source: "KAKAO", roomKey: "excluded-room" }]);
-  await readAll("operator");
+  await readAll();
   expect(everyWhere().length).toBeGreaterThan(6);
   for (const where of everyWhere()) expect(where).toContain("excluded-room");
-  vi.clearAllMocks();
-  await readAll("admin");
-  for (const where of everyWhere()) expect(where).not.toContain("excluded-room");
 });
 
 it("어느 조회도 입장·삭제 알림과 통화 기록을 대화로 치지 않는다", async () => {
   const hit = record("a", "2026-12-01T00:00:00Z", "단가");
   workRecord.groupBy.mockResolvedValue([{ ...room, _count: { _all: 1 }, _max: { sentAt: hit.sentAt } }]);
   workRecord.findMany.mockResolvedValue([hit]);
-  await readAll("admin");
+  await readAll();
   expect(everyWhere().length).toBeGreaterThan(6);
   for (const where of everyWhere()) expect(where).toContain("feedType");
 });
@@ -64,17 +61,17 @@ describe("readArchiveMonth", () => {
   it("짚은 기록이 있는 달을 한국 시간으로 고른다", async () => {
     const rows = [record("b", "2026-12-05T00:00:00Z", "나"), record("a", "2026-10-31T15:30:00Z", "[PHONE_MASKED]")];
     workRecord.findMany.mockResolvedValueOnce(rows).mockResolvedValueOnce([rows[1]]);
-    const result = await readArchiveMonth(room, { recordId: "a", month: "2026-12" }, "operator");
+    const result = await readArchiveMonth(room, { recordId: "a", month: "2026-12" });
     expect(result).toMatchObject({ month: "2026-11", months: ["2026-12", "2026-11"] });
     expect(result?.messages[0].text).toBe("[PHONE_MASKED]");
   });
-  it("대화가 없는 방은 null", async () => expect(await readArchiveMonth(room, {}, "operator")).toBeNull());
+  it("대화가 없는 방은 null", async () => expect(await readArchiveMonth(room, {})).toBeNull());
 });
 
 it("파일은 글이 아니라 이름에 찾는 말이 있어야 센다", async () => {
   const rows = [record("a", "2026-12-02T00:00:00Z", "단가표.xlsx"), record("b", "2026-12-01T00:00:00Z", "단가 회신\n시안.pdf")];
   workRecord.findMany.mockResolvedValueOnce(rows).mockResolvedValueOnce([]);
-  const result = await searchArchive({ query: "단가", kind: "file", period: "all", offset: 0 }, "operator");
+  const result = await searchArchive({ query: "단가", kind: "file", period: "all", offset: 0 });
   expect(result).toMatchObject({ counts: { file: 1, link: 0 }, roomCounts: { "KAKAO/r1": 1 }, nextOffset: null });
   expect(result.hits.map((hit) => hit.text)).toEqual(["단가표.xlsx"]);
 });
