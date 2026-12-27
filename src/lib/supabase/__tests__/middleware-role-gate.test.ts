@@ -156,6 +156,7 @@ describe("operator — 화이트리스트 밖은 전부 차단된다", () => {
       "/api/cash-balance",
       "/api/ledger",
       "/api/ledger/link",
+      "/api/ledger/spender",
       "/api/ledger/import",
       "/api/ledger/export",
       // 🪤 API 라우트는 `/api/*` 한 군데가 아니다 — 이쪽도 라우트 핸들러다.

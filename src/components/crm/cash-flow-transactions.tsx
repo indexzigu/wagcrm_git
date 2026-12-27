@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import { DayText, FOCUS_RING, FilterChips, HiddenBalance, won } from "./cash-flow-parts";
+import { DayText, FOCUS_RING, FilterChips, HiddenBalance, TOP_AREA_HEIGHT, won } from "./cash-flow-parts";
 import { Button } from "@/components/ui/button";
 import { DataEmpty } from "@/components/ui/empty";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -16,18 +16,23 @@ import {
   LEDGER_CATEGORY_KEYS,
   LEDGER_EVIDENCES,
   LEDGER_EVIDENCE_KEYS,
+  SPENDERS,
+  SPENDER_KEYS,
+  hasSpender,
   needsEvidence,
   usualEvidence,
   type LedgerCategory,
   type LedgerEvidence,
+  type Spender,
 } from "@/lib/ledger-book";
 import { WITHHOLDING_RATE } from "@/lib/seller-tax-utils";
+import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-const GRID = "grid grid-cols-[96px_minmax(0,1fr)_150px_116px_150px_repeat(3,112px)] items-center gap-2.5";
+const GRID = "grid grid-cols-[88px_minmax(0,1fr)_136px_104px_88px_128px_repeat(3,100px)] items-center gap-2.5";
 const TODO = "분류 전";
-const TOP_CATEGORIES = 7;
+const TOP_CATEGORIES = 9;
 
 const FILTERS = [
   ["all", "전체"],
@@ -36,9 +41,11 @@ const FILTERS = [
   ["others", "캠페인 외"],
   ["todo", TODO],
   ["auto", "자동 분류"],
+  ["staff", "직원 카드"],
+  ["noSpender", "쓴 사람 전"],
 ] as const;
 
-/** 위 여섯 가지이거나, 막대에서 고른 분류(`cat:` + 이름)다. */
+/** 위의 것이거나, 막대에서 고른 분류(`cat:` + 이름)다. */
 export type TransactionFilter = (typeof FILTERS)[number][0] | `cat:${string}`;
 
 const CATEGORY_GROUPS = [
@@ -51,6 +58,9 @@ const EVIDENCE_HINT = `세금계산서·사업용카드·현금영수증은 부�
 
 /** 자동으로 넣고 아직 확인하지 않은 분류인가. */
 const isAuto = (item: LedgerItem) => item.category != null && !item.confirmed;
+
+/** 카드 거래인데 누가 썼는지 아직 모르는가. */
+export const lacksSpender = (item: LedgerItem) => hasSpender(item) && !item.spentBy;
 
 const categoryName = (item: LedgerItem) => (item.category ? LEDGER_CATEGORIES[item.category].label : TODO);
 
@@ -71,7 +81,7 @@ const confirmItems = (items: LedgerItem[]) =>
 
 type Bar = { name: string; amount: number; members: string[] };
 
-/** 나간 돈을 분류별로 더한다. 여덟 가지가 넘으면 나머지를 한 줄로 묶어 합계가 나간 돈과 같게 둔다. */
+/** 나간 돈을 분류별로 더한다. 열 가지가 넘으면 나머지를 한 줄로 묶어 합계가 나간 돈과 같게 둔다. */
 function categoryBars(items: LedgerItem[]): Bar[] {
   const totals = new Map<string, number>();
   for (const item of items) {
@@ -112,6 +122,8 @@ export function CashFlowTransactions({
     if (filter === "others") return !item.linked;
     if (filter === "todo") return !item.category;
     if (filter === "auto") return isAuto(item);
+    if (filter === "staff") return item.spentBy === "STAFF";
+    if (filter === "noSpender") return lacksSpender(item);
     return !picked || (item.amount < 0 && picked.members.includes(categoryName(item)));
   });
 
@@ -119,8 +131,10 @@ export function CashFlowTransactions({
 
   return (
     <>
-      {bars.length > 0 && (
-        <div role="group" aria-label="분류별 나간 돈" className="-mx-2 grid grid-flow-col grid-cols-2 grid-rows-[repeat(4,2rem)] gap-x-8">
+      {bars.length === 0 ? (
+        <div className={TOP_AREA_HEIGHT} />
+      ) : (
+        <div role="group" aria-label="분류별 나간 돈" className={cn(TOP_AREA_HEIGHT, "-mx-2 grid grid-flow-col grid-cols-2 grid-rows-5 gap-x-8")}>
           {bars.map((bar) => {
             const value = `cat:${bar.name}` as const;
             const active = filter === value;
@@ -174,6 +188,14 @@ export function CashFlowTransactions({
                 </span>
               </TooltipTrigger>
               <TooltipContent>{EVIDENCE_HINT}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span tabIndex={0} className={cn("w-fit cursor-help rounded-sm underline decoration-dotted underline-offset-4", FOCUS_RING)}>
+                  쓴 사람
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>카드를 누가 썼는지 눌러서 골라요. 온라인·자동 결제는 「나」로 미리 골라 둬요.</TooltipContent>
             </Tooltip>
             <span>캠페인</span>
             <span className="text-right">나간 돈</span>
@@ -326,6 +348,7 @@ function TransactionRow({
         <>
           <span className={cn("text-xs", item.category ? "text-slate-700" : "font-bold text-status-caution-text")}>{categoryName(item)}</span>
           <span className="text-xs text-slate-700">{item.evidence && LEDGER_EVIDENCES[item.evidence].label}</span>
+          <span className="text-xs text-slate-700">{item.spentBy && SPENDERS[item.spentBy]}</span>
           <span className="truncate text-xs text-slate-700" title={item.linkedTitle ?? undefined}>
             {item.linkedShortTitle}
           </span>
@@ -338,6 +361,7 @@ function TransactionRow({
             disabled={busy}
             onPick={(evidence) => run(async () => (await classify([item.id], item.category, evidence)) != null)}
           />
+          <SpenderToggle item={item} />
           <CampaignSelect
             item={item}
             options={options.filter((option) => (option.direction === "in") === deposit)}
@@ -411,6 +435,36 @@ function EvidenceSelect({ item, disabled, onPick }: { item: LedgerItem; disabled
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+/** 한 번 눌러 고르고, 고른 것을 다시 누르면 지운다. 여러 줄을 이어서 누르므로 저장을 기다리지 않는다. */
+function SpenderToggle({ item }: { item: LedgerItem }) {
+  const router = useRouter();
+  const [, startSave] = useTransition();
+  const [spentBy, showSpender] = useOptimistic(item.spentBy);
+  if (!hasSpender(item)) return <span />;
+
+  const pick = (next: Spender | null) =>
+    startSave(async () => {
+      showSpender(next);
+      await patchJson("/api/ledger/spender", { id: item.id, spentBy: next });
+      startSave(() => router.refresh());
+    });
+  return (
+    <span role="group" aria-label={`${item.counterparty} 쓴 사람`} className="-ml-1.5 flex gap-0.5">
+      {SPENDER_KEYS.map((key) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={spentBy === key}
+          onClick={() => pick(spentBy === key ? null : key)}
+          className={cn("h-7 rounded-md px-2 text-xs", FOCUS_RING, spentBy === key ? SELECTED_TOGGLE : cn(UNSELECTED_TOGGLE, "hover:bg-muted"))}
+        >
+          {SPENDERS[key]}
+        </button>
+      ))}
+    </span>
   );
 }
 

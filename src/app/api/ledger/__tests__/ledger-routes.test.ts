@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireRole, addNew, classify, link, listYear, findUnique, confirm, followChoice, autoClassifyLedger } = vi.hoisted(() => ({
+const { requireRole, addNew, classify, link, listYear, findUnique, confirm, followChoice, setSpender, autoClassifyLedger } = vi.hoisted(() => ({
   requireRole: vi.fn(),
   addNew: vi.fn(),
   classify: vi.fn(),
@@ -10,16 +10,18 @@ const { requireRole, addNew, classify, link, listYear, findUnique, confirm, foll
   listYear: vi.fn(),
   confirm: vi.fn(),
   followChoice: vi.fn(),
+  setSpender: vi.fn(),
   autoClassifyLedger: vi.fn(),
 }));
 vi.mock("@/lib/api-auth", () => ({ requireRole }));
-vi.mock("@/repositories/ledgerRepository", () => ({ ledgerRepository: { addNew, classify, link, listYear, confirm, followChoice } }));
+vi.mock("@/repositories/ledgerRepository", () => ({ ledgerRepository: { addNew, classify, link, listYear, confirm, followChoice, setSpender } }));
 vi.mock("@/services/ledgerAutoClassifyService", () => ({ autoClassifyLedger }));
 vi.mock("@/lib/prisma", () => ({ getPrisma: () => ({ salesCampaign: { findUnique } }) }));
 
 import { PATCH } from "../route";
 import { PATCH as CONFIRM } from "../confirm/route";
 import { PATCH as LINK } from "../link/route";
+import { PATCH as SPENDER } from "../spender/route";
 import { POST } from "../import/route";
 import { GET } from "../export/route";
 
@@ -39,12 +41,22 @@ describe("통장 거래 API", () => {
       await PATCH(send("PATCH", { ids: ["1"], category: null, evidence: null })),
       await LINK(send("PATCH", { id: "1", campaignId: "c1", slot: "payout" })),
       await CONFIRM(send("PATCH", { items: [{ id: "1", category: "AD", evidence: null }] })),
+      await SPENDER(send("PATCH", { id: "1", spentBy: "STAFF" })),
       await POST(send("POST", { text: "x" })),
       await GET(new Request("http://localhost/api/ledger/export")),
     ];
-    expect(answers.map((answer) => answer.status)).toEqual([403, 403, 403, 403, 403]);
-    expect(requireRole.mock.calls).toEqual([["admin"], ["admin"], ["admin"], ["admin"], ["admin"]]);
-    for (const call of [addNew, classify, link, listYear, confirm, followChoice, autoClassifyLedger]) expect(call).not.toHaveBeenCalled();
+    expect(answers.map((answer) => answer.status)).toEqual([403, 403, 403, 403, 403, 403]);
+    expect(requireRole.mock.calls).toEqual([["admin"], ["admin"], ["admin"], ["admin"], ["admin"], ["admin"]]);
+    for (const call of [addNew, classify, link, listYear, confirm, followChoice, setSpender, autoClassifyLedger]) expect(call).not.toHaveBeenCalled();
+  });
+
+  it("쓴 사람은 나와 직원만 받고, 지울 수 있다", async () => {
+    setSpender.mockResolvedValue(1);
+    const statusOf = async (spentBy: string | null) => (await SPENDER(send("PATCH", { id: "1", spentBy }))).status;
+    expect([await statusOf("STAFF"), await statusOf(null), await statusOf("홍길동")]).toEqual([200, 200, 400]);
+    expect(setSpender.mock.calls).toEqual([["1", "STAFF"], ["1", null]]);
+    setSpender.mockResolvedValue(0);
+    expect(await statusOf("OWNER")).toBe(404);
   });
 
   it("분류를 먼저 적고 증빙은 나중에 골라도 된다", async () => {

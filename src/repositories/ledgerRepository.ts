@@ -1,21 +1,21 @@
 import type { Prisma } from "@prisma/client";
 import { orderByBalance, type BankMove } from "@/lib/cash-flow-plan";
 import {
-  evidenceOf, type AutoHint, type BankRow, type CategoryHint, type LearnedCategory, type LedgerCategory, type LedgerEvidence, type LedgerRow,
+  evidenceOf, spenderOf, type AutoHint, type BankRow, type CategoryHint, type LearnedCategory, type LedgerCategory, type LedgerEvidence, type LedgerRow, type Spender,
 } from "@/lib/ledger-book";
 import { toKstYmd } from "@/lib/date-utils";
 import { getPrisma } from "@/lib/prisma";
 
-/** 거래내역 한 줄 — 장부 행에 잔액과 캠페인 연결을 더했다. */
-export type LedgerMove = LedgerRow & BankMove;
+/** 거래내역 한 줄 — 장부 행에 잔액, 캠페인 연결, 쓴 사람을 더했다. */
+export type LedgerMove = LedgerRow & BankMove & { spentBy: Spender | null };
 
 const MOVE_SELECT = {
   id: true, occurredAt: true, amount: true, balance: true, counterparty: true, method: true,
-  category: true, evidence: true, confirmedAt: true, campaignId: true, moneySlot: true,
+  category: true, evidence: true, confirmedAt: true, campaignId: true, moneySlot: true, spentBy: true,
 } as const;
 
 function toMove({
-  occurredAt, amount, balance, category, evidence, confirmedAt, ...row
+  occurredAt, amount, balance, category, evidence, confirmedAt, spentBy, ...row
 }: Prisma.LedgerEntryGetPayload<{ select: typeof MOVE_SELECT }>): LedgerMove {
   return {
     ...row,
@@ -26,6 +26,7 @@ function toMove({
     category: category as LedgerCategory | null,
     evidence: evidenceOf({ ...row, category: category as LedgerCategory | null, evidence: evidence as LedgerEvidence | null }),
     confirmed: confirmedAt != null,
+    spentBy: spenderOf({ ...row, spentBy: spentBy as Spender | null }),
   };
 }
 
@@ -169,6 +170,12 @@ export const ledgerRepository = {
       ),
     );
     return results.reduce((sum, { count }) => sum + count, 0);
+  },
+
+  /** 카드를 쓴 사람을 적는다. `null` 은 고른 것을 지운다. */
+  async setSpender(id: string, spentBy: Spender | null): Promise<number> {
+    const { count } = await getPrisma().ledgerEntry.updateMany({ where: { id }, data: { spentBy } });
+    return count;
   },
 
   /** 이 거래가 어느 캠페인의 돈인지 적는다. `null` 은 연결을 지운다. */

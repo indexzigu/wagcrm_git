@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 
-import { FOCUS_RING, dayLabel, shortDay, weekday, won } from "./cash-flow-parts";
+import { FOCUS_RING, TOP_AREA_HEIGHT, dayLabel, shortDay, weekday, won } from "./cash-flow-parts";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { addDays, daysBetween, type CashFlowPlan } from "@/lib/cash-flow-plan";
 import { cn } from "@/lib/utils";
@@ -91,7 +91,7 @@ export function CashFlowGraph({
   );
 
   return (
-    <div role="group" aria-label="날짜별 잔액" className="relative h-[168px]">
+    <div role="group" aria-label="날짜별 잔액" className={cn(TOP_AREA_HEIGHT, "relative")}>
       <svg aria-hidden viewBox={`0 0 1000 ${HEIGHT}`} preserveAspectRatio="none" className="block h-[146px] w-full">
         {layers.map(({ key, x, width, y, height, tone }) => (
           <g key={key} className={tone}>

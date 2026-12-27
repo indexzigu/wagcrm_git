@@ -6,6 +6,7 @@ import {
   suggestCategory,
   usualEvidence,
   evidenceOf,
+  spenderOf,
   toBookLines,
   toJournal,
   type LedgerRow,
@@ -93,6 +94,19 @@ describe("suggestCategory", () => {
       evidence({ amount: 11000, method: "정정" }),
       evidence({ method: "인터넷" }),
     ]).toEqual(["CARD", "CARD", null, "TAX_INVOICE", null, null, null]);
+  });
+
+  it("온라인·자동 결제는 대표가 쓴 것으로 두고, 매장 결제는 짐작하지 않는다. 고른 것이 먼저다", () => {
+    const spender = (counterparty: string, method = "체크", spentBy: "OWNER" | "STAFF" | null = null) => spenderOf({ counterparty, method, spentBy });
+    expect([
+      spender("쿠팡 주식회사"),
+      spender("쿠팡 주식회사", "체크", "STAFF"),
+      spender("EXAMPLE*VIDEO TOKYO JP"),
+      spender("예시편의점"),
+      spender("예시편의점", "취소", "STAFF"),
+      spender("260101체크취소", "정정", "STAFF"),
+      spender("홍길동", "타행이체", "STAFF"),
+    ]).toEqual(["OWNER", "STAFF", "OWNER", null, "STAFF", "STAFF", null]);
   });
 
   it("모르는 거래처는 추천하지 않는다", () => {
