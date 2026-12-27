@@ -1,4 +1,5 @@
 import type { SettlementItemRow } from "./settlement-items";
+import type { SellerSalesSpan } from "./seller-sales-track";
 
 export type PartnerType = "BRAND" | "VENDOR" | "AGENCY" | "AGENT" | "SELLER";
 export type SnsType = "INSTAGRAM" | "YOUTUBE" | "X";
@@ -194,6 +195,11 @@ export type SellerSummary = {
    */
   runCount?: number;
   lastRunStartAt?: string | null;
+  /**
+   * 최근 12개월 이후에 끝나는 캠페인 기간(딜 단위) — 셀러 목록 막대 표시 전용(seller-sales-track.ts).
+   * undefined = 집계 실패/구 페이로드(막대 자리에 「—」), 빈 배열 = 그 기간 판매가 확인된 0건.
+   */
+  salesSpans?: SellerSalesSpan[];
   campaigns?: Array<{
     id: string;
     dealName: string;

@@ -20,7 +20,7 @@ export type SellerSegment = "all" | "active" | "prospect" | "unanalyzed" | "dorm
  * - unanalyzed: 미분석 (aiComposite == null) — AI 점수 캐시가 비어있는 셀러
  * - dormant: 휴면 — 재계약 검토 대상(오너 결정 2026-10-18). 판정은 `seller-dormancy.ts` 의
  *   `computeDormancyTier` 가 DORMANT(90~180일)로 낸 셀러뿐이다 — 규칙을 여기서 다시 쓰지 않는다.
- *   180일+(제외 티어)는 「거래 리듬」 열이 무채색으로 두는 "사실상 제외"라 이 보기에도 넣지 않는다.
+ *   180일+(제외 티어)는 셀러 표가 무채색으로 두는 "사실상 제외"라 이 보기에도 넣지 않는다.
  *   `runCount` 가 없으면(집계 실패) 표가 「—」로 그리는 행이라 휴면으로 단정하지 않는다.
  *   **시작예정·진행중 캠페인이 있는 셀러는 뺀다**(2026-10-18 ss-ux P1-2): 마지막 진행이 오래됐어도 다음 캠페인이
  *   잡혀 있으면 재계약 검토 대상이 아니다. 신호는 목록의 「시작예정」·「진행중」 표시와 같은 `campaignRecency`
@@ -61,6 +61,14 @@ export function isDormantForReview(seller: SellerSummary, now: Date = new Date()
   if (computeDormancyTier(seller.lastRunStartAt ?? null, now).tier !== "DORMANT") return false;
   const recency = campaignRecency(seller.campaigns, now.getTime(), seller);
   return recency?.kind !== "upcoming" && recency?.kind !== "active";
+}
+
+/**
+ * 「다음 캠페인 없는 셀러만」 — 판매해 본 적이 있는데 지금 판매중도 시작예정도 없는 셀러.
+ * 신호가 없으면(집계 실패·구 페이로드) 「없음」으로 단정하지 않는다: 셋 다 확인된 값일 때만 참이다.
+ */
+export function hasNoNextCampaign(seller: SellerSummary): boolean {
+  return (seller.runCount ?? 0) > 0 && seller.hasActiveCampaign === false && seller.hasUpcomingCampaign === false;
 }
 
 /** 세그먼트로 걸러진 목록. 정렬은 호출부 책임(이 함수는 순서를 보존한다). */

@@ -11,6 +11,7 @@ import { isCampaignPeriodUnset } from "@/lib/campaign-period";
 import { tallyEffectiveCampaignCounts } from "@/lib/campaign-group-count";
 import { tallySellerRuns, type SellerRunSignals } from "@/lib/seller-dormancy";
 import { RUN_STATUSES } from "@/lib/recampaign-timing";
+import { SALES_TRACK_PAST_DAYS, type SellerSalesSpan } from "@/lib/seller-sales-track";
 import type { SellerSummary, SnsType, CampaignStatus } from "@/lib/crm-types";
 
 const sellerSummaryInclude = {
@@ -185,6 +186,44 @@ export async function loadSellerSummaries(opts?: {
     );
   }
 
+  // 「최근 12개월 판매」 막대의 원자료 — DTO 의 campaigns 는 12건 캡이라 딜이 많은 셀러의 옛 판매가 빠진다.
+  // 날짜만 groupBy 한 번으로 싣는다(행 fetch·관계 필터 없음, P7). 자격은 이웃 신호와 한 몸이다:
+  //   지난·지금 판매 = runCount 와 같은 RUN_STATUSES / 앞으로 = hasUpcomingCampaign 과 같은 「드랍 아님 + 시작 전」.
+  // 막대 종류는 여기서 정하지 않는다 — 이 결과는 캐시되므로 화면이 지금 시각으로 정한다(seller-sales-track.ts).
+  // 하한의 하루 여유는 KST 날짜 경계용이다(창 밖은 화면이 다시 거른다).
+  // 실패 시 필드를 싣지 않는다 — 빈 배열은 「12개월 판매 없음」으로 읽힌다.
+  const salesSpansBySeller = new Map<string, SellerSalesSpan[]>();
+  let salesSpansOk = true;
+  try {
+    const grouped = await getPrisma().salesCampaign.groupBy({
+      by: ["sellerId", "groupId", "startDate", "endDate", "status", "periodPlaceholderAt"],
+      where: {
+        endDate: { gte: new Date(now.getTime() - (SALES_TRACK_PAST_DAYS + 1) * 86_400_000) },
+        OR: [
+          { status: { in: [...RUN_STATUSES] } },
+          { status: { not: "DROPPED" }, startDate: { gt: now } },
+        ],
+      },
+    });
+    for (const g of grouped) {
+      if (isCampaignPeriodUnset(g)) continue;
+      const spans = salesSpansBySeller.get(g.sellerId) ?? [];
+      spans.push({
+        startDate: g.startDate.toISOString(),
+        endDate: g.endDate.toISOString(),
+        groupId: g.groupId,
+        run: RUN_STATUSES.has(g.status),
+      });
+      salesSpansBySeller.set(g.sellerId, spans);
+    }
+  } catch (e) {
+    salesSpansOk = false;
+    console.warn(
+      "[seller-summary] 최근 12개월 판매 기간 집계 실패 — 막대 없이 진행:",
+      e instanceof Error ? e.message : e
+    );
+  }
+
   return sellers.map((seller) => ({
     id: seller.id,
     name: seller.name,
@@ -257,6 +296,7 @@ export async function loadSellerSummaries(opts?: {
           lastRunStartAt: runSignals.get(seller.id)?.lastRunStartAt ?? null,
         }
       : {}),
+    ...(salesSpansOk ? { salesSpans: salesSpansBySeller.get(seller.id) ?? [] } : {}),
     campaigns: seller.campaigns.map((campaign) => ({
       id: campaign.id,
       dealName: campaign.deal.dealName,
