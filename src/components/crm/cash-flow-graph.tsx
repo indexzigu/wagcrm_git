@@ -34,7 +34,7 @@ function manwon(value: number): string {
 
 /** 그 날 오간 돈. 도구설명에 쓴다. 통장에 이미 찍힌 대금은 통장 거래 쪽이 센다(잔액 선과 같다). */
 function movesOf(plan: CashFlowPlan, day: string): string {
-  const rows = plan.rows.filter((row) => row.placed === day && row.bankLine == null);
+  const rows = plan.rows.filter((row) => row.placed === day && row.seenInBank == null);
   const total = (direction: "in" | "out") =>
     rows.reduce((sum, row) => (row.direction === direction ? sum + (row.amount ?? 0) : sum), 0);
   const [deposit, payout] = [total("in"), total("out")];
