@@ -13,15 +13,25 @@ import { cn } from "@/lib/utils";
 const CARD = "block overflow-hidden rounded-2xl border border-border bg-card shadow-soft-sm tabular-nums";
 const HEAD = "flex h-[52px] items-center justify-between gap-3 px-4";
 
-/** 홈의 자금 일정 카드. 지금 보낼 돈과 다음 입금만 보이고, 누르면 자금 일정이 열린다. */
-export function MobileHomeCashCard({ cash, isOperator }: { cash: ReturnType<typeof buildHomeCash>; isOperator: boolean }) {
+/** 홈의 자금 일정 카드. 지금 보낼 돈과 다음 입금만 보이고, 누르면 자금 일정이 열린다. 잔액이 없으면(operator) 그 자리를 비운다. */
+export function MobileHomeCashCard({ cash }: { cash: ReturnType<typeof buildHomeCash> | null }) {
+  if (!cash) {
+    return (
+      <Link href="/cash-flow" className={cn(CARD, PRESS, PHONE_FOCUS)}>
+        <span className={HEAD}>
+          <strong className="text-[15px] font-bold text-primary">자금 일정</strong>
+          <span className="text-[13px] text-slate-600">지금은 불러오지 못했습니다</span>
+        </span>
+      </Link>
+    );
+  }
   const { balance, due, nextIncome } = cash;
   return (
     <Link href="/cash-flow" className={cn(CARD, PRESS, PHONE_FOCUS)}>
       <span className={HEAD}>
         <strong className="text-[15px] font-bold text-primary">자금 일정</strong>
         <span className="flex items-center gap-1.5 text-[13px] text-slate-600">
-          {!isOperator && balance != null && (
+          {balance != null && (
             <>
               통장 잔액
               <strong className={cn("text-[15px]", balance < 0 ? "text-status-urgent-text" : "text-foreground")}>{won(balance)}</strong>

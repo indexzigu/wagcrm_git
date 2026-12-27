@@ -106,8 +106,7 @@ export async function getCachedMobileTodayData(): Promise<DashboardData> {
             alias: true,
             snsType: true,
             snsHandle: true,
-            // agency include 제거(2026-07-10): 모바일 브리핑 소비 컴포넌트(MobileCalendarHome·
-            // MobileSettlementPendingSheet)는 sellerCompany*(계좌·대표자·사업자번호·주소 등
+            // agency include 제거(2026-07-10): 모바일 브리핑 소비 컴포넌트(MobileCalendarHome)는 sellerCompany*(계좌·대표자·사업자번호·주소 등
             // agency PII)를 전혀 읽지 않는다(grep 실증). 이 payload는 dashboard 태그로 고빈도
             // 재생성되는 warm 캐시라, PII 저장은 write 유닛 낭비이자 PII-at-rest 리스크였다
             // (localStorage PII 제거 결정과 동일 취지). toCampaignRow는 agency?를 optional

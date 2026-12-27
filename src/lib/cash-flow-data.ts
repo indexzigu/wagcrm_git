@@ -224,7 +224,7 @@ export function toOperatorView(data: CashFlowPageData): CashFlowPageData {
       range: { from: today, to: today },
       rows: plan.rows.map((row) => ({
         ...row, campaignId: null, accounts: [], dateField: null, amountField: null, baseline: {}, flagField: null,
-        undoable: false, seenInBank: null,
+        undoable: false,
       })),
     },
     ledger: {
@@ -235,14 +235,19 @@ export function toOperatorView(data: CashFlowPageData): CashFlowPageData {
   };
 }
 
+/** 보내고도 완료 표시를 잊은 대금을 통장에서 찾아볼 기간. 이보다 오래 밀린 줄은 통장 기록 없이 보인다. */
+const UNMARKED_LOOKBACK_DAYS = 120;
+
 export async function getCashFlowPageData(now: Date, monthParam?: string | null): Promise<CashFlowPageData> {
   const today = toKstYmd(now);
   const month = parseLedgerMonth(monthParam, today);
-  const from = kstDay(firstShownDay(today));
+  const firstDay = firstShownDay(today);
+  const from = kstDay(firstDay);
   const monthStart = `${month}-01`;
   const monthEnd = `${addDays(monthStart, 31).slice(0, 7)}-01`;
-  const [rangeMoves, before, monthRows, learned, naverIncome, typedRow] = await Promise.all([
+  const [rangeMoves, olderMoves, before, monthRows, learned, naverIncome, typedRow] = await Promise.all([
     ledgerRepository.listRange(from, now),
+    ledgerRepository.listRange(kstDay(addDays(firstDay, -UNMARKED_LOOKBACK_DAYS)), from),
     ledgerRepository.balanceBefore(from),
     ledgerRepository.listRange(kstDay(monthStart), kstDay(monthEnd)),
     ledgerRepository.learnedCategories(),
@@ -266,7 +271,7 @@ export async function getCashFlowPageData(now: Date, monthParam?: string | null)
     today,
     isOperator: false,
     balanceFrom,
-    plan: buildCashFlowPlan({ campaigns, naverIncome, typed, bank: { moves, before, olderLinked }, today }),
+    plan: buildCashFlowPlan({ campaigns, naverIncome, typed, bank: { moves, before, olderLinked, olderUnlinked: olderMoves.filter((move) => !move.campaignId) }, today }),
     ledger: buildLedgerMonth(month, monthMoves, campaigns, learned, today),
   };
 }

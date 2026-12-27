@@ -47,11 +47,10 @@ const verb = (row: CashFlowRow) => (row.direction === "in" ? "입금" : "지급"
 export function MobileCashFlowSchedule({ data, query }: { data: CashFlowPageData; query: string }) {
   const { plan, today, isOperator } = data;
   const [filter, setFilter] = useState<CashFlowFilter>("all");
-  const [picked, setPicked] = useState<CashFlowRow | null>(null);
-  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<{ row: CashFlowRow; open: boolean } | null>(null);
   const groups = buildPhoneGroups(plan, today, filter, query);
   // 저장한 뒤 새로 읽은 값으로 보여 준다. 목록에서 사라졌으면 누를 때의 값이다.
-  const row = plan.rows.find((item) => item.key === picked?.key) ?? picked;
+  const row = plan.rows.find((item) => item.key === picked?.row.key) ?? picked?.row;
 
   return (
     <>
@@ -77,15 +76,22 @@ export function MobileCashFlowSchedule({ data, query }: { data: CashFlowPageData
             <Row
               key={item.key}
               row={item}
-              onOpen={() => {
-                setPicked(item);
-                setOpen(true);
-              }}
+              onOpen={() => setPicked({ row: item, open: true })}
             />
           ))}
         </section>
       ))}
-      {row && <PaySheet row={row} today={today} isOperator={isOperator} open={open} onClose={() => setOpen(false)} />}
+      {row && (
+        <PaySheet
+          key={row.key}
+          row={row}
+          today={today}
+          isOperator={isOperator}
+          open={picked!.open}
+          // 저장이 늦게 끝나도 그사이 연 다른 줄의 상세는 닫지 않는다.
+          onClose={() => setPicked((now) => (now?.row.key === row.key ? { ...now, open: false } : now))}
+        />
+      )}
     </>
   );
 }
@@ -290,7 +296,7 @@ function PaySheet({ row, today, isOperator, open, onClose }: { row: CashFlowRow;
         </DetailLine>
       )}
       <DetailLine label={row.done ? `${verb(row)}한 날` : `${verb(row)} 예정일`}>{row.date ? dayLabel(row.date) : "미정"}</DetailLine>
-      {row.seenInBank && <DetailLine label="통장 기록">{dayLabel(row.seenInBank)} 같은 금액</DetailLine>}
+      {row.seenInBank && <DetailLine label="통장 기록">{dayLabel(row.seenInBank)}</DetailLine>}
       {row.title && <DetailLine label="캠페인">{row.title}</DetailLine>}
     </DetailSheet>
   );

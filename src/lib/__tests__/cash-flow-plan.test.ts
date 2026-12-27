@@ -37,11 +37,12 @@ const plan = (
   naverIncome: { date: string; amount: number }[] = [],
   moves: BankMove[] = [],
   olderLinked: BankMove[] = [],
+  olderUnlinked: BankMove[] = [],
 ) =>
   buildCashFlowPlan({
     campaigns, naverIncome, today: TODAY,
     typed: balance == null ? null : { amount: balance, asOf: AS_OF },
-    bank: { moves, before: null, olderLinked },
+    bank: { moves, before: null, olderLinked, olderUnlinked },
   });
 const only = (campaigns: CashFlowCampaign[]) => plan(campaigns).rows;
 const NO_SUPPLIER = { settlementGoodsCost: 0 };
@@ -209,6 +210,15 @@ describe("통장 거래와 대금 칸", () => {
     expect(result.others).toEqual([{ date: "2026-03-09", amount: 300 }]);
     // 이미 빠져나간 돈이라 앞날의 잔액에서 다시 빼지 않는다.
     expect(result.lowest?.balance).toBe(1000);
+  });
+
+  it("몇 주 전에 보내고 완료 표시만 잊은 지급도 통장 기록으로 알린다", () => {
+    const open = campaign({ ...NO_SUPPLIER, sellerExpense: 300, expectedPayoutDate: "2026-02-18" });
+    const old = move({ at: "2026-02-18T01:00:00Z" });
+    for (const result of [plan([open], 1000, [], [], [], [old]), plan([open], 1000, [], [], [{ ...old, campaignId: open.id, moneySlot: "payout" }])]) {
+      expect(result.rows[0]).toMatchObject({ done: false, seenInBank: "2026-02-18", bankLine: null });
+      expect(result.lowest?.balance).toBe(1000);
+    }
   });
 
   it("오래된 거래를 뒤늦게 이어도 지금 잔액은 그대로다", () => {

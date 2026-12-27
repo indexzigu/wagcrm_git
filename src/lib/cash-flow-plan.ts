@@ -403,8 +403,8 @@ export function buildCashFlowPlan(input: {
   naverIncome: readonly NaverIncome[];
   /** 오너가 적은 마지막 잔액 */
   typed: { amount: number; asOf: string } | null;
-  /** 지난주 월요일부터의 통장 거래(오래된 것부터), 그 바로 앞 잔액, 그보다 앞서 대금 칸에 이어 둔 거래 */
-  bank: { moves: readonly BankMove[]; before: number | null; olderLinked: readonly BankMove[] };
+  /** 지난주 월요일부터의 통장 거래(오래된 것부터), 그 바로 앞 잔액, 그보다 앞서 대금 칸에 이어 둔 거래와 아직 잇지 않은 거래 */
+  bank: { moves: readonly BankMove[]; before: number | null; olderLinked: readonly BankMove[]; olderUnlinked: readonly BankMove[] };
   today: string;
 }): CashFlowPlan {
   const { naverIncome, typed, bank, today } = input;
@@ -424,10 +424,17 @@ export function buildCashFlowPlan(input: {
     if (target) seen.set(target, move);
     rest.push(move);
   }
+  const addOlder = (move: BankMove, target: MoneyTarget) => {
+    if (target.row.done) paidBy.set(target, [move, ...(paidBy.get(target) ?? [])]);
+    else if (!seen.has(target)) seen.set(target, move);
+  };
   for (const move of bank.olderLinked) {
     const target = linkedTarget(move, targets);
-    if (target?.row.done) paidBy.set(target, [move, ...(paidBy.get(target) ?? [])]);
+    if (target) addOlder(move, target);
   }
+  // 이미 보내고 완료 표시만 잊은 돈을 다시 보내지 않게, 지난 통장 거래에서도 짝을 찾는다.
+  const unmatched = targets.filter((target) => !paidBy.has(target) && !seen.has(target));
+  for (const [move, target] of matchMoves(bank.olderUnlinked, unmatched).guessed) addOlder(move, target);
   // 처리한 대금인데 짝이 하나로 정해지지 않았다면(금액이 조금 다르거나 같은 지급이 둘) 이름이 같은 거래를 하나씩 붙인다.
   // 붙이지 않으면 통장에서 이미 빠진 돈을 처리한 때에 한 번 더 뺀다.
   for (const target of targets) {
@@ -463,7 +470,7 @@ export function buildCashFlowPlan(input: {
     if (!row.done) {
       const move = seen.get(target);
       const day = move ? toKstYmd(new Date(move.at)) : null;
-      rows.push({ ...row, seenInBank: day, bankLine: move && day ? bankLineKey(day, move) : null });
+      rows.push({ ...row, seenInBank: day, bankLine: move && day && day >= from ? bankLineKey(day, move) : null });
       continue;
     }
     // 잔액을 확인한 뒤에 처리한 돈은 그 잔액에 아직 없다. 통장 거래로 확인된 것은 이미 들어 있다.

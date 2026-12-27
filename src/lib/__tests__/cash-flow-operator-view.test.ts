@@ -52,5 +52,6 @@ describe("오퍼레이터에게 보내는 자금 일정", () => {
     const plan = { ...data.plan, rows: [paid], others: [{ date: "2026-03-09", amount: 300 }] };
     const operator = toOperatorView({ ...data, plan });
     expect(buildWeeks(operator.plan, "2026-03-10", "all", "")[0].out).toBe(300);
+    expect(operator.plan.rows[0].seenInBank).toBe("2026-03-09");
   });
 });
