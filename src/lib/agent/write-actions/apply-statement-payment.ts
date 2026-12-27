@@ -73,10 +73,10 @@ async function handleApplyStatementPayment(
     await recordActivityChange("CAMPAIGN", member.campaignId, "settlementGoodsCost", null, String(member.goodsCostKrw), actor, tx);
   }
   if (dateChanged) {
-    const data = { expectedSupplierPayoutDate: new Date(args.payoutDate as string) };
+    const expectedSupplierPayoutDate = new Date(args.payoutDate as string);
     // 묶음의 지급 예정일은 묶음 행이 정본이다(CG-1).
-    if (args.groupId) await tx.campaignGroup.update({ where: { id: args.groupId }, data });
-    else await tx.salesCampaign.update({ where: { id: anchor }, data });
+    if (args.groupId) await tx.campaignGroup.update({ where: { id: args.groupId }, data: { expectedSupplierPayoutDate } });
+    else await tx.salesCampaign.update({ where: { id: anchor }, data: { expectedSupplierPayoutDate } });
     await recordActivityChange("CAMPAIGN", anchor, "expectedSupplierPayoutDate", args.expectedPayoutDate, args.payoutDate, actor, tx);
   }
 
