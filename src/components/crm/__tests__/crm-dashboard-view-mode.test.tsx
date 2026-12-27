@@ -31,7 +31,7 @@ const mockSetTeamFilter = vi.fn();
 const mockSetSearchQuery = vi.fn();
 const mockSetViewMode = vi.fn();
 
-let mockViewMode: "kanban" | "table" = "kanban";
+let mockViewMode: "kanban" | "table" | "timeline" = "kanban";
 let mockStageFilter = "ALL";
 let mockTeamFilter: string | null = null;
 let mockSearchQuery = "";
@@ -176,7 +176,7 @@ describe("CrmDashboard view mode switching", () => {
     expect(within(row).getByRole("button", { name: /조합 캠페인/ })).toBeInTheDocument();
   });
 
-  it("/pipeline(진행 고정·칸반): 검색·조합 캠페인은 실행 보드의 빠른 필터 줄 오른쪽에 붙고, 조작만 담긴 줄은 없다", () => {
+  it("/pipeline(진행 고정·칸반): 검색·조합 캠페인은 빠른 필터와 같은 도구줄에 붙고, 조작만 담긴 줄은 없다", () => {
     mockStageFilter = "PROGRESS";
     const { container } = render(
       <CrmDashboard initialData={makeInitialData(sampleCampaigns)} lockedStageFilter="PROGRESS" />,
@@ -193,7 +193,7 @@ describe("CrmDashboard view mode switching", () => {
     expect(container.querySelector('[data-slot="pipeline-card-head"]')).toBeNull();
   });
 
-  it("/pipeline(진행 고정·칸반): 보기 전환·캠페인 등록은 정확히 한 벌이고 실행 보드 도구줄 안에만 있다", () => {
+  it("/pipeline(진행 고정·칸반): 보기 전환·캠페인 등록은 정확히 한 벌이고 도구줄 안에만 있다", () => {
     mockStageFilter = "PROGRESS";
     render(<CrmDashboard initialData={makeInitialData(sampleCampaigns)} lockedStageFilter="PROGRESS" />);
     const toolbar = screen.getByRole("button", { name: /^전체 처리/ }).parentElement!.parentElement as HTMLElement;
@@ -207,7 +207,7 @@ describe("CrmDashboard view mode switching", () => {
     expect(screen.queryByRole("group", { name: "단계 필터" })).toBeNull();
   });
 
-  it("실행 보드에서 필터 결과가 비면 검색칸 왼쪽에 「조건에 맞는 캠페인 없음」·초기화를 붙이고, 보드 위에 새 줄을 띄우지 않는다", () => {
+  it("실행 보드에서 필터 결과가 비면 도구줄이 「조건에 맞는 캠페인 없음」을 알리고 검색칸 안에 초기화를 두며, 보드 위에 새 줄을 띄우지 않는다", () => {
     mockStageFilter = "PROGRESS";
     mockSearchQuery = "존재하지않는검색어";
     const { container } = render(
@@ -267,5 +267,84 @@ describe("CrmDashboard view mode switching", () => {
     expect(mockSetStageFilter).not.toHaveBeenCalled();
     expect(mockSetTeamFilter).not.toHaveBeenCalled();
     expect(mockSetSearchQuery).not.toHaveBeenCalled();
+  });
+
+  // 보기 전환 고정(오너 승인 시안 2026-12-27) — 종전엔 칸반↔테이블에서 버튼이 147px 밀리고 빠른 필터가 사라졌다.
+  describe("/pipeline 도구줄은 세 보기가 같다", () => {
+    const data = makeInitialData([
+      makeCampaign({ id: "c3", status: "ACTIVE", sellerName: "셀러3", actualSales: null }),
+      makeCampaign({ id: "c5", status: "ACTIVE", sellerName: "셀러5", actualSales: 1000 }),
+    ]);
+    const board = (initialData = data) => <CrmDashboard initialData={initialData} lockedStageFilter="PROGRESS" />;
+    beforeEach(() => {
+      mockStageFilter = "PROGRESS";
+    });
+
+    it.each(["kanban", "table", "timeline"] as const)("%s: 보기 전환이 맨 앞, 등록이 맨 뒤, 빠른 필터가 있다", (view) => {
+      mockViewMode = view;
+      const { container } = render(board());
+      const toolbar = container.querySelector<HTMLElement>('[data-slot="pipeline-toolbar"]')!;
+      const toggle = within(toolbar).getByRole("radiogroup", { name: "보기 전환" });
+      expect(toolbar.firstElementChild).toBe(toggle);
+      expect(within(toggle).getAllByRole("radio").map((r) => r.textContent)).toEqual(["칸반", "테이블", "타임라인"]);
+      expect(within(toolbar).getAllByRole("button", { name: /^(전체 처리|오늘 처리|지연|총거래액미입력) \d+$/ })).toHaveLength(4);
+      expect(toolbar.lastElementChild!.lastElementChild).toBe(within(toolbar).getByRole("button", { name: "캠페인 등록" }));
+      expect(screen.getAllByRole("radiogroup", { name: "보기 전환" })).toHaveLength(1);
+      expect(container.querySelector('[data-slot="pipeline-card-head"]')).toBeNull();
+      // 칸반의 열을 바꾸는 조작이라 칸반에만 있다.
+      expect(Boolean(within(toolbar).queryByRole("button", { name: "정산 및 종료 캠페인 보기" }))).toBe(view === "kanban");
+    });
+
+    it("칸반도 빠른 필터와 「정산 및 종료」 버튼에 따라 카드가 바뀐다", async () => {
+      const user = userEvent.setup();
+      const done = makeCampaign({ id: "c9", status: "COMPLETED", sellerName: "셀러9", actualSales: 1000 });
+      render(board(makeInitialData([...data.campaigns, done])));
+      expect(screen.getByText("셀러5")).toBeInTheDocument();
+      expect(screen.queryByText("셀러9")).toBeNull();
+      await user.click(screen.getByRole("button", { name: "정산 및 종료 캠페인 보기" }));
+      expect(screen.getByText("셀러9")).toBeInTheDocument();
+      // 열을 통째로 바꾸는 버튼이라, 거르기는 진행 열로 돌아와서 본다.
+      expect(screen.queryByText("셀러5")).toBeNull();
+      await user.click(screen.getByRole("button", { name: "진행 중인 캠페인 보기" }));
+      await user.click(screen.getByRole("button", { name: "총거래액미입력 1" }));
+      expect(screen.getByText("셀러3")).toBeInTheDocument();
+      expect(screen.queryByText("셀러5")).toBeNull();
+    });
+
+    it("고른 빠른 필터가 보기를 바꿔도 남고, 테이블 줄도 같은 판정으로 걸러진다", async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(board());
+      await user.click(screen.getByRole("button", { name: "총거래액미입력 1" }));
+      mockViewMode = "table";
+      rerender(board());
+      expect(screen.getByRole("button", { name: "총거래액미입력 1" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: "셀러3" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "셀러5" })).toBeNull();
+    });
+
+    it("빠른 필터 결과가 비면 안내와 초기화가 나오고, 초기화하면 줄이 돌아온다", async () => {
+      const user = userEvent.setup();
+      mockViewMode = "table";
+      render(board(makeInitialData([data.campaigns[1]])));
+      await user.click(screen.getByRole("button", { name: "총거래액미입력 0" }));
+      expect(screen.getByText("필터 조건에 맞는 캠페인 없음")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "전체 필터 초기화" }));
+      expect(screen.getByRole("button", { name: "셀러5" })).toBeInTheDocument();
+    });
+
+    it("마우스로 바꾸면 전환 효과가 붙고, 화살표 키로 바꾸면 붙지 않는다", async () => {
+      const user = userEvent.setup();
+      const { container, rerender } = render(board());
+      await user.click(screen.getByRole("radio", { name: "테이블" }));
+      mockViewMode = "table";
+      rerender(board());
+      expect(container.querySelectorAll(".animate-in")).toHaveLength(1);
+      screen.getByRole("radio", { name: "테이블" }).focus();
+      await user.keyboard("{ArrowRight}");
+      expect(mockSetViewMode).toHaveBeenLastCalledWith("timeline");
+      mockViewMode = "timeline";
+      rerender(board());
+      expect(container.querySelectorAll(".animate-in")).toHaveLength(0);
+    });
   });
 });

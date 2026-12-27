@@ -1,4 +1,5 @@
 import type { CampaignRow, CampaignStatus } from "./crm-types";
+import { IMMINENT_DAYS } from "./date-utils";
 import { isStagnantAfterDays } from "./stagnant";
 
 export type CampaignActionTone = "overdue" | "today" | "upcoming" | "done";
@@ -105,4 +106,61 @@ export function getCampaignAction(campaign: CampaignRow, now = new Date()): Camp
 export function formatCampaignActionDate(value: string | null) {
   if (!value) return null;
   return value.slice(5).replace("-", ".");
+}
+
+/** 기한(YYYY-MM-DD)까지 남은 날. 지났으면 음수, 읽을 수 없으면 null — `tone` 판정과 같은 날짜 셈이다. */
+export function daysUntilYmd(value: string | null | undefined, now: Date = new Date()): number | null {
+  if (!value) return null;
+  const date = parseYmd(value);
+  return isValidDate(date) ? dayDiff(now, date) : null;
+}
+
+export type SaleRemaining = {
+  /** 마감까지 남은 날(1 이상 — 오늘·지남은 기존 「오늘」·「지연」 표기가 맡는다). */
+  daysLeft: number;
+  /** 판매 기간 전체 일수와 오늘이 며칠째인지(시작일 = 1일째). */
+  totalDays: number;
+  dayNumber: number;
+  /** 카드의 날짜 색과 같은 기준(3일 이하)으로 마감이 가까운가. */
+  isSoon: boolean;
+};
+
+/**
+ * 판매중 캠페인의 남은 날 — 칸반 카드·테이블·타임라인이 같이 읽는다.
+ * 마감이 오늘이거나 지났으면 null 이다. 그때는 「판매마감 오늘」·「판매마감 MM.DD 지연」이 맞는 말이고,
+ * 「0일 남음」 같은 두 번째 표현을 만들지 않는다. 기간 미정(T-313)도 null.
+ */
+export function getSaleRemaining(campaign: CampaignRow, now: Date = new Date()): SaleRemaining | null {
+  if (campaign.status !== "ACTIVE") return null;
+  const action = getCampaignAction(campaign, now);
+  if (action.tone !== "upcoming") return null;
+  const daysLeft = daysUntilYmd(action.dueDate, now);
+  const untilStart = daysUntilYmd(campaign.startDate, now);
+  if (daysLeft == null || untilStart == null) return null;
+  const totalDays = Math.max(daysLeft - untilStart + 1, 1);
+  return {
+    daysLeft,
+    totalDays,
+    dayNumber: Math.min(Math.max(1 - untilStart, 0), totalDays),
+    isSoon: daysLeft <= IMMINENT_DAYS,
+  };
+}
+
+export type CampaignActionSummary = { text: string; tone: "overdue" | "soon" | "plain" };
+
+/** 「다음 할 일」 한 줄(테이블 칸·타임라인 미리보기). 할 일이나 기한이 없으면 null. */
+export function summarizeCampaignAction(
+  campaign: CampaignRow,
+  now: Date = new Date(),
+): CampaignActionSummary | null {
+  const remaining = getSaleRemaining(campaign, now);
+  const action = getCampaignAction(campaign, now);
+  if (!action.dueDate) return null;
+  if (remaining) {
+    return { text: `${action.label} ${remaining.daysLeft}일 남음`, tone: remaining.isSoon ? "soon" : "plain" };
+  }
+  const date = formatCampaignActionDate(action.dueDate);
+  if (action.tone === "overdue") return { text: `${action.label} ${date} 지연`, tone: "overdue" };
+  if (action.tone === "today") return { text: `${action.label} 오늘`, tone: "soon" };
+  return { text: `${action.label} ${date}`, tone: "plain" };
 }

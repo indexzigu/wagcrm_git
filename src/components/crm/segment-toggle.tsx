@@ -19,25 +19,41 @@ import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 
 export type SegmentOption<T extends string> = { value: T; label: string };
 
+/** 무엇으로 바꿨나 — 키보드로 바꿀 때는 화면 전환 효과를 끄는 소비처가 읽는다. */
+export type SegmentChangeSource = "pointer" | "keyboard";
+
 export function SegmentToggle<T extends string>({
   options,
   value,
   onValueChange,
   ariaLabel,
   className,
+  slide = false,
 }: {
   options: ReadonlyArray<SegmentOption<T>>;
   value: T;
-  onValueChange: (value: T) => void;
+  onValueChange: (value: T, source: SegmentChangeSource) => void;
   ariaLabel: string;
   className?: string;
+  /**
+   * 선택 표시가 옆 칸으로 옮겨 가는 모양(판매 관리 보기 전환, 오너 승인 2026-12-27). 칸 너비가 같아진다.
+   * 화살표 키로 옮길 때는 움직이지 않고 바로 바뀐다.
+   */
+  slide?: boolean;
 }) {
   const btnRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const [still, setStill] = React.useState(false);
+  const selectedIndex = options.findIndex((opt) => opt.value === value);
+
+  const change = (next: T, source: SegmentChangeSource) => {
+    if (slide) setStill(source === "keyboard");
+    onValueChange(next, source);
+  };
 
   const selectAt = (index: number) => {
     const opt = options[index];
     if (!opt) return;
-    onValueChange(opt.value);
+    change(opt.value, "keyboard");
     btnRefs.current[index]?.focus();
   };
 
@@ -71,9 +87,22 @@ export function SegmentToggle<T extends string>({
       aria-label={ariaLabel}
       className={cn(
         "inline-flex h-9 shrink-0 items-center rounded-lg border border-slate-200 bg-white p-1",
+        slide && "relative",
         className
       )}
     >
+      {slide && selectedIndex >= 0 ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute left-1 top-[3px] h-7 w-16 rounded-md bg-primary/10",
+            still
+              ? "transition-none"
+              : "transition-transform duration-200 ease-[cubic-bezier(.23,1,.32,1)] motion-reduce:transition-none",
+          )}
+          style={{ transform: `translateX(${selectedIndex * 100}%)` }}
+        />
+      ) : null}
       {options.map((opt, i) => {
         const selected = opt.value === value;
         return (
@@ -86,13 +115,15 @@ export function SegmentToggle<T extends string>({
             role="radio"
             aria-checked={selected}
             tabIndex={selected ? 0 : -1}
-            onClick={() => onValueChange(opt.value)}
+            // Enter·Space 로 누른 click 은 detail 이 0 이다.
+            onClick={(e) => change(opt.value, e.detail === 0 ? "keyboard" : "pointer")}
             onKeyDown={(e) => handleKeyDown(e, i)}
             className={cn(
               "h-7 rounded-md px-2.5 text-[11px] transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
+              slide && "relative w-16 px-0",
               selected
-                ? SELECTED_TOGGLE
+                ? cn(SELECTED_TOGGLE, slide && "bg-transparent")
                 : cn(UNSELECTED_TOGGLE, "hover:text-slate-900")
             )}
           >

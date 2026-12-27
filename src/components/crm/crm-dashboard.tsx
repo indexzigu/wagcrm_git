@@ -5,6 +5,7 @@ import {
   PlusIcon,
   SearchIcon,
   Boxes,
+  XIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DataEmpty } from "@/components/ui/empty";
@@ -12,6 +13,7 @@ import { DataEmpty } from "@/components/ui/empty";
 import {
   InputGroup,
   InputGroupAddon,
+  InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
 
@@ -26,7 +28,7 @@ import {
   refreshCampaignRows,
 } from "@/lib/campaign-row-refresh";
 import { toast } from "@/lib/toast";
-import { useStageFilter, type StageFilter } from "@/hooks/use-stage-filter";
+import { useStageFilter, type StageFilter, type ViewMode } from "@/hooks/use-stage-filter";
 import { useCampaignDeepLink } from "@/hooks/use-campaign-deep-link";
 import { CampaignCreationSheet } from "./campaign-creation-sheet";
 import { BulkComboCampaignDialog } from "./bulk-combo-campaign-dialog";
@@ -40,20 +42,38 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { CampaignSidePanel } from "./campaign-side-panel";
 import { DeleteConfirmDialog } from "./delete-confirm-dialog";
 import { CrmShell } from "./crm-shell";
-import { SegmentToggle } from "./segment-toggle";
+import { PipelineToolbar } from "./pipeline-toolbar";
+import { SegmentToggle, type SegmentChangeSource } from "./segment-toggle";
 import { MoneySummaryStrip, moneyFlowGroup } from "./money-summary-strip";
 import { DataSourceBanner } from "./data-source-banner";
 import { ExecutionKanbanBoard } from "./execution-kanban-board";
 import { StageFilterBar } from "./stage-filter-bar";
 import { StageKanbanBoard } from "./stage-kanban-board";
 import { GroupedTableView } from "./grouped-table-view";
+import {
+  countExecutionQuickFilters,
+  matchesExecutionQuickFilter,
+  type ExecutionQuickFilter,
+} from "@/lib/execution-quick-filters";
 import { summarizePipelineMoney } from "@/lib/pipeline-money-summary";
+import { cn } from "@/lib/utils";
 
-/** 보기 전환(칸반/테이블) — 카드 도구줄의 분할 버튼으로 그린다. 상태·저장은 useStageFilter 그대로. */
+/**
+ * 보기 전환(칸반/테이블) — 단계를 고정하지 않은 화면의 도구줄용. 판매 관리(진행 고정)는 타임라인까지 있는
+ * `pipeline-toolbar.tsx` 를 쓴다. 상태·저장은 둘 다 useStageFilter 그대로.
+ */
 const VIEW_MODE_OPTIONS = [
   { value: "kanban", label: "칸반" },
   { value: "table", label: "테이블" },
 ] as const;
+
+/**
+ * 보기를 바꾼 직후 새 내용이 들어오는 효과 — 0.2초 안에 끝나고, 움직임 줄이기 설정이면 투명도만 바뀐다.
+ * 하루에 여러 번 누르는 조작이라 나가는 효과는 두지 않는다(새 내용이 바로 보인다).
+ */
+const VIEW_ENTER_CLASS =
+  "animate-in fade-in-0 slide-in-from-bottom-1 duration-[180ms] ease-[cubic-bezier(.23,1,.32,1)] motion-reduce:slide-in-from-bottom-0";
+const VIEW_ENTER_MS = 220;
 
 /** 상태 변경 실패의 기본 문구 — 보드가 그대로 토스트로 띄운다. */
 const STATUS_CHANGE_ERROR = "상태 변경에 실패했습니다. 다시 시도해주세요.";
@@ -99,6 +119,23 @@ export function CrmDashboard({
     setViewMode,
   } = useStageFilter();
   const effectiveStageFilter = lockedStageFilter ?? stageFilter;
+
+  // --- 판매 관리 도구줄 상태: 보기를 바꿔도 고른 빠른 필터가 남는다 ---
+  const [quickFilter, setQuickFilter] = useState<ExecutionQuickFilter>("ALL");
+  const [showSettled, setShowSettled] = useState(false);
+  // 보기를 바꾼 직후에만 전환 효과를 건다 — 계속 걸어 두면 검색으로 새로 나타난 줄까지 움직인다.
+  // 테이블↔타임라인은 왼쪽 이름이 그대로라 오른쪽 칸만("right"), 칸반이 끼면 내용 전체("all").
+  const [viewEnter, setViewEnter] = useState<"all" | "right" | null>(null);
+  useEffect(() => {
+    if (!viewEnter) return;
+    const timer = setTimeout(() => setViewEnter(null), VIEW_ENTER_MS);
+    return () => clearTimeout(timer);
+  }, [viewEnter, viewMode]);
+  const changeView = (next: ViewMode, source: SegmentChangeSource) => {
+    if (next === viewMode) return;
+    setViewEnter(source === "keyboard" ? null : next === "kanban" || viewMode === "kanban" ? "all" : "right");
+    setViewMode(next);
+  };
 
   useEffect(() => {
     if (lockedStageFilter && stageFilter !== lockedStageFilter) {
@@ -301,6 +338,19 @@ export function CrmDashboard({
     [rowsWithoutStageFilter],
   );
 
+  // 진행 단계 화면은 세 보기가 도구줄 하나(`PipelineToolbar`)를 같이 쓴다.
+  const isExecutionWorkspace = effectiveStageFilter === "PROGRESS";
+  const quickFilterCounts = useMemo(() => countExecutionQuickFilters(executionRows), [executionRows]);
+  // 칸반은 낙관적 이동을 자기 상태로 들고 있어 스스로 거른다. 테이블·타임라인은 여기서 거른 행을 받는다.
+  const listRows = useMemo(
+    () =>
+      isExecutionWorkspace
+        ? filteredRows.filter((row) => matchesExecutionQuickFilter(row, quickFilter))
+        : filteredRows,
+    [filteredRows, isExecutionWorkspace, quickFilter],
+  );
+  const isListNarrowed = hasActiveFilters || (isExecutionWorkspace && quickFilter !== "ALL");
+
   const kanbanSummary = useMemo(() => {
     const rowsToSum = useExecutionKanban ? executionRows : filteredRows;
     const m = summarizePipelineMoney(rowsToSum);
@@ -320,34 +370,30 @@ export function CrmDashboard({
     setStageFilter(lockedStageFilter ?? "ALL");
     setTeamFilter(null);
     setSearchQuery("");
+    setQuickFilter("ALL");
   }
 
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
 
-  // 검색·보기 전환·조합 캠페인·캠페인 등록 — 단계 칩 줄 오른쪽, 실행 보드에선 보드 빠른 필터 줄 오른쪽에 붙는다
-  // (한 벌만 그린다). 순서는 리뉴얼(#207) 전 카드 도구줄과 같다 — 페이지 머리는 두지 않는다(오너 방침 2026-10-21).
+  // 검색·조합 캠페인·캠페인 등록 — 진행 단계 화면에선 `PipelineToolbar` 오른쪽 끝, 그 외엔 단계 칩 줄 오른쪽에
+  // 붙는다(한 벌만 그린다). 보기 전환은 진행 단계 화면에서 도구줄 왼쪽 끝으로 갔고(오너 승인 2026-12-27) 그 외엔
+  // 여기 남는다 — 페이지 머리는 두지 않는다(오너 방침 2026-10-21).
   const pipelineControls = (
-    <div className="ml-auto flex flex-wrap items-center gap-2">
-      {/* 실행 보드에선 적용 중 필터 줄을 보드 위에 따로 띄우지 않는다 — 검색을 치는 순간 그 줄이 생기며 보드와
-          검색칸이 아래로 밀렸다(실측 87px). 빈 결과 안내와 초기화는 검색칸 왼쪽에 붙여 검색칸 자리를 고정한다. */}
-      {useExecutionKanban && hasActiveFilters ? (
-        <>
-          {filteredRows.length === 0 ? (
-            <span className="text-xs text-muted-foreground">조건에 맞는 캠페인 없음</span>
-          ) : null}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-9 rounded-lg px-2 text-xs text-muted-foreground"
-            onClick={resetPipelineFilters}
-          >
-            필터 초기화
-          </Button>
-        </>
-      ) : null}
-      <InputGroup className="h-9 w-full rounded-lg border border-slate-200 bg-white shadow-soft-sm md:w-64">
+    <div
+      className={cn(
+        "ml-auto flex items-center gap-2",
+        // 진행 단계 화면은 세 보기가 한 줄이어야 바꿀 때 본문이 오르내리지 않는다 — 남는 너비를 검색칸이 받는다.
+        isExecutionWorkspace ? "min-w-[21rem] flex-1 justify-end" : "flex-wrap",
+      )}
+    >
+      <InputGroup
+        className={cn(
+          "h-9 w-full rounded-lg border border-slate-200 bg-white shadow-soft-sm",
+          isExecutionWorkspace ? "min-w-0 flex-1 md:max-w-64" : "md:w-64",
+        )}
+      >
         <InputGroupAddon>
           <SearchIcon />
         </InputGroupAddon>
@@ -358,13 +404,29 @@ export function CrmDashboard({
           aria-label="캠페인 검색"
           className="h-full border-0 text-xs focus-visible:ring-0"
         />
+        {/* 초기화는 검색칸 안에 둔다 — 밖에 두면 검색을 치는 순간 새 버튼이 생겨 줄이 밀린다. 빈 결과 안내는 각 보기의
+            본문이 맡는다(칸반은 칸마다, 테이블·타임라인은 빈 안내). 여기 문구는 화면 낭독용이다. */}
+        {isExecutionWorkspace && hasActiveFilters ? (
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton size="icon-xs" aria-label="필터 초기화" title="필터 초기화" onClick={resetPipelineFilters}>
+              <XIcon />
+            </InputGroupButton>
+          </InputGroupAddon>
+        ) : null}
       </InputGroup>
-      <SegmentToggle
-        options={VIEW_MODE_OPTIONS}
-        value={viewMode === "table" ? "table" : "kanban"}
-        onValueChange={(value) => setViewMode(value === "table" ? "table" : "kanban")}
-        ariaLabel="보기 전환"
-      />
+      {isExecutionWorkspace ? (
+        <span role="status" className="sr-only">
+          {isListNarrowed && listRows.length === 0 ? "조건에 맞는 캠페인 없음" : ""}
+        </span>
+      ) : null}
+      {isExecutionWorkspace ? null : (
+        <SegmentToggle
+          options={VIEW_MODE_OPTIONS}
+          value={viewMode === "table" ? "table" : "kanban"}
+          onValueChange={(value) => setViewMode(value === "table" ? "table" : "kanban")}
+          ariaLabel="보기 전환"
+        />
+      )}
       {allowCreate ? (
         <Button
           variant="outline"
@@ -390,9 +452,11 @@ export function CrmDashboard({
       ) : null}
     </div>
   );
-  const showFilterRow = !lockedStageFilter || !useExecutionKanban;
+  const showFilterRow = !lockedStageFilter || !isExecutionWorkspace;
   const showOutOfFilterNotice = Boolean(panelOpen && selected && !selectedInFilteredRows);
-  const showActiveFilterRow = hasActiveFilters && !useExecutionKanban;
+  const showActiveFilterRow = hasActiveFilters && !isExecutionWorkspace;
+  // 타임라인은 진행 단계 화면에만 있다 — 다른 단계에서 저장된 값이 남아 있으면 칸반으로 본다.
+  const isListView = viewMode === "table" || (viewMode === "timeline" && isExecutionWorkspace);
   const showCardHead = showFilterRow || showActiveFilterRow || showOutOfFilterNotice;
 
   return (
@@ -416,7 +480,8 @@ export function CrmDashboard({
             }}
           />
         ) : (
-          <section className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
+          // h-full: 화면 높이에 맞춰 안쪽만 스크롤한다 — 없으면 화면 전체가 밀려 열 제목·날짜 축이 고정되지 않는다.
+          <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
             <MoneySummaryStrip
               className="mb-4 shrink-0"
               groups={[
@@ -435,10 +500,22 @@ export function CrmDashboard({
                  <DataSourceBanner message={initialData.dataSourceMessage} />
                </div>
             ) : null}
+            {isExecutionWorkspace ? (
+              <PipelineToolbar
+                view={viewMode}
+                onViewChange={changeView}
+                quickFilter={quickFilter}
+                onQuickFilterChange={setQuickFilter}
+                counts={quickFilterCounts}
+                showSettled={showSettled}
+                onShowSettledChange={setShowSettled}
+                end={pipelineControls}
+              />
+            ) : null}
             {showCardHead ? (
             <div data-slot="pipeline-card-head" className="flex flex-col gap-4 border-b border-border px-5 py-4">
-              {/* 단계 칩(왼쪽)과 검색·보기 전환·조합 캠페인·캠페인 등록(오른쪽)을 한 줄에 둔다. 실행 보드(진행·칸반)
-                  에선 그 조작이 보드의 빠른 필터 줄 오른쪽으로 가므로 이 줄을 그리지 않는다. */}
+              {/* 단계 칩(왼쪽)과 검색·보기 전환·조합 캠페인·캠페인 등록(오른쪽)을 한 줄에 둔다. 진행 단계 화면에선
+                  그 조작이 위 도구줄에 있으므로 여기 그리지 않는다. */}
               {showFilterRow ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   {!lockedStageFilter ? (
@@ -448,7 +525,7 @@ export function CrmDashboard({
                       counts={stageFilterCounts}
                     />
                   ) : null}
-                  {useExecutionKanban ? null : pipelineControls}
+                  {isExecutionWorkspace ? null : pipelineControls}
                 </div>
               ) : null}
 
@@ -506,10 +583,9 @@ export function CrmDashboard({
             </div>
             ) : null}
 
-            {/* Main content area: Kanban or Table view */}
-            {/* 실행 보드는 검색칸을 보드 안에 들고 있어 빈 결과에도 보드를 그대로 둔다 — 빈 안내로 바꾸면 입력 중인
-                검색칸이 사라졌다 다른 자리에 나타나 화면이 튄다. 초기화는 위 「전체 필터 초기화」 줄이 맡는다. */}
-            {filteredRows.length === 0 && hasActiveFilters && !useExecutionKanban ? (
+            {/* Main content area: 칸반 · 테이블 · 타임라인 */}
+            {/* 실행 보드는 빈 결과에도 열을 그대로 둔다(칸마다 「캠페인 없음」이 있다). 나머지는 빈 안내로 바꾼다. */}
+            {listRows.length === 0 && isListNarrowed && !useExecutionKanban ? (
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center bg-background px-6">
                 <DataEmpty
                   title="필터 조건에 맞는 캠페인 없음"
@@ -526,8 +602,8 @@ export function CrmDashboard({
                   </Button>
                 </DataEmpty>
               </div>
-            ) : viewMode === "kanban" ? (
-              <div className="min-h-0 flex-1 overflow-auto bg-background p-4">
+            ) : !isListView ? (
+              <div className={cn("min-h-0 flex-1 overflow-auto bg-background p-4", viewEnter && VIEW_ENTER_CLASS)}>
                 {useExecutionKanban ? (
                   <ExecutionKanbanBoard
                     campaigns={executionRows}
@@ -536,7 +612,8 @@ export function CrmDashboard({
                     onRowDuplicate={duplicateCampaign}
                     onStatusChange={handleStatusChange}
                     onAddCampaign={allowCreate ? openCreationSheet : undefined}
-                    toolbarEnd={pipelineControls}
+                    quickFilter={quickFilter}
+                    showSettled={showSettled}
                   />
                 ) : (
                   <StageKanbanBoard
@@ -551,10 +628,13 @@ export function CrmDashboard({
                 )}
               </div>
             ) : (
-              <div className="min-h-0 flex-1 overflow-auto bg-background">
+              <div className={cn("min-h-0 flex-1 overflow-auto bg-card", viewEnter === "all" && VIEW_ENTER_CLASS)}>
                 <GroupedTableView
-                  campaigns={filteredRows}
+                  campaigns={listRows}
+                  mode={viewMode === "timeline" ? "timeline" : "table"}
+                  enterClassName={viewEnter === "right" ? VIEW_ENTER_CLASS : undefined}
                   stageFilter={effectiveStageFilter}
+                  hideEmptyGroups={isListNarrowed}
                   onRowOpen={openCampaign}
                   onRowDelete={setPendingDelete}
                   onRowDuplicate={duplicateCampaign}
