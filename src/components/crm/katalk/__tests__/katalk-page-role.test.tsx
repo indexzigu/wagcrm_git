@@ -20,6 +20,9 @@ vi.mock("@/components/crm/crm-shell", () => ({
 vi.mock("../upload-tab", () => ({
   KatalkUploadTab: () => <div data-testid="upload-tab" />,
 }));
+vi.mock("../archive-tab", () => ({
+  KatalkArchiveTab: () => <div data-testid="archive-tab" />,
+}));
 vi.mock("../manage-tab", () => ({
   KatalkManageTab: () => <div data-testid="manage-tab" />,
 }));
@@ -40,7 +43,7 @@ afterEach(() => {
 });
 
 describe("KatalkPage — operator", () => {
-  it("방 관리 탭만 빼고 그린다", async () => {
+  it("업로드만 그리고 대화 보관함과 방 관리는 뺀다", async () => {
     setRoleCookie("operator");
     render(<KatalkPage />);
 
@@ -50,15 +53,18 @@ describe("KatalkPage — operator", () => {
     expect(screen.queryByText("업로드")).toBeNull(); // 탭이 하나뿐이면 탭 껍데기도 없다
     expect(screen.getByText("캠페인 자료")).toBeTruthy();
     expect(screen.queryByTestId("manage-tab")).toBeNull();
+    expect(screen.queryByTestId("archive-tab")).toBeNull();
+    expect(screen.queryByText("대화")).toBeNull();
   });
 });
 
 describe("KatalkPage — admin", () => {
-  it("역할 쿠키가 admin 이면 기존 화면 그대로다", async () => {
+  it("역할 쿠키가 admin 이면 대화 보관함부터 연다", async () => {
     setRoleCookie("admin");
     render(<KatalkPage />);
 
-    expect(await screen.findByText("방 관리")).toBeTruthy();
+    expect(await screen.findByTestId("archive-tab")).toBeTruthy();
+    expect(screen.getByText("방 관리")).toBeTruthy();
     expect(screen.getByText("캠페인 자료")).toBeTruthy();
   });
 
