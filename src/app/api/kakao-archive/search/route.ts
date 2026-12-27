@@ -9,4 +9,4 @@ const schema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
-export const GET = archiveRoute(schema, (input) => searchArchive(input));
+export const GET = archiveRoute(schema, (input, viewer) => searchArchive(input, viewer));

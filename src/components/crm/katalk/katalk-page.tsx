@@ -17,8 +17,8 @@ const MIN_SEARCH_LENGTH = 2;
 const SEARCH_DELAY_MS = 300;
 
 export function KatalkPage() {
-  // 대화 보관함과 「방 관리」는 관리자 전용이다. operator 에게는 업로드만 남긴다.
-  const role = useUserRole();
+  // 「방 관리」는 관리자 전용이다. operator 에게는 탭을 뺀다.
+  const isOperator = useUserRole() === "operator";
   const [tab, setTab] = React.useState("talk");
   const [typed, setTyped] = React.useState("");
   const [query, setQuery] = React.useState("");
@@ -42,18 +42,6 @@ export function KatalkPage() {
     </Link>
   );
 
-  // 볼 것이 업로드 하나뿐이면 탭 껍데기도 뺀다.
-  if (role === "operator") {
-    return (
-      <CrmShell>
-        <div className="flex flex-col gap-2 p-6 md:p-8">
-          <div className="flex justify-end">{backLink}</div>
-          <KatalkUploadTab />
-        </div>
-      </CrmShell>
-    );
-  }
-
   return (
     <CrmShell>
       <div className="flex h-full min-h-[32rem] w-full flex-col px-5 pb-5 pt-5 md:px-8">
@@ -62,7 +50,7 @@ export function KatalkPage() {
             <TabsList className="mr-auto h-9 bg-transparent p-0">
               <TabsTrigger value="talk" className={TAB_CLASS}>대화</TabsTrigger>
               <TabsTrigger value="upload" className={TAB_CLASS}>업로드</TabsTrigger>
-              <TabsTrigger value="manage" className={TAB_CLASS}>방 관리</TabsTrigger>
+              {!isOperator && <TabsTrigger value="manage" className={TAB_CLASS}>방 관리</TabsTrigger>}
             </TabsList>
             {tab === "talk" && (
               <InputGroup className="h-9 rounded-lg border border-slate-200 bg-white shadow-soft-sm sm:w-72">
@@ -83,16 +71,17 @@ export function KatalkPage() {
             )}
             {backLink}
           </div>
-          {/* 역할이 확정되기 전에는 관리자 전용 조회를 쏘지 않는다(use-user-role.ts). */}
           <TabsContent value="talk" className="flex min-h-0 flex-col">
-            {role === "admin" && <KatalkArchiveTab query={query} />}
+            <KatalkArchiveTab query={query} />
           </TabsContent>
           <TabsContent value="upload" className="min-h-0 overflow-y-auto p-5 [scrollbar-gutter:stable]">
             <KatalkUploadTab />
           </TabsContent>
-          <TabsContent value="manage" className="min-h-0 overflow-y-auto p-5 [scrollbar-gutter:stable]">
-            <KatalkManageTab />
-          </TabsContent>
+          {!isOperator && (
+            <TabsContent value="manage" className="min-h-0 overflow-y-auto p-5 [scrollbar-gutter:stable]">
+              <KatalkManageTab />
+            </TabsContent>
+          )}
         </Tabs>
       </div>
     </CrmShell>

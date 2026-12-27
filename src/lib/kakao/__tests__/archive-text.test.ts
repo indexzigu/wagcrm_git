@@ -41,9 +41,17 @@ describe("splitText", () => {
   });
 });
 
-it("찾는 말은 띄어쓰기로 나누고 다섯 개까지만 쓴다", () => {
+it("주소 안의 괄호를 닫는 부호는 남긴다", () => {
+  expect(extractLinks("(https://example.com/wiki/a_(b)). https://example.com/c)")).toEqual(["https://example.com/wiki/a_(b)", "https://example.com/c"]);
+});
+
+it("괄호가 아주 많아도 금방 끝난다", () => {
+  expect(extractLinks(`https://example.com/a${")".repeat(50_000)}`)).toEqual(["https://example.com/a"]);
+});
+
+it("찾는 말은 띄어쓰기로 나누고 하나도 버리지 않는다", () => {
   expect(searchWords("  샘플  단가 샘플 ")).toEqual(["샘플", "단가"]);
-  expect(searchWords("a b c d e f")).toHaveLength(5);
+  expect(searchWords("a b c d e f")).toHaveLength(6);
 });
 
 describe("snippet", () => {
