@@ -97,6 +97,15 @@ describe("ledgerRepository (실 SQLite)", () => {
     expect((await ledgerRepository.learnedCategories()).map((item) => item.counterparty)).toEqual(["나", "가"]);
   });
 
+  it("증빙을 적지 않은 카드 거래는 카드 증빙으로 읽고, 확인하면 그대로 저장한다", async () => {
+    await ledgerRepository.addNew(paste(LAST), "owner@example.com");
+    const [{ id, evidence }] = await ledgerRepository.listYear(2026);
+    expect(evidence).toBe("CARD");
+    await ledgerRepository.classifyAuto([id], { category: "AD", evidence: null }, null);
+    expect(await ledgerRepository.confirm([{ id, category: "AD", evidence: "CARD" }])).toBe(1);
+    expect(await prisma.ledgerEntry.findUniqueOrThrow({ where: { id } })).toMatchObject({ evidence: "CARD" });
+  });
+
   it("고른 분류는 같은 거래처의 손대지 않은 거래만 따라가고, 나중에 고른 것을 배운다", async () => {
     const other = "2026-12-30\t10:00:00\t3000\t0\t10000\t가\t체크\t\t가";
     const refund = "2026-12-29\t10:00:00\t0\t500\t13000\t가\t체크\t\t가";

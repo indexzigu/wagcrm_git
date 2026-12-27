@@ -179,16 +179,27 @@ export function suggestCategory(
 ): CategoryHint | null {
   const deposit = row.amount >= 0;
   const before = learned.find((item) => item.deposit === deposit && item.counterparty === row.counterparty);
-  if (before) return { category: before.category, evidence: before.evidence };
+  if (before) return { category: before.category, evidence: before.evidence ?? usualEvidence(row) };
   if (party) return party;
   const guess = KEYWORDS.find((rule) => rule.deposit === deposit && rule.words.test(row.counterparty));
   return guess ? { category: guess.category, evidence: guess.evidence ?? usualEvidence(row) } : null;
 }
 
-/** 체크카드로 낸 돈의 증빙은 카드 전표다. 해외 결제는 영문 이름 끝에 나라 코드가 붙고, 공제받을 부가세가 없다. */
+/** 카드로 냈거나 카드 결제가 취소되어 돌아온 돈인가. 취소는 거래구분이 「취소」이거나, 가게 이름 자리에 「260101체크취소」로 적힌다. */
+function isCard({ method, counterparty }: Pick<LedgerRow, "method" | "counterparty">): boolean {
+  return method === "체크" || method === "취소" || /^\d{6}체크취소$/.test(counterparty);
+}
+
+/** 카드로 낸 돈은 카드 전표가 증빙이다. 해외 결제는 영문 이름 끝에 나라 코드가 붙고, 공제받을 부가세가 없다. */
 export function usualEvidence(row: Pick<LedgerRow, "method" | "counterparty">): LedgerEvidence | null {
-  if (row.method !== "체크") return null;
+  if (!isCard(row)) return null;
   return /^[\x20-\x7e]+ (US|CA|GB|IE|NL|DE|FR|LU|SE|EE|AU|JP|SG|HK|CN|TW)$/.test(row.counterparty) ? "OVERSEAS" : "CARD";
+}
+
+/** 화면과 장부가 쓰는 증빙: 고른 것이 먼저고, 없으면 카드 전표다. 장부에서 빼는 분류에는 증빙이 없다. */
+export function evidenceOf(row: Pick<LedgerRow, "category" | "evidence" | "method" | "counterparty">): LedgerEvidence | null {
+  if (row.category && !needsEvidence(row.category)) return null;
+  return row.evidence ?? usualEvidence(row);
 }
 
 /** 장부에 적을 만큼 다 골랐는가 — 증빙을 모르면 부가세를 나눌 수 없다. */

@@ -1,6 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { orderByBalance, type BankMove } from "@/lib/cash-flow-plan";
-import type { AutoHint, BankRow, CategoryHint, LearnedCategory, LedgerCategory, LedgerEvidence, LedgerRow } from "@/lib/ledger-book";
+import {
+  evidenceOf, type AutoHint, type BankRow, type CategoryHint, type LearnedCategory, type LedgerCategory, type LedgerEvidence, type LedgerRow,
+} from "@/lib/ledger-book";
 import { toKstYmd } from "@/lib/date-utils";
 import { getPrisma } from "@/lib/prisma";
 
@@ -22,7 +24,7 @@ function toMove({
     amount: Number(amount),
     balance: Number(balance),
     category: category as LedgerCategory | null,
-    evidence: evidence as LedgerEvidence | null,
+    evidence: evidenceOf({ ...row, category: category as LedgerCategory | null, evidence: evidence as LedgerEvidence | null }),
     confirmed: confirmedAt != null,
   };
 }
@@ -151,7 +153,7 @@ export const ledgerRepository = {
     return count;
   },
 
-  /** 화면에서 본 분류 그대로인 거래만 확인한다. */
+  /** 화면에서 본 분류 그대로인 거래만 확인한다. 저장된 증빙이 비어 있으면 화면에 보인 카드 증빙을 적는다. */
   async confirm(items: ({ id: string } & CategoryHint)[]): Promise<number> {
     const same = new Map<string, { ids: string[]; hint: CategoryHint }>();
     for (const { id, category, evidence } of items) {
@@ -160,7 +162,10 @@ export const ledgerRepository = {
     }
     const results = await getPrisma().$transaction(
       [...same.values()].map(({ ids, hint }) =>
-        getPrisma().ledgerEntry.updateMany({ where: { id: { in: ids }, ...hint, confirmedAt: null }, data: { confirmedAt: new Date() } }),
+        getPrisma().ledgerEntry.updateMany({
+          where: { id: { in: ids }, category: hint.category, OR: [{ evidence: hint.evidence }, { evidence: null }], confirmedAt: null },
+          data: { evidence: hint.evidence, confirmedAt: new Date() },
+        }),
       ),
     );
     return results.reduce((sum, { count }) => sum + count, 0);

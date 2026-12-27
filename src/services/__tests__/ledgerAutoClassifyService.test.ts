@@ -67,11 +67,13 @@ describe("autoClassifyLedger", () => {
   });
 
   it("확인하지 않은 거래는 지금 기준으로 다시 정하고, 정할 수 없으면 비운다", async () => {
+    askCategories.mockResolvedValue({ categories: ["AD", null, null], failed: false });
     listUnconfirmed.mockResolvedValue([
       row("1", "가나상점", { category: "AD", evidence: "CARD" }),
       row("2", "가나상점", { category: "SUPPLIES", evidence: "TAX_INVOICE" }),
       row("3", "광고회사", { category: "AD", evidence: "CARD" }),
       row("4", "동네카페", { category: "GOODS", evidence: "CARD" }),
+      row("6", "분류전가게", { evidence: "CARD" }),
       row("5", "모르는입금", { amount: 5000, method: "", category: "SALES", evidence: "PLATFORM" }),
     ]);
     expect((await autoClassifyLedger()).classified).toBe(1);
