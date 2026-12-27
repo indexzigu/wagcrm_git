@@ -14,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { SearchableDropdown } from "@/components/crm/searchable-dropdown";
+import { ROOM_STATUS_LABELS, type RoomStatus } from "@/lib/kakao/room-status";
 import { cn } from "@/lib/utils";
 import { buildMappingOptions } from "./mapping-options";
 import type { CampaignOption, CollectorType, ManageRoom, MappingOption, PartnerOption, SellerOption } from "./types";
@@ -43,6 +44,16 @@ function collectorTypeLabel(collectorType: CollectorType): { label: string; vari
       return { label: "제외", variant: "outline" };
   }
 }
+
+/** 다른 상태로 가는 버튼. 폴더에서 빠져 멈춘 방은 폴더가 다시 끄므로 「다시 수집」 대신 「정지」로 굳히게 한다. */
+const STATUS_ACTIONS: readonly { status: RoomStatus; label: string; hint: string }[] = [
+  { status: "ACTIVE", label: "다시 수집", hint: "새 대화를 다시 모읍니다" },
+  { status: "ENDED", label: ROOM_STATUS_LABELS.ENDED, hint: "거래가 끝난 방. 새 대화는 모으지 않고 지난 대화는 계속 봅니다" },
+  { status: "EXCLUDED", label: ROOM_STATUS_LABELS.EXCLUDED, hint: "업무와 상관없는 방. 모으지 않고 대화 탭에도 나오지 않습니다" },
+];
+
+const offers = (room: ManageRoom, status: RoomStatus) =>
+  room.folderPaused ? status !== "ACTIVE" : status !== room.status;
 
 const NONE_OPTION: MappingOption = {
   compositeValue: "__none__",
@@ -156,25 +167,28 @@ export function KatalkManageTab() {
         </TableHeader>
         <TableBody>
           {rooms.map((room) => {
+            const stopped = room.status !== "ACTIVE";
             const stale =
-              !room.excluded &&
+              !stopped &&
               room.collectorType === "TXT_UPLOAD" &&
               (() => {
                 const days = daysSince(room.lastSyncedAt);
                 return days !== null && days > STALE_THRESHOLD_DAYS;
               })();
-            const collector = collectorTypeLabel(room.excluded ? "EXCLUDED" : room.collectorType);
+            const collector = stopped
+              ? { label: ROOM_STATUS_LABELS[room.status], variant: "outline" as const }
+              : collectorTypeLabel(room.collectorType);
             const isSaving = savingRoomKey === room.roomKey;
 
             const mappingValue =
               room.entityType && room.entityId ? `${room.entityType}:${room.entityId}` : "__none__";
 
             return (
-              <TableRow key={`${room.source}:${room.roomKey}`} className={room.excluded ? "bg-muted/50" : stale ? "bg-status-caution-bg" : undefined}>
+              <TableRow key={`${room.source}:${room.roomKey}`} className={stopped ? "bg-muted/50" : stale ? "bg-status-caution-bg" : undefined}>
                 <TableCell
                   className={cn(
                     "max-w-[220px] truncate font-medium",
-                    room.excluded ? "text-slate-600" : "text-foreground",
+                    stopped ? "text-slate-600" : "text-foreground",
                   )}
                 >
                   {room.roomName ?? room.roomKey}
@@ -190,7 +204,11 @@ export function KatalkManageTab() {
                   </Badge>
                 </TableCell>
                 <TableCell>
-                  <Badge variant={collector.variant} className="text-[11px]">
+                  <Badge
+                    variant={collector.variant}
+                    className="text-[11px]"
+                    title={room.folderPaused ? "수집하는 카톡 폴더에서 빠진 방. 폴더에 다시 넣으면 다시 모읍니다" : undefined}
+                  >
                     {collector.label}
                   </Badge>
                 </TableCell>
@@ -248,7 +266,7 @@ export function KatalkManageTab() {
                       size="sm"
                       variant="outline"
                       className="h-7 px-2 text-[11px]"
-                      disabled={isSaving || !room.mapped || room.excluded}
+                      disabled={isSaving || !room.mapped || stopped}
                       onClick={() => {
                         const nextCollectorType =
                           room.collectorType === "KATOK_AUTO" ? "TXT_UPLOAD" : "KATOK_AUTO";
@@ -265,15 +283,19 @@ export function KatalkManageTab() {
                     >
                       담당 전환
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 px-2 text-[11px]"
-                      disabled={isSaving || !room.mapped}
-                      onClick={() => patchRoom(room, { excluded: !room.excluded })}
-                    >
-                      {room.excluded ? "제외 해제" : "제외"}
-                    </Button>
+                    {STATUS_ACTIONS.filter((action) => offers(room, action.status)).map((action) => (
+                      <Button
+                        key={action.status}
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-[11px]"
+                        title={action.hint}
+                        disabled={isSaving || !room.mapped}
+                        onClick={() => patchRoom(room, { status: action.status })}
+                      >
+                        {action.label}
+                      </Button>
+                    ))}
                   </div>
                 </TableCell>
               </TableRow>
@@ -299,7 +321,6 @@ function ManageGuideNote() {
         주황색 표시
       </span>
       는 7일 이상 업로드가 없었던 방이라는 뜻이니, 최근 대화가 있다면 다시 업로드해주세요.
-      「제외」로 표시된 방은 새 대화를 모으지 않으며, 이미 모인 기록은 그대로 남습니다.
     </p>
   );
 }

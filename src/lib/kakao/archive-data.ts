@@ -18,6 +18,7 @@ import {
   searchWords,
   snippet,
 } from "./archive-text";
+import { roomStatusOf } from "./room-status";
 import {
   roomId,
   type ArchiveAttachments,
@@ -35,10 +36,14 @@ const SYSTEM_RECORD: Prisma.WorkRecordWhereInput = {
   OR: [{ rawText: { contains: '"feedType"' } }, { rawText: { contains: '"callId"' } }],
 };
 
-/** 모든 조회가 거는 조건. 「제외」한 방은 업무와 상관없는 방이라 누구에게도 내지 않는다(제외하기 전에 모인 대화가 남아 있다). */
+/** 모든 조회가 거는 조건. 「제외」한 방은 누구에게도 내지 않고, 「정지」한 방의 지난 대화는 낸다(`room-status.ts`). */
 async function readable(): Promise<Pick<Prisma.WorkRecordWhereInput, "NOT">> {
-  const excluded = await getPrisma().chatRoomMapping.findMany({ where: { excluded: true }, select: { source: true, roomKey: true } });
-  return { NOT: [SYSTEM_RECORD, ...excluded] };
+  const stopped = await getPrisma().chatRoomMapping.findMany({
+    where: { excluded: true },
+    select: { source: true, roomKey: true, excluded: true, excludedBy: true },
+  });
+  const hidden = stopped.filter((room) => roomStatusOf(room) === "EXCLUDED");
+  return { NOT: [SYSTEM_RECORD, ...hidden.map(({ source, roomKey }) => ({ source, roomKey }))] };
 }
 
 type RoomRef = { source: string; roomKey: string };
@@ -70,7 +75,7 @@ export async function listArchiveRooms(): Promise<ArchiveRoom[]> {
       _max: { sentAt: true },
     }),
     prisma.chatRoomMapping.findMany({
-      select: { source: true, roomKey: true, roomName: true, entityType: true, entityId: true },
+      select: { source: true, roomKey: true, roomName: true, entityType: true, entityId: true, excluded: true, excludedBy: true },
     }),
   ]);
   const mappingOf = new Map(mappings.map((mapping) => [roomId(mapping), mapping]));
@@ -101,6 +106,7 @@ export async function listArchiveRooms(): Promise<ArchiveRoom[]> {
         name: mapping?.roomName?.trim() || entityName || "이름 없는 방",
         entityType,
         entityName,
+        ended: mapping !== undefined && roomStatusOf(mapping) === "ENDED",
         lastAt: _max.sentAt.toISOString(),
         lastText: oneLine(latest[i]?.rawText ?? ""),
         count: _count._all,

@@ -5,6 +5,8 @@ export type ArchiveRoom = {
   name: string;
   entityType: "PARTNER" | "SELLER" | null;
   entityName: string | null;
+  /** 거래가 끝나 새 대화를 모으지 않는 방. */
+  ended: boolean;
   lastAt: string;
   lastText: string;
   count: number;
