@@ -24,4 +24,6 @@ export const ACTION_LABELS: Record<string, string> = {
   update_campaign_items: "캠페인 품목 수정",
   // [캘린더수집] 봇 도구가 아니라 캘린더 수집만 기안하는 실행기 액션 — 계약 상한이 실행기 화이트리스트다.
   create_campaign_round: "새 회차 생성",
+  // 정산서 메일 수집만 기안하는 실행기 액션(봇 도구 아님).
+  apply_statement_payment: "공급사 대금 입력",
 };

@@ -39,6 +39,7 @@ import { toInvoiceMailSummary } from "@/lib/tax-invoice-mail/invoice-mail-summar
 import { hasOpenInvoiceLookupTarget } from "@/lib/tax-invoice-mail/invoice-lookup-scope";
 import { scanBrandStatementMails } from "@/lib/tax-invoice-mail/brand-statement-scan";
 import { campaignInvoiceService } from "@/services/campaignInvoiceService";
+import { proposeStatementPayments, type StatementPaymentReport } from "@/services/statementPaymentProposalService";
 
 /**
  * **발행(우리가 끊는) 세금계산서 자동 확정** — 하루 한 번.
@@ -522,7 +523,18 @@ async function handler(request: Request): Promise<Response> {
     "failed" in monthlyAutoRecord
       ? [{ key: "monthly-auto-record", error: monthlyAutoRecord.error }]
       : monthlyAutoRecord.failures;
-  const allFailures = [...failures, ...monthlyFailures];
+
+  // ── 정산서 메일의 공급사 대금 → 결재함 기안. 캠페인에는 쓰지 않으므로(사람이 승인해야 반영) 위 쓰기 게이트
+  //    (`TAX_INVOICE_AUTO_CONFIRM`)와 무관하고, 예행 요청일 때만 올리지 않는다. 실패해도 위 결과는 그대로 둔다.
+  let statementPayments: StatementPaymentReport | { failed: true; error: string };
+  try {
+    statementPayments = await proposeStatementPayments(prisma, { dryRun: dryRunRequested, scan: scanBrandStatementMails });
+  } catch (error) {
+    statementPayments = { failed: true, error: describeErrorChain(error) };
+  }
+  const statementPaymentFailures =
+    "failed" in statementPayments ? [{ key: "statement-payments", error: statementPayments.error }] : [];
+  const allFailures = [...failures, ...monthlyFailures, ...statementPaymentFailures];
 
   // ⚠️ 아래 판정 집계는 **대조 모집단 전체**(자동 조회 대상이 아닌 캠페인 포함)를 센다 — 대상만 걸러지는 것은
   //    쓰기(`planned`·`applied`)다. 메일 창이 대상의 조회 시작일(판매 종료 +10일, 월정산은 판매 시작일)부터라 비대상은
@@ -624,6 +636,7 @@ async function handler(request: Request): Promise<Response> {
     /** 어느 기대 건에도 붙지 못한 계산서 — 사유별로 갈라 둔다(사유 코드만, 실명 없음). */
     unassigned: unassigned.map((item) => ({ mailUid: item.mailUid, code: item.code })),
     monthlyAutoRecord,
+    statementPayments,
     // 쓰기가 한 건이라도 터졌으면 레이더를 빨강으로 — HTTP 200 을 성공으로 읽지 않는다.
     ...(allFailures.length > 0
       ? {
@@ -631,7 +644,9 @@ async function handler(request: Request): Promise<Response> {
           failureReason:
             failures.length > 0
               ? `발행 확정 쓰기 ${failures.length}건 실패`
-              : `월정산 자동 기록 실패: ${monthlyFailures[0].error}${monthlyFailures.length > 1 ? ` 외 ${monthlyFailures.length - 1}건` : ""}`,
+              : monthlyFailures.length > 0
+                ? `월정산 자동 기록 실패: ${monthlyFailures[0].error}${monthlyFailures.length > 1 ? ` 외 ${monthlyFailures.length - 1}건` : ""}`
+                : `정산서 대금 기안 실패: ${statementPaymentFailures[0].error}`,
         }
       : {}),
   });
