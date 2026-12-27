@@ -10,6 +10,7 @@ import {
   groupMembershipLimit,
   groupSiblingLimit,
   partnerAccountLimit,
+  partnerBusinessNumberLimit,
   sellerPartnerLimit,
   sellerPatchLimit,
   settledCampaignLimit,
@@ -97,6 +98,14 @@ describe("계좌·주민등록번호·점검표", () => {
     expect(dealPartnerLimit("admin", "p2", settling)).toBeNull();
   });
 
+  it("정산이 시작된 뒤에는 거래처 사업자번호를 바꿀 수 없다", () => {
+    const partner = { businessNumber: null, hasSettling: true };
+    expect(partnerBusinessNumberLimit("operator", "0000000000", partner)).not.toBeNull();
+    expect(partnerBusinessNumberLimit("operator", "0000000000", { ...partner, hasSettling: false })).toBeNull();
+    expect(partnerBusinessNumberLimit("operator", undefined, partner)).toBeNull();
+    expect(partnerBusinessNumberLimit("admin", "0000000000", partner)).toBeNull();
+  });
+
   it("셀러를 등록할 때도 주민등록번호는 관리자만 넣는다", () => {
     expect(sellerCreateLimit("operator", { residentNumber: "가짜" })).not.toBeNull();
     expect(sellerCreateLimit("operator", { accountNumber: "가상은행 1" })).not.toBeNull();
@@ -105,8 +114,9 @@ describe("계좌·주민등록번호·점검표", () => {
   });
 
   it("계좌가 적힌 셀러의 거래처 연결은 관리자만 바꾼다", () => {
-    const blank = { agencyId: null, accountNumber: null, agency: null };
-    const linked = { agencyId: "p1", accountNumber: null, agency: { bankAccount: "가상은행 1" } };
+    const blank = { agencyId: null, accountNumber: null, agency: null, hasSettling: false };
+    expect(sellerPartnerLimit("operator", "p2", { ...blank, hasSettling: true })).not.toBeNull();
+    const linked = { agencyId: "p1", accountNumber: null, agency: { bankAccount: "가상은행 1" }, hasSettling: false };
     expect(sellerPartnerLimit("operator", "p2", blank)).toBeNull();
     expect(sellerPartnerLimit("operator", "p2", { ...blank, accountNumber: "가상은행 1" })).not.toBeNull();
     expect(sellerPartnerLimit("operator", "p2", linked)).not.toBeNull();

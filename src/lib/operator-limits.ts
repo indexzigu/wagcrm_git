@@ -155,6 +155,17 @@ export function partnerAccountLimit(
     : null;
 }
 
+/** 소속 거래처의 사업자번호는 셀러의 세금 처리(원천징수·계산서)를 가른다. 정산이 시작된 뒤에는 막는다. */
+export function partnerBusinessNumberLimit(
+  role: UserRole | undefined,
+  next: string | null | undefined,
+  current: { businessNumber: string | null; hasSettling: boolean } | null,
+): string | null {
+  return role === "operator" && current?.hasSettling && next !== undefined && (next || null) !== (current.businessNumber || null)
+    ? "정산이 시작된 캠페인이 있는 거래처의 사업자번호는 관리자만 바꿀 수 있습니다."
+    : null;
+}
+
 export function sellerCreateLimit(role: UserRole | undefined, data: { residentNumber?: string; accountNumber?: string }): string | null {
   return role === "operator" && (data.residentNumber || data.accountNumber)
     ? "주민등록번호와 정산 계좌는 관리자만 넣을 수 있습니다."
@@ -170,11 +181,11 @@ export function settledCampaignLimit(role: UserRole | undefined, status: string)
 export function sellerPartnerLimit(
   role: UserRole | undefined,
   nextPartnerId: string | null | undefined,
-  current: { agencyId: string | null; accountNumber: string | null; agency: { bankAccount: string | null } | null } | null,
+  current: { agencyId: string | null; accountNumber: string | null; agency: { bankAccount: string | null } | null; hasSettling: boolean } | null,
 ): string | null {
   if (role !== "operator" || !current || nextPartnerId === undefined || (nextPartnerId || null) === current.agencyId) return null;
-  return current.agency?.bankAccount || current.accountNumber
-    ? "정산 계좌가 적힌 셀러의 거래처 연결은 관리자만 바꿀 수 있습니다."
+  return current.agency?.bankAccount || current.accountNumber || current.hasSettling
+    ? "정산이 시작됐거나 정산 계좌가 적힌 셀러의 거래처 연결은 관리자만 바꿀 수 있습니다."
     : null;
 }
 

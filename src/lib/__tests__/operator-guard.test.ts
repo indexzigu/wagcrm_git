@@ -28,7 +28,7 @@ vi.mock("@/lib/prisma", () => ({
   getPrisma: () => ({
     salesCampaign: { findMany: async () => [{ status: "COMPLETED", group: null }], findUnique: async () => ({ status: "COMPLETED" }) },
     deal: { findUnique: async () => ({ partnerId: "p1", campaigns: [] }) },
-    seller: { findUnique: async () => ({ id: "s1", agencyId: "p1", accountNumber: null, agency: { bankAccount: "가상은행 1" } }), update: sellerUpdate },
+    seller: { findUnique: async () => ({ id: "s1", agencyId: "p1", accountNumber: null, agency: { bankAccount: "가상은행 1" }, campaigns: [] }), update: sellerUpdate },
   }),
 }));
 
