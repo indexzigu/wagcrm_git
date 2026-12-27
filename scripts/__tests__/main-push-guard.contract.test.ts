@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, it, expect } from "vitest";
+import { afterAll, describe, it, expect } from "vitest";
 
 /**
  * T-069 — GitHub 브랜치 보호 소실의 로컬 대체 방어 2문을 고정한다.
@@ -232,8 +233,17 @@ describe("문② deploy.sh 배포 직전 CI 게이트(안전장치 ⑦)", () => 
       expect(end, to).toBeGreaterThan(start);
       return src.slice(start, end);
     };
-    const run = (check: string, env: Record<string, string> = {}, gate = "on") =>
-      spawnSync(
+    // 확인 스크립트는 HOME 아래 고정 위치에서만 찾는다 — 가짜 HOME 에 가짜 스크립트를 둔다.
+    const homes: string[] = [];
+    afterAll(() => homes.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+    const run = (check: string | null, env: Record<string, string> = {}, gate = "on") => {
+      const home = mkdtempSync(path.join(tmpdir(), "gpt-gate-"));
+      homes.push(home);
+      if (check !== null) {
+        mkdirSync(path.join(home, ".gemini/config/hooks"), { recursive: true });
+        writeFileSync(path.join(home, ".gemini/config/hooks/pr-gpt-review.sh"), `#!/bin/bash\n${check}\n`, { mode: 0o755 });
+      }
+      return spawnSync(
         "/bin/bash",
         [
           "-c",
@@ -246,31 +256,45 @@ describe("문② deploy.sh 배포 직전 CI 게이트(안전장치 ⑦)", () => 
             "echo REACHED",
           ].join("\n"),
         ],
-        { encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: "/nonexistent", GPT_REVIEW_CHECK: check, ...env } },
+        { encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: home, ...env } },
       );
+    };
 
     it("통과하면 PR 번호·head·머지 커밋을 넘기고 계속한다", () => {
-      const r = run("/bin/echo");
+      const r = run('echo "$@"');
       expect(r.stderr).toBe("");
       expect(r.status).toBe(0);
-      expect(r.stdout).toContain("check --notes-repo /nonexistent/Projects/wag-crm 7 headsha mergesha");
+      expect(r.stdout).toContain("/Projects/wag-crm 7 headsha mergesha");
       expect(r.stdout).toContain("REACHED");
     });
     it("막히면 걸린 PR 을 모두 알리고 배포를 멈춘다", () => {
-      const r = run("/usr/bin/false");
+      const r = run("exit 3");
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("#7 #8");
       expect(r.stdout).not.toContain("REACHED");
     });
     it("확인 스크립트가 없으면 통과가 아니라 멈춘다", () => {
-      const r = run("/nonexistent/check.sh");
+      const r = run(null);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain("GPT 검토 확인 스크립트가 없습니다");
     });
     it("우회는 로그에 남는다", () => {
-      const r = run("/usr/bin/false", { SKIP_GPT_GATE: "1" });
+      const r = run("exit 3", { SKIP_GPT_GATE: "1" });
       expect(r.status).toBe(0);
       expect(r.stdout).toContain("SKIP_GPT_GATE=1");
+    });
+    it("환경변수로 기준·기록 위치·스크립트를 바꿀 수 없다", () => {
+      const r = run('[ -n "${PR_REVIEW_GPT_MIN_LINES:-}${PR_REVIEW_NOTES_REF:-}" ] || exit 3', {
+        GPT_REVIEW_CHECK: "/usr/bin/true",
+        PR_REVIEW_GPT_MIN_LINES: "99999",
+        PR_REVIEW_NOTES_REF: "refs/notes/x",
+      });
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("#7 #8");
+    });
+    it("끄는 곳은 마커 유실과 명시 우회 둘뿐이고, 막힌 목록은 한 번만 비운다", () => {
+      expect(src.match(/GPT_GATE=off/g)).toHaveLength(2);
+      expect(src.match(/GPT_BLOCKED=""/g)).toHaveLength(1);
     });
     it("마커가 있을 때만 확인하고, 유실됐을 때는 미검증이라고 말한다", () => {
       const known = cut('GATE_COMMITS="$(git rev-list --first-parent "$MARKER_SHA..$LATEST")"', "    else");
@@ -278,7 +302,7 @@ describe("문② deploy.sh 배포 직전 CI 게이트(안전장치 ⑦)", () => 
       expect(known).toContain("GPT_GATE=on");
       expect(lost).toContain("GPT_GATE=off");
       expect(lost).toContain("미검증");
-      expect(run("/usr/bin/false", {}, "off").status).toBe(0);
+      expect(run("exit 3", {}, "off").status).toBe(0);
     });
   });
 

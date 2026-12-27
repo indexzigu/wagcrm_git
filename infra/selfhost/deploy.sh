@@ -286,9 +286,10 @@ if [ "$APP_LAUNCHD_LABEL" = "kr.ygrd.wagcrm.app" ]; then
       # 만든 PR 은 기록 없이 머지될 수 있다. 기준·기록 위치·안내 문구의 정본은 아래 스크립트다.
       # 우회(SKIP_GPT_GATE=1)는 오너만 쓴다.
       if [ "$GPT_GATE" = "on" ]; then
-        GPT_CHECK="${GPT_REVIEW_CHECK:-$HOME/.gemini/config/hooks/pr-gpt-review.sh}"
+        GPT_CHECK="$HOME/.gemini/config/hooks/pr-gpt-review.sh"
         [ -x "$GPT_CHECK" ] || { echo "중단: GPT 검토 확인 스크립트가 없습니다($GPT_CHECK) — 배포하지 않습니다. 비상시에만 오너가 SKIP_GPT_GATE=1 로 우회하세요." >&2; exit 1; }
-        if GPT_OUT="$("$GPT_CHECK" check --notes-repo "${GPT_REVIEW_NOTES_REPO:-$HOME/Projects/wag-crm}" "$GATE_PR_NUM" "$GATE_HEAD_SHA" "$GATE_SHA")"; then
+        # 셸·.env 에 남은 변수가 기준이나 기록 위치를 조용히 바꾸지 못하게 빈 환경에서 부른다.
+        if GPT_OUT="$(env -i HOME="$HOME" PATH="$PATH" "$GPT_CHECK" check --notes-repo "$HOME/Projects/wag-crm" "$GATE_PR_NUM" "$GATE_HEAD_SHA" "$GATE_SHA")"; then
           echo "[deploy] $GPT_OUT"
         else
           GPT_BLOCKED="$GPT_BLOCKED #$GATE_PR_NUM"
