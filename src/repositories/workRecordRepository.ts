@@ -1,3 +1,4 @@
+import { ROOM_STATUS_FIELDS, type ChatRoomExcludedBy, type RoomStatus } from "@/lib/kakao/room-status";
 import { createHash } from "crypto";
 import { getPrisma } from "@/lib/prisma";
 import { isSqliteDatabaseUrl } from "@/lib/prisma-client";
@@ -5,9 +6,6 @@ import type { Prisma } from "@prisma/client";
 
 // WorkRecord는 상태기계 없음(append-only). attributedBy(null→AUTO/MANUAL), isMasked 플래그만 관리한다.
 
-// ChatRoomMapping.excludedBy 값. 제외 아님=null. MANUAL은 폴더 정합이 되살리지 않는다.
-export type ChatRoomExcludedBy = "MANUAL" | "FOLDER";
-const EXCLUDED_BY_MANUAL: ChatRoomExcludedBy = "MANUAL";
 const EXCLUDED_BY_FOLDER: ChatRoomExcludedBy = "FOLDER";
 
 // Json 이원화: Postgres는 객체 그대로, SQLite는 문자열 직렬화.
@@ -183,12 +181,12 @@ export class ChatRoomMappingRepository {
 
   /**
    * entityType/entityId는 nullable로 완화되었다(Phase 4-5 — 미매핑 방도 업로드·등록 가능).
-   * collectorType/roomType/campaignId/excluded는 undefined면 필드 자체를 생략해(=기존값 보존)
+   * collectorType/roomType/campaignId/status는 undefined면 필드 자체를 생략해(=기존값 보존)
    * update 시 의도치 않게 초기화되지 않게 한다. campaignId는 null 지정(해제)과 undefined(보존)를
    * 구분해야 하므로 workRecordRepository.attributeByRoom의 campaignField 패턴을 그대로 따른다.
-   * excluded를 지정한 호출(방 관리 「제외」/「제외 해제」)만 제외 출처를 함께 쓴다 — true=MANUAL,
-   * false=null. MANUAL은 reconcileFolderRooms가 되살리지 않는다(실사고 2026-10-22: 매일 06시
-   * 폴더 정합이 직접 제외한 방을 다시 켰다). 미지정 호출(러너 등록·매핑 변경)은 출처를 보존한다.
+   * status를 지정한 호출(방 관리 「정지」/「제외」/「다시 수집」)만 제외 여부와 출처를 함께 쓴다
+   * (`ROOM_STATUS_FIELDS`). 직접 고른 상태는 reconcileFolderRooms가 되살리지 않는다(실사고
+   * 2026-10-22: 매일 06시 폴더 정합이 직접 제외한 방을 다시 켰다). 미지정 호출(러너 등록·매핑 변경)은 출처를 보존한다.
    */
   static async upsert(input: {
     source?: string;
@@ -198,13 +196,12 @@ export class ChatRoomMappingRepository {
     entityId?: string | null;
     roomType?: string | null;
     collectorType?: string;
-    excluded?: boolean;
+    status?: RoomStatus;
     campaignId?: string | null;
   }) {
     const source = input.source ?? "KAKAO";
     const campaignField = input.campaignId === undefined ? {} : { campaignId: input.campaignId };
-    const excludedByField =
-      input.excluded === undefined ? {} : { excludedBy: input.excluded ? EXCLUDED_BY_MANUAL : null };
+    const statusFields = input.status === undefined ? {} : ROOM_STATUS_FIELDS[input.status];
 
     return getPrisma().chatRoomMapping.upsert({
       where: { source_roomKey: { source, roomKey: input.roomKey } },
@@ -216,8 +213,7 @@ export class ChatRoomMappingRepository {
         entityId: input.entityId ?? null,
         roomType: input.roomType ?? null,
         collectorType: input.collectorType ?? "KATOK_AUTO",
-        excluded: input.excluded ?? false,
-        ...excludedByField,
+        ...statusFields,
         ...campaignField,
       },
       update: {
@@ -230,8 +226,7 @@ export class ChatRoomMappingRepository {
         entityId: input.entityId,
         roomType: input.roomType,
         collectorType: input.collectorType ?? undefined,
-        excluded: input.excluded ?? undefined,
-        ...excludedByField,
+        ...statusFields,
         ...campaignField,
       },
     });
@@ -244,7 +239,7 @@ export class ChatRoomMappingRepository {
    *  - 이 폴더가 관리하던(sourceFolderId=folderId) 방인데 지금 폴더에 없음 → excluded=true(pause, 데이터 보존).
    *  - 수동 등록방(sourceFolderId=null)·다른 폴더 관리분은 불가침.
    *  - 이미 TXT_UPLOAD(직원 txt 수집)로 지정된 방은 존중해 건너뜀(자동 승격 금지).
-   *  - 방 관리에서 직접 제외한 방(excludedBy=MANUAL)은 폴더에 있어도 되살리지 않는다 — 이름·폴더
+   *  - 방 관리에서 직접 정지하거나 제외한 방(excludedBy=ENDED·MANUAL)은 폴더에 있어도 되살리지 않는다 — 이름·폴더
    *    소속만 갱신. 폴더 pause(FOLDER)와 출처 없는 옛 제외(null)만 resume 대상이다.
    * 멱등: upsert + 집합 diff라 여러 번 돌려도 동일 결과.
    */
@@ -276,7 +271,8 @@ export class ChatRoomMappingRepository {
         continue;
       }
 
-      const manuallyExcluded = existing?.excluded === true && existing.excludedBy === EXCLUDED_BY_MANUAL;
+      const manuallyExcluded =
+        existing?.excluded === true && existing.excludedBy !== null && existing.excludedBy !== EXCLUDED_BY_FOLDER;
 
       await prisma.chatRoomMapping.upsert({
         where: { source_roomKey: { source, roomKey: room.roomKey } },

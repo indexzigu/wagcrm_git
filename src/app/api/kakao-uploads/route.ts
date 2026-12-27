@@ -1,3 +1,4 @@
+import { ROOM_STATUS_LABELS, roomStatusOf } from "@/lib/kakao/room-status";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/api-auth";
@@ -124,7 +125,7 @@ export async function POST(request: Request) {
   if (existingMapping?.excluded) {
     return NextResponse.json(
       {
-        error: `"${parseResult.roomName}" 방은 수집 제외로 지정되어 있습니다.`,
+        error: `"${parseResult.roomName}" 방은 「${ROOM_STATUS_LABELS[roomStatusOf(existingMapping)]}」로 표시되어 있어 대화를 모으지 않습니다.`,
         roomName: parseResult.roomName,
         roomKey,
       },

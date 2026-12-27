@@ -1,3 +1,5 @@
+import type { RoomStatus } from "@/lib/kakao/room-status";
+
 export type EntityType = "PARTNER" | "SELLER";
 
 export type RoomType = "DIRECT" | "GROUP" | "OPEN";
@@ -48,7 +50,9 @@ export type ManageRoom = {
   roomName: string | null;
   roomType: RoomType | null;
   collectorType: CollectorType;
-  excluded: boolean;
+  status: RoomStatus;
+  /** 수집하는 카톡 폴더에서 빠져 저절로 멈춘 방. 폴더에 다시 넣어야 살아난다. */
+  folderPaused: boolean;
   entityType: EntityType | null;
   entityId: string | null;
   entityName: string | null;

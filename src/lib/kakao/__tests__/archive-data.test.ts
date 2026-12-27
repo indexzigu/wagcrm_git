@@ -38,11 +38,21 @@ async function readAll() {
   await searchArchive({ query: "단가", kind: "talk", period: "all", offset: 0 });
 }
 
+it("「정지」한 방은 지난 대화를 그대로 보여 주고 정지로 표시한다", async () => {
+  const hit = record("a", "2026-12-01T00:00:00Z", "단가");
+  workRecord.groupBy.mockResolvedValue([{ ...room, _count: { _all: 1 }, _max: { sentAt: hit.sentAt } }]);
+  mappings.mockResolvedValue([{ ...room, excluded: true, excludedBy: "ENDED" }]);
+  expect(await listArchiveRooms()).toMatchObject([{ roomKey: "r1", ended: true }]);
+  mappings.mockResolvedValue([{ source: "KAKAO", roomKey: "ended-room", excluded: true, excludedBy: "ENDED" }]);
+  await readAll();
+  for (const where of everyWhere()) expect(where).not.toContain("ended-room");
+});
+
 it("「제외」한 방은 어느 조회에도 나오지 않는다", async () => {
   const hit = record("a", "2026-12-01T00:00:00Z", "단가");
   workRecord.groupBy.mockResolvedValue([{ ...room, _count: { _all: 1 }, _max: { sentAt: hit.sentAt } }]);
   workRecord.findMany.mockResolvedValue([hit]);
-  mappings.mockResolvedValue([{ source: "KAKAO", roomKey: "excluded-room" }]);
+  mappings.mockResolvedValue([{ source: "KAKAO", roomKey: "excluded-room", excluded: true, excludedBy: "MANUAL" }]);
   await readAll();
   expect(everyWhere().length).toBeGreaterThan(6);
   for (const where of everyWhere()) expect(where).toContain("excluded-room");

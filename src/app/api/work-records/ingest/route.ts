@@ -53,8 +53,8 @@ export async function POST(request: Request) {
   const { records } = parsed.data;
 
   let upserted = 0;
-  // upsertByHash는 항상 upsert하므로 "skipped"는 현재 항상 0이다(계약 유지를 위해 응답 필드는 남긴다).
-  const skipped = 0;
+  // 정지하거나 제외한 방에서 온 기록 수.
+  let skipped = 0;
   let failed = 0;
   const errors: IngestError[] = [];
   const roomCursors: Record<string, string> = {};
@@ -74,6 +74,11 @@ export async function POST(request: Request) {
   const mappingByRoom = new Map(roomKeys.map((roomKey, i) => [roomKey, mappings[i]]));
 
   for (const record of records) {
+    // 러너는 켜진 방 목록만 받아 가지만, 그 사이에 멈춘 방의 글이 올 수 있다. 저장하지도 커서를 옮기지도 않는다.
+    if (mappingByRoom.get(record.roomKey)?.excluded) {
+      skipped += 1;
+      continue;
+    }
     try {
       // 서버 sourceHash 재검증: 불일치 시 서버값을 신뢰하고 경고로 기록한다(§5 정합 리스크).
       // 주의: 클라이언트가 보낸 sourceHash는 저장에 사용되지 않는다 — upsertByHash가 서버에서

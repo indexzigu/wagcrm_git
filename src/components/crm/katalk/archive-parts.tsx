@@ -2,12 +2,14 @@
 
 import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 import { kstDay, splitText } from "@/lib/kakao/archive-text";
+import { ROOM_STATUS_LABELS } from "@/lib/kakao/room-status";
 import type { ArchiveRoom } from "@/lib/kakao/archive-types";
 import { cn } from "@/lib/utils";
 import { FOCUS_RING, dayLabel, shortDay } from "../cash-flow-parts";
 
 export const KIND_LABELS = { PARTNER: "거래처", SELLER: "셀러" } as const;
-export const kindLabel = (room: Pick<ArchiveRoom, "entityType">) => (room.entityType ? KIND_LABELS[room.entityType] : "미매핑");
+export const kindLabel = (room: Pick<ArchiveRoom, "entityType" | "ended">) =>
+  [room.entityType ? KIND_LABELS[room.entityType] : "미매핑", ...(room.ended ? [ROOM_STATUS_LABELS.ENDED] : [])].join("·");
 
 /** 올해가 아니면 연도까지 적는다. */
 export function dateText(iso: string, style: "short" | "day" = "short"): string {

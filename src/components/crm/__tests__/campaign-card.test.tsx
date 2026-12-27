@@ -98,7 +98,7 @@ describe("CampaignCard — Urgency indicators", () => {
   it("applies muted text color for normal campaigns (endDate far in the future)", () => {
     render(
       <CampaignCard
-        campaign={makeCampaign({ startDate: "2026-01-01", endDate: "2026-12-31" })}
+        campaign={makeCampaign({ startDate: "2026-01-01", endDate: "2099-12-31" })}
         onOpen={noop}
         onDelete={noop}
         onDuplicate={noop}
