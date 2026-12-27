@@ -17,11 +17,10 @@ import {
   RETRO_NOTE_ACTOR,
   UNIT_MEMBER_SELECT,
   isRecorded,
-  loadBriefFacts,
-  loadRetroFacts,
   type UnitMember,
 } from "./facts";
-import { buildBriefMessage, buildRetroMessage, toNoteText, toSlackText } from "./message";
+import { toNoteText, toSlackText } from "./message";
+import { buildUnitMessage, type CampaignBriefKind as Kind } from "./read";
 
 export const BRIEF_ACTION = "CAMPAIGN_BRIEF_SENT";
 export const RETRO_ACTION = "CAMPAIGN_RETRO_SENT";
@@ -67,7 +66,6 @@ const EMPTY_SUMMARY: CampaignBriefSummary = {
 };
 
 type Deps = { now?: Date; post?: (text: string) => Promise<SlackNotifyResult> };
-type Kind = "brief" | "retro";
 
 /**
  * 회고를 쓸 만큼 결과가 기록됐는가 — 전원이 판매를 끝냈고,
@@ -146,10 +144,7 @@ class MarkFailedError extends Error {
 
 async function sendUnit(kind: Kind, members: UnitMember[], now: Date, post: NonNullable<Deps["post"]>) {
   const prisma = getPrisma();
-  const message =
-    kind === "brief"
-      ? buildBriefMessage(await loadBriefFacts(prisma, members, now))
-      : buildRetroMessage(await loadRetroFacts(prisma, members, now));
+  const message = await buildUnitMessage(prisma, kind, members, now);
   const result = await post(toSlackText(message, campaignUrl(members[0].id)));
   if (!result.sent) return result;
 

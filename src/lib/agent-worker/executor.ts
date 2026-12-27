@@ -135,6 +135,7 @@ import {
   salesCampaignGroupRoundDraftResponseSchema,
   campaignItemsUpdateDraftResponseSchema,
   storeProductOptionsResponseSchema,
+  campaignBriefResponseSchema,
   settlementReconciliationResponseSchema,
 } from "@/lib/agent-internal/api-contract";
 import { formatSettlementReconciliation } from "@/lib/tax-invoice-mail/settlement-reconcile";
@@ -1379,6 +1380,40 @@ async function settlementReconciliation(
 }
 
 // ---------------------------------------------------------------------------
+// get_campaign_brief (2026-12-28) — 캠페인 브리핑·회고 글 읽기
+// ---------------------------------------------------------------------------
+
+type CampaignBriefInput = { campaignId: string };
+
+/** 요약이 곧 봇이 옮길 글이다 — 자동 슬랙 알림과 같은 문구 함수로 앱 창구가 만든다. */
+async function campaignBrief(input: CampaignBriefInput, { signal }: OperationContext): Promise<OperationOutcome> {
+  assertNotAborted(signal);
+  const call = await callAgentInternalApi(
+    AGENT_INTERNAL_PATHS.campaignBrief,
+    { campaignId: input.campaignId },
+    campaignBriefResponseSchema,
+    signal,
+  );
+  if (!call.ok) return failure(call.errorClass, "campaign brief call failed", call.detail);
+  if (!call.body.ok) return failure(call.body.code, "campaign brief refused", call.body.message);
+  const { data } = call.body;
+  const summary = boundSummary(data.text);
+  return {
+    status: "SUCCEEDED",
+    summary,
+    evidenceRefs: boundEvidence([data.campaignId]),
+    actionProposalId: null,
+    record: {
+      title: data.kind === "retro" ? "캠페인 회고 조회" : "캠페인 브리핑 조회",
+      resultSummary: summary,
+      structuredResult: data,
+      dataSources: ["SalesCampaign", "Deal", "CampaignNote", "ShortLink", "OrderCampaign"],
+      query: { campaignId: input.campaignId },
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // get_campaign_items (2026-10-27 · T-271) — 판매캠페인과 그 품목·하위품목 읽기
 // ---------------------------------------------------------------------------
 
@@ -1915,6 +1950,7 @@ export const OPERATION_REGISTRY: Record<AgentJobPayload["operation"], OperationH
   apply_product_mappings: (input, context) =>
     applyProductMappingsOperation(input as unknown as ApplyProductMappingsInput, context),
   get_campaign_items: (input) => campaignItems(input as CampaignItemsInput),
+  get_campaign_brief: (input, context) => campaignBrief(input as CampaignBriefInput, context),
   get_settlement_reconciliation: (input, context) =>
     settlementReconciliation(input as SettlementReconciliationInput, context),
   search_sellers: (input) => searchSellers(input as SearchSellersInput),

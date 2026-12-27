@@ -42,6 +42,7 @@ export const AGENT_INTERNAL_PATHS = {
   slackDecision: "/api/internal/agent/slack-decision",
   settlementReconciliation: "/api/internal/agent/settlement-reconciliation",
   campaignItemsUpdateDraft: "/api/internal/agent/campaign-items-update-draft",
+  campaignBrief: "/api/internal/agent/campaign-brief",
 } as const;
 
 export const storeProductOptionsRequestSchema = z
@@ -149,6 +150,7 @@ export type SalesCampaignGroupRoundDraftData = z.infer<typeof salesCampaignGroup
  * - ITEM_NOT_IN_CAMPAIGN: 기안의 dealId 가 이 캠페인 품목 줄에 없거나, dealName 이 품목 줄 이름 하나와 맞지 않음(문구에 후보 이름 — 줄 추가는 add_campaign_items)
  * - SELLER_EXPENSE_DECISION_REQUIRED: 판매대행비 수동값이 켜져 있는데 유지·해제 결정(manualSellerExpense)이 없음(또는 꺼졌는데 있음)
  * - NO_CHANGE: 바뀌는 값이 하나도 없음
+ * - BRIEF_FAILED: 캠페인 브리핑·회고 글을 만들지 못함
  * - RECONCILE_FAILED: 그 밖의 오류 — 문구는 고정이다(오류 원문에 메일·셀 값이 섞일 수 있어 싣지 않는다)
  */
 export const AGENT_INTERNAL_FAILURE_CODES = [
@@ -177,6 +179,7 @@ export const AGENT_INTERNAL_FAILURE_CODES = [
   "ITEM_NOT_IN_CAMPAIGN",
   "SELLER_EXPENSE_DECISION_REQUIRED",
   "NO_CHANGE",
+  "BRIEF_FAILED",
 ] as const;
 
 export type AgentInternalFailureCode = (typeof AGENT_INTERNAL_FAILURE_CODES)[number];
@@ -239,6 +242,19 @@ export const settlementReconciliationResponseSchema = z.union([
   failureSchema,
 ]);
 
+/** 캠페인 브리핑·회고 요청 — 판매캠페인 id 하나. */
+export const campaignBriefRequestSchema = z.object({ campaignId: opaqueIdSchema }).strict();
+
+export const campaignBriefResponseSchema = z.union([
+  z
+    .object({
+      ok: z.literal(true),
+      data: z.object({ campaignId: opaqueIdSchema, kind: z.enum(["brief", "retro"]), text: z.string().min(1) }).strict(),
+    })
+    .strict(),
+  failureSchema,
+]);
+
 export function agentInternalFailure(code: AgentInternalFailureCode, message: string): AgentInternalFailure {
   return { ok: false, code, message: message.slice(0, MAX_AGENT_INTERNAL_MESSAGE_CHARS) };
 }
@@ -251,6 +267,7 @@ export function httpStatusForFailure(code: AgentInternalFailureCode): number {
     case "APPLY_FAILED":
     case "MAIL_FETCH_FAILED":
     case "RECONCILE_FAILED":
+    case "BRIEF_FAILED":
       return 502;
     case "INVALID_INPUT":
       return 400;

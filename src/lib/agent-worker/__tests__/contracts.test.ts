@@ -232,6 +232,7 @@ describe("get_settlement_report input (spec §3-E)", () => {
       "get_campaign_items",
       "get_settlement_reconciliation",
       "search_sellers",
+      "get_campaign_brief",
     ]);
   });
 
@@ -589,13 +590,14 @@ describe("get_order_campaign_mappings input (2026-10-15)", () => {
     AgentJobPayloadSchema.safeParse({ ...base, operation: "get_order_campaign_mappings", input }).success;
 
   it("keeps get_order_campaign_mappings right before the 2026-10-16 mapping operations", () => {
-    expect(AgentJobOperationSchema.options.slice(-6)).toEqual([
+    expect(AgentJobOperationSchema.options.slice(-7)).toEqual([
       "get_order_campaign_mappings",
       "get_store_product_options",
       "apply_product_mappings",
       "get_campaign_items",
       "get_settlement_reconciliation",
       "search_sellers",
+      "get_campaign_brief",
     ]);
   });
 
@@ -1188,9 +1190,8 @@ describe("search_sellers (2026-12-09)", () => {
   const parse = (input: unknown) => AgentJobPayloadSchema.safeParse({ ...base, operation: "search_sellers", input });
 
   // 파이썬 미러가 글자 순서를 대조한다 — 새 작업은 맨 끝에 붙는다.
-  it("is appended at the very end of the operation enum, right after get_settlement_reconciliation", () => {
+  it("comes right after get_settlement_reconciliation in the operation enum", () => {
     const options = AgentJobOperationSchema.options;
-    expect(options[options.length - 1]).toBe("search_sellers");
     expect(options.indexOf("search_sellers")).toBe(options.indexOf("get_settlement_reconciliation") + 1);
   });
 
@@ -1201,5 +1202,28 @@ describe("search_sellers (2026-12-09)", () => {
     expect(parse({ name: "   " }).success).toBe(false);
     expect(parse({}).success).toBe(false);
     expect(parse({ name: "a", type: "SELLER" }).success).toBe(false);
+  });
+});
+
+describe("get_campaign_brief (2026-12-28)", () => {
+  const accepts = (input: unknown) =>
+    AgentJobPayloadSchema.safeParse({
+      schemaVersion: 1,
+      taskType: "deterministic",
+      skill: "none",
+      origin: { source: "hermes_slack", correlationId: "c-1", requesterDigest: "r", threadDigest: "t" },
+      operation: "get_campaign_brief",
+      input,
+    }).success;
+
+  it("is appended at the very end of the operation enum", () => {
+    expect(AgentJobOperationSchema.options.at(-1)).toBe("get_campaign_brief");
+  });
+
+  it("takes exactly one campaign id", () => {
+    expect(accepts({ campaignId: "sc-1" })).toBe(true);
+    expect(accepts({})).toBe(false);
+    expect(accepts({ campaignId: "" })).toBe(false);
+    expect(accepts({ campaignId: "sc-1", query: "셀러" })).toBe(false);
   });
 });
