@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/api-auth";
+import { roomStatusOf } from "@/lib/kakao/room-status";
 import { getPrisma } from "@/lib/prisma";
 import { ChatRoomMappingRepository, WorkRecordRepository } from "@/repositories/workRecordRepository";
 
@@ -51,7 +52,8 @@ export async function GET() {
     roomName: m.roomName,
     roomType: m.roomType,
     collectorType: m.collectorType,
-    excluded: m.excluded,
+    status: roomStatusOf(m),
+    folderPaused: m.excluded && m.excludedBy === "FOLDER",
     entityType: m.entityType,
     entityId: m.entityId,
     entityName:
@@ -76,7 +78,8 @@ export async function GET() {
     roomName: null as string | null,
     roomType: null as string | null,
     collectorType: r.source === "KAKAO" ? "KATOK_AUTO" : "TXT_UPLOAD",
-    excluded: false,
+    status: "ACTIVE" as const,
+    folderPaused: false,
     entityType: null,
     entityId: null,
     entityName: null,
@@ -97,7 +100,7 @@ const patchSchema = z.object({
   entityId: z.string().nullable().optional(),
   campaignId: z.string().nullable().optional(),
   collectorType: z.enum(["KATOK_AUTO", "TXT_UPLOAD", "EXCLUDED"]).optional(),
-  excluded: z.boolean().optional(),
+  status: z.enum(["ACTIVE", "ENDED", "EXCLUDED"]).optional(),
   roomType: z.enum(["DIRECT", "GROUP", "OPEN"]).nullable().optional(),
 });
 
@@ -119,7 +122,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const { source, roomKey, roomName, entityType, entityId, campaignId, collectorType, excluded, roomType } =
+  const { source, roomKey, roomName, entityType, entityId, campaignId, collectorType, status, roomType } =
     parsed.data;
 
   // m6 리뷰 반영: DB 예외의 내부 메시지(Prisma 에러 문자열 등)를 그대로 클라이언트에 노출하지
@@ -133,7 +136,7 @@ export async function PATCH(request: Request) {
       entityId,
       campaignId,
       collectorType,
-      excluded,
+      status,
       roomType,
     });
 

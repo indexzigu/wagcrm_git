@@ -77,7 +77,8 @@ describe("GET /api/chat-room-mappings/manage", () => {
         roomName: "방A",
         roomType: "GROUP",
         collectorType: "KATOK_AUTO",
-        excluded: false,
+        excluded: true,
+        excludedBy: "ENDED",
         entityType: "PARTNER",
         entityId: "partner-1",
         campaignId: null,
@@ -99,6 +100,7 @@ describe("GET /api/chat-room-mappings/manage", () => {
     const mappedRoom = body.rooms.find((r: { roomKey: string }) => r.roomKey === "room-a");
     expect(mappedRoom.entityName).toBe("테스트 파트너");
     expect(mappedRoom.mapped).toBe(true);
+    expect(mappedRoom).toMatchObject({ status: "ENDED", folderPaused: false });
     const unmappedRoom = body.rooms.find((r: { roomKey: string }) => r.roomKey === "TXT:xyz");
     expect(unmappedRoom.mapped).toBe(false);
     expect(unmappedRoom.messageCount).toBe(5);
@@ -126,6 +128,11 @@ describe("PATCH /api/chat-room-mappings/manage", () => {
     });
     const response = await PATCH(jsonRequest({ source: "KAKAO", roomKey: "room-a" }));
     expect(response.status).toBe(401);
+  });
+
+  it("고른 상태를 그대로 저장한다", async () => {
+    await PATCH(jsonRequest({ source: "KAKAO", roomKey: "room-a", status: "ENDED" }));
+    expect(chatRoomUpsertMock).toHaveBeenCalledWith(expect.objectContaining({ roomKey: "room-a", status: "ENDED" }));
   });
 
   it("잘못된 payload는 400을 반환한다", async () => {

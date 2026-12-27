@@ -103,7 +103,7 @@ describe("ChatRoomMappingRepository.reconcileFolderRooms — 폴더=수집 스�
       folderId: FOLDER,
       rooms: [{ roomKey: "r1", roomName: "방1" }],
     });
-    await ChatRoomMappingRepository.upsert({ source: "KAKAO", roomKey: "r1", excluded: true });
+    await ChatRoomMappingRepository.upsert({ source: "KAKAO", roomKey: "r1", status: "EXCLUDED" });
     expect((await get("r1")).excludedBy).toBe("MANUAL");
 
     const res = await ChatRoomMappingRepository.reconcileFolderRooms({
@@ -119,10 +119,22 @@ describe("ChatRoomMappingRepository.reconcileFolderRooms — 폴더=수집 스�
     expect(row.sourceFolderId).toBe(FOLDER);
   });
 
+  it("정지한 방은 폴더에 있든 빠지든 정지로 남고 수집 대상에서 빠진다", async () => {
+    const { ChatRoomMappingRepository } = await import("../workRecordRepository");
+    const rooms = [{ roomKey: "r1" }];
+    await ChatRoomMappingRepository.reconcileFolderRooms({ folderId: FOLDER, rooms });
+    await ChatRoomMappingRepository.upsert({ source: "KAKAO", roomKey: "r1", status: "ENDED" });
+    for (const present of [rooms, []]) {
+      await ChatRoomMappingRepository.reconcileFolderRooms({ folderId: FOLDER, rooms: present });
+      expect(await get("r1")).toMatchObject({ excluded: true, excludedBy: "ENDED" });
+      expect(await ChatRoomMappingRepository.listWithCursors()).toEqual([]);
+    }
+  });
+
   it("직접 제외한 방이 폴더에서 빠져도 FOLDER로 덮어쓰지 않는다", async () => {
     const { ChatRoomMappingRepository } = await import("../workRecordRepository");
     await ChatRoomMappingRepository.reconcileFolderRooms({ folderId: FOLDER, rooms: [{ roomKey: "r1" }] });
-    await ChatRoomMappingRepository.upsert({ source: "KAKAO", roomKey: "r1", excluded: true });
+    await ChatRoomMappingRepository.upsert({ source: "KAKAO", roomKey: "r1", status: "EXCLUDED" });
     const res = await ChatRoomMappingRepository.reconcileFolderRooms({ folderId: FOLDER, rooms: [] });
     expect(res.paused).toBe(0);
     const row = await get("r1");
@@ -146,16 +158,16 @@ describe("ChatRoomMappingRepository.reconcileFolderRooms — 폴더=수집 스�
   it("직접 제외를 해제하면 출처가 지워지고 다음 정합에서 수집 대상으로 남는다", async () => {
     const { ChatRoomMappingRepository } = await import("../workRecordRepository");
     await ChatRoomMappingRepository.reconcileFolderRooms({ folderId: FOLDER, rooms: [{ roomKey: "r1" }] });
-    await ChatRoomMappingRepository.upsert({ source: "KAKAO", roomKey: "r1", excluded: true });
-    await ChatRoomMappingRepository.upsert({ source: "KAKAO", roomKey: "r1", excluded: false });
+    await ChatRoomMappingRepository.upsert({ source: "KAKAO", roomKey: "r1", status: "EXCLUDED" });
+    await ChatRoomMappingRepository.upsert({ source: "KAKAO", roomKey: "r1", status: "ACTIVE" });
     expect((await get("r1")).excludedBy).toBeNull();
     await ChatRoomMappingRepository.reconcileFolderRooms({ folderId: FOLDER, rooms: [{ roomKey: "r1" }] });
     expect((await get("r1")).excluded).toBe(false);
   });
 
-  it("excluded를 지정하지 않은 upsert(러너 등록·매핑 변경)는 제외 출처를 건드리지 않는다", async () => {
+  it("상태를 지정하지 않은 upsert(러너 등록·매핑 변경)는 제외 출처를 건드리지 않는다", async () => {
     const { ChatRoomMappingRepository } = await import("../workRecordRepository");
-    await ChatRoomMappingRepository.upsert({ source: "KAKAO", roomKey: "r1", excluded: true });
+    await ChatRoomMappingRepository.upsert({ source: "KAKAO", roomKey: "r1", status: "EXCLUDED" });
     await ChatRoomMappingRepository.upsert({
       source: "KAKAO",
       roomKey: "r1",
