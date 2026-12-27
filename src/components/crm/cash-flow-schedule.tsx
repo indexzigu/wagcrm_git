@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronDownIcon } from "lucide-react";
 
 import { CashFlowGraph } from "./cash-flow-graph";
-import { DayText, FOCUS_RING, FilterChips, HiddenBalance, WonInput, dayLabel, shortDay, weekday, won } from "./cash-flow-parts";
+import { DayText, FOCUS_RING, FilterChips, HiddenBalance, TOP_AREA_HEIGHT, WonInput, dayLabel, shortDay, weekday, won } from "./cash-flow-parts";
 import { InlineDateField } from "./inline-date-field";
 import { Button } from "@/components/ui/button";
 import { DataEmpty } from "@/components/ui/empty";
@@ -72,9 +72,11 @@ export function CashFlowSchedule({
   return (
     <>
       {isOperator ? (
-        <Skeleton className="h-[168px] w-full" aria-hidden />
+        <Skeleton className={cn(TOP_AREA_HEIGHT, "w-full")} aria-hidden />
       ) : (
-        plan.balance != null && <CashFlowGraph plan={plan} today={today} selected={day} onSelect={onDay} />
+        <div className={TOP_AREA_HEIGHT}>
+          {plan.balance != null && <CashFlowGraph plan={plan} today={today} selected={day} onSelect={onDay} />}
+        </div>
       )}
       <FilterChips label="일정 보기" items={FILTERS} value={filter} onChange={onFilter} />
       <div className="overflow-x-auto">
