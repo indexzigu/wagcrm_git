@@ -31,6 +31,7 @@ import {
 } from "@/lib/cash-flow-plan";
 import { patchCampaignSettlementStatus } from "@/lib/campaign-patch";
 import { MONEY_DIRECTION_TEXT } from "@/lib/money-direction";
+import { SELECTED_TOGGLE } from "@/lib/selection-tone";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -312,7 +313,7 @@ function AccountLine({ account }: { account: CashFlowAccount }) {
         <span className="block text-xs text-slate-600">예금주 {account.holder}</span>
         <strong className="block break-words text-base font-semibold tabular-nums">{account.text}</strong>
       </div>
-      <Button type="button" variant="secondary" onClick={copy} className="h-11 shrink-0 rounded-xl px-3.5 text-sm font-semibold">
+      <Button type="button" variant="ghost" onClick={copy} className={cn("h-11 shrink-0 rounded-xl px-3.5 text-sm", SELECTED_TOGGLE)}>
         <span aria-live="polite">{copied ? "복사했어요" : "계좌 복사"}</span>
       </Button>
     </div>
