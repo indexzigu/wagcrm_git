@@ -42,7 +42,7 @@ export function FilterChips<T extends string>({
   onChange: (next: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="mt-5 flex gap-0.5 first:mt-0">
+    <div role="group" aria-label={label} className="flex gap-0.5">
       {items.map(([key, text]) => (
         <button
           key={key}

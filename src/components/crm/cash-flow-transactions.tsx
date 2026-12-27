@@ -178,7 +178,7 @@ export function CashFlowTransactions({
           })}
         </div>
       )}
-      <div className="flex items-end justify-between gap-3">
+      <div className="mt-5 flex items-end justify-between gap-3">
         <FilterChips label="거래 보기" items={FILTERS} value={filter} onChange={onFilter} />
         {!isOperator && <ConfirmAuto items={shown.filter(isAuto)} />}
       </div>

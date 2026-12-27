@@ -78,7 +78,9 @@ export function CashFlowSchedule({
           {plan.balance != null && <CashFlowGraph plan={plan} today={today} selected={day} onSelect={onDay} />}
         </div>
       )}
-      <FilterChips label="일정 보기" items={FILTERS} value={filter} onChange={onFilter} />
+      <div className="mt-5 first:mt-0">
+        <FilterChips label="일정 보기" items={FILTERS} value={filter} onChange={onFilter} />
+      </div>
       <div className="overflow-x-auto">
         <div className="min-w-[920px] text-[13px]">
           <div className={cn(grid, "mt-2 h-8 border-b border-border text-xs text-muted-foreground")}>
