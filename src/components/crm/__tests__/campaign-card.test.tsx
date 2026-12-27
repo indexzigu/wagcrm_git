@@ -98,7 +98,8 @@ describe("CampaignCard — Urgency indicators", () => {
   it("applies muted text color for normal campaigns (endDate far in the future)", () => {
     render(
       <CampaignCard
-        campaign={makeCampaign({ startDate: "2026-01-01", endDate: "2026-12-31" })}
+        // 실제 오늘과 비교하는 판정이라 가까운 연도를 쓰면 그 날짜 3일 전부터 깨진다.
+        campaign={makeCampaign({ startDate: "2099-01-01", endDate: "2099-12-31" })}
         onOpen={noop}
         onDelete={noop}
         onDuplicate={noop}
