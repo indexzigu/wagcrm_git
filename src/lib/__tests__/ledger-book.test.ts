@@ -82,7 +82,7 @@ describe("suggestCategory", () => {
     ]);
   });
 
-  it("카드 결제와 그 취소는 분류 전에도 카드가 증빙이다. 고른 증빙이 먼저고, 개인 지출과 이체에는 넣지 않는다", () => {
+  it("카드 결제와 그 취소는 분류 전에도 카드가 증빙이다. 가게를 알 수 없는 취소는 비워 둔다. 고른 증빙이 먼저고, 개인 지출과 이체에는 넣지 않는다", () => {
     const evidence = (over: Partial<LedgerRow>) => evidenceOf(row(over));
     expect([
       evidence({}),
@@ -92,7 +92,7 @@ describe("suggestCategory", () => {
       evidence({ category: "PERSONAL" }),
       evidence({ amount: 11000, method: "정정" }),
       evidence({ method: "인터넷" }),
-    ]).toEqual(["CARD", "CARD", "CARD", "TAX_INVOICE", null, null, null]);
+    ]).toEqual(["CARD", "CARD", null, "TAX_INVOICE", null, null, null]);
   });
 
   it("모르는 거래처는 추천하지 않는다", () => {

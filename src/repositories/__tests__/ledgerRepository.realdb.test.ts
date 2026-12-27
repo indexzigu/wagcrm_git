@@ -112,6 +112,8 @@ describe("ledgerRepository (실 SQLite)", () => {
     await ledgerRepository.addNew(paste(LAST, other, refund, FIRST), "owner@example.com");
     const [, older, newer] = await ledgerRepository.listYear(2026);
     await ledgerRepository.classify([newer.id], "AD", "CARD");
+    // 두 번을 같은 밀리초에 고르면 순서를 알 수 없다.
+    await prisma.ledgerEntry.update({ where: { id: newer.id }, data: { confirmedAt: new Date(Date.now() - 1000) } });
     await ledgerRepository.classify([older.id], "SUPPLIES", "CARD");
     expect(await ledgerRepository.learnedCategories()).toMatchObject([{ category: "SUPPLIES" }]);
 

@@ -185,9 +185,12 @@ export function suggestCategory(
   return guess ? { category: guess.category, evidence: guess.evidence ?? usualEvidence(row) } : null;
 }
 
-/** 카드로 냈거나 카드 결제가 취소되어 돌아온 돈인가. 취소는 거래구분이 「취소」이거나, 가게 이름 자리에 「260101체크취소」로 적힌다. */
-function isCard({ method, counterparty }: Pick<LedgerRow, "method" | "counterparty">): boolean {
-  return method === "체크" || method === "취소" || /^\d{6}체크취소$/.test(counterparty);
+/**
+ * 카드로 냈거나 카드 결제가 취소되어 돌아온 돈인가.
+ * 가게 이름 자리에 「260101체크취소」로 적힌 취소는 넣지 않는다 — 해외 결제의 취소인지 알 수 없어 부가세를 나누면 안 된다.
+ */
+export function isCard({ method }: Pick<LedgerRow, "method">): boolean {
+  return method === "체크" || method === "취소";
 }
 
 /** 카드로 낸 돈은 카드 전표가 증빙이다. 해외 결제는 영문 이름 끝에 나라 코드가 붙고, 공제받을 부가세가 없다. */

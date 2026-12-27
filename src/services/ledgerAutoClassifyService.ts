@@ -4,7 +4,7 @@
  */
 import { plainName } from "@/lib/cash-flow-plan";
 import { askCategories } from "@/lib/ledger-ai";
-import { needsEvidence, suggestCategory, usualEvidence, type AutoHint, type CategoryHint, type LedgerCategory, type LedgerRow } from "@/lib/ledger-book";
+import { isCard, needsEvidence, suggestCategory, usualEvidence, type AutoHint, type CategoryHint, type LedgerCategory, type LedgerRow } from "@/lib/ledger-book";
 import { getPrisma } from "@/lib/prisma";
 import { ledgerRepository } from "@/repositories/ledgerRepository";
 
@@ -23,7 +23,7 @@ async function loadParties() {
 
 /** 통장 이름은 「본명(활동명」처럼 적히고 뒤가 잘리기도 한다 — 전체, 괄호 앞, 괄호 안을 따로 찾는다. */
 function partyCategory(row: LedgerRow, { sellers, partners }: Awaited<ReturnType<typeof loadParties>>): CategoryHint | null {
-  if (row.method === CARD_METHOD) return null;
+  if (isCard(row)) return null;
   const [before, inside = ""] = row.counterparty.split(/[()]/);
   const isIn = (names: Set<string>) => [row.counterparty, before, inside].some((name) => names.has(plainName(name)));
   if (row.amount > 0) return isIn(partners) ? { category: "COMMISSION", evidence: null } : null;
