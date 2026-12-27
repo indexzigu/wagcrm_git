@@ -83,12 +83,12 @@ describe("ledgerRepository (실 SQLite)", () => {
     const [mine] = await ledgerRepository.listYear(2026);
     const [auto] = await ledgerRepository.listYear(2027);
     await ledgerRepository.classify([mine.id], "SUPPLIES", "CARD");
-    expect(await ledgerRepository.classifyAuto([mine.id, auto.id], { category: "AD", evidence: "CARD" })).toBe(1);
+    expect(await ledgerRepository.classifyAuto([mine.id, auto.id], { category: "AD", evidence: "CARD" }, null)).toBe(1);
     expect(await ledgerRepository.listYear(2026)).toMatchObject([{ category: "SUPPLIES", confirmed: true }]);
     expect(await ledgerRepository.listUnconfirmed()).toMatchObject([{ id: auto.id, category: "AD", confirmed: false }]);
     expect((await ledgerRepository.learnedCategories()).map((item) => item.counterparty)).toEqual(["가"]);
 
-    expect(await ledgerRepository.classifyAuto([auto.id], { category: "TRAVEL", evidence: "CARD" }, { onlyEmpty: true })).toBe(0);
+    expect(await ledgerRepository.classifyAuto([auto.id], { category: "TRAVEL", evidence: "CARD" }, null)).toBe(0);
 
     const seen = { category: "AD", evidence: "CARD" } as const;
     expect(await ledgerRepository.confirm([{ id: auto.id, category: "TRAVEL", evidence: "CARD" }])).toBe(0);
