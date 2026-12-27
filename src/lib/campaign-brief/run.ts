@@ -10,12 +10,12 @@
 import { getPrisma } from "@/lib/prisma";
 import { isRemoteDatabaseUrl } from "@/lib/prisma-client";
 import { resolveSettlementFlagSnapshot } from "@/lib/settlement-flag-snapshot";
+import { foldByGroup } from "@/lib/settlement-stage";
 import { postSlackNotification, type SlackNotifyResult } from "@/lib/slack-notify";
 import {
   ENDED_STATUSES,
   RETRO_NOTE_ACTOR,
   UNIT_MEMBER_SELECT,
-  foldUnits,
   isRecorded,
   loadBriefFacts,
   loadRetroFacts,
@@ -50,8 +50,20 @@ export type CampaignBriefSummary = {
   errors: number;
   /** 상한·시한 때문에 다음 회차로 넘긴 수. */
   droppedByCap: number;
+  /** 보냈지만 표시를 저장하지 못해 멈췄다 — 다음 회차가 같은 알림을 다시 보낸다. */
+  markFailed: boolean;
   /** 마지막 실패 사유(코드). 셀러·상품 이름을 싣지 않는다. */
   lastError: string | null;
+};
+
+const EMPTY_SUMMARY: CampaignBriefSummary = {
+  busy: false,
+  briefSent: 0,
+  retroSent: 0,
+  errors: 0,
+  droppedByCap: 0,
+  markFailed: false,
+  lastError: null,
 };
 
 type Deps = { now?: Date; post?: (text: string) => Promise<SlackNotifyResult> };
@@ -92,7 +104,7 @@ async function findBriefUnits(now: Date): Promise<UnitMember[][]> {
   });
   // 조합은 마지막에 등록된 멤버까지 기다린다 — 행마다 거르면 등록이 30분 경계에 걸친 조합이 두 통으로 갈린다.
   const settledBefore = now.getTime() - BRIEF_SETTLE_MS;
-  return foldUnits(rows).filter((unit) => unit.every((member) => member.createdAt.getTime() <= settledBefore));
+  return foldByGroup(rows).filter((unit) => unit.every((member) => member.createdAt.getTime() <= settledBefore));
 }
 
 async function findRetroUnits(): Promise<UnitMember[][]> {
@@ -117,12 +129,19 @@ async function findRetroUnits(): Promise<UnitMember[][]> {
     select: UNIT_MEMBER_SELECT,
     orderBy: [{ endDate: "asc" }, { createdAt: "asc" }, { id: "asc" }],
   });
-  return foldUnits(rows).filter(isRetroReady);
+  return foldByGroup(rows).filter(isRetroReady);
 }
 
 function campaignUrl(campaignId: string): string {
   const base = (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
   return `${base}/pipeline?campaignId=${campaignId}`;
+}
+
+/** 슬랙에는 나갔는데 「보냄」 표시를 저장하지 못했다 — 계속 보내면 표시 없는 발송만 쌓이므로 회차를 멈춘다. */
+class MarkFailedError extends Error {
+  constructor(cause: unknown) {
+    super("발송 표시 저장 실패", { cause });
+  }
 }
 
 async function sendUnit(kind: Kind, members: UnitMember[], now: Date, post: NonNullable<Deps["post"]>) {
@@ -134,23 +153,27 @@ async function sendUnit(kind: Kind, members: UnitMember[], now: Date, post: NonN
   const result = await post(toSlackText(message, campaignUrl(members[0].id)));
   if (!result.sent) return result;
 
-  const marks = prisma.campaignActivity.createMany({
-    data: members.map(({ id }) => ({
-      campaignId: id,
-      action: kind === "brief" ? BRIEF_ACTION : RETRO_ACTION,
-      label: kind === "brief" ? "시작 전 브리핑 발송" : "마감 뒤 회고 발송",
-    })),
-  });
-  if (kind === "brief") {
-    await marks;
-  } else {
-    const content = toNoteText(message);
-    await prisma.$transaction([
-      marks,
-      prisma.campaignNote.createMany({
-        data: members.map(({ id }) => ({ campaignId: id, content, actor: RETRO_NOTE_ACTOR, actorName: "자동 회고" })),
-      }),
-    ]);
+  try {
+    const marks = prisma.campaignActivity.createMany({
+      data: members.map(({ id }) => ({
+        campaignId: id,
+        action: kind === "brief" ? BRIEF_ACTION : RETRO_ACTION,
+        label: kind === "brief" ? "시작 전 브리핑 발송" : "마감 뒤 회고 발송",
+      })),
+    });
+    if (kind === "brief") {
+      await marks;
+    } else {
+      const content = toNoteText(message);
+      await prisma.$transaction([
+        marks,
+        prisma.campaignNote.createMany({
+          data: members.map(({ id }) => ({ campaignId: id, content, actor: RETRO_NOTE_ACTOR, actorName: "자동 회고" })),
+        }),
+      ]);
+    }
+  } catch (error) {
+    throw new MarkFailedError(error);
   }
   return result;
 }
@@ -159,14 +182,7 @@ async function sweep(deps: Deps): Promise<CampaignBriefSummary> {
   const now = deps.now ?? new Date();
   const post = deps.post ?? ((text: string) => postSlackNotification(text));
   const startedAt = Date.now();
-  const summary: CampaignBriefSummary = {
-    busy: false,
-    briefSent: 0,
-    retroSent: 0,
-    errors: 0,
-    droppedByCap: 0,
-    lastError: null,
-  };
+  const summary = { ...EMPTY_SUMMARY };
   const queues: [Kind, UnitMember[][]][] = [
     ["brief", await findBriefUnits(now)],
     ["retro", await findRetroUnits()],
@@ -188,6 +204,10 @@ async function sweep(deps: Deps): Promise<CampaignBriefSummary> {
         summary.lastError = result.reason;
       } catch (error) {
         console.error(`[campaign-brief] ${kind} 실패 (campaign ${members[0].id})`, error);
+        if (error instanceof MarkFailedError) {
+          summary[sentKey] += 1;
+          return { ...summary, errors: summary.errors + 1, markFailed: true, lastError: "mark_failed" };
+        }
         summary.lastError = error instanceof Error ? error.name : "unknown";
       }
       summary.errors += 1;
@@ -200,14 +220,7 @@ let inProcessBusy = false;
 
 /** 정기 실행과 수동 실행이 겹치면 같은 알림이 두 번 나간다 — 뒤에 온 회차는 아무것도 하지 않는다(`busy`). */
 export async function runCampaignBrief(deps: Deps = {}): Promise<CampaignBriefSummary> {
-  const busy: CampaignBriefSummary = {
-    busy: true,
-    briefSent: 0,
-    retroSent: 0,
-    errors: 0,
-    droppedByCap: 0,
-    lastError: null,
-  };
+  const busy = { ...EMPTY_SUMMARY, busy: true };
   if (!isRemoteDatabaseUrl()) {
     if (inProcessBusy) return busy;
     inProcessBusy = true;

@@ -2,7 +2,7 @@
  * 브리핑·회고 한 통에 담을 사실을 DB 에서 모은다(읽기 전용).
  *
  * 한 통의 단위(unit) = 조합 캠페인이면 그 멤버들, 아니면 캠페인 하나. 지난 판매도 같은 단위로 접는다
- * (조합 = 1건, `campaign-count.ts` 와 같은 취지).
+ * (조합 = 1건, `campaign-group-count.ts` 와 같은 취지).
  *
  * 멤버들은 주문 캠페인 하나를 함께 쓰는 일이 흔하다 — 주문 건수·유입은 주문 캠페인 id 로 중복을 없애고 센다.
  */
@@ -10,9 +10,11 @@ import type { Prisma } from "@prisma/client";
 import type { AppPrismaClient } from "@/lib/prisma-client";
 import { isCampaignPeriodUnset } from "@/lib/campaign-period";
 import { pickConfirmedTargetLink, resolveCampaignLinkSurface } from "@/lib/campaign-link-surface";
-import { toKstYmd } from "@/lib/date-utils";
+import { displayLabel } from "@/lib/display-label";
+import { endOfKstDayMs, startOfKstDayMs } from "@/lib/order-converter/sale-window";
 import { salesChannelLabels, type SalesChannel } from "@/lib/crm-types";
 import { sellerDisplayName } from "@/lib/seller-display-name";
+import { foldByGroup } from "@/lib/settlement-stage";
 import { buildShortUrl } from "@/lib/short-link";
 import { parseStoredJson } from "@/lib/stored-json";
 import type { BriefFacts, PastRun, RetroFacts, RetroInflow } from "./message";
@@ -81,9 +83,6 @@ const PAST_SELECT = {
 type PastRow = Prisma.SalesCampaignGetPayload<{ select: typeof PAST_SELECT }>;
 type FoldedRun = PastRun & { campaignIds: string[] };
 
-/** 캠페인 날짜가 가리키는 KST 날의 0시 — 날짜는 UTC 0시로 저장돼 그대로 쓰면 9시간 밀린다. */
-const kstDayStart = (date: Date) => new Date(`${toKstYmd(date)}T00:00:00+09:00`);
-
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
 
 /** 매출·수량이 기록됐는가. 캠페인은 두 값이 0 으로 태어나므로(등록 폼 기본값) 0 은 「0원」이 아니라 「미입력」이다. */
@@ -93,6 +92,16 @@ export const isRecorded = (value: { toString(): string } | null): boolean => Num
 function sumRecorded(values: ({ toString(): string } | null)[]): number | null {
   const recorded = values.filter(isRecorded);
   return recorded.length === 0 ? null : recorded.reduce<number>((sum, value) => sum + Number(value), 0);
+}
+
+/** 단위의 매출·수량. 매출만 있고 수량이 빈 멤버가 있으면 수량 합은 일부라 버린다. */
+function salesTotals(rows: { actualSales: { toString(): string } | null; quantity: number | null }[]) {
+  const sold = rows.filter((row) => isRecorded(row.actualSales));
+  return {
+    sales: sumRecorded(rows.map((row) => row.actualSales)),
+    quantity: sold.some((row) => !isRecorded(row.quantity)) ? null : sumRecorded(rows.map((row) => row.quantity)),
+    salesMissing: rows.length - sold.length,
+  };
 }
 
 function dealTitleOf(rows: { dealId: string; deal: { dealName: string } }[]): string {
@@ -113,25 +122,14 @@ function spanOf(rows: { startDate: Date; endDate: Date }[]) {
   };
 }
 
-/** 묶음 id(조합) 또는 캠페인 id 로 행을 접는다 — 들어온 순서를 지킨다. */
-export function foldUnits<T extends { id: string; groupId: string | null }>(rows: T[]): T[][] {
-  const units = new Map<string, T[]>();
-  for (const row of rows) {
-    const key = row.groupId ?? row.id;
-    units.set(key, [...(units.get(key) ?? []), row]);
-  }
-  return [...units.values()];
-}
-
 function foldPastRuns(rows: PastRow[]): FoldedRun[] {
-  return foldUnits(rows).map((unit) => ({
+  return foldByGroup(rows).map((unit) => ({
     ...spanOf(unit),
     roundNumber: commonRound(unit),
     sellerName: sellerDisplayName(unit[0].seller),
     dealTitle: dealTitleOf(unit),
     dealIds: unique(unit.map((row) => row.dealId)),
-    sales: sumRecorded(unit.map((row) => row.actualSales)),
-    quantity: sumRecorded(unit.map((row) => row.quantity)),
+    ...salesTotals(unit),
     campaignIds: unit.map((row) => row.id),
   }));
 }
@@ -167,13 +165,12 @@ async function loadPastRuns(
 }
 
 function commonFacts(members: UnitMember[], now: Date) {
-  const channel = members[0].salesChannel as SalesChannel;
   return {
     sellerName: sellerDisplayName(members[0].seller),
     dealTitle: dealTitleOf(members),
     roundNumber: commonRound(members),
     period: unitPeriod(members),
-    channelLabel: salesChannelLabels[channel] ?? "판매 채널 확인 필요",
+    channelLabel: displayLabel(salesChannelLabels, members[0].salesChannel),
     now,
   };
 }
@@ -227,10 +224,13 @@ export async function loadBriefFacts(prisma: AppPrismaClient, members: UnitMembe
 
 type StoredInsights = { inflow?: { path?: string; orders?: number }[] };
 
-/** 주문 마감 때 얼려 둔 집계 — 이 단위 밖의 캠페인과 함께 쓰는 주문 캠페인이면 나눌 수 없어 버린다. */
+/**
+ * 주문 마감 때 얼려 둔 집계. 이 단위 밖의 캠페인과 함께 쓰는 주문 캠페인이면 나눌 수 없어 버리고, 주문 캠페인이
+ * 없는 멤버가 섞였으면 일부 건수라 버린다.
+ */
 async function loadOrderFigures(prisma: AppPrismaClient, members: UnitMember[]) {
   const ids = unique(members.flatMap((member) => (member.orderCampaignId ? [member.orderCampaignId] : [])));
-  if (ids.length === 0) return { orders: null, paths: [] };
+  if (ids.length === 0 || members.some((member) => !member.orderCampaignId)) return { orders: null, paths: [] };
   const rows = await prisma.orderCampaign.findMany({
     where: { id: { in: ids } },
     select: {
@@ -282,7 +282,11 @@ export async function loadRetroFacts(prisma: AppPrismaClient, members: UnitMembe
       ? prisma.productQna.count({
           where: {
             dealId: { in: dealIds },
-            createDate: { gte: kstDayStart(period.startDate), lt: new Date(kstDayStart(period.endDate).getTime() + 86_400_000) },
+            // 캠페인 날짜는 UTC 0시로 저장돼 그대로 쓰면 9시간 밀린다 — KST 하루로 넓힌다.
+            createDate: {
+              gte: new Date(startOfKstDayMs(period.startDate.getTime())),
+              lte: new Date(endOfKstDayMs(period.endDate.getTime())),
+            },
           },
         })
       : null,
@@ -302,9 +306,7 @@ export async function loadRetroFacts(prisma: AppPrismaClient, members: UnitMembe
   return {
     ...common,
     dealIds,
-    sales: sumRecorded(members.map((member) => member.actualSales)),
-    quantity: sumRecorded(members.map((member) => member.quantity)),
-    salesMissing: members.filter((member) => !isRecorded(member.actualSales)).length,
+    ...salesTotals(members),
     orders: orderFigures.orders,
     previous: past[0] ?? null,
     inflow,

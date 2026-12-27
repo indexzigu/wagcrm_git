@@ -16,6 +16,8 @@ export type PastRun = {
   dealIds: string[];
   sales: number | null;
   quantity: number | null;
+  /** 조합 멤버 중 매출이 기록되지 않은 수. */
+  salesMissing: number;
 };
 
 type Period = { startDate: Date; endDate: Date };
@@ -93,8 +95,12 @@ function timing(period: Period, now: Date): { label: string; started: boolean } 
 const roundSuffix = (round: number | null) => (round === null ? "" : ` (${round}회차)`);
 const roundPrefix = (round: number | null) => (round === null ? "" : `${round}회차 `);
 
+/** 조합의 일부 멤버만 매출이 있는 지난 회차 — 합계가 전체로 읽히지 않게 밝힌다. */
+const partialNote = ({ sales, salesMissing }: PastRun) =>
+  sales !== null && salesMissing > 0 ? ` (상품 ${salesMissing}개는 매출 기록 없음)` : "";
+
 const pastLine = (run: PastRun, name?: string) =>
-  `   ${name ? `${name} ` : ""}${roundPrefix(run.roundNumber)}${periodText(run)} · 매출 ${won(run.sales, PAST_EMPTY)} · 판매 수량 ${pieces(run.quantity, PAST_EMPTY)}`;
+  `   ${name ? `${name} ` : ""}${roundPrefix(run.roundNumber)}${periodText(run)} · 매출 ${won(run.sales, PAST_EMPTY)} · 판매 수량 ${pieces(run.quantity, PAST_EMPTY)}${partialNote(run)}`;
 
 function oneLine(note: string): string {
   const flat = note.replace(/\s+/g, " ").trim();
@@ -147,15 +153,16 @@ function comparisonLine(facts: RetroFacts): string {
   if (!previous) return "• 비교할 지난 회차가 없습니다";
   const label = `지난 회차(${roundPrefix(previous.roundNumber)}${periodText(previous)})`;
   const sameDeals = [...previous.dealIds].sort().join() === [...facts.dealIds].sort().join();
-  if (sameDeals && facts.salesMissing === 0 && facts.sales !== null && previous.sales !== null && previous.sales > 0) {
+  const complete = facts.salesMissing === 0 && previous.salesMissing === 0;
+  if (sameDeals && complete && facts.sales !== null && previous.sales !== null && previous.sales > 0) {
     const percent = Math.round(((facts.sales - previous.sales) / previous.sales) * 100);
     return `• ${label}보다 매출 ${percent >= 0 ? "+" : ""}${percent}%`;
   }
-  return `• ${label}: 매출 ${won(previous.sales, PAST_EMPTY)}${sameDeals ? "" : " (상품 구성이 달라 비율은 비교하지 않음)"}`;
+  return `• ${label}: 매출 ${won(previous.sales, PAST_EMPTY)}${partialNote(previous)}${sameDeals ? "" : " (상품 구성이 달라 비율은 비교하지 않음)"}`;
 }
 
 function inflowLine(inflow: RetroInflow): string {
-  if (inflow.kind === "clicks") return `• 유입: 측정 주소 클릭 ${inflow.clicks.toLocaleString("ko-KR")}회`;
+  if (inflow.kind === "clicks") return `• 유입: 단축링크 클릭 ${inflow.clicks.toLocaleString("ko-KR")}회`;
   if (inflow.kind === "paths") {
     return `• 유입(주문 기준): ${inflow.top.map(({ path, ratio }) => `${path} ${Math.round(ratio)}%`).join(" · ")}`;
   }
@@ -167,7 +174,7 @@ export function buildRetroMessage(facts: RetroFacts): CampaignMessage {
   if (facts.orders !== null) totals.push(`주문 ${facts.orders.toLocaleString("ko-KR")}건`);
   const lines = [...dateWarning(facts.period), `• ${totals.join(" · ")}`];
   if (facts.sales !== null && facts.salesMissing > 0) {
-    lines.push(`• 매출이 기록되지 않은 상품 ${facts.salesMissing}개가 있어 위 매출은 일부입니다`);
+    lines.push(`• 매출이 0이거나 기록되지 않은 상품이 ${facts.salesMissing}개 있습니다`);
   }
   lines.push(comparisonLine(facts), inflowLine(facts.inflow));
   if (facts.posts > 0) lines.push(`• 홍보 게시물: ${facts.posts}건 등록`);

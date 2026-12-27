@@ -215,7 +215,30 @@ describe("회고", () => {
     expect(await run()).toMatchObject({ retroSent: 0 });
     await db.salesCampaign.update({ where: { id: second.id }, data: { status: "SETTLEMENT_WAIT" } });
     expect(await run()).toMatchObject({ retroSent: 1 });
-    expect(sent[0]).toContain("매출이 기록되지 않은 상품 1개가 있어");
+    expect(sent[0]).toContain("매출이 0이거나 기록되지 않은 상품이 1개");
+  });
+
+  it("지난 회차의 매출이 일부만 있으면 그렇다고 밝히고 비율을 만들지 않는다", async () => {
+    await db.campaignGroup.create({ data: { id: "g1", sellerId: "s1" } });
+    await db.campaignGroup.create({ data: { id: "g2", sellerId: "s1" } });
+    const old = { groupId: "g1", startDate: day("2026-11-03"), endDate: day("2026-11-07") };
+    await ended({ ...old, actualSales: 100_000, quantity: 2 });
+    await ended({ ...old, dealId: "d2", actualSales: 0 });
+    await ended({ groupId: "g2", actualSales: 300_000 });
+    await ended({ groupId: "g2", dealId: "d2", actualSales: 300_000 });
+    expect(await run()).toMatchObject({ retroSent: 1 });
+    expect(sent[0]).toContain("매출 100,000원 (상품 1개는 매출 기록 없음)");
+    expect(sent[0]).not.toContain("%");
+  });
+
+  it("주문 캠페인이 없는 멤버가 섞인 조합은 주문 건수를 적지 않는다", async () => {
+    await db.campaignGroup.create({ data: { id: "g1", sellerId: "s1" } });
+    const order = await db.orderCampaign.create({ data: { name: "주문", sellerName: "셀러A", isActive: false, cachedDistinctOrderCount: 7 } });
+    const common = { groupId: "g1", salesChannel: "OWN_MALL_NAVER", actualSales: 1_000, status: "SETTLEMENT_WAIT" };
+    await ended({ ...common, orderCampaignId: order.id });
+    await ended({ ...common, dealId: "d2" });
+    expect(await run()).toMatchObject({ retroSent: 1 });
+    expect(sent[0]).not.toContain("주문 7건");
   });
 
   it("주문 캠페인이 연결되지 않은 자사몰은 정산 단계를 기다린다", async () => {
@@ -299,7 +322,7 @@ describe("회고", () => {
     const click = { trackedLinkId: link.id, code: "xyz", occurredAt: day("2027-01-05"), visitorHash: "h", device: "mobile", os: "ios", browser: "safari", channel: "인스타그램" };
     await db.linkClick.createMany({ data: [click, click, { ...click, isBot: true }] });
     await run();
-    expect(sent[0]).toContain("측정 주소 클릭 2회");
+    expect(sent[0]).toContain("단축링크 클릭 2회");
   });
 });
 
@@ -312,6 +335,17 @@ describe("발송 실패", () => {
     expect(await db.campaignActivity.count()).toBe(0);
     expect(await db.campaignNote.count()).toBe(0);
     expect(await run()).toMatchObject({ briefSent: 1, retroSent: 1 });
+  });
+
+  it("보냈는데 표시를 저장하지 못하면 한 통에서 멈추고 그 사실을 알린다", async () => {
+    for (let i = 0; i < 3; i += 1) await campaign();
+    await db.$executeRawUnsafe(`CREATE TRIGGER block_marks BEFORE INSERT ON "CampaignActivity" BEGIN SELECT RAISE(ABORT, 'blocked'); END`);
+    try {
+      expect(await run()).toMatchObject({ briefSent: 1, markFailed: true, lastError: "mark_failed" });
+      expect(sent).toHaveLength(1);
+    } finally {
+      await db.$executeRawUnsafe("DROP TRIGGER block_marks");
+    }
   });
 
   it("앞에서 계속 실패하는 항목이 상한을 차지하지 않는다", async () => {

@@ -18,6 +18,7 @@ const past = (over: Partial<PastRun> = {}): PastRun => ({
   sellerName: "셀러A",
   dealTitle: "무선 청소기",
   dealIds: ["d1"],
+  salesMissing: 0,
   sales: 1_000_000,
   quantity: 5,
   ...over,
@@ -123,7 +124,7 @@ describe("회고 문구", () => {
     expect(retroText(retro())).not.toContain("주문");
     expect(retroText(retro({ orders: 4 }))).toContain("주문 4건");
     expect(retroText(retro())).toContain("유입: CRM에 집계된 값 없음");
-    expect(retroText(retro({ inflow: { kind: "clicks", clicks: 0 } }))).toContain("측정 주소 클릭 0회");
+    expect(retroText(retro({ inflow: { kind: "clicks", clicks: 0 } }))).toContain("단축링크 클릭 0회");
     expect(
       retroText(retro({ inflow: { kind: "paths", top: [{ path: "인스타그램", ratio: 62.4 }] } })),
     ).toContain("인스타그램 62%");

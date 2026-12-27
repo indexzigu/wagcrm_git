@@ -16,7 +16,7 @@ import { GET } from "../route";
 import { verifyCronAuth } from "@/lib/cron-auth";
 
 const summary = (over: Partial<CampaignBriefSummary> = {}): CampaignBriefSummary => ({
-  busy: false, briefSent: 0, retroSent: 0, errors: 0, droppedByCap: 0, lastError: null, ...over,
+  busy: false, briefSent: 0, retroSent: 0, errors: 0, droppedByCap: 0, markFailed: false, lastError: null, ...over,
 });
 const call = async () => (await GET(new Request("http://t/api/cron/campaign-brief"))).json();
 
@@ -43,5 +43,8 @@ describe("campaign-brief 크론", () => {
     expect(await call()).toMatchObject({ failed: true, quiet: false });
     runMock.mockResolvedValue(summary({ briefSent: 1, errors: 1, lastError: "http_500" }));
     expect(await call()).not.toHaveProperty("failed");
+    // 보냈어도 표시 저장이 실패하면 다음 회차가 다시 보내므로 실패다.
+    runMock.mockResolvedValue(summary({ briefSent: 1, errors: 1, markFailed: true, lastError: "mark_failed" }));
+    expect(await call()).toMatchObject({ failed: true });
   });
 });
