@@ -12,6 +12,7 @@ import {
   partnerAccountLimit,
   sellerPartnerLimit,
   sellerPatchLimit,
+  settledCampaignLimit,
 } from "./operator-limits";
 
 describe("campaignPatchLimit", () => {
@@ -43,6 +44,9 @@ describe("campaignPatchLimit", () => {
 
   it("처음부터 정산 완료로 만들 수 없다", () => {
     expect(campaignCreateLimit("operator", "COMPLETED")).not.toBeNull();
+    expect(campaignCreateLimit("operator", "SETTLEMENT_IN_PROGRESS")).not.toBeNull();
+    expect(settledCampaignLimit("operator", "COMPLETED")).not.toBeNull();
+    expect(settledCampaignLimit("operator", "SETTLEMENT_WAIT")).toBeNull();
     expect(campaignCreateLimit("operator", "PROPOSAL")).toBeNull();
     expect(campaignCreateLimit("admin", "COMPLETED")).toBeNull();
   });
@@ -76,6 +80,7 @@ describe("조합 캠페인", () => {
     expect(groupMembershipLimit("operator", [{ ...row, group: { ...clean, isDepositReceived: true } }])).not.toBeNull();
     expect(groupMembershipLimit("operator", [{ ...row, group: { ...clean, supplierInvoiceIssuedAt: new Date(0) } }])).not.toBeNull();
     expect(groupMembershipLimit("operator", [{ ...row, group: { ...clean, expectedPayoutDate: new Date(0) } }])).not.toBeNull();
+    expect(groupMembershipLimit("operator", [{ ...row, group: { ...clean, invoiceInfo: "{}" } }])).not.toBeNull();
     expect(groupMembershipLimit("admin", [{ ...row, status: "COMPLETED" }])).toBeNull();
   });
 });
@@ -94,6 +99,7 @@ describe("계좌·주민등록번호·점검표", () => {
 
   it("셀러를 등록할 때도 주민등록번호는 관리자만 넣는다", () => {
     expect(sellerCreateLimit("operator", { residentNumber: "가짜" })).not.toBeNull();
+    expect(sellerCreateLimit("operator", { accountNumber: "가상은행 1" })).not.toBeNull();
     expect(sellerCreateLimit("operator", {})).toBeNull();
     expect(sellerCreateLimit("admin", { residentNumber: "가짜" })).toBeNull();
   });
@@ -117,12 +123,17 @@ describe("계좌·주민등록번호·점검표", () => {
   });
 
   it("거래처 계좌는 비어 있을 때만 operator 가 채운다", () => {
-    expect(partnerAccountLimit("operator", "가상은행 1", null)).toBeNull();
-    expect(partnerAccountLimit("operator", "가상은행 1", "가상은행 1")).toBeNull();
-    expect(partnerAccountLimit("operator", undefined, "가상은행 1")).toBeNull();
-    expect(partnerAccountLimit("operator", "가상은행 2", "가상은행 1")).not.toBeNull();
-    expect(partnerAccountLimit("operator", null, "가상은행 1")).not.toBeNull();
-    expect(partnerAccountLimit("admin", "가상은행 2", "가상은행 1")).toBeNull();
+    const blank = { bankAccount: null, hasSellerAccount: false, hasSettling: false };
+    const filled = { ...blank, bankAccount: "가상은행 1" };
+    expect(partnerAccountLimit("operator", "가상은행 1", blank)).toBeNull();
+    expect(partnerAccountLimit("operator", "가상은행 1", { ...blank, hasSellerAccount: true })).not.toBeNull();
+    expect(partnerAccountLimit("operator", "가상은행 1", { ...blank, hasSettling: true })).not.toBeNull();
+    expect(partnerAccountLimit("operator", null, { ...blank, hasSettling: true })).toBeNull();
+    expect(partnerAccountLimit("operator", "가상은행 1", filled)).toBeNull();
+    expect(partnerAccountLimit("operator", undefined, filled)).toBeNull();
+    expect(partnerAccountLimit("operator", "가상은행 2", filled)).not.toBeNull();
+    expect(partnerAccountLimit("operator", null, filled)).not.toBeNull();
+    expect(partnerAccountLimit("admin", "가상은행 2", filled)).toBeNull();
   });
 
   it("정산 단계 점검표는 관리자만 고친다", () => {

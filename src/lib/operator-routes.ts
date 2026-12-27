@@ -2,7 +2,7 @@
  * operator 가 열 수 있는 화면과 API — **순수 모듈**. 집행은 `supabase/middleware.ts` 한 곳이 한다.
  *
  * 원칙: operator 는 캠페인 등록까지의 일을 전부 하고, 되돌리기 어려운 수정만 관리자에게 남긴다.
- * 기록을 지우는 DELETE 는 모두 관리자 전용이다(연결 풀기와 되돌릴 수 있는 기각만 열려 있다).
+ * 기록을 지우는 DELETE 는 모두 관리자 전용이다(연결 풀기, 되돌릴 수 있는 기각, 가격 표시 취소만 열려 있다).
  * 한 라우트 안에서 칸에 따라 갈리는 것(정산 완료·계좌번호 등)은 `operator-limits.ts` 가 막는다.
  *
  * ⛔ 차단 목록으로 뒤집지 말 것 — 새 라우트가 기본 공개가 된다. 여기 없는 것은 막힌다. 새 라우트는
@@ -129,7 +129,7 @@ const OPERATOR_APIS: Readonly<Record<string, string>> = {
   "/api/price-monitoring": "POST",
   "/api/price-monitoring/brand-aliases": "PUT",
   "/api/price-monitoring/channel-prices": "GET POST",
-  "/api/price-monitoring/labels": "GET POST",
+  "/api/price-monitoring/labels": "GET POST DELETE",
   "/api/price-monitoring/official-mall": "PUT",
   "/api/price-monitoring/overview": "GET",
   "/api/price-sheets": "GET POST",

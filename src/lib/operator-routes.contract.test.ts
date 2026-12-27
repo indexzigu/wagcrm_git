@@ -43,7 +43,6 @@ const ADMIN_ONLY_APIS: Record<string, string> = {
   "/api/sellers/[id]": "DELETE",
   "/api/price-sheets/[id]/rows/[rowId]": "DELETE",
   "/api/price-monitoring/official-mall": "DELETE",
-  "/api/price-monitoring/labels": "DELETE",
   "/api/price-monitoring/channel-prices": "DELETE",
   "/api/partners/contacts/[contactId]": "DELETE",
   "/api/partners/[id]/order-rules": "DELETE",
@@ -209,10 +208,11 @@ describe("operator 라우트 목록", () => {
     expect(open).toEqual([]);
   });
 
-  it("지우는 요청은 연결 풀기와 되돌릴 수 있는 기각만 열린다", () => {
+  it("지우는 요청은 연결 풀기·기각·가격 표시 취소만 열린다", () => {
     expect(apis.filter(({ path, method }) => method === "DELETE" && isOperatorAllowed(fill(path), method)).map(({ path }) => path).sort()).toEqual([
       "/api/links/deal/[dealId]",
       "/api/links/seller-partner",
+      "/api/price-monitoring/labels",
       "/api/reference-inbox/[id]",
     ]);
   });

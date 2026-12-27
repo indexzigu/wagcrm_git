@@ -10,7 +10,7 @@ import { KatalkManageTab } from "./manage-tab";
 import { useUserRole } from "@/hooks/use-user-role";
 
 export function KatalkPage() {
-  // 「방 관리」는 관리자 전용이다 — 오너 개인 방 이름까지 나오는 목록이라 operator 에게는 탭을 뺀다.
+  // 「방 관리」는 관리자 전용이다. operator 에게는 탭을 뺀다.
   const isOperator = useUserRole() === "operator";
 
   // 페이지 머리(제목·설명)는 두지 않는다 — 오너 디자인 방침(2026-10-21). 「캠페인 자료」로 돌아가는

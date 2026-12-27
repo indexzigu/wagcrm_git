@@ -38,6 +38,8 @@ export const ADMIN_ONLY_CAMPAIGN_FIELDS = [
 
 /** 정산 금액을 다시 계산하게 만드는 칸 — 매출을 적는 정산 대기까지는 operator 의 일이고, 정산이 시작되면 잠긴다. */
 export const LOCKED_ONCE_SETTLING_FIELDS = [
+  "startDate",
+  "endDate",
   "returnPeriodEndDate",
   "sellerTaxType",
   "actualSales",
@@ -98,7 +100,7 @@ export function groupSiblingLimit(
 }
 
 export function campaignCreateLimit(role: UserRole | undefined, status: string): string | null {
-  return role === "operator" && status === FINISHED ? "정산 완료 처리는 관리자만 할 수 있습니다." : null;
+  return role === "operator" && isSettlementLocked(status) ? "정산 단계로 바로 등록하는 것은 관리자만 할 수 있습니다." : null;
 }
 
 /** 묶거나 풀면 입금·지급·계산서 기록의 주인이 바뀐다(그룹이 있으면 그룹 행이 정본). */
@@ -112,6 +114,8 @@ type SettlementMarks = {
   expectedDepositDate: Date | null;
   expectedPayoutDate: Date | null;
   expectedSupplierPayoutDate: Date | null;
+  /** 그룹 행의 계산서 정보. 그룹이 없어지면 함께 사라진다. */
+  invoiceInfo?: string | null;
 };
 
 export function groupMembershipLimit(
@@ -124,7 +128,7 @@ export function groupMembershipLimit(
     row.isPayoutCompleted ||
     row.isSupplierPayoutCompleted ||
     Boolean(row.supplierInvoiceIssuedAt || row.sellerInvoiceIssuedAt || row.accountingCompletedAt) ||
-    Boolean(row.expectedDepositDate || row.expectedPayoutDate || row.expectedSupplierPayoutDate);
+    Boolean(row.expectedDepositDate || row.expectedPayoutDate || row.expectedSupplierPayoutDate || row.invoiceInfo);
   return campaigns.some(
     (row) => isSettlementLocked(row.status) || hasMarks(row) || (row.group !== null && hasMarks(row.group)),
   )
@@ -138,22 +142,31 @@ export function sellerPatchLimit(role: UserRole | undefined, data: UpdateSellerI
     : null;
 }
 
-/** 비어 있는 계좌를 채우는 것은 거래처 등록의 일부라 열어 둔다. 적힌 계좌를 바꾸는 것만 막는다. */
+/** 비어 있는 계좌를 채우는 것은 거래처 등록의 일부라 열어 둔다. 이미 받을 계좌가 정해져 있으면 막는다. */
 export function partnerAccountLimit(
   role: UserRole | undefined,
   next: string | null | undefined,
-  current: string | null | undefined,
+  current: { bankAccount: string | null; hasSellerAccount: boolean; hasSettling: boolean } | null,
 ): string | null {
-  return role === "operator" && next !== undefined && current && next !== current
-    ? "이미 적힌 계좌번호는 관리자만 바꿀 수 있습니다."
+  if (role !== "operator" || !current || next === undefined || (next || null) === (current.bankAccount || null)) return null;
+  if (current.bankAccount) return "이미 적힌 계좌번호는 관리자만 바꿀 수 있습니다.";
+  return current.hasSellerAccount || current.hasSettling
+    ? "정산이 시작됐거나 셀러 계좌가 적힌 거래처의 계좌는 관리자만 넣을 수 있습니다."
     : null;
 }
 
-export function sellerCreateLimit(role: UserRole | undefined, data: { residentNumber?: string }): string | null {
-  return role === "operator" && data.residentNumber ? "주민등록번호는 관리자만 넣을 수 있습니다." : null;
+export function sellerCreateLimit(role: UserRole | undefined, data: { residentNumber?: string; accountNumber?: string }): string | null {
+  return role === "operator" && (data.residentNumber || data.accountNumber)
+    ? "주민등록번호와 정산 계좌는 관리자만 넣을 수 있습니다."
+    : null;
 }
 
-/** 셀러의 소속 거래처를 바꾸면 돈 받을 계좌가 바뀐다(거래처 계좌가 셀러 계좌보다 먼저다). 계좌가 적혀 있으면 막는다. */
+/** 판매가 끝나 정산에 들어간 캠페인의 근거 자료(주문 파일)를 갈아 끼우지 못하게 한다. */
+export function settledCampaignLimit(role: UserRole | undefined, status: string): string | null {
+  return role === "operator" && isSettlementLocked(status) ? "정산이 시작된 캠페인의 주문 파일은 관리자만 바꿀 수 있습니다." : null;
+}
+
+/** 셀러의 소속 거래처를 바꾸면 돈 받을 계좌가 바뀐다. 계좌가 적혀 있으면 막는다. */
 export function sellerPartnerLimit(
   role: UserRole | undefined,
   nextPartnerId: string | null | undefined,

@@ -1,7 +1,7 @@
 /** `operator-limits.ts` 의 판정에 필요한 현재 값을 읽어 403 응답까지 만드는 서버 쪽 절반. 막히지 않으면 null. */
 import { NextResponse } from "next/server";
 import { ADMIN_ONLY_REASON, type UserRole } from "@/lib/auth-roles";
-import { campaignPatchLimit, dealPartnerLimit, groupMembershipLimit, sellerPartnerLimit } from "@/lib/operator-limits";
+import { campaignPatchLimit, dealPartnerLimit, groupMembershipLimit, partnerAccountLimit, sellerPartnerLimit, settledCampaignLimit } from "@/lib/operator-limits";
 import { getPrisma } from "@/lib/prisma";
 
 const MARKS = {
@@ -28,7 +28,7 @@ export async function denyGroupMembership(
   if (role !== "operator") return null;
   const campaigns = await getPrisma().salesCampaign.findMany({
     where: { OR: [{ id: { in: campaignIds } }, ...(groupId ? [{ groupId }] : [])] },
-    select: { status: true, ...MARKS, group: { select: MARKS } },
+    select: { status: true, ...MARKS, group: { select: { ...MARKS, invoiceInfo: true } } },
   });
   return adminOnlyResponse(groupMembershipLimit(role, campaigns));
 }
@@ -39,16 +39,50 @@ export async function denyCampaignRelink(role: UserRole | undefined, id: string,
   return adminOnlyResponse(campaign && campaignPatchLimit(role, { dealId }, campaign.status));
 }
 
+export async function denyOrderFileReplace(role: UserRole | undefined, id: string): Promise<NextResponse | null> {
+  if (role !== "operator") return null;
+  const campaign = await getPrisma().salesCampaign.findUnique({ where: { id }, select: { status: true } });
+  return adminOnlyResponse(campaign && settledCampaignLimit(role, campaign.status));
+}
+
+const SETTLING = { status: { in: ["SETTLEMENT_IN_PROGRESS", "COMPLETED"] } };
+
+export async function denyPartnerAccountChange(
+  role: UserRole | undefined,
+  id: string,
+  bankAccount: string | null | undefined,
+): Promise<NextResponse | null> {
+  if (role !== "operator" || bankAccount === undefined) return null;
+  const prisma = getPrisma();
+  const [partner, sellerWithAccount, settling] = await Promise.all([
+    prisma.partner.findUnique({ where: { id }, select: { bankAccount: true } }),
+    prisma.seller.findFirst({ where: { agencyId: id, accountNumber: { not: null }, NOT: { accountNumber: "" } }, select: { id: true } }),
+    prisma.salesCampaign.findFirst({
+      where: {
+        ...SETTLING,
+        OR: [{ seller: { agencyId: id } }, { deal: { partnerId: id } }, { campaignDeals: { some: { deal: { partnerId: id } } } }],
+      },
+      select: { id: true },
+    }),
+  ]);
+  return adminOnlyResponse(
+    partnerAccountLimit(
+      role,
+      bankAccount,
+      partner && { bankAccount: partner.bankAccount, hasSellerAccount: sellerWithAccount !== null, hasSettling: settling !== null },
+    ),
+  );
+}
+
 export async function denyDealPartnerChange(
   role: UserRole | undefined,
   dealId: string,
   partnerId: string | null | undefined,
 ): Promise<NextResponse | null> {
   if (role !== "operator" || partnerId === undefined) return null;
-  const settling = { status: { in: ["SETTLEMENT_IN_PROGRESS", "COMPLETED"] } };
   const [deal, viaItems] = await Promise.all([
-    getPrisma().deal.findUnique({ where: { id: dealId }, select: { partnerId: true, campaigns: { where: settling, select: { status: true }, take: 1 } } }),
-    getPrisma().salesCampaign.findMany({ where: { ...settling, campaignDeals: { some: { dealId } } }, select: { status: true }, take: 1 }),
+    getPrisma().deal.findUnique({ where: { id: dealId }, select: { partnerId: true, campaigns: { where: SETTLING, select: { status: true }, take: 1 } } }),
+    getPrisma().salesCampaign.findMany({ where: { ...SETTLING, campaignDeals: { some: { dealId } } }, select: { status: true }, take: 1 }),
   ]);
   return adminOnlyResponse(dealPartnerLimit(role, partnerId, deal && { ...deal, campaigns: [...deal.campaigns, ...viaItems] }));
 }

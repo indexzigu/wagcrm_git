@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import * as XLSX from "xlsx";
 
 vi.mock("@/lib/api-auth", () => ({
-  requireAuth: vi.fn().mockResolvedValue({ authenticated: true }),
+  requireAuth: vi.fn().mockResolvedValue({ authenticated: true, context: { role: "admin" } }),
 }));
 const findUnique = vi.fn();
 vi.mock("@/lib/prisma", () => ({
