@@ -354,6 +354,16 @@ export function linkedTarget(move: Pick<BankMove, "campaignId" | "moneySlot">, t
   return targets.find((t) => t.slotKey === move.moneySlot && t.memberIds.includes(move.campaignId!)) ?? null;
 }
 
+/** 대금 칸(`row.key`)마다 이어 둔 거래로 이미 오간 돈. */
+export function paidByKey(moves: readonly BankMove[], targets: readonly MoneyTarget[]): Map<string, number> {
+  const paid = new Map<string, number>();
+  for (const move of moves) {
+    const row = linkedTarget(move, targets)?.row;
+    if (row) paid.set(row.key, (paid.get(row.key) ?? 0) + paidThrough(row.direction, [move]));
+  }
+  return paid;
+}
+
 /** 이름·금액·날짜가 맞는 대금 칸이 **하나뿐일 때만** 짐작한다. 둘 이상이면 고르지 않는다. */
 export function guessTarget(move: Pick<BankMove, "at" | "amount" | "counterparty">, targets: readonly MoneyTarget[]): MoneyTarget | null {
   const day = toKstYmd(new Date(move.at));
@@ -466,7 +476,8 @@ export function buildCashFlowPlan(input: {
   }
   // 이미 보내고 완료 표시만 잊은 돈을 다시 보내지 않게, 지난 통장 거래에서도 짝을 찾는다.
   const unmatched = targets.filter((target) => !paidBy.has(target) && !seen.has(target));
-  for (const [move, target] of matchMoves(bank.olderUnlinked, unmatched).guessed) addOlder(move, target);
+  const olderGuessed = matchMoves(bank.olderUnlinked, unmatched).guessed;
+  for (const [move, target] of olderGuessed) addOlder(move, target);
   // 처리한 대금인데 짝이 하나로 정해지지 않았다면(금액이 조금 다르거나 같은 지급이 둘) 이름이 같은 거래를 하나씩 붙인다.
   // 붙이지 않으면 통장에서 이미 빠진 돈을 처리한 때에 한 번 더 뺀다.
   for (const target of targets) {
@@ -497,13 +508,14 @@ export function buildCashFlowPlan(input: {
   }
   const restOfPartial = new Map<MoneyTarget, BankMove>();
   const found = [...bank.olderUnlinked, ...rest].flatMap((move) => {
-    if (move.campaignId || guessed.has(move)) return [];
+    if (move.campaignId || guessed.has(move) || olderGuessed.has(move)) return [];
     // 원천세는 마지막 이체가 아니라 전체에서 떼므로, 이 거래를 더한 합계로 견준다.
     const hits = [...partials].filter(([{ row, names }, { total, paid }]) => {
       const sum = paid + paidThrough(row.direction, [move]);
       return (
         sum > paid &&
-        (sum === total || sameAmount(sum, total)) &&
+        sum - total <= ROUNDING_GAP &&
+        remainderOf(total, sum) === 0 &&
         (row.date == null || Math.abs(daysBetween(row.date, toKstYmd(new Date(move.at)))) <= MATCH_WINDOW_DAYS) &&
         names.some((name) => sameName(name, move.counterparty))
       );
@@ -515,7 +527,7 @@ export function buildCashFlowPlan(input: {
     if (moves.length === 0) continue;
     if (target.row.done) {
       const last = moves.at(-1)!;
-      paidBy.get(target)!.push(last);
+      paidBy.set(target, [...paidBy.get(target)!, last].sort((a, b) => a.at.localeCompare(b.at)));
       partials.delete(target);
       if (rest.includes(last)) rest.splice(rest.indexOf(last), 1);
     } else if (moves.length === 1) restOfPartial.set(target, moves[0]);

@@ -6,10 +6,9 @@ import {
   buildMoneyTargets,
   campaignTitle,
   firstShownDay,
-  linkedTarget,
   matchMoves,
   orderByBalance,
-  paidThrough,
+  paidByKey,
   sumNaverIncome,
   type CashFlowAccount,
   type CashFlowCampaign,
@@ -171,11 +170,7 @@ function buildLedgerMonth(
   const { guessed } = matchMoves(moves, targets);
   const units = foldByGroup(campaigns);
   const unitOf = (campaignId: string) => units.find((members) => members.some((member) => member.id === campaignId));
-  const paidOf = new Map<string, number>();
-  for (const move of linkedMoves) {
-    const row = linkedTarget(move, targets)?.row;
-    if (row) paidOf.set(row.key, (paidOf.get(row.key) ?? 0) + paidThrough(row.direction, [move]));
-  }
+  const paidOf = paidByKey(linkedMoves, targets);
   const options: CampaignOption[] = targets.map(({ row, slotKey }) => ({
     value: optionValue(row.campaignId!, slotKey),
     campaignId: row.campaignId!,
