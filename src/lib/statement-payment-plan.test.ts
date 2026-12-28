@@ -98,6 +98,21 @@ describe("planStatementPayments", () => {
       expect(proposals.map((p) => [p.totalKrw, p.sellerMatched])).toEqual([[550_000, true], [300_000, true]]);
     });
 
+    it("다른 셀러의 캠페인을 읽지 못했어도 그 통째 이름이 적힌 정산서는 우리 것으로 믿지 않는다", () => {
+      const other = { seller: "가나다 김철수" };
+      expect(planStatementPayments({ units: [a()], statements: [statement(550_000, other)] }).proposals[0].sellerMatched).toBe(false);
+      expect(planStatementPayments({ units: [a()], statements: [statement(550_050, other)] }).proposals).toEqual([]);
+    });
+
+    it("통째 이름으로 합이 맞으면 활동명만 적힌 다른 회차 정산서가 와도 그대로 맞는다", () => {
+      const own = { seller: "가나다 홍길동" };
+      const { proposals } = planStatementPayments({
+        units: [a()],
+        statements: [statement(200_000, own), statement(350_000, { ...own, month: "2026-10" }), statement(90_000)],
+      });
+      expect(proposals.map((p) => [p.totalKrw, p.sellerMatched])).toEqual([[550_000, true]]);
+    });
+
     it("활동명만 적혀 있어 누구 것인지 모르면 제안하지 않는다", () => {
       expect(planStatementPayments({ units: [a(), b({ sales: [[null, null]] })], statements: [statement(550_000)] }).proposals).toEqual([]);
     });
