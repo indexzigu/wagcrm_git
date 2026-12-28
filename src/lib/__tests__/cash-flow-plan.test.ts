@@ -403,6 +403,16 @@ describe("통장 거래와 대금 칸", () => {
       expect(run(open, [part, a, { ...b, amount: -11_500 }]).soon.amount).toBe(20_000);
     });
 
+    it("남은 돈이 비슷한 두 대금은 금액이 더 가까운 쪽에 거래를 붙인다", () => {
+      const near = { ...open, sellerExpense: 30_800 };
+      const exact = { ...open, id: "c2" };
+      for (const pair of [[near, exact], [exact, near]]) {
+        const result = plan(pair, 100_000, [], [part, { ...part, id: "p2", campaignId: "c2" }, last]);
+        const seen = (id: string) => result.rows.find((r) => r.campaignId === id)!.seenInBank;
+        expect([seen("c1"), seen("c2"), result.soon.amount]).toEqual([null, TODAY, 20_800]);
+      }
+    });
+
     it("받을 돈과 묶음의 나머지도 여러 건의 합으로 찾는다", () => {
       const income = campaign({ ...NO_SUPPLIER, salesChannel: "BRAND_MALL", settlementSales: 80_000, expectedDepositDate: "2026-03-12", sellerExpense: 0 });
       const { counterparty } = plan([income], 1000).rows.find((r) => r.direction === "in")!;
