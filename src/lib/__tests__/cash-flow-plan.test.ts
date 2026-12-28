@@ -393,6 +393,29 @@ describe("통장 거래와 대금 칸", () => {
       expect(run(open, [part, more[0], { ...more[1], counterparty: "다른이름" }]).soon.amount).toBe(20_000);
     });
 
+    it("한 건으로 맞는 거래는 다른 대금의 합에 끌어다 쓰지 않는다", () => {
+      const [a, b] = [-8_000, -12_000].map((amount, i) => ({ ...last, id: `u${i}`, at: `2026-03-10T0${i + 2}:00:00Z`, amount }));
+      const other = { ...open, id: "c2", sellerExpense: 22_000 };
+      const result = plan([open, other], 100_000, [], [part, { ...part, id: "p2", campaignId: "c2" }, a, b]);
+      expect(result.rows.find((r) => r.campaignId === "c2")).toMatchObject({ amount: 12_000, seenInBank: TODAY });
+      expect(result.soon.amount).toBe(20_000);
+      // 여러 건의 합은 끝자리 차이를 봐주지 않는다.
+      expect(run(open, [part, a, { ...b, amount: -11_500 }]).soon.amount).toBe(20_000);
+    });
+
+    it("받을 돈과 묶음의 나머지도 여러 건의 합으로 찾는다", () => {
+      const income = campaign({ ...NO_SUPPLIER, salesChannel: "BRAND_MALL", settlementSales: 80_000, expectedDepositDate: "2026-03-12", sellerExpense: 0 });
+      const { counterparty } = plan([income], 1000).rows.find((r) => r.direction === "in")!;
+      const got = (id: string, amount: number, link = {}) => move({ id, amount, counterparty, ...link });
+      const moves = [got("a", 30_000, { campaignId: "c1", moneySlot: "deposit" }), got("b", 15_000), got("c", 35_000)];
+      const row = plan([income], 1000, [], moves).rows.find((r) => r.campaignId && r.direction === "in");
+      expect(row).toMatchObject({ amount: 50_000, seenInBank: "2026-03-09" });
+
+      const member = { groupId: "g", groupName: "가상묶음" };
+      const group = [{ ...open, ...member }, { ...open, ...member, id: "b" }];
+      expect(plan(group, 100_000, [], [part, { ...last, id: "g1" }, { ...last, id: "g2", amount: -30_000 }]).soon.amount).toBe(0);
+    });
+
     it("원천세와 끝자리 차이가 겹쳐도 다 보낸 것으로 본다", () => {
       const big = { ...closed, sellerExpense: 1_000_000 };
       const moves = [{ ...part, amount: -500_000, balance: 1_000_000 }, { ...last, amount: -466_500, balance: 533_500 }];
