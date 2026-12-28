@@ -3,6 +3,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type {
   ArchiveAttachments,
+  ArchiveFiles,
   ArchiveKind,
   ArchiveMonth,
   ArchivePeriod,
@@ -35,6 +36,9 @@ export const useArchiveAttachments = ({ source, roomKey }: RoomRef) =>
     queryKey: ["kakao-archive", "attachments", source, roomKey],
     queryFn: () => read<ArchiveAttachments>("attachments", { source, roomKey }),
   });
+
+export const useArchiveFiles = () =>
+  useQuery({ queryKey: ["kakao-archive", "files"], queryFn: () => read<ArchiveFiles>("files") });
 
 export const useArchiveSearch = (input: { query: string; kind: ArchiveKind; period: ArchivePeriod }) =>
   useInfiniteQuery({

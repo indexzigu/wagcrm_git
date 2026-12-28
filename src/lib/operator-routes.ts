@@ -106,6 +106,7 @@ const OPERATOR_APIS: Readonly<Record<string, string>> = {
   "/api/deals/profitability": "GET",
   "/api/integrations/google-calendar/sync": "POST",
   "/api/kakao-archive/attachments": "GET",
+  "/api/kakao-archive/files": "GET",
   "/api/kakao-archive/messages": "GET",
   "/api/kakao-archive/rooms": "GET",
   "/api/kakao-archive/search": "GET",

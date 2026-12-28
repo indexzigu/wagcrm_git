@@ -7,6 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ROLE_COOKIE } from "@/lib/auth-roles";
 
 // CrmShell 은 머리 없는 스크롤 틀이다(오너 디자인 방침 2026-10-21) — 본문만 통과시킨다. 옛 대역은
@@ -23,11 +24,16 @@ vi.mock("../upload-tab", () => ({
 vi.mock("../archive-tab", () => ({
   KatalkArchiveTab: () => <div data-testid="archive-tab" />,
 }));
+vi.mock("../files-tab", () => ({
+  KatalkFilesTab: () => <div data-testid="files-tab" />,
+}));
 vi.mock("../manage-tab", () => ({
   KatalkManageTab: () => <div data-testid="manage-tab" />,
 }));
 
 const { KatalkPage } = await import("../katalk-page");
+
+const renderPage = () => render(<QueryClientProvider client={new QueryClient()}><KatalkPage /></QueryClientProvider>);
 
 function setRoleCookie(value: string | null) {
   if (value === null) {
@@ -45,7 +51,7 @@ afterEach(() => {
 describe("KatalkPage — operator", () => {
   it("대화와 업로드는 보이고 방 관리 탭만 뺀다", async () => {
     setRoleCookie("operator");
-    render(<KatalkPage />);
+    renderPage();
 
     await waitFor(() => expect(screen.queryByText("방 관리")).toBeNull());
     expect(screen.getByTestId("archive-tab")).toBeTruthy();
@@ -58,7 +64,7 @@ describe("KatalkPage — operator", () => {
 describe("KatalkPage — admin", () => {
   it("역할 쿠키가 admin 이면 대화 보관함부터 연다", async () => {
     setRoleCookie("admin");
-    render(<KatalkPage />);
+    renderPage();
 
     expect(await screen.findByTestId("archive-tab")).toBeTruthy();
     expect(screen.getByText("방 관리")).toBeTruthy();
@@ -67,7 +73,7 @@ describe("KatalkPage — admin", () => {
 
   it("「캠페인 자료」 링크는 탭줄(첫 도구줄) 오른쪽에 있고 페이지 머리는 없다", async () => {
     setRoleCookie("admin");
-    render(<KatalkPage />);
+    renderPage();
 
     const toolbar = await screen.findByTestId("katalk-toolbar");
     const link = screen.getByRole("link", { name: /캠페인 자료/ });
@@ -80,7 +86,7 @@ describe("KatalkPage — admin", () => {
   });
 
   it("역할 쿠키가 없어도 기존 화면 그대로다 (미들웨어를 못 거친 경로 폴백)", async () => {
-    render(<KatalkPage />);
+    renderPage();
 
     expect(await screen.findByText("방 관리")).toBeTruthy();
     expect(screen.getByText("캠페인 자료")).toBeTruthy();
