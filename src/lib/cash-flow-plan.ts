@@ -557,8 +557,8 @@ export function buildCashFlowPlan(input: {
       return sum - total <= ROUNDING_GAP && remainderOf(total, sum) === 0 ? [{ target, move, gap: gapToFull(total, sum) }] : [];
     }),
   );
-  // 금액이 더 가까운 짝부터 정한다 — 남은 돈이 비슷한 두 대금의 거래가 서로 바뀌지 않는다.
-  pairs.sort((a, b) => a.gap - b.gap || doneFirst(a.target, b.target) || b.move.at.localeCompare(a.move.at));
+  // 그다음은 금액이 더 가까운 짝부터 정한다 — 남은 돈이 비슷한 두 대금의 거래가 서로 바뀌지 않는다.
+  pairs.sort((a, b) => doneFirst(a.target, b.target) || a.gap - b.gap || b.move.at.localeCompare(a.move.at));
   for (const { target, move } of pairs) {
     if (free.has(move) && partials.has(target) && !restOfPartial.has(target)) settleRest(target, [move]);
   }

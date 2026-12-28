@@ -413,6 +413,12 @@ describe("통장 거래와 대금 칸", () => {
       }
     });
 
+    it("처리한 대금은 끝자리가 달라도 거래를 먼저 가져간다", () => {
+      const paid = { ...closed, sellerExpense: 30_800 };
+      const result = plan([{ ...open, id: "c2" }, paid], 100_000, [], [part, { ...part, id: "p2", campaignId: "c2" }, last]);
+      expect([result.balance, result.soon.amount]).toEqual([80_000, 20_000]);
+    });
+
     it("받을 돈과 묶음의 나머지도 여러 건의 합으로 찾는다", () => {
       const income = campaign({ ...NO_SUPPLIER, salesChannel: "BRAND_MALL", settlementSales: 80_000, expectedDepositDate: "2026-03-12", sellerExpense: 0 });
       const { counterparty } = plan([income], 1000).rows.find((r) => r.direction === "in")!;
