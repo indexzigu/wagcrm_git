@@ -413,6 +413,13 @@ describe("통장 거래와 대금 칸", () => {
       }
     });
 
+    it("원천세를 떼고 보냈으면 뗀 금액이 더 가까운 대금에 붙인다", () => {
+      const half = { ...part, amount: -500_000 };
+      const slots = [{ ...open, sellerExpense: 1_000_000 }, { ...open, id: "c2", sellerExpense: 1_000_700 }];
+      const result = plan(slots, 100_000, [], [half, { ...half, id: "p2", campaignId: "c2" }, { ...last, amount: -467_677 }]);
+      expect(result.rows.filter((r) => r.campaignId).map((r) => [r.campaignId, r.seenInBank]).sort()).toEqual([["c1", null], ["c2", TODAY]]);
+    });
+
     it("처리한 대금은 끝자리가 달라도 거래를 먼저 가져간다", () => {
       const paid = { ...closed, sellerExpense: 30_800 };
       const result = plan([{ ...open, id: "c2" }, paid], 100_000, [], [part, { ...part, id: "p2", campaignId: "c2" }, last]);
