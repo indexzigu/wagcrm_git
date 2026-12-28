@@ -303,4 +303,55 @@ describe("통장 거래와 대금 칸", () => {
     expect(buildWeeks(result, TODAY, "all", "가상")[0].in).toBe(800);
     expect(buildWeeks(result, TODAY, "all", "상품")[0].in).toBe(800);
   });
+
+  describe("나눠 오간 대금", () => {
+    const LINK = { campaignId: "c1", moneySlot: "payout" };
+    const part = move({ amount: -100, balance: 1000, ...LINK });
+    const open = campaign({ ...NO_SUPPLIER, sellerExpense: 300, expectedPayoutDate: "2026-03-12" });
+    const closed = { ...open, isPayoutCompleted: true, payoutCompletedAt: "2026-03-10T05:00:00Z" };
+
+    it("이어 둔 거래가 전체에 못 미치면 남은 돈만 예정에 남긴다", () => {
+      for (const result of [plan([open], 1000, [], [part]), plan([open], 1000, [], [], [{ ...part, at: "2026-02-20T01:00:00Z" }])]) {
+        expect(result.rows.find((r) => r.campaignId)).toMatchObject({
+          amount: 200, seenInBank: null, done: false, partial: { total: 300, paid: 100 },
+        });
+        expect(result.balances["2026-03-12"]).toBe(800);
+        expect(result.soon.amount).toBe(200);
+      }
+      expect(buildWeeks(plan([open], 1000, [], [part]), TODAY, "all", "")[0].out).toBe(300);
+    });
+
+    it("받을 돈도 같고, 여러 번 나눠 받으면 모두 더한다", () => {
+      const income = campaign({ ...NO_SUPPLIER, salesChannel: "BRAND_MALL", settlementSales: 800, expectedDepositDate: "2026-03-12", sellerExpense: 0 });
+      const got = (id: string, amount: number) => move({ id, amount, campaignId: "c1", moneySlot: "deposit", counterparty: "다른이름" });
+      const row = plan([income], 1000, [], [got("a", 300), got("b", 300)]).rows.find((r) => r.campaignId && r.direction === "in");
+      expect(row).toMatchObject({ amount: 200, partial: { total: 800, paid: 600, lastDate: "2026-03-09" } });
+    });
+
+    it("원천세를 떼고 다 보냈거나 전체를 채웠으면 남은 돈이 없다", () => {
+      const big = campaign({ ...NO_SUPPLIER, sellerExpense: 100_000, expectedPayoutDate: "2026-03-12" });
+      for (const amount of [-96_700, -100_000]) {
+        expect(plan([big], 1000, [], [{ ...part, amount }]).rows.find((r) => r.campaignId)).toMatchObject({ partial: null, seenInBank: "2026-03-09" });
+      }
+    });
+
+    it("남은 돈을 처리하면 통장에 찍히기 전에는 잔액에서 빼고, 찍힌 뒤에는 두 번 빼지 않는다", () => {
+      const before = plan([closed], 1000, [], [part]);
+      expect(before.balance).toBe(800);
+      expect(before.rows.find((r) => r.campaignId)).toMatchObject({ amount: 200, done: true, undoable: true, date: TODAY });
+
+      const last = move({ id: "m2", at: "2026-03-10T02:00:00Z", amount: -200, balance: 800 });
+      const after = plan([closed], 1000, [], [part, last]);
+      expect(after.balance).toBe(800);
+      expect(after.others).toEqual([]);
+      expect(after.rows.find((r) => r.campaignId)).toMatchObject({ amount: 300, partial: null });
+    });
+
+    it("남은 돈과 같은 거래가 통장에 있으면 알리고 앞날의 잔액에서 다시 빼지 않는다", () => {
+      const last = move({ id: "m2", at: "2026-03-10T02:00:00Z", amount: -200, balance: 800 });
+      const result = plan([open], 1000, [], [part, last]);
+      expect(result.rows.find((r) => r.campaignId)).toMatchObject({ amount: 200, seenInBank: TODAY });
+      expect(result.balances["2026-03-12"]).toBe(800);
+    });
+  });
 });

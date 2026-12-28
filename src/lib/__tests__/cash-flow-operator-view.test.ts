@@ -10,7 +10,7 @@ const row: CashFlowRow = {
   accounts: [{ holder: "김가상", text: ACCOUNT }], kindLabel: "셀러 지급", direction: "out",
   date: "2026-03-12", placed: "2026-03-12", dateField: "expectedPayoutDate", amount: 300, confirmed: true,
   amountField: "sellerExpense", needsSales: false, baseline: { sellerExpense: 300 }, overdue: false, done: false,
-  flagField: "isPayoutCompleted", undoable: false, seenInBank: null, bankLine: null, others: false,
+  flagField: "isPayoutCompleted", undoable: false, seenInBank: null, bankLine: null, partial: null, others: false,
 };
 const data: CashFlowPageData = {
   today: "2026-03-10",

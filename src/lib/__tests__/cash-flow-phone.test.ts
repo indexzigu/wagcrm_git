@@ -7,7 +7,7 @@ const TODAY = "2026-03-11";
 const row = (key: string, over: Partial<CashFlowRow>): CashFlowRow => ({
   key, campaignId: "c", title: `${key} 1차`, counterparty: key, accounts: [], kindLabel: "셀러 지급", direction: "out", date: null, placed: null,
   dateField: null, amount: 100, confirmed: true, amountField: null, needsSales: false, baseline: {}, overdue: false, done: false,
-  flagField: "isPayoutCompleted", undoable: false, seenInBank: null, bankLine: null, others: false, ...over,
+  flagField: "isPayoutCompleted", undoable: false, seenInBank: null, bankLine: null, partial: null, others: false, ...over,
 });
 const plan = (rows: CashFlowRow[]): CashFlowPlan => ({
   rows, others: [{ date: "2026-03-10", amount: 5 }], balance: 1000, balances: { "2026-03-15": 700 }, range: { from: TODAY, to: "2026-04-02" },

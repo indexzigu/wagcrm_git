@@ -10,7 +10,7 @@ const TODAY = "2026-03-10";
 const row: CashFlowRow = {
   key: "c1:payout", campaignId: "c1", title: "가상상품", counterparty: "김가상", accounts: [], kindLabel: "셀러 지급", direction: "out",
   date: TODAY, placed: TODAY, dateField: null, amount: 300, confirmed: true, amountField: null, needsSales: false, baseline: {},
-  overdue: false, done: false, flagField: "isPayoutCompleted", undoable: false, seenInBank: null, bankLine: null, others: false,
+  overdue: false, done: false, flagField: "isPayoutCompleted", undoable: false, seenInBank: null, bankLine: null, partial: null, others: false,
 };
 
 function todayLabel(rows: CashFlowRow[], others: CashFlowPlan["others"]) {
