@@ -27,13 +27,21 @@ export async function GET(_req: NextRequest, { params }: Params) {
   });
 }
 
-/** 화면에 보일 작성자 이름. 계정 목록을 못 읽어도 메모 저장은 막지 않고 이메일 앞부분을 쓴다. */
+const NAME_LOOKUP_TIMEOUT_MS = 2000;
+
+/** 화면에 보일 작성자 이름. 계정 목록을 못 읽거나 늦으면 메모 저장을 막지 않고 이메일 앞부분을 쓴다. */
 async function authorNameOf(auth: AuthContext): Promise<string> {
-  const users = await getCrmUsers().catch((error: unknown) => {
-    console.warn("[campaign-notes] 작성자 이름 조회 실패", error);
-    return [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("시간 초과")), NAME_LOOKUP_TIMEOUT_MS);
   });
-  return users.find((user) => user.id === auth.userId)?.displayName ?? auth.email.split("@")[0];
+  const users = await Promise.race([getCrmUsers(), timeout])
+    .catch((error: unknown) => {
+      console.warn("[campaign-notes] 작성자 이름 조회 실패", error);
+      return [];
+    })
+    .finally(() => clearTimeout(timer));
+  return users.find((user) => user.id === auth.userId)?.displayName.trim() || auth.email.split("@")[0];
 }
 
 // POST /api/campaigns/[id]/notes — 노트 추가

@@ -15,6 +15,8 @@ import {
 import { MobileSettlementView } from "@/components/mobile/mobile-settlement-view";
 import { MobileCampaignDetailSheet, campaignRowToDetailData } from "@/components/mobile/mobile-campaign-detail-sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useUserRole } from "@/hooks/use-user-role";
+import { AdminOnly } from "@/components/crm/admin-only";
 import { CampaignSidePanel } from "@/components/crm/campaign-side-panel";
 import { TaxFilingDialog, previousMonth } from "@/components/crm/tax-filing-dialog";
 import { formatDDay } from "@/lib/tax-filing-log";
@@ -108,6 +110,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
   // 마지막으로 보낸 리포트 요청의 번호 — 늦게 도착한 옛 응답(특히 실패)이 새 결과를 덮지 않게.
   // 실패 화면은 표 자리를 통째로 대신하므로 옛 실패 하나가 멀쩡한 표를 가린다.
   const latestReportRequestRef = useRef(0);
+  const isAdmin = useUserRole() === "admin";
   const [taxFilingOpen, setTaxFilingOpen] = useState(false);
   const [taxFilingMonth, setTaxFilingMonth] = useState(previousMonth);
   const [taxPendingCount, setTaxPendingCount] = useState<number | null>(null);
@@ -131,6 +134,8 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
   // "이미 다 냈는데도 D-day가 지났다"는 낡은 마감일 주장이 되어 더 나쁘다. 닫힐 때도
   // 다시 조회해 다이얼로그 안에서의 변경을 반영한다(무음 실패·취소 처리는 그대로 유지).
   useEffect(() => {
+    // 세무 처리는 관리자 전용이다 — 역할을 알기 전에도 부르지 않는다.
+    if (!isAdmin) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -148,7 +153,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
     return () => {
       cancelled = true;
     };
-  }, [taxFilingMonth, taxFilingOpen]);
+  }, [isAdmin, taxFilingMonth, taxFilingOpen]);
   // 표 선택 상태는 **페이지가 소유한다** — 진행 중·완료 두 표가 하단 액션 바 하나를
   // 공유하기 위해서다(표마다 자기 바를 렌더하면 둘 다 `position: fixed` 라 겹친다).
   // 덕분에 두 섹션을 교차 선택해 한 묶음으로 명세서를 뽑을 수도 있다.
@@ -597,16 +602,18 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
                 className="h-full text-xs"
               />
             </InputGroup>
-            <Button size="sm" variant="outline" onClick={() => setTaxFilingOpen(true)}>
-              <FileText data-icon="inline-start" />
-              세무 처리
-              {taxPendingCount != null && taxPendingCount > 0 ? (
-                <span className="ml-1.5 rounded-full bg-status-caution/15 px-1.5 py-0.5 text-[10px] font-semibold text-status-caution-text">
-                  {taxPendingCount}
-                  {taxNextDueDate ? ` · ${formatDDay(taxNextDueDate)}` : ""}
-                </span>
-              ) : null}
-            </Button>
+            <AdminOnly>
+              <Button size="sm" variant="outline" onClick={() => setTaxFilingOpen(true)}>
+                <FileText data-icon="inline-start" />
+                세무 처리
+                {taxPendingCount != null && taxPendingCount > 0 ? (
+                  <span className="ml-1.5 rounded-full bg-status-caution/15 px-1.5 py-0.5 text-[10px] font-semibold text-status-caution-text">
+                    {taxPendingCount}
+                    {taxNextDueDate ? ` · ${formatDDay(taxNextDueDate)}` : ""}
+                  </span>
+                ) : null}
+              </Button>
+            </AdminOnly>
             <Button
               size="sm"
               variant="outline"
