@@ -100,6 +100,7 @@ const EXEMPT_EXACT = [
   "/api/internal/agent/sales-campaign-group-round-draft",
   "/api/internal/agent/settlement-reconciliation",
   "/api/internal/agent/campaign-items-update-draft",
+  "/api/internal/agent/campaign-brief",
   "/api/internal/agent/slack-decision",
   "/api/ledger/sheet-sync",
 ] as const;

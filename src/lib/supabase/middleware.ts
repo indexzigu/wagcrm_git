@@ -266,6 +266,7 @@ export async function updateSession(request: NextRequest) {
     request.nextUrl.pathname !== "/api/internal/agent/sales-campaign-group-round-draft" &&
     request.nextUrl.pathname !== "/api/internal/agent/settlement-reconciliation" &&
     request.nextUrl.pathname !== "/api/internal/agent/campaign-items-update-draft" &&
+    request.nextUrl.pathname !== "/api/internal/agent/campaign-brief" &&
     // 슬랙 버튼 결정 창구 — 인증은 핸들러의 `verifySlackDecisionRequest`(전용 비밀값, 워커 비밀값과 분리)가 유일하다.
     request.nextUrl.pathname !== "/api/internal/agent/slack-decision" &&
     // 구글 시트 스크립트가 통장 거래를 보내는 창구(세션 없음) — 정확 경로로만 제외한다. 나머지 /api/ledger/* 는 관리자 세션이

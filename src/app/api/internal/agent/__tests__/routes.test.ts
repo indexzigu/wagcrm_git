@@ -1,5 +1,5 @@
 /**
- * 봇 내부 창구 라우트 8개(슬랙 버튼 결정 창구 포함) — 인증 실패면 본체를 부르지 않고 404, 모양이 틀리면 400, 통과하면 본체 결과를 그대로.
+ * 봇 내부 창구 라우트 9개(슬랙 버튼 결정 창구 포함) — 인증 실패면 본체를 부르지 않고 404, 모양이 틀리면 400, 통과하면 본체 결과를 그대로.
  * 본체 동작은 `src/lib/agent-internal/__tests__/*` 가 고정한다.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,9 @@ const groupRoundDraftMock = vi.fn();
 const slackDecisionMock = vi.fn();
 const reconMock = vi.fn();
 const itemsDraftMock = vi.fn();
+const briefMock = vi.fn();
+vi.mock("@/lib/campaign-brief/read", () => ({ readCampaignBrief: (...a: unknown[]) => briefMock(...a) }));
+vi.mock("@/lib/prisma", () => ({ getPrisma: () => ({}) }));
 vi.mock("@/lib/agent-internal/campaign-items-update-draft", () => ({
   buildCampaignItemsUpdateDraft: (...a: unknown[]) => itemsDraftMock(...a),
 }));
@@ -42,6 +45,7 @@ const { POST: groupRoundDraftPost } = await import("../sales-campaign-group-roun
 const { POST: slackDecisionPost } = await import("../slack-decision/route");
 const { POST: reconPost } = await import("../settlement-reconciliation/route");
 const { POST: itemsDraftPost } = await import("../campaign-items-update-draft/route");
+const { POST: briefPost } = await import("../campaign-brief/route");
 
 const SECRET = "k".repeat(64);
 const original = process.env.AGENT_INTERNAL_API_SECRET;
@@ -67,6 +71,7 @@ beforeEach(() => {
   groupRoundDraftMock.mockReset();
   reconMock.mockReset();
   itemsDraftMock.mockReset();
+  briefMock.mockReset();
 });
 afterEach(() => {
   if (original === undefined) delete process.env.AGENT_INTERNAL_API_SECRET;
@@ -262,5 +267,35 @@ describe("봇 내부 창구 라우트", () => {
       expect(await response.json()).toEqual({ ok: false, code: "ALREADY_DECIDED", status: "EXECUTED" });
       expect(slackDecisionMock).toHaveBeenCalledWith({ proposalId: "p1", decision: "approve" });
     });
+  });
+});
+
+describe("campaign-brief 창구", () => {
+  const path = "/api/internal/agent/campaign-brief";
+
+  it("비밀값이 없으면 본체를 부르지 않고 404", async () => {
+    expect((await briefPost(post(path, { campaignId: "sc-1" }, {}))).status).toBe(404);
+    expect(briefMock).not.toHaveBeenCalled();
+  });
+
+  it("모양이 틀리면 400, 없는 캠페인은 422, 있으면 글을 그대로 준다", async () => {
+    expect((await briefPost(post(path, { campaignId: "sc-1", extra: 1 }))).status).toBe(400);
+    briefMock.mockResolvedValueOnce(null);
+    const missing = await briefPost(post(path, { campaignId: "sc-1" }));
+    expect(missing.status).toBe(422);
+    expect(await missing.json()).toMatchObject({ ok: false, code: "CAMPAIGN_NOT_FOUND" });
+    briefMock.mockResolvedValueOnce({ kind: "retro", text: "글" });
+    const found = await briefPost(post(path, { campaignId: "sc-1" }));
+    expect(await found.json()).toEqual({ ok: true, data: { campaignId: "sc-1", kind: "retro", text: "글" } });
+  });
+
+  it("본체 오류는 원문 없이 고정 코드로 끝난다", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    briefMock.mockRejectedValueOnce(new Error("셀러 값이 섞인 원문"));
+    const res = await briefPost(post(path, { campaignId: "sc-1" }));
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({ ok: false, code: "BRIEF_FAILED" });
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("셀러 값");
+    spy.mockRestore();
   });
 });

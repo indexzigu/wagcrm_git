@@ -98,6 +98,7 @@ const ADMIN_ONLY_APIS: Record<string, string> = {
   "/api/integrations/google-drive/connect": "POST",
   "/api/integrations/google-drive/test": "POST",
   "/api/internal/agent/apply-product-mappings": "POST",
+  "/api/internal/agent/campaign-brief": "POST",
   "/api/internal/agent/campaign-items-update-draft": "POST",
   "/api/internal/agent/order-campaign-draft": "POST",
   "/api/internal/agent/sales-campaign-group-round-draft": "POST",
