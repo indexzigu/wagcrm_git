@@ -15,6 +15,7 @@ import {
   SUMMARY_CLASS,
 } from "./mobile-cash-flow-parts";
 import { dayLabel, ledgerTotals, monthAround, shortDay, weekday, won } from "@/components/crm/cash-flow-parts";
+import { MonthPicker } from "@/components/crm/month-picker";
 import { useSpender } from "@/hooks/use-spender";
 import type { CashFlowPageData, LedgerItem } from "@/lib/cash-flow-data";
 import { LEDGER_CATEGORIES, LEDGER_EVIDENCES, SPENDERS, SPENDER_KEYS, hasSpender, lacksSpender } from "@/lib/ledger-book";
@@ -135,9 +136,14 @@ function MonthNav({ month, today, disabled, onChange }: { month: string; today: 
   return (
     <div role="group" aria-label="달 고르기" className="-mx-3 -mt-1.5 flex h-11 items-center justify-between">
       {step("앞 달", ChevronLeftIcon, previous)}
-      <span aria-live="polite" className="text-[15px] font-bold">
-        {month.slice(0, 4)}년 {Number(month.slice(5))}월
-      </span>
+      <MonthPicker
+        month={month}
+        today={today}
+        disabled={disabled}
+        onChange={onChange}
+        size="phone"
+        className={cn("h-11 rounded-xl px-3 text-[15px] font-bold", PRESS, PHONE_FOCUS)}
+      />
       {step("다음 달", ChevronRightIcon, next)}
     </div>
   );

@@ -14,7 +14,7 @@ const { requireRole, addNew, classify, link, listYear, findUnique, confirm, foll
   autoClassifyLedger: vi.fn(),
 }));
 vi.mock("@/lib/api-auth", () => ({ requireRole }));
-vi.mock("@/repositories/ledgerRepository", () => ({ ledgerRepository: { addNew, classify, link, listYear, confirm, followChoice, setSpender } }));
+vi.mock("@/repositories/ledgerRepository", () => ({ ledgerRepository: { addNew, sourceEdges: async () => ({ firstBankDay: null, lastSheetDay: null }), classify, link, listYear, confirm, followChoice, setSpender } }));
 vi.mock("@/services/ledgerAutoClassifyService", () => ({ autoClassifyLedger }));
 vi.mock("@/lib/prisma", () => ({ getPrisma: () => ({ salesCampaign: { findUnique } }) }));
 

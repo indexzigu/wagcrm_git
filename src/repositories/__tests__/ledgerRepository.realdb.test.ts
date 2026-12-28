@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
-import { parseBankPaste } from "@/lib/ledger-book";
+import { parseBankPaste, parseSheetPaste } from "@/lib/ledger-book";
 import { pushSqliteTestSchema } from "@/test/sqlite-test-db";
 
 let tmpDir: string;
@@ -132,5 +132,17 @@ describe("ledgerRepository (실 SQLite)", () => {
     await prisma.ledgerEntry.update({ where: { id: newer.id }, data: { confirmedAt: null } });
     expect(await ledgerRepository.followChoice([older.id], { category: "SUPPLIES", evidence: "CARD" })).toBe(1);
     expect((await ledgerRepository.listYear(2026)).map((row) => row.category)).toEqual([null, "SUPPLIES", "SUPPLIES"]);
+  });
+
+  it("시트에서 옮긴 옛 거래는 잔액을 모르고, 앞 잔액을 찾을 때 쓰지 않는다", async () => {
+    const sheet = ["출금\t가\t\t\t\t\t\t26-12-30\t500", "출금\t나\t\t\t\t\t\t25-12-30\t700"].join("\n");
+    await ledgerRepository.addNew([...paste(LAST), ...parseSheetPaste(sheet).rows], "owner@example.com");
+    const at = (ymd: string) => new Date(`${ymd}T00:00:00+09:00`);
+    expect((await ledgerRepository.listRange(at("2025-12-01"), at("2027-01-01"))).map((row) => [row.amount, row.balance])).toEqual([[-700, null], [-500, null], [-1000, 9000]]);
+    expect(await ledgerRepository.balanceBefore(at("2026-12-31"))).toBeNull();
+    expect(await ledgerRepository.balanceBefore(at("2027-01-01"))).toBe(9000);
+    expect(await ledgerRepository.sourceEdges()).toEqual({ firstBankDay: "2026-12-31", lastSheetDay: "2026-12-30" });
+    // 장부를 만들지 않는 해의 거래는 자동 분류에 넘기지 않는다.
+    expect((await ledgerRepository.listUnconfirmed()).map((row) => row.amount)).toEqual([-500, -1000]);
   });
 });

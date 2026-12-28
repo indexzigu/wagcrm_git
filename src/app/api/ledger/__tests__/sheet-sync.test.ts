@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { addNew, autoClassifyLedger } = vi.hoisted(() => ({ addNew: vi.fn(), autoClassifyLedger: vi.fn() }));
-vi.mock("@/repositories/ledgerRepository", () => ({ ledgerRepository: { addNew } }));
+const { addNew, sourceEdges, autoClassifyLedger } = vi.hoisted(() => ({ addNew: vi.fn(), sourceEdges: vi.fn(), autoClassifyLedger: vi.fn() }));
+vi.mock("@/repositories/ledgerRepository", () => ({ ledgerRepository: { addNew, sourceEdges } }));
 vi.mock("@/services/ledgerAutoClassifyService", () => ({ autoClassifyLedger }));
 
 import { POST } from "../sheet-sync/route";
@@ -21,6 +21,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("LEDGER_SYNC_TOKEN", "test-only");
   addNew.mockResolvedValue(1);
+  sourceEdges.mockResolvedValue({ firstBankDay: null, lastSheetDay: null });
   autoClassifyLedger.mockResolvedValue({ classified: 1, aiFailed: false });
 });
 afterEach(() => vi.unstubAllEnvs());

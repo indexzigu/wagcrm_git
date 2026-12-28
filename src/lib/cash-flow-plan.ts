@@ -37,15 +37,17 @@ export type CashFlowCampaign = MobileSettlementCampaign & {
 export type NaverIncome = { date: string; amount: number };
 
 /** 통장 거래 한 줄. 오래된 것부터 온다. */
-export type BankMove = {
+/** 오간 돈 한 줄. 시트에서 옮긴 옛 거래는 잔액을 몰라 이것뿐이다. */
+export type MoneyMove = {
   id: string;
   at: string;
   amount: number;
-  balance: number;
   counterparty: string;
   campaignId: string | null;
   moneySlot: string | null;
 };
+
+export type BankMove = MoneyMove & { balance: number };
 
 export type CashFlowAmountField = "sellerExpense" | "settlementGoodsCost" | "settlementSales";
 
@@ -349,13 +351,13 @@ export function orderByBalance<T extends Pick<BankMove, "at" | "amount" | "balan
 }
 
 /** 오너가 이어 둔 대금 칸. */
-export function linkedTarget(move: Pick<BankMove, "campaignId" | "moneySlot">, targets: readonly MoneyTarget[]): MoneyTarget | null {
+export function linkedTarget(move: Pick<MoneyMove, "campaignId" | "moneySlot">, targets: readonly MoneyTarget[]): MoneyTarget | null {
   if (!move.campaignId || !move.moneySlot) return null;
   return targets.find((t) => t.slotKey === move.moneySlot && t.memberIds.includes(move.campaignId!)) ?? null;
 }
 
 /** 대금 칸(`row.key`)마다 이어 둔 거래로 이미 오간 돈. */
-export function paidByKey(moves: readonly BankMove[], targets: readonly MoneyTarget[]): Map<string, number> {
+export function paidByKey(moves: readonly MoneyMove[], targets: readonly MoneyTarget[]): Map<string, number> {
   const paid = new Map<string, number>();
   for (const move of moves) {
     const row = linkedTarget(move, targets)?.row;
@@ -365,7 +367,7 @@ export function paidByKey(moves: readonly BankMove[], targets: readonly MoneyTar
 }
 
 /** 이름·금액·날짜가 맞는 대금 칸이 **하나뿐일 때만** 짐작한다. 둘 이상이면 고르지 않는다. */
-export function guessTarget(move: Pick<BankMove, "at" | "amount" | "counterparty">, targets: readonly MoneyTarget[]): MoneyTarget | null {
+export function guessTarget(move: Pick<MoneyMove, "at" | "amount" | "counterparty">, targets: readonly MoneyTarget[]): MoneyTarget | null {
   const day = toKstYmd(new Date(move.at));
   const hits = targets.filter(
     ({ row, names }) =>
@@ -379,7 +381,7 @@ export function guessTarget(move: Pick<BankMove, "at" | "amount" | "counterparty
 }
 
 /** 이미 다른 거래에 이어진 칸을 빼고 짐작한다 — 한 칸의 돈을 두 거래에 붙이지 않는다. */
-export function matchMoves<T extends BankMove>(moves: readonly T[], targets: readonly MoneyTarget[]) {
+export function matchMoves<T extends MoneyMove>(moves: readonly T[], targets: readonly MoneyTarget[]) {
   const linked = new Map<T, MoneyTarget>();
   for (const move of moves) {
     const target = linkedTarget(move, targets);
@@ -419,9 +421,9 @@ const SPLIT_CANDIDATES = 6;
  * 원천세는 마지막 이체가 아니라 전체에서 떼므로, 이미 오간 돈까지 더한 합계로 견준다.
  * 여러 건의 합은 우연히 맞기 쉬워 끝자리 차이를 봐주지 않는다.
  */
-function splitMovesForRest(row: CashFlowRow, { total, paid }: { total: number; paid: number }, moves: readonly BankMove[]): BankMove[] {
+function splitMovesForRest(row: CashFlowRow, { total, paid }: { total: number; paid: number }, moves: readonly MoneyMove[]): MoneyMove[] {
   const recent = moves.slice(-SPLIT_CANDIDATES);
-  let best: BankMove[] = [];
+  let best: MoneyMove[] = [];
   // 적은 건수로 채우는 쪽을, 건수가 같으면 나중 거래를 고른다(비트가 클수록 나중 거래다).
   for (let mask = (1 << recent.length) - 1; mask > 0; mask -= 1) {
     const picked = recent.filter((_, i) => mask & (1 << i));
@@ -431,14 +433,14 @@ function splitMovesForRest(row: CashFlowRow, { total, paid }: { total: number; p
 }
 
 /** 이어 둔 거래로 이 칸에 오간 돈. 되돌아온 돈은 뺀다. */
-export const paidThrough = (direction: CashFlowRow["direction"], moves: readonly Pick<BankMove, "amount">[]): number =>
+export const paidThrough = (direction: CashFlowRow["direction"], moves: readonly Pick<MoneyMove, "amount">[]): number =>
   moves.reduce((sum, move) => sum + move.amount, 0) * (direction === "in" ? 1 : -1);
 
 /**
  * 오너가 이은 거래가 전체 금액에 못 미치면 남은 돈을 돌려준다. 원천세를 떼고 다 보낸 돈은 남은 것이 아니다.
  * ⛔ 이름·금액으로 짐작한 거래에는 쓰지 말 것 — 남은 돈은 오너가 이은 거래로만 줄인다.
  */
-function partialOf(row: CashFlowRow, moves: readonly BankMove[]): NonNullable<CashFlowRow["partial"]> | null {
+function partialOf(row: CashFlowRow, moves: readonly MoneyMove[]): NonNullable<CashFlowRow["partial"]> | null {
   if (row.amount == null || moves.length === 0) return null;
   const paid = paidThrough(row.direction, moves);
   if (paid <= 0 || remainderOf(row.amount, paid) === 0) return null;
@@ -453,7 +455,7 @@ const emptyRow = {
 
 const othersKey = (date: string) => `others:${weekStart(date)}`;
 /** 이 통장 거래의 돈이 들어가는 줄. 출금은 한 주씩 묶은 줄, 입금은 그날 그 거래처 줄이다 */
-const bankLineKey = (date: string, move: BankMove) =>
+const bankLineKey = (date: string, move: MoneyMove) =>
   move.amount < 0 ? othersKey(date) : `bank:${date}:${move.counterparty}`;
 
 const GRAPH_DAYS = 22;
@@ -465,20 +467,20 @@ export function buildCashFlowPlan(input: {
   /** 오너가 적은 마지막 잔액 */
   typed: { amount: number; asOf: string } | null;
   /** 지난주 월요일부터의 통장 거래(오래된 것부터), 그 바로 앞 잔액, 그보다 앞서 대금 칸에 이어 둔 거래와 아직 잇지 않은 거래 */
-  bank: { moves: readonly BankMove[]; before: number | null; olderLinked: readonly BankMove[]; olderUnlinked: readonly BankMove[] };
+  bank: { moves: readonly BankMove[]; before: number | null; olderLinked: readonly MoneyMove[]; olderUnlinked: readonly MoneyMove[] };
   today: string;
 }): CashFlowPlan {
   const { naverIncome, typed, bank, today } = input;
   const from = firstShownDay(today);
   const { targets, stillSelling, noChannel } = buildMoneyTargets(input.campaigns, today);
-  const { linked, guessed } = matchMoves(bank.moves, targets);
+  const { linked, guessed } = matchMoves<MoneyMove>(bank.moves, targets);
 
-  const paidBy = new Map<MoneyTarget, BankMove[]>();
-  const seen = new Map<MoneyTarget, BankMove>();
-  const linkedTo = new Map<MoneyTarget, BankMove[]>();
-  const addLinked = (target: MoneyTarget, move: BankMove) => linkedTo.set(target, [...(linkedTo.get(target) ?? []), move]);
+  const paidBy = new Map<MoneyTarget, MoneyMove[]>();
+  const seen = new Map<MoneyTarget, MoneyMove>();
+  const linkedTo = new Map<MoneyTarget, MoneyMove[]>();
+  const addLinked = (target: MoneyTarget, move: MoneyMove) => linkedTo.set(target, [...(linkedTo.get(target) ?? []), move]);
   for (const [move, target] of linked) addLinked(target, move);
-  const rest: BankMove[] = [];
+  const rest: MoneyMove[] = [];
   for (const move of bank.moves) {
     const target = linked.get(move) ?? guessed.get(move);
     if (target?.row.done) {
@@ -488,7 +490,7 @@ export function buildCashFlowPlan(input: {
     if (target) seen.set(target, move);
     rest.push(move);
   }
-  const addOlder = (move: BankMove, target: MoneyTarget) => {
+  const addOlder = (move: MoneyMove, target: MoneyTarget) => {
     if (target.row.done) paidBy.set(target, [move, ...(paidBy.get(target) ?? [])]);
     else if (!seen.has(target)) seen.set(target, move);
   };
@@ -507,7 +509,7 @@ export function buildCashFlowPlan(input: {
   for (const target of targets) {
     const { row, names } = target;
     if (!row.done || paidBy.has(target) || row.amount == null || row.date == null) continue;
-    const gap = (move: BankMove) => Math.abs(Math.abs(move.amount) - row.amount!);
+    const gap = (move: MoneyMove) => Math.abs(Math.abs(move.amount) - row.amount!);
     const [closest] = rest
       .filter(
         (move) =>
@@ -530,7 +532,7 @@ export function buildCashFlowPlan(input: {
     const partial = partialOf(target.row, moves);
     if (partial) partials.set(target, partial);
   }
-  const restOfPartial = new Map<MoneyTarget, BankMove>();
+  const restOfPartial = new Map<MoneyTarget, MoneyMove>();
   const free = new Set([...bank.olderUnlinked, ...rest].filter((move) => !move.campaignId && !guessed.has(move) && !olderGuessed.has(move)));
   const nearMoves = ({ row, names }: MoneyTarget) =>
     [...free].filter(
@@ -539,7 +541,7 @@ export function buildCashFlowPlan(input: {
         (row.date == null || Math.abs(daysBetween(row.date, toKstYmd(new Date(move.at)))) <= MATCH_WINDOW_DAYS) &&
         names.some((name) => sameName(name, move.counterparty)),
     );
-  const settleRest = (target: MoneyTarget, moves: readonly BankMove[]) => {
+  const settleRest = (target: MoneyTarget, moves: readonly MoneyMove[]) => {
     for (const move of moves) free.delete(move);
     if (!target.row.done) {
       restOfPartial.set(target, moves.at(-1)!);

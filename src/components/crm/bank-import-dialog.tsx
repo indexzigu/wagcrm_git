@@ -69,12 +69,12 @@ export function BankImportDialog({ month }: { month: string }) {
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>통장 내역 넣기</DialogTitle>
-          <DialogDescription>은행DB 탭의 내용을 복사해 붙여 넣으세요. 이미 넣은 거래는 건너뜁니다.</DialogDescription>
+          <DialogDescription>은행DB 탭이나 거래내역 탭의 내용을 복사해 붙여 넣으세요. 이미 넣은 거래는 건너뜁니다.</DialogDescription>
         </DialogHeader>
         <Textarea
           value={text}
           onChange={(event) => setText(event.target.value)}
-          aria-label="은행DB 내용"
+          aria-label="통장 내역"
           className="h-56 resize-none overflow-auto font-mono text-xs whitespace-pre [field-sizing:fixed]"
         />
         <DialogFooter>

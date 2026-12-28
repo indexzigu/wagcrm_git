@@ -17,12 +17,12 @@ import {
   type NaverIncome,
 } from "@/lib/cash-flow-plan";
 import { suggestCategory, type CategoryHint, type LedgerCategory } from "@/lib/ledger-book";
-import { FIRST_LEDGER_YEAR } from "@/lib/ledger-year";
+import { FIRST_LEDGER_MONTH } from "@/lib/ledger-year";
 import { SETTLEMENT_CAMPAIGN_SELECT, toMobileSettlementCampaign } from "@/lib/mobile-settlement-data";
 import { getPrisma } from "@/lib/prisma";
 import { foldByGroup, PRE_SETTLEMENT_SALE_STATUSES, SETTLEMENT_STAGE_STATUSES } from "@/lib/settlement-stage";
 import { cashBalanceRepository } from "@/repositories/cashBalanceRepository";
-import { ledgerRepository, type LedgerMove } from "@/repositories/ledgerRepository";
+import { hasBalance, ledgerRepository, type LedgerMove } from "@/repositories/ledgerRepository";
 
 /** 거래에 이을 수 있는 캠페인 대금. `value` 는 「캠페인|칸」. */
 export type CampaignOption = {
@@ -43,7 +43,7 @@ export type CampaignOption = {
 };
 
 export type LedgerItem = Pick<LedgerMove, "id" | "date" | "amount" | "counterparty" | "category" | "evidence" | "confirmed" | "method" | "spentBy"> & {
-  /** 오퍼레이터에게는 null */
+  /** 오퍼레이터에게는 null. 시트에서 옮긴 옛 거래도 null */
   balance: number | null;
   /** 이어 둔 캠페인. 이름은 캠페인이 바뀌면 함께 바뀐다 */
   linked: string | null;
@@ -74,7 +74,7 @@ export type CashFlowPageData = {
 /** 주소의 달을 읽는다. 없거나 범위를 벗어나면 이번 달이다. */
 export function parseLedgerMonth(value: string | null | undefined, today: string): string {
   const thisMonth = today.slice(0, 7);
-  return value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) && value >= `${FIRST_LEDGER_YEAR}-01` && value <= thisMonth ? value : thisMonth;
+  return value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) && value >= FIRST_LEDGER_MONTH && value <= thisMonth ? value : thisMonth;
 }
 
 const kstDay = (ymd: string) => new Date(`${ymd}T00:00:00+09:00`);
@@ -261,8 +261,9 @@ export async function getCashFlowPageData(now: Date, monthParam?: string | null)
     loadNaverIncome(today),
     cashBalanceRepository.findLatest(),
   ]);
-  const moves = orderByBalance(rangeMoves);
-  const monthMoves = orderByBalance(monthRows);
+  // 잔액을 모르는 옛 거래는 일정과 잔액 계산에 쓰지 않는다. 달 목록에서는 통장 거래보다 늘 앞선다.
+  const moves = orderByBalance(rangeMoves.filter(hasBalance));
+  const monthMoves = [...monthRows.filter((move) => !hasBalance(move)), ...orderByBalance(monthRows.filter(hasBalance))];
   const linkedIds = [...new Set([...moves, ...monthMoves].flatMap((move) => move.campaignId ?? []))];
   const campaigns = await loadCampaigns(addDays(monthStart < today ? monthStart : today, -LINK_LOOKBACK_DAYS), linkedIds);
   const olderLinked = await ledgerRepository.listLinkedBefore(from, campaigns.map((campaign) => campaign.id));
@@ -278,7 +279,7 @@ export async function getCashFlowPageData(now: Date, monthParam?: string | null)
     today,
     isOperator: false,
     balanceFrom,
-    plan: buildCashFlowPlan({ campaigns, naverIncome, typed, bank: { moves, before, olderLinked, olderUnlinked: olderMoves.filter((move) => !move.campaignId) }, today }),
+    plan: buildCashFlowPlan({ campaigns, naverIncome, typed, bank: { moves, before, olderLinked, olderUnlinked: olderMoves.filter((move) => hasBalance(move) && !move.campaignId) }, today }),
     ledger: buildLedgerMonth(month, monthMoves, campaigns, learned, today, [...moves, ...olderLinked]),
   };
 }

@@ -149,6 +149,58 @@ export function parseBankPaste(text: string): { rows: BankRow[]; repeated: numbe
   return { rows: [...byKey.values()], repeated, unreadable };
 }
 
+/**
+ * 비용 시트의 「거래내역」 탭에서 넣은 거래의 식별값 앞머리. 이 탭에는 시각과 잔액이 없다 —
+ * 저장할 때 잔액 칸에 적는 0 은 잔액이 아니므로, 저장소가 이 앞머리를 보고 「모름」(null)으로 읽는다.
+ */
+export const SHEET_KEY_PREFIX = "시트|";
+
+/** 붙인 글이 「거래내역」 탭인가 — 첫 칸이 입금·출금이다. */
+export const isSheetPaste = (text: string) => /^(입금|출금)\t/m.test(text);
+
+/**
+ * 「거래내역」 탭을 복사해 붙인 글을 읽는다. 열 순서: 구분·내용·적요·분개·결제수단·입금기관·입금정보·이체일자·금액·출금기관.
+ * 금액은 나간 돈이 양수, 들어온 돈이 음수다. 같은 날 같은 금액이 여럿이면 몇 번째인지로 구별한다.
+ */
+export function parseSheetPaste(text: string): { rows: BankRow[]; unreadable: string[] } {
+  const rows: BankRow[] = [];
+  const unreadable: string[] = [];
+  const seen = new Map<string, number>();
+  const count = (key: string) => {
+    seen.set(key, (seen.get(key) ?? 0) + 1);
+    return seen.get(key)!;
+  };
+  for (const line of text.split(/\r?\n/)) {
+    const cells = line.split("\t").map((cell) => cell.trim());
+    if (cells.every((cell) => cell === "") || cells[0] === "구분") continue;
+    const [kind, note = "", party = "", , payment = "", , , day = "", price, otherBank = ""] = cells;
+    const parts = /^(?:20)?(\d{2})[-./](\d{1,2})[-./](\d{1,2})$/.exec(day);
+    const paid = parseMoney(price);
+    const signed = (kind === "출금" && paid != null && paid > 0) || (kind === "입금" && paid != null && paid < 0);
+    const ymd = parts ? `20${parts[1]}-${parts[2].padStart(2, "0")}-${parts[3].padStart(2, "0")}` : "";
+    const midnight = Date.parse(`${ymd}T00:00:00+09:00`);
+    if (!signed || Number.isNaN(midnight) || toKstYmd(new Date(midnight)) !== ymd) {
+      unreadable.push(line);
+      continue;
+    }
+    // 다른 은행 이름이 적힌 카드는 사업용 카드가 아니다 — 카드 전표로 치지 않는다.
+    const method = payment === "카드" && !otherBank ? "체크" : [payment, otherBank].filter(Boolean).join(" ");
+    const [who, what] = [normalizeCounterparty(party), normalizeCounterparty(note)];
+    // 카드 거래의 이름은 분류를 물을 때 밖으로 나간다 — 가게 이름만 남긴다.
+    const same = method === "체크" || !who || !what || who.includes(what) || what.includes(who);
+    rows.push({
+      bankKey: `${SHEET_KEY_PREFIX}${ymd}|${-paid!}|${count(`${ymd}|${paid}`)}`,
+      // 시각을 모른다. 같은 날의 거래는 시트에 적힌 순서로 놓는다.
+      occurredAt: new Date(midnight + (count(ymd) - 1) * 1000),
+      amount: -paid!,
+      balance: 0,
+      counterparty: (same ? who || what : `${who} (${what})`) || "이름 없음",
+      method,
+    });
+  }
+  return { rows, unreadable };
+}
+
 const KEYWORDS: { deposit: boolean; words: RegExp; category: LedgerCategory; evidence?: LedgerEvidence }[] = [
   { deposit: true, words: /네이버파이낸셜|스마트스토어|^\(주\)카카오(?!페이)/, category: "SALES", evidence: "PLATFORM" },
   { deposit: false, words: /약국|병원|의원|치과|한의원|안경|네일|헤어|미용실/, category: "PERSONAL" },
