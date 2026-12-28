@@ -44,6 +44,7 @@ import {
   SellerSalesTrackCell,
   SellerSalesTrackLegend,
   SellerSalesTrackScale,
+  keepOpenOnTap,
   type SellerRhythmView,
 } from "./seller-sales-track";
 import {
@@ -128,7 +129,7 @@ function resolveSellerRhythm(row: SellerRow): SellerRhythmView | null {
   const elapsed = `마지막 진행 시작 후 ${verdict.daysSinceLastRun}일 경과`;
   return {
     // 휴면은 경과일을 배지에 함께 쓴다(「휴면 132일」) — 「휴면」 보기가 오래 쉰 순이라 그 순서가 행에서
-    // 읽혀야 하고, title 만으로는 키보드·터치에서 안 보인다(2026-10-18 interfaces MEDIUM). 제외는 그대로.
+    // 읽혀야 하고, 툴팁에만 두면 훑어볼 때 안 보인다(2026-10-18 interfaces MEDIUM). 제외는 그대로.
     dormantLabel:
       verdict.tier === "DORMANT" && !nextCampaignBooked
         ? `${DORMANCY_TIER_LABEL.DORMANT} ${verdict.daysSinceLastRun}일`
@@ -151,6 +152,37 @@ type SellersManagementProps = {
   /** 셀러별 참여율(비율). null = 조회 실패 → 참여율 조건을 걸지 않고 「반영 못한 조건」으로 알린다. */
   engagementRates?: Record<string, number> | null;
 };
+
+/**
+ * 칸에는 값 한 줄만 두고 부가설명은 툴팁으로 보인다(오너 지시 2026-12-28 — 값 밑에 작은 글씨로 둘째 줄을 붙이지 않는다).
+ * 여기에만 있는 정보라 마우스뿐 아니라 키보드 초점·터치로도 열리고, 낭독기에는 `sr-only` 로 읽어 준다.
+ */
+function CellHint({ lines, children }: { lines: (string | null | undefined | false)[]; children: React.ReactNode }) {
+  const shown = lines.filter((line): line is string => Boolean(line));
+  if (shown.length === 0) return <>{children}</>;
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild onClick={keepOpenOnTap}>
+          <span
+            tabIndex={0}
+            className="relative inline-flex items-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring"
+          >
+            {children}
+            <span className="sr-only">{`, ${shown.join(", ")}`}</span>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top">
+          <span className="flex flex-col gap-0.5 tabular-nums">
+            {shown.map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+          </span>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
 
 /** 셀러 표 컬럼 팩토리 — 테스트가 셀 렌더(휴면 배지 등)를 직접 확인하려고 내보낸다. */
 export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<SellerRow>[] {
@@ -274,29 +306,21 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
           </span>
         );
       }
-      // 서브라벨 = 최근성(진행 중 / 시작 예정 / N개월 전 종료) — 성장 전략이 재거래 플라이휠이라
-      // "많이 했는데 오래 멈춘" 셀러가 재접촉 후보다. 표의 기존 2단 리듬(갱신일·AI점수) 재사용.
+      // 툴팁 = 최근성(진행 중 / 시작 예정 / N개월 전 종료) — 성장 전략이 재거래 플라이휠이라
+      // "많이 했는데 오래 멈춘" 셀러가 재접촉 후보다.
       // 판정 근거는 row의 캡 무관 서버 집계 신호(hasActiveCampaign 등, seller-summary.ts)가
       // 우선이고, row.campaigns(startDate desc 12건 캡)는 신호 부재 시 폴백이다.
       // 무채색 유지(ss-ux Q4): 이 행엔 이미 색 캐리어가 2개(평가 배지·점수 밴드) — 생애주기
       // hue를 세 번째로 얹으면 D2가 회수한 "행당 무지개"가 재발한다.
       // 막대는 여기 두지 않는다 — 「발굴 후보」에는 그릴 판매가 없다(막대 칸은 아래 history: "track").
       const recency = campaignRecency(row.campaigns, Date.now(), row);
-      // 그룹은 1건으로 센다(campaign-group-count.ts) — 딜 단위 행 수가 더 크면 "·N딜"로
-      // 병기해 숫자 축소가 데이터 유실로 오독되지 않게 한다(오너 G3, 2026-07-30).
+      // 그룹은 1건으로 센다(campaign-group-count.ts) — 딜 단위 행 수가 더 크면 툴팁에
+      // 함께 적어 숫자 축소가 데이터 유실로 오독되지 않게 한다(오너 G3, 2026-07-30).
       const dealRows = row.campaignRowCount ?? 0;
       return (
-        <span className="inline-flex flex-col items-end leading-tight">
-          <span className="text-xs font-medium text-slate-700 tabular-nums">
-            {count}회
-            {dealRows > count && (
-              // "N개 딜"은 mobile-campaign-card 그룹 배지의 확립 표기 — 축약형 "N딜"로 갈라지지 않는다.
-              // 두 자릿수 조합("12회 · 15개 딜")을 위해 컬럼 폭 112(ss-ux P2).
-              <span className="font-normal text-[10px] text-slate-500"> · {dealRows}개 판매 조건</span>
-            )}
-          </span>
-          {recency && <span className="text-[10px] text-slate-500">{recency.label}</span>}
-        </span>
+        <CellHint lines={[recency?.label, dealRows > count && `${dealRows}개 판매 조건`]}>
+          <span className="text-xs font-medium text-slate-700 tabular-nums">{count}회</span>
+        </CellHint>
       );
     },
   },
@@ -315,14 +339,12 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
       if (!rhythm) return <span className="text-xs text-slate-500">—</span>;
       const badge = rhythm.dormantLabel ?? rhythm.excludedLabel;
       return (
-        <span className="inline-flex flex-col items-center leading-tight">
+        <CellHint lines={[rhythm.note, `진행 ${row.runCount}회`]}>
           {rhythm.unknownLabel ? (
             // 과거 진행 0건은 '판정 불가'다 — 0일(=건강)로 취급하지 않는다. 「—」는 건강(할 일 없음)에
             // 쓰므로 판정불가는 낱말로 구분한다(같은 열에서 둘이 같아 보이지 않게).
             // ⚠️ 원인을 "이력 없음"으로 단정하지 않는다 — 미래 시작일뿐인 셀러도 여기로 온다.
-            <span className="text-[10px] text-slate-500" title={rhythm.note}>
-              {rhythm.unknownLabel}
-            </span>
+            <span className="text-[10px] text-slate-500">{rhythm.unknownLabel}</span>
           ) : badge ? (
             <span
               className={cn(
@@ -331,22 +353,16 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
                   ? "bg-status-caution-bg text-status-caution"
                   : "border border-slate-200 bg-slate-100 text-slate-600",
               )}
-              title={rhythm.note}
             >
               {badge}
             </span>
           ) : (
             // 건강(할 일 없음)이거나 다음 캠페인이 잡힌 셀러 — 낱말 대신 「—」(상태 낱말 기준 2026-10-08).
-            <span className="text-xs text-slate-500" title={rhythm.note}>
-              —
-            </span>
+            <span className="text-xs text-slate-500">—</span>
           )}
-          {/* 진행 횟수를 함께 노출한다 — "재접촉으로 되살릴 휴면"과 "첫 거래 후 이탈"은
-              개입이 다른데, 횟수가 없으면 둘이 구분되지 않는다. 제외 구간의 상당수가
-              진행 1회뿐이라 이 구분이 실제로 갈린다.
+          {/* 진행 횟수는 툴팁에 있다 — "재접촉으로 되살릴 휴면"과 "첫 거래 후 이탈"은 개입이 다르다.
               옆 '누적 캠페인'과 모수가 다르다(저기는 전 상태, 여기는 실제 진행분). */}
-          <span className="text-[10px] text-slate-500 tabular-nums">진행 {row.runCount}회</span>
-        </span>
+        </CellHint>
       );
     },
   },
@@ -455,41 +471,34 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
       // 신뢰도는 목록에서 텍스트 줄을 받지 않는다(오너 확정 2026-07-16 2차: "목록에서 보여줄
       // 필요가 있는거야?" — 신뢰도의 홈은 상세 ScoreCard·리포트다). 1차의 "캐비앗(보통/부족)만
       // 노출"도 회수. 단, 완전 비가시(title만)는 발견 가능성 0이라 커밋 불가(ss-ux P0) —
-      // medium/low일 때 점수 숫자에 **무채색 점선 밑줄**(abbr 관용구)로 "단서 있음"만 알리고
-      // 설명은 title이 담당한다. 판정 축(밴드 색)과 다른 채널이라 축 혼합이 없다.
+      // medium/low이거나 분석이 오래됐을 때 점수 숫자에 **무채색 점선 밑줄**(abbr 관용구)로 "단서 있음"만 알리고
+      // 설명은 툴팁이 담당한다. 판정 축(밴드 색)과 다른 채널이라 축 혼합이 없다.
       // 'high'는 아무 표시도 없다 — 정상 상태는 침묵("높음" 도배가 평가로 오독되던 문제).
       const lowConfidence = row.aiConfidence === "medium" || row.aiConfidence === "low";
-      // 오래된 분석의 점수를 최신처럼 신뢰·정렬하지 않도록 경과를 함께 노출 (재분석은 상세에서 수동 트리거)
+      // 오래된 분석의 점수를 최신처럼 신뢰·정렬하지 않도록 경과를 툴팁에 적는다 (재분석은 상세에서 수동 트리거)
       const staleLabel = analysisStaleLabel(row.aiAnalyzedAt);
       // "이 셀러를 쓸지 말지"를 정하는 값인데 41점과 87점이 같은 slate-800이었다 — 규칙은 이미
       // 있었고(추천 65 / 보류 48, 상세 ScoreCard가 "추천 구간"이라고 말로만 쓰던 그 경계) 색만 없었다.
       const scoreBand = resolveSellerScoreBand(row.aiComposite);
       return (
-        <span className="inline-flex flex-col items-center leading-tight">
+        <CellHint
+          lines={[
+            lowConfidence &&
+              `신뢰도 ${row.aiConfidence === "medium" ? "보통" : "부족"}: 수집 표본이 부족해 점수를 온전히 신뢰하기 어렵습니다. 상세의 신뢰도 근거 참고`,
+            staleLabel && `분석 후 ${staleLabel}: 현재 계정 상태와 다를 수 있습니다. 셀러 상세에서 재분석`,
+          ]}
+        >
           <span
             className={cn(
               "text-xs font-bold tabular-nums",
               scoreBand ? SELLER_SCORE_BAND_TEXT[scoreBand] : SELLER_SCORE_BAND_TEXT_UNSET,
-              lowConfidence &&
+              (lowConfidence || staleLabel) &&
                 "cursor-help underline decoration-dotted decoration-slate-400 underline-offset-2",
             )}
-            title={
-              lowConfidence
-                ? `신뢰도 ${row.aiConfidence === "medium" ? "보통" : "부족"}: 수집 표본이 부족해 점수를 온전히 신뢰하기 어렵습니다. 상세의 신뢰도 근거 참고`
-                : undefined
-            }
           >
             {row.aiComposite}
           </span>
-          {staleLabel && (
-            <span
-              className="text-[10px] text-[var(--status-caution-text)]"
-              title="분석이 오래되어 현재 계정 상태와 다를 수 있습니다. 셀러 상세에서 재분석"
-            >
-              {staleLabel}
-            </span>
-          )}
-        </span>
+        </CellHint>
       );
     },
   },
@@ -515,16 +524,19 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
       const days = Math.floor((Date.now() - new Date(row.lastSyncedAt).getTime()) / 86_400_000);
       const isStale = days > STALE_SYNC_DAYS;
       const ageLabel = days <= 0 ? "오늘" : `${days}일 전`;
-      // 경과일이 메인, 실제 날짜가 서브(오너 확정 2026-07-16) — 이 컬럼의 판단은 "얼마나
-      // 오래됐나"(재수집 후보 선별)이지 달력 좌표가 아니다. 날짜는 근거로 아래 줄에 남긴다.
+      // 경과일만 보이고 실제 날짜는 툴팁에 둔다(오너 2026-07-16 · 2026-12-28) — 이 컬럼의 판단은 "얼마나
+      // 오래됐나"(재수집 후보 선별)이지 달력 좌표가 아니다.
       return (
-        <span
-          className={`inline-flex flex-col items-center leading-tight ${isStale ? "text-[var(--status-caution-text)]" : "text-slate-600"}`}
-          title={isStale ? `${STALE_SYNC_DAYS}일 이상 미수집: 재수집 후보` : undefined}
-        >
-          <span className={`text-xs tabular-nums ${isStale ? "font-medium" : ""}`}>{ageLabel}</span>
-          <span className="text-[10px] tabular-nums text-slate-500">{yyMmDd}</span>
-        </span>
+        <CellHint lines={[yyMmDd, isStale && `${STALE_SYNC_DAYS}일 이상 미수집: 재수집 후보`]}>
+          <span
+            className={cn(
+              "text-xs tabular-nums",
+              isStale ? "font-medium text-[var(--status-caution-text)]" : "text-slate-600",
+            )}
+          >
+            {ageLabel}
+          </span>
+        </CellHint>
       );
     },
   },

@@ -12,7 +12,7 @@ vi.mock("@/lib/prisma", () => ({ getPrisma: vi.fn() }));
 
 const base = {
   campaignId: "c1", title: "가상상품 · 가상셀러 1차", kindLabel: "셀러 지급", direction: "out", dateField: null, confirmed: true, amountField: null,
-  needsSales: false, baseline: {}, done: false, flagField: "isPayoutCompleted", undoable: false, seenInBank: null, bankLine: null, others: false,
+  needsSales: false, baseline: {}, done: false, flagField: "isPayoutCompleted", undoable: false, seenInBank: null, bankLine: null, partial: null, others: false,
 };
 const data = {
   today: "2026-03-10",
