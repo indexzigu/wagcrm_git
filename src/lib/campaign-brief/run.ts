@@ -9,14 +9,14 @@
  */
 import { getPrisma } from "@/lib/prisma";
 import { isRemoteDatabaseUrl } from "@/lib/prisma-client";
-import { resolveSettlementFlagSnapshot } from "@/lib/settlement-flag-snapshot";
 import { foldByGroup } from "@/lib/settlement-stage";
 import { postSlackNotification, type SlackNotifyResult } from "@/lib/slack-notify";
 import {
   ENDED_STATUSES,
+  MEMBER_ORDER,
   RETRO_NOTE_ACTOR,
   UNIT_MEMBER_SELECT,
-  isRecorded,
+  isRetroReady,
   type UnitMember,
 } from "./facts";
 import { toNoteText, toSlackText } from "./message";
@@ -40,7 +40,6 @@ const LOCK_KEY_CLASS = 7_303;
 const LOCK_KEY_OBJECT = 1;
 
 const PRE_END_STATUSES = ["PROPOSAL", "PREPARATION", "ACTIVE"];
-const SETTLING_STATUSES = new Set(["SETTLEMENT_WAIT", "SETTLEMENT_IN_PROGRESS", "COMPLETED"]);
 
 export type CampaignBriefSummary = {
   busy: boolean;
@@ -67,29 +66,6 @@ const EMPTY_SUMMARY: CampaignBriefSummary = {
 
 type Deps = { now?: Date; post?: (text: string) => Promise<SlackNotifyResult> };
 
-/**
- * 회고를 쓸 만큼 결과가 기록됐는가 — 전원이 판매를 끝냈고,
- *  · 자사몰: 매출이 있고, 주문 마감 처리를 했거나 정산 단계로 넘어갔다. 매출은 판매 중에도 동기화로 채워지므로
- *    매출만으로는 「끝난 값」이라 볼 수 없고, 주문 마감을 건너뛰고 정산하는 캠페인도 있어 둘 중 하나로 본다.
- *    주문 캠페인이 연결되지 않은 자사몰은 주문 마감을 알 길이 없어 정산 단계를 기다린다.
- *  · 그 밖: 멤버 전원의 매출이 기록됐거나, 입금이 확인됐거나(조합은 묶음의 입금 표시가 정본), 일부라도 매출이
- *    있는 채 정산 단계로 넘어갔다. 매출은 멤버마다 따로 입력하므로 하나만 보고 보내면 부분합이 굳는다.
- */
-export function isRetroReady(members: UnitMember[]): boolean {
-  if (!members.every((member) => ENDED_STATUSES.includes(member.status))) return false;
-  const hasSales = members.some((member) => isRecorded(member.actualSales));
-  const settling = members.some((member) => SETTLING_STATUSES.has(member.status));
-  if (members.every((member) => member.salesChannel.startsWith("OWN_MALL"))) {
-    const ordersClosed = members.every((member) => member.orderCampaign?.isActive === false);
-    return hasSales && (ordersClosed || settling);
-  }
-  return (
-    members.every((member) => isRecorded(member.actualSales)) ||
-    (hasSales && settling) ||
-    members.some((member) => resolveSettlementFlagSnapshot(member, member.group).isDepositReceived)
-  );
-}
-
 async function findBriefUnits(now: Date): Promise<UnitMember[][]> {
   const rows = await getPrisma().salesCampaign.findMany({
     where: {
@@ -98,7 +74,7 @@ async function findBriefUnits(now: Date): Promise<UnitMember[][]> {
       activities: { none: { action: BRIEF_ACTION } },
     },
     select: UNIT_MEMBER_SELECT,
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    orderBy: MEMBER_ORDER.brief,
   });
   // 조합은 마지막에 등록된 멤버까지 기다린다 — 행마다 거르면 등록이 30분 경계에 걸친 조합이 두 통으로 갈린다.
   const settledBefore = now.getTime() - BRIEF_SETTLE_MS;
@@ -125,7 +101,7 @@ async function findRetroUnits(): Promise<UnitMember[][]> {
       OR: [{ id: { in: candidates.map(({ id }) => id) } }, { groupId: { in: groupIds } }],
     },
     select: UNIT_MEMBER_SELECT,
-    orderBy: [{ endDate: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    orderBy: MEMBER_ORDER.retro,
   });
   return foldByGroup(rows).filter(isRetroReady);
 }

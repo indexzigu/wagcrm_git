@@ -1407,7 +1407,7 @@ async function campaignBrief(input: CampaignBriefInput, { signal }: OperationCon
       title: data.kind === "retro" ? "캠페인 회고 조회" : "캠페인 브리핑 조회",
       resultSummary: summary,
       structuredResult: data,
-      dataSources: ["SalesCampaign", "Deal", "CampaignNote", "ShortLink", "OrderCampaign"],
+      dataSources: ["SalesCampaign", "Deal", "Seller", "CampaignNote", "OrderCampaign", "TrackedLink", "LinkClick", "Asset", "ProductQna"],
       query: { campaignId: input.campaignId },
     },
   };

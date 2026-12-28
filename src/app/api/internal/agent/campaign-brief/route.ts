@@ -24,7 +24,7 @@ export async function POST(request: Request): Promise<Response> {
     const { campaignId } = parsed.data;
     const result = await readCampaignBrief(getPrisma(), campaignId, new Date());
     if (!result) {
-      const failure = agentInternalFailure("CAMPAIGN_NOT_FOUND", "캠페인을 찾지 못했습니다(없거나 중단된 캠페인).");
+      const failure = agentInternalFailure("CAMPAIGN_NOT_FOUND", "판매캠페인을 찾지 못했습니다(없거나 중단된 캠페인).");
       return NextResponse.json(failure, { status: httpStatusForFailure(failure.code) });
     }
     return NextResponse.json({ ok: true, data: { campaignId, ...result } });

@@ -376,6 +376,7 @@ describe("발송 실패", () => {
 
 describe("봇 조회", () => {
   const read = (id: string) => readCampaignBrief(db, id, NOW);
+  const plainSent = () => sent.map((text) => text.replace(/^\*(.*)\*$/m, "$1").split("\n").slice(0, -1).join("\n"));
 
   it("자동 알림과 같은 글을 주고, 발송 표시와 메모는 남기지 않는다", async () => {
     const live = await campaign();
@@ -388,8 +389,29 @@ describe("봇 조회", () => {
     expect(await db.campaignNote.count()).toBe(0);
 
     await run();
-    const plain = sent.map((text) => text.replace(/^\*(.*)\*$/m, "$1").split("\n").slice(0, -1).join("\n"));
-    expect(plain).toEqual([brief?.text, retro?.text]);
+    expect(plainSent()).toEqual([brief?.text, retro?.text]);
+  });
+
+  it("먼저 등록한 상품이 더 늦게 끝난 조합도 자동 회고와 제목까지 같다", async () => {
+    await db.campaignGroup.create({ data: { id: "g1", sellerId: "s1" } });
+    const early = await ended({ groupId: "g1", endDate: day("2027-01-09"), createdAt: day("2026-12-01"), actualSales: 100_000 });
+    await ended({ groupId: "g1", dealId: "d2", endDate: day("2027-01-08"), createdAt: day("2026-12-02"), actualSales: 50_000 });
+    const answer = await read(early.id);
+    expect(answer?.text).toContain("가습기 외 1건");
+    await run();
+    expect(plainSent()).toEqual([answer?.text]);
+  });
+
+  it("주문 마감 전 자사몰은 자동 회고가 기다리는 동안 확정 전이라고 밝힌 회고를 준다", async () => {
+    await ended({ startDate: day("2026-12-12"), endDate: day("2026-12-16"), status: "COMPLETED", salesChannel: "OWN_MALL_NAVER", actualSales: 200_000 });
+    const waiting = await ended({ salesChannel: "OWN_MALL_NAVER", actualSales: 100_000 });
+    const answer = await read(waiting.id);
+    expect(answer?.kind).toBe("retro");
+    expect(answer?.text).toContain("아직 확정 전입니다");
+    expect(answer?.text).not.toContain("%");
+    await run();
+    expect(plainSent()).not.toContain(answer?.text);
+    expect(sent.some((text) => text.includes("확정 전"))).toBe(false);
   });
 
   it("조합 멤버를 물으면 조합 전체로 답하고, 한 멤버라도 판매 중이면 브리핑이다", async () => {
