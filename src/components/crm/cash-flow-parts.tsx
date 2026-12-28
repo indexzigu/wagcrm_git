@@ -139,4 +139,4 @@ export function WonInput({
 export const kindText = (row: Pick<CashFlowRow, "kindLabel" | "partial">) => (row.partial ? `${row.kindLabel} 잔금` : row.kindLabel);
 
 export const partialText = ({ total, paid, lastDate }: NonNullable<CashFlowRow["partial"]>, direction: "in" | "out") =>
-  `전체 ${won(total)} 중 ${won(paid)}을 ${direction === "in" ? "받았어요" : "보냈어요"} (${dayLabel(lastDate)}까지)`;
+  `전체 ${won(total)}원 중 ${won(paid)}원을 ${direction === "in" ? "받았어요" : "보냈어요"} (${dayLabel(lastDate)}까지)`;

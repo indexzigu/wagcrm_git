@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSpender } from "@/hooks/use-spender";
 import type { CampaignOption, LedgerItem } from "@/lib/cash-flow-data";
-import { sameAmount } from "@/lib/cash-flow-plan";
+import { remainderOf, sameAmount } from "@/lib/cash-flow-plan";
 import { patchCampaignSettlementStatus } from "@/lib/campaign-patch";
 import {
   LEDGER_CATEGORIES,
@@ -297,13 +297,18 @@ function TransactionRow({
       const previous = options.find((candidate) => candidate.value === item.linked);
       if (!(await link(value))) return false;
 
-      if (option?.flagField && !option.done) {
+      // 나눠 오간 돈이면 완료가 아니다 — 남은 돈을 지급일정에 남긴다.
+      const paid = (option?.paid ?? 0) + Math.abs(item.amount);
+      const left = option?.amount == null ? 0 : remainderOf(option.amount, paid);
+      if (option?.flagField && !option.done && left > 0) {
+        toast.success(`${option.title} ${option.kindLabel}에 이었습니다. 남은 ${won(left)}원은 지급일정에 있습니다.`);
+      } else if (option?.flagField && !option.done) {
         if (!(await mark(option, true))) {
           // 이어진 채로 두면 같은 캠페인을 다시 골라 처리할 수 없다.
           await link(item.linked ?? NONE);
           return false;
         }
-        const gap = option.amount == null || sameAmount(Math.abs(item.amount), option.amount) ? 0 : Math.abs(item.amount) - option.amount;
+        const gap = option.amount == null || sameAmount(paid, option.amount) ? 0 : paid - option.amount;
         toast.success(
           `${option.title} ${option.kindLabel}을 완료로 표시했습니다.${gap !== 0 ? ` 적힌 금액보다 ${won(Math.abs(gap))}원 ${gap > 0 ? "많습니다" : "적습니다"}.` : ""}`,
           {

@@ -6,8 +6,10 @@ import {
   buildMoneyTargets,
   campaignTitle,
   firstShownDay,
+  linkedTarget,
   matchMoves,
   orderByBalance,
+  paidThrough,
   sumNaverIncome,
   type CashFlowAccount,
   type CashFlowCampaign,
@@ -34,6 +36,8 @@ export type CampaignOption = {
   shortTitle: string;
   kindLabel: string;
   amount: number | null;
+  /** 이미 이어 둔 거래로 오간 돈 */
+  paid: number;
   done: boolean;
   /** 완료 표시가 사는 칸. 정산 칸이 없는 판매 입금은 null */
   flagField: CashFlowRow["flagField"];
@@ -160,11 +164,18 @@ function buildLedgerMonth(
   campaigns: CashFlowCampaign[],
   learned: Awaited<ReturnType<typeof ledgerRepository.learnedCategories>>,
   today: string,
+  /** 달과 상관없이 대금 칸에 이어 둔 거래 전부 */
+  linkedMoves: readonly LedgerMove[],
 ): LedgerMonth {
   const { targets } = buildMoneyTargets(campaigns, today);
   const { guessed } = matchMoves(moves, targets);
   const units = foldByGroup(campaigns);
   const unitOf = (campaignId: string) => units.find((members) => members.some((member) => member.id === campaignId));
+  const paidOf = new Map<string, number>();
+  for (const move of linkedMoves) {
+    const row = linkedTarget(move, targets)?.row;
+    if (row) paidOf.set(row.key, (paidOf.get(row.key) ?? 0) + paidThrough(row.direction, [move]));
+  }
   const options: CampaignOption[] = targets.map(({ row, slotKey }) => ({
     value: optionValue(row.campaignId!, slotKey),
     campaignId: row.campaignId!,
@@ -174,6 +185,7 @@ function buildLedgerMonth(
     shortTitle: shortTitle(unitOf(row.campaignId!)!),
     kindLabel: row.kindLabel,
     amount: row.amount,
+    paid: paidOf.get(row.key) ?? 0,
     done: row.done,
     flagField: row.flagField,
   }));
@@ -182,7 +194,7 @@ function buildLedgerMonth(
     if (!members.some((member) => member.salesChannel?.startsWith("OWN_MALL"))) continue;
     options.push({
       value: optionValue(members[0].id, null), campaignId: members[0].id, slot: null, direction: "in",
-      title: campaignTitle(members), shortTitle: shortTitle(members), kindLabel: "판매 입금", amount: null, done: true, flagField: null,
+      title: campaignTitle(members), shortTitle: shortTitle(members), kindLabel: "판매 입금", amount: null, paid: 0, done: true, flagField: null,
     });
   }
   const items = moves
@@ -272,6 +284,6 @@ export async function getCashFlowPageData(now: Date, monthParam?: string | null)
     isOperator: false,
     balanceFrom,
     plan: buildCashFlowPlan({ campaigns, naverIncome, typed, bank: { moves, before, olderLinked, olderUnlinked: olderMoves.filter((move) => !move.campaignId) }, today }),
-    ledger: buildLedgerMonth(month, monthMoves, campaigns, learned, today),
+    ledger: buildLedgerMonth(month, monthMoves, campaigns, learned, today, [...moves, ...olderLinked]),
   };
 }
