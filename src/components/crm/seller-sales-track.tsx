@@ -1,6 +1,7 @@
 "use client";
 
-// 셀러 목록 「최근 12개월 판매」 열 — 막대 한 줄 + 지금 상태 + 횟수(오너 승인 2026-12-28, 시안 3).
+// 셀러 목록 「최근 12개월 판매」 열 — 막대 한 줄 + 지금 상태(오너 승인 2026-12-28, 시안 3).
+// 횟수·경과일 같은 부가설명은 칸 전체에 걸린 툴팁에만 둔다(오너 지시 2026-12-28).
 // 위치·종류 계산은 seller-sales-track.ts, 휴면 판정은 부르는 쪽(sellers-management)이 넘긴다 — 여기서 다시 정하지 않는다.
 //
 // 색: 막대는 청록 한 가지이고 종류는 모양으로 가른다(채움 = 끝난 판매 · 테두리 = 판매중 · 점선 = 시작예정).
@@ -67,8 +68,6 @@ function describeSales(row: SellerSummary, rhythm: SellerRhythmView | null, now:
   else if (total === 0) state = "거래 전";
   else state = unknown ?? "—";
 
-  // 진행 횟수 집계가 실패하면 누적 횟수를 그 이름으로 보인다 — 0회로 그리면 이력을 지워 보이게 된다.
-  const count = row.runCount === undefined ? `누적 ${total}회` : `${row.runCount}회`;
   // 판매중이거나 다음 일정이 잡힌 셀러에게 「판정불가」는 할 일이 없는 말이다.
   const booked = recency?.kind === "active" || recency?.kind === "upcoming";
   const extra = dormant ? recency?.label : (rhythm?.excludedLabel ?? (booked || unknown === state ? null : unknown));
@@ -83,7 +82,7 @@ function describeSales(row: SellerSummary, rhythm: SellerRhythmView | null, now:
       : counts.length > 0
         ? `최근 12개월 ${counts.map((c) => `${SALES_TRACK_KIND_LABEL[c.kind]} ${c.n}회`).join(" · ")}`
         : "최근 12개월 판매 없음",
-    `지금 ${[state, dormant ? recency?.label : null].filter(Boolean).join(" · ")}`,
+    `지금 ${[state, extra].filter(Boolean).join(" · ")}`,
     [
       `누적 ${total}회`,
       dealRows > total ? `${dealRows}개 판매 조건` : null,
@@ -93,11 +92,11 @@ function describeSales(row: SellerSummary, rhythm: SellerRhythmView | null, now:
       .join(" · "),
     ...(rhythm ? [rhythm.note] : []),
   ];
-  return { segments, state, dormant: dormant !== null, second: [count, extra].filter(Boolean).join(" · "), summary };
+  return { segments, state, dormant: dormant !== null, summary };
 }
 
 /** 터치는 누르는 순간 포커스로 열린 뒤 이어지는 click 이 곧바로 닫는다 — 그 닫기만 막는다(행 열기는 그대로). */
-const keepOpenOnTap = (event: React.MouseEvent) => event.preventDefault();
+export const keepOpenOnTap = (event: React.MouseEvent) => event.preventDefault();
 
 export function SellerSalesTrackCell({
   row,
@@ -108,19 +107,22 @@ export function SellerSalesTrackCell({
   rhythm: SellerRhythmView | null;
   now: Date;
 }) {
-  const { segments, state, dormant, second, summary } = describeSales(row, rhythm, now);
+  const { segments, state, dormant, summary } = describeSales(row, rhythm, now);
   return (
-    <div className={TRACK_ROW}>
-      <TooltipProvider>
-        <Tooltip>
-          {/* 누적 횟수·판매 조건 수·경과일은 여기에만 있으므로 마우스뿐 아니라 키보드 포커스로도 열려야 한다. */}
-          <TooltipTrigger asChild onClick={keepOpenOnTap}>
-            <div
-              role="img"
-              tabIndex={0}
-              aria-label={summary.join(", ")}
-              className="relative h-[43px] min-w-0 flex-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring"
-            >
+    <TooltipProvider>
+      <Tooltip>
+        {/* 진행·누적 횟수, 판매 조건 수, 경과일은 여기에만 있으므로 마우스뿐 아니라 키보드 포커스로도 열려야 한다. */}
+        <TooltipTrigger asChild onClick={keepOpenOnTap}>
+          <div
+            role="img"
+            tabIndex={0}
+            aria-label={summary.join(", ")}
+            className={cn(
+              TRACK_ROW,
+              "rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring",
+            )}
+          >
+            <span className="relative h-[43px] min-w-0 flex-1">
               {segments === null ? (
                 <span className="flex h-full items-center justify-center text-xs text-slate-500">—</span>
               ) : (
@@ -148,32 +150,28 @@ export function SellerSalesTrackCell({
                   ))}
                 </>
               )}
-            </div>
-          </TooltipTrigger>
-          <TooltipContent side="top" align="start">
-            <div className="flex flex-col gap-0.5">
-              {summary.map((line) => (
-                <p key={line}>{line}</p>
-              ))}
-            </div>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-      <span className={cn(TEXT_COLUMN, "flex flex-col items-start gap-0.5 leading-tight")}>
-        <span
-          title={dormant ? rhythm?.note : state}
-          className={cn(
-            "max-w-full truncate rounded px-1.5 py-0.5 text-[10px] tabular-nums",
-            dormant ? "bg-status-caution-bg font-semibold text-status-caution" : "bg-slate-100 font-medium text-slate-600",
-          )}
-        >
-          {state}
-        </span>
-        <span title={second} className="max-w-full truncate text-[10px] tabular-nums text-slate-500">
-          {second}
-        </span>
-      </span>
-    </div>
+            </span>
+            <span className={cn(TEXT_COLUMN, "flex")}>
+              <span
+                className={cn(
+                  "max-w-full truncate rounded px-1.5 py-0.5 text-[10px] tabular-nums",
+                  dormant ? "bg-status-caution-bg font-semibold text-status-caution" : "bg-slate-100 font-medium text-slate-600",
+                )}
+              >
+                {state}
+              </span>
+            </span>
+          </div>
+        </TooltipTrigger>
+        <TooltipContent side="top" align="start">
+          <div className="flex flex-col gap-0.5">
+            {summary.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 

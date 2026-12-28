@@ -4,7 +4,7 @@
  * 마지막 진행이 오래돼 티어가 휴면이어도 시작예정 캠페인이 잡혀 있으면 배지도, 보기도 없다.
  * 막대 칸(「최근 12개월 판매」)과 발굴 후보용 종전 칸(「거래 리듬」)이 모두 이 계약을 지킨다.
  */
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SellerSummary } from "@/lib/crm-types";
 import { filterSellersBySegment } from "@/lib/seller-segment";
@@ -64,19 +64,21 @@ describe("셀러 표 — 휴면 배지와 휴면 보기는 한 판정", () => {
   it("다음 캠페인이 없는 휴면 셀러 — 배지 「휴면 150일」 + 휴면 보기에 있음", () => {
     const row = seller("idle");
     renderTrack(row);
-    expect(screen.getByText("휴면 150일")).toHaveAttribute("title", expect.stringContaining("휴면 90일 · 제외 180일 기준"));
-    expect(screen.getByText("1회 · 4개월 전 종료")).toBeInTheDocument();
+    expect(screen.getByText("휴면 150일")).toBeInTheDocument();
+    expect(trackLabel()).toContain("휴면 90일 · 제외 180일 기준");
+    expect(trackLabel()).toContain("지금 휴면 150일 · 4개월 전 종료");
     expect(filterSellersBySegment([row], "dormant", NOW)).toHaveLength(1);
   });
 
   it("종전 「거래 리듬」 칸(발굴 후보 보기)도 같은 판정이다", () => {
     const { unmount } = renderRhythm(booked());
     expect(screen.queryByText(/^휴면/)).not.toBeInTheDocument();
-    expect(screen.getByText("—")).toHaveAttribute("title", expect.stringContaining("다음 캠페인이 잡혀 있음"));
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText(/다음 캠페인이 잡혀 있음/)).toHaveClass("sr-only");
     unmount();
     renderRhythm(seller("idle"));
     expect(screen.getByText("휴면 150일")).toBeInTheDocument();
-    expect(screen.getByText("진행 1회")).toBeInTheDocument();
+    expect(screen.getByText(/진행 1회/)).toHaveClass("sr-only");
   });
 });
 
@@ -94,7 +96,7 @@ describe("「최근 12개월 판매」 칸 — 합치기 전 두 칸이 알려 �
     );
     expect(kinds(container)).toEqual(["ended", "active"]);
     expect(screen.getByText("판매중")).toBeInTheDocument();
-    expect(screen.getByText("3회")).toBeInTheDocument();
+    expect(screen.queryByText("3회")).not.toBeInTheDocument();
     expect(trackLabel()).toContain("최근 12개월 끝난 판매 1회 · 판매중 1회");
     expect(trackLabel()).toContain("누적 4회 · 7개 판매 조건 · 진행 3회");
   });
@@ -109,15 +111,16 @@ describe("「최근 12개월 판매」 칸 — 합치기 전 두 칸이 알려 �
     expect(trackLabel()).not.toContain("판매중");
   });
 
-  it("제외·판정불가도 글자로 남는다", () => {
+  it("제외·판정불가도 툴팁과 접근 이름에 남는다", () => {
     const { unmount } = renderTrack(
       seller("ex", { lastRunStartAt: daysAgo(400), lastCampaignEndAt: daysAgo(395), salesSpans: [] }),
     );
-    expect(screen.getByText("1회 · 제외")).toBeInTheDocument();
     expect(screen.getByText("1년 전 종료")).toBeInTheDocument();
+    expect(trackLabel()).toContain("지금 1년 전 종료 · 제외");
     unmount();
     renderTrack(seller("un", { runCount: 0, lastRunStartAt: null, salesSpans: [] }));
-    expect(screen.getByText("0회 · 판정불가")).toBeInTheDocument();
+    expect(trackLabel()).toContain("판정불가");
+    expect(trackLabel()).toContain("진행 0회");
   });
 
   it("다음 일정이 잡힌 셀러에게는 판정불가를 붙이지 않는다", () => {
@@ -125,7 +128,7 @@ describe("「최근 12개월 판매」 칸 — 합치기 전 두 칸이 알려 �
       seller("first", { runCount: 0, lastRunStartAt: null, hasUpcomingCampaign: true, lastCampaignEndAt: null, salesSpans: [span(-5, -9, false)] }),
     );
     expect(screen.getByText("10.23 시작예정")).toBeInTheDocument();
-    expect(screen.queryByText(/판정불가/)).not.toBeInTheDocument();
+    expect(trackLabel()).not.toContain("판정불가");
   });
 
   it("기간 집계 실패(undefined)는 「—」이고 나머지 글자는 그대로다", () => {
@@ -139,7 +142,8 @@ describe("「최근 12개월 판매」 칸 — 합치기 전 두 칸이 알려 �
 
   it("진행 횟수 집계 실패는 0회로 그리지 않고 누적 횟수를 그 이름으로 보인다", () => {
     renderTrack(seller("r", { runCount: undefined, campaignCount: 5 }));
-    expect(screen.getByText("누적 5회")).toBeInTheDocument();
+    expect(trackLabel()).toContain("누적 5회");
+    expect(trackLabel()).not.toContain("진행");
     expect(screen.queryByText(/^휴면/)).not.toBeInTheDocument();
   });
 
@@ -148,7 +152,39 @@ describe("「최근 12개월 판매」 칸 — 합치기 전 두 칸이 알려 �
       seller("p", { campaignCount: 0, runCount: 0, lastRunStartAt: null, lastCampaignEndAt: null, salesSpans: [] }),
     );
     expect(screen.getByText("거래 전")).toBeInTheDocument();
-    expect(screen.getByText("0회")).toBeInTheDocument();
     expect(trackLabel()).toBe("거래 전, 누적 0회");
+  });
+});
+
+describe("칸에는 값 한 줄만 — 부가설명은 툴팁(오너 지시 2026-12-28)", () => {
+  const cell = (key: string, over: Partial<SellerSummary>) => {
+    const col = buildSellerColumns({ ...ctx, history: "columns" }).find((c) => c.key === key)!;
+    const { container } = render(<>{col.render!(seller("one", over))}</>);
+    const hint = container.querySelector(".sr-only")?.textContent ?? "";
+    return { shown: container.textContent!.replace(hint, ""), hint };
+  };
+
+  it("정보 갱신일: 경과일만 보이고 날짜는 툴팁", () => {
+    expect(cell("lastSyncedAt", { lastSyncedAt: daysAgo(3) })).toEqual({ shown: "3일 전", hint: ", 26-10-15" });
+    expect(cell("lastSyncedAt", { lastSyncedAt: daysAgo(40) }).hint).toContain("재수집 후보");
+  });
+
+  it("툴팁은 키보드 초점으로도 열린다", async () => {
+    cell("lastSyncedAt", { lastSyncedAt: daysAgo(3) });
+    await act(async () => screen.getByText("3일 전").parentElement!.focus());
+    expect(screen.getByRole("tooltip")).toHaveTextContent("26-10-15");
+  });
+
+  it("AI 점수: 오래된 분석은 점선 밑줄로만 알리고 경과는 툴팁", () => {
+    const { shown, hint } = cell("aiComposite", { aiComposite: 71, aiAnalyzedAt: daysAgo(35) });
+    expect(shown).toBe("71");
+    expect(hint).toContain("5주 경과");
+    expect(screen.getByText("71")).toHaveClass("decoration-dotted");
+  });
+
+  it("누적 캠페인: 횟수만 보이고 최근성·판매 조건 수는 툴팁", () => {
+    const { shown, hint } = cell("campaignCount", { campaignCount: 2, campaignRowCount: 5 });
+    expect(shown).toBe("2회");
+    expect(hint).toBe(", 4개월 전 종료, 5개 판매 조건");
   });
 });
