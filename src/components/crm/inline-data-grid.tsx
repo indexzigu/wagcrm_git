@@ -27,6 +27,15 @@ export type GridColumn<T extends { id: string }> = {
 
   options?: Array<{ value: string; label: string }>;
   render?: (row: T) => React.ReactNode;
+  /** 머리글 덧붙임(선택) — 주지 않은 열은 종전과 똑같이 그려진다. */
+  header?: {
+    /** 정렬 버튼 설명 — 열 이름과 실제 정렬 기준이 다를 때 그 기준을 적는다. */
+    sortTitle?: string;
+    /** 열 하나가 값 둘을 합쳐 보일 때, 다른 값으로 정렬하는 두 번째 버튼. */
+    secondSort?: { key: keyof T & string; label: string; title?: string };
+    /** 머리글 아랫줄(눈금 등). */
+    below?: React.ReactNode;
+  };
 };
 
 type InlineDataGridProps<T extends { id: string }> = {
@@ -194,6 +203,40 @@ export function InlineDataGrid<T extends { id: string }>({
     });
   }
 
+  function renderSortButton(column: GridColumn<T>, key: keyof T & string, label: string, title?: string) {
+    const isSorted = sort?.key === key;
+    return (
+      <Button
+        variant="ghost"
+        size="xs"
+        title={title}
+        className={cn(
+          "h-8 rounded-md px-2 text-[11px] font-semibold hover:bg-muted hover:text-foreground transition-colors",
+          // 아랫줄이 있으면 머리글 높이(44px)를 지키려고 버튼만 24px 로 낮춘다.
+          column.header?.below && "h-6",
+          isSorted
+            ? "text-primary font-bold bg-primary/5"
+            : "text-muted-foreground",
+          column.align === "right" && "ml-auto -mr-1",
+          column.align === "center" && "mx-auto",
+          (!column.align || column.align === "left") && "-ml-1"
+        )}
+        onClick={() => toggleSort(key)}
+      >
+        {label}
+        {isSorted ? (
+          sort.direction === "asc" ? (
+            <ArrowUpIcon className="ml-1 size-3 text-primary" />
+          ) : (
+            <ArrowDownIcon className="ml-1 size-3 text-primary" />
+          )
+        ) : (
+          <ArrowUpDownIcon className="ml-1 size-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+        )}
+      </Button>
+    );
+  }
+
   return (
     <div className={cn("rounded-2xl border border-border bg-card shadow-soft-sm overflow-hidden", className)}>
       <div className="overflow-x-auto">
@@ -217,7 +260,7 @@ export function InlineDataGrid<T extends { id: string }>({
                 </th>
               ) : null}
               {columns.map((column) => {
-                const isSorted = sort?.key === column.key;
+                const { secondSort } = column.header ?? {};
                 return (
                   <th
                     key={column.key}
@@ -229,31 +272,15 @@ export function InlineDataGrid<T extends { id: string }>({
                     )}
                     style={{ width: column.width, minWidth: 60 }}
                   >
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      className={cn(
-                        "h-8 rounded-md px-2 text-[11px] font-semibold hover:bg-muted hover:text-foreground transition-colors",
-                        isSorted
-                          ? "text-primary font-bold bg-primary/5"
-                          : "text-muted-foreground",
-                        column.align === "right" && "ml-auto -mr-1",
-                        column.align === "center" && "mx-auto",
-                        (!column.align || column.align === "left") && "-ml-1"
-                      )}
-                      onClick={() => toggleSort(column.key)}
-                    >
-                      {column.label}
-                      {isSorted ? (
-                        sort.direction === "asc" ? (
-                          <ArrowUpIcon className="ml-1 size-3 text-primary" />
-                        ) : (
-                          <ArrowDownIcon className="ml-1 size-3 text-primary" />
-                        )
-                      ) : (
-                        <ArrowUpDownIcon className="ml-1 size-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                      )}
-                    </Button>
+                    {secondSort ? (
+                      <div className="flex items-center justify-between">
+                        {renderSortButton(column, column.key, column.label, column.header?.sortTitle)}
+                        {renderSortButton(column, secondSort.key, secondSort.label, secondSort.title)}
+                      </div>
+                    ) : (
+                      renderSortButton(column, column.key, column.label, column.header?.sortTitle)
+                    )}
+                    {column.header?.below}
                   </th>
                 );
               })}

@@ -6,7 +6,7 @@ import { stringValues } from "./string-values";
 // 색 정리 후속(애플 UI 리뉴얼 뒤, 2026-10-21) — P8 「색 사용 원칙」 §1(5개 의미축)·§4(범주는 색을 받지 않는다)·
 // §5(표면 종속 대비)·세부 규칙 「hex 하드코딩 금지」를 아래 표면에 고정한다.
 //   주문 관리 액션 버튼(emerald → 형제 버튼과 같은 무채색) · 동기화 기록 「부분 실패」(amber → --status-caution*)
-//   영업 관리 팔로업 카드(amber/blue/indigo 종류별 테두리 → status-info 막대 하나) · 전환율 도넛 stroke hex → stroke-chart-1
+//   영업 관리 팔로업 카드(amber/blue/indigo 종류별 테두리 → status-info 막대 하나)
 //   셀러 포털 판매중 칩(emerald → 생애주기 status-active) · 마감 임박(amber → --status-caution*)
 //   시간대별 주문 막대(chart-1/60 흰 바탕 2.93 → chart-1/70 3.64)
 //
@@ -45,6 +45,7 @@ const FILES = [
   "components/mobile/mobile-schedule-calendar.tsx",
   "components/crm/outreach-list.tsx",
   "app/outreach/page.tsx",
+  "components/crm/outreach-metrics-panel.tsx",
   // [애플UI] 전수 정리 B — 셀러·영업·포털·로그인(2026-10-22)
   "app/sellers/[id]/page.tsx",
   "components/crm/seller-detail-content.tsx",
@@ -112,14 +113,6 @@ const REMAINING: Record<string, { hue: string; count: number; reason: string }[]
   "components/crm/schedule-gap-briefing-card.tsx": [
     { hue: "#FBF7F0", count: 1, reason: "크림 바탕 — 무채색에 가까운 바탕(범위 밖)" },
     { hue: "#1F2A30", count: 4, reason: "본문 진한 글자 — 무채색(범위 밖)" },
-  ],
-  "app/outreach/page.tsx": [
-    {
-      hue: "rose",
-      count: 6,
-      reason:
-        "오너 확인: 유지 — 「전환율 낮은 판매 조건·셀러」 순위 막대·아이콘(2026-10-21)",
-    },
   ],
   "components/auth/landing-login.tsx": [
     { hue: "#4285F4", count: 1, reason: "구글 로그인 G 로고 — 남의 상표 원색" },
@@ -215,7 +208,6 @@ describe("의미축 고정", () => {
   const outreachList = read("components/crm/outreach-list.tsx");
   const portal = read("components/portal/seller-portal-report.tsx");
   const orders = read("components/crm/order-dashboard.tsx");
-  const outreach = read("app/outreach/page.tsx");
 
   it("팔로업 카드: 종류별 분기 없이 status-info 막대 하나", () => {
     expect(outreachList).toContain("border-l-4 border-l-status-info");
@@ -232,11 +224,6 @@ describe("의미축 고정", () => {
     expect(orders).toContain("border-status-caution/30 bg-status-caution-bg text-status-caution-text");
     // 주석이 아니라 코드 문자열 값만 본다 — 경위 주석에 「bg-white」가 적혀도 오탐하지 않게.
     expect(stringValues(orders).join(" ")).not.toMatch(/\bbg-white\b(?!\/)/);
-  });
-
-  it("전환율 도넛: 두 링 모두 차트 토큰, 트랙은 무채색", () => {
-    expect(outreach.split('className="stroke-chart-1"').length - 1).toBe(2);
-    expect(outreach.split('className="stroke-slate-200"').length - 1).toBe(2);
   });
 });
 
@@ -281,9 +268,8 @@ describe("대비 — 흰 바탕 기준(§5 표면 종속)", () => {
     expect(ratio(over(token("--chart-1"), 0.6, WHITE), WHITE)).toBeLessThan(3);
   });
 
-  it("팔로업 막대(비텍스트 3:1)·도넛 링(트랙 slate-200 위 3:1)", () => {
+  it("팔로업 막대(비텍스트 3:1)", () => {
     expect(ratio(token("--status-info"), WHITE)).toBeGreaterThanOrEqual(3);
-    expect(ratio(token("--chart-1"), hex("#E2E8F0"))).toBeGreaterThanOrEqual(3);
   });
 
   it("포털 칩·부분 실패 글자가 AA(4.5:1) 이상", () => {

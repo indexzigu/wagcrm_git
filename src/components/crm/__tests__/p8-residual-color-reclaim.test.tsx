@@ -19,7 +19,7 @@
 // ⚠️ 소스 그렙은 렌더 도달을 못 본다(PR #178 이 죽은 Sheet 를 고치고 전부 green 을 받았다)
 // → 색 단언과 렌더 도달 단언을 **짝으로** 둔다. 워크트리에 `.env` 가 없어 dev 서버로 픽셀을
 // 못 보므로, 아래 jsdom 실렌더가 "DOM 에 실제로 나온 class 속성"까지 확인하는 대체 수단이다.
-// outreach 지표 타일만 실렌더가 없다 — 라우트 페이지 컴포넌트라 서버 데이터 없이는 못 세운다.
+// outreach 지표 패널은 여기서 소스로만 본다 — 실렌더는 outreach-metrics-panel.test 가 진다.
 // 그 표면은 렌더 도달 단언 + 구간 그렙 + 대비 게이트로 지킨다(무엇이 빠졌는지 명시해 둔다).
 
 import { describe, it, expect, vi } from "vitest";
@@ -67,6 +67,7 @@ const read = (rel: string) => readFileSync(join(SRC, rel), "utf8");
 const ASSET_LIBRARY = read("components/crm/asset-library.tsx");
 const SETTLEMENT_TABLE = read("components/crm/settlement-table.tsx");
 const OUTREACH_PAGE = read("app/outreach/page.tsx");
+const OUTREACH_METRICS = read("components/crm/outreach-metrics-panel.tsx");
 const OUTREACH_LIST = read("components/crm/outreach-list.tsx");
 const MOBILE_OUTREACH = read("components/mobile/mobile-outreach-view.tsx");
 const CANONICAL = read("components/crm/status-badge.tsx");
@@ -99,6 +100,7 @@ const CODE = {
   assets: stripComments(ASSET_LIBRARY),
   settlement: stripComments(SETTLEMENT_TABLE),
   outreach: stripComments(OUTREACH_PAGE),
+  outreachMetrics: stripComments(OUTREACH_METRICS),
   outreachList: stripComments(OUTREACH_LIST),
 };
 
@@ -119,11 +121,11 @@ describe("렌더 도달 (그렙이 못 보는 것 — 색 단언의 전제)", ()
     expect(read("app/settlement/settlement-page-client.tsx")).toContain("<SettlementTable");
   });
 
-  it("outreach 지표 타일은 라우트 페이지 본문 안에 있다 — CrmShell 이 감싼다", () => {
-    // 이 표면만 실렌더가 없다(서버 데이터 의존). 최소한 죽은 분기가 아님은 여기서 고정한다.
+  it("outreach 지표 패널은 라우트 페이지 본문 안에 있다 — CrmShell 이 감싼다", () => {
+    // 최소한 죽은 분기가 아님은 여기서 고정한다(렌더 동작은 outreach-page-layout.test).
     // 셸은 머리 없이 `<CrmShell>` 하나로 연다(페이지 머리 없음, 2026-10-21) — 여는 태그를 앵커로 쓴다(페이지에 하나뿐).
     expect(CODE.outreach.match(/<CrmShell>/g)).toHaveLength(1);
-    expect(slice(CODE.outreach, "<CrmShell>", "</CrmShell>")).toContain("평균 전환일");
+    expect(slice(CODE.outreach, "<CrmShell>", "</CrmShell>")).toContain("<OutreachMetricsPanel");
   });
 });
 
@@ -195,14 +197,13 @@ describe("② 후보 2 — settlement-table 입금/지급: 가드레일 2 정렬
   // 묘비 주석 참조) — 합산 바의 판매대행비 합계는 아래 판매 대행비 열과 같은 **정당한 방향축
   // 소비처**(text-money-out)라, 배지 금지 단언이 무관 표면에 오탐했다. 금지 계약 자체
   // (입금/지급 배지에 money 토큰 금지)는 불변이고 구간만 배지 렌더 블록으로 좁힌 것이다.
-  // 끝 앵커는 계산서 열의 시작(`invoiceSlots.map`)이다 — #452 슬롯화로 배지가 단일
-  // 템플릿(`moneySlots.map`)이 되면서 종전 앵커(`campaign.expectedPayoutDate` 직접
-  // 참조)가 소스에서 사라졌다(필드 접근이 `slot.expectedField` 인덱싱으로 바뀜).
+  // 구간은 입금·지급 칸 하나다 — 시작은 그 칸의 단계 목록, 끝은 바로 다음 열(총거래액)의 값이다
+  // (2026-12-28 단계 줄로 바뀌며 계산서 칸이 왼쪽으로 갔다).
   // ⚠️ CODE.* 는 주석 스트립본이라 앵커는 코드 문자열이어야 한다.
   const region = slice(
     CODE.settlement,
-    '"모든 정산 항목 선택"',
-    "invoiceSlots.map",
+    'aria-label="입금·지급 단계"',
+    "campaign.actualSales",
   );
 
   it("blue·violet 리터럴이 없다", () => {
@@ -215,19 +216,13 @@ describe("② 후보 2 — settlement-table 입금/지급: 가드레일 2 정렬
     // money-direction.ts 의 핵심 계약: 한쪽만 칠하면 "지급 = 나쁜 것"으로 오독된다.
     // #452 슬롯화 이후 대칭은 구조적이다 — 입금/지급 줄이 같은 map 템플릿 하나에서 나온다.
     //
-    // 2026-08-26 이후 완료색이 **공유 컴포넌트**(`SlotLabelBadge`)로 올라갔다.
-    // 그래서 개수는 이 열의 구간이 아니라 그 컴포넌트에서 센다 — 대칭이 더 강해졌다
-    // (이제 정산일정·계산서 **두 열**이 같은 한 곳을 쓴다).
-    // ⚠️ 구간을 종전대로 두면 색 리터럴이 0개라 `.not.toContain` 류가 전부 공허하게
-    // 초록이 된다 — 그래서 **긍정 단언**으로 소비 구조까지 고정한다.
-    const shared = slice(CODE.settlement, "function SlotLabelBadge", "interface SettlementTableProps");
-    const pair = "bg-status-success-bg text-status-success";
-    expect(shared.split(pair).length - 1, "완료색은 공유 템플릿 한 곳에만 있어야 한다").toBe(1);
-    const neutral = "bg-slate-100 text-slate-600";
-    expect(shared.split(neutral).length - 1, "미완료 중립도 공유 템플릿 한 곳에만 있어야 한다").toBe(1);
-    // 이 열이 그 공유 템플릿을 실제로 쓰는지, 그리고 슬롯 파생인지까지 고정한다 —
-    // 색 개수만 세면 map 을 걷어내고 두 줄을 다시 손으로 쓴 회귀를 못 잡는다.
-    expect(region).toContain("SlotLabelBadge");
+    // 완료색은 단계 공용 표(`STEP_BAR_CLASS`)와 공용 컴포넌트(`SettlementStep`)에만 있다 — 계산서·입금·지급이
+    // 같은 한 곳을 쓴다. ⚠️ 소비 구간에는 색 리터럴이 0개라 부정 단언만으로는 공허하게 초록이 되므로
+    // **긍정 단언**으로 소비 구조까지 고정한다.
+    const shared = slice(CODE.settlement, "type StepTone", "interface SettlementTableProps");
+    const pair = "bg-status-success";
+    expect(shared.split(pair).length - 1, "완료색은 공용 표 한 곳에만 있어야 한다").toBe(1);
+    expect(region).toContain("<SettlementStep");
     expect(region).toContain("moneySlots.map");
     // 소비처가 색을 다시 인라인하기 시작하면 여기서 깨진다.
     expect(region).not.toContain(pair);
@@ -251,9 +246,8 @@ describe("② 후보 2 — settlement-table 입금/지급: 가드레일 2 정렬
     expect(CODE.settlement).toContain("PROFIT_TONE_TEXT_DENSE[profitTone]"); // 영업이익 열
   });
 
-  it("기존 계약(status-literal-token-alignment)이 지키는 pill 은 건드리지 않았다", () => {
-    expect(CODE.settlement).toContain("badgeSizeClassName.compact");
-    expect(CODE.settlement).toContain("bg-status-success-bg");
+  it("기존 계약(status-literal-token-alignment)이 지키는 완료색은 그대로다", () => {
+    expect(CODE.settlement).toContain("bg-status-success");
     // ⛔ `text-status-urgent-text` 를 여기 되살리지 말 것 — 이 표에서 그 토큰의 유일한
     // 소비처였던 지연 경고가 2026-08-25 에 제거됐다(오너 결정). 그 짝을 지키던
     // status-literal-token-alignment 의 「지연 경고」 describe 도 함께 사라졌으므로
@@ -262,48 +256,25 @@ describe("② 후보 2 — settlement-table 입금/지급: 가드레일 2 정렬
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-describe("③ 후보 3 — outreach 평균 전환일: 창(window)은 hue 를 받지 않는다", () => {
-  // 카드 경계는 **헤더 아이콘 태그 통째로** 잡는다 — 제목 텍스트만 앵커로 쓰면 다음 카드의
-  // 여는 태그(그 안의 emerald 아이콘)까지 딸려 들어와 단언이 이웃 카드에 오탐한다(실제로 깨졌다).
-  const AVG_HEAD = '<Target className="size-3.5 text-status-info" />평균 전환일';
-  const TOP_HEAD = '<TrendingUp className="size-3.5 text-primary" />전환율 높은 판매 조건';
-  const RATE_HEAD = '<TrendingUp className="size-3.5 text-primary" />전환율';
-
-  const card = slice(CODE.outreach, AVG_HEAD, TOP_HEAD);
-
-  /**
-   * 구간이 실제로 쓰는 **유채색** 텍스트 hue 이름 집합. 셰이드(600/700/800)는 무시하고,
-   * slate 는 무채색이라 세지 않는다(§4 가 권하는 바로 그 값 — 라벨 텍스트가 쓴다).
-   */
-  const textHues = (region: string) =>
-    new Set(
-      (region.match(/text-([a-z]+)-\d{2,3}\b/g) ?? [])
-        .map((m) => m.split("-")[1])
-        .filter((hue) => hue !== "slate"),
-    );
-
-  it("violet 이 없다", () => {
-    for (const hue of RECLAIMED_HUES) {
-      expect(card, `평균 전환일 카드에 ${hue} 재유입`).not.toContain(hue);
+describe("③ 후보 3 — outreach 지표: 창(window)과 높고 낮음은 hue 를 받지 않는다", () => {
+  // 2026-12-28(시안 2번)부터 카드 6장이 접이식 패널 하나다. 도넛·순위 막대가 없어져 색을 실을 도형도 없다.
+  // ⚠️ 이 파일은 부정 단언뿐이면 비어도 초록이므로 내용 앵커를 먼저 확인한다.
+  it("앵커 — 패널이 두 창과 순위 목록을 실제로 그린다", () => {
+    for (const text of ['"전체"', '"최근 30일"', "판매 조건별 전환율", "셀러별 전환율"]) {
+      expect(CODE.outreachMetrics).toContain(text);
     }
-    // 파일 전체로도 확인 — 이 파일에서 violet 의 유일한 집이 이 타일이었다.
+  });
+
+  it("무채색만 쓴다 — 창은 라벨로, 높고 낮음은 순서와 숫자로 구분된다", () => {
+    for (const hue of RECLAIMED_HUES) {
+      expect(CODE.outreachMetrics, `지표 패널에 ${hue} 재유입`).not.toContain(hue);
+    }
+    expect(CODE.outreachMetrics).not.toMatch(/status-|money-|chart-|stroke="#/);
+    const hues = new Set(
+      (CODE.outreachMetrics.match(/(?:text|bg|border)-([a-z]+)-\d{2,3}\b/g) ?? []).map((m) => m.split("-")[1]),
+    );
+    expect([...hues].filter((hue) => hue !== "slate")).toEqual([]);
     expect(CODE.outreach, "violet 이 이 화면 어딘가로 되돌아왔다").not.toContain("violet");
-  });
-
-  it("전체·최근30일 두 창이 **같은 값**을 쓴다 — 창은 라벨로만 구분된다", () => {
-    expect(card.split("bg-status-info/10").length - 1).toBe(2);
-    expect(card.split("text-status-info").length - 1).toBe(3); // 헤더 아이콘 + 값 2개
-    expect(card).toContain("전체");
-    expect(card).toContain("최근30일");
-  });
-
-  it("자매 카드 '전환율'도 두 창을 한 값으로 그린다 — 이 통일의 근거다", () => {
-    // 이 관례가 깨지면 "창은 색을 안 받는다"는 이 화면의 전제가 사라진다.
-    // 2026-10-21: 도넛 hex(#10b981·#059669) → 두 링 모두 차트 청록 stroke-chart-1, 숫자는 무채색.
-    const donut = slice(CODE.outreach, RATE_HEAD, AVG_HEAD);
-    expect(textHues(donut), "전환율 카드 숫자에 유채색 hue 가 돌아왔다").toEqual(new Set());
-    expect(donut.split('className="stroke-chart-1"').length - 1).toBe(2);
-    expect(donut).not.toMatch(/stroke="#/);
   });
 });
 
@@ -528,14 +499,14 @@ describe("실렌더 (jsdom) — 그렙이 아니라 실제 DOM class 속성", ()
         onToggleAll={vi.fn()}
       />,
     );
-    // 배지의 보이는 글자는 축약 라벨이다 — 전체 이름(sr-only)으로 찾아 **부모 배지**에서
+    // 보이는 글자는 축약 라벨이다 — 전체 이름(sr-only)으로 단계를 찾아 그 막대에서
     // 색을 본다. ⛔ `getByText(label).className` 로 되돌리지 말 것: 잡히는 노드가 sr-only span
     // 이라 단언이 "sr-only" 를 검사하는 무의미한 초록이 된다.
     for (const label of ["공급사 입금", "셀러 지급"]) {
-      const el = screen.getByText(`${label} 완료`).parentElement!;
-      expect(el.className).toContain("bg-status-success-bg");
-      expect(el.className).toContain("text-status-success");
-      expect(el.className).not.toMatch(/blue|violet/);
+      const item = screen.getByText(`${label} 완료`).closest("li")!;
+      expect(item.firstElementChild!.className).toContain("bg-status-success");
+      expect(item.querySelector("svg")!.getAttribute("class")).toContain("text-status-success");
+      expect(item.innerHTML).not.toMatch(/blue|violet/);
     }
   });
 
@@ -608,9 +579,9 @@ describe("실렌더 (jsdom) — 그렙이 아니라 실제 DOM class 속성", ()
       />,
     );
     for (const label of ["공급사 입금", "셀러 지급"]) {
-      const el = screen.getByText(`${label} 미완료`).parentElement!;
-      expect(el.className).toContain("bg-slate-100");
-      expect(el.className).not.toContain("status-success");
+      const item = screen.getByText(`${label} 미완료`).closest("li")!;
+      expect(item.firstElementChild!.className).toContain("bg-slate-300");
+      expect(item.innerHTML).not.toContain("status-success");
     }
   });
 });

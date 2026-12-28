@@ -27,7 +27,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { StatusBadge, statusBarClassName } from "@/components/crm/status-badge";
+import { calendarBarClassName, calendarConflictRing } from "@/components/crm/calendar-bar-tone";
+import { StatusBadge } from "@/components/crm/status-badge";
 import { MONEY_DIRECTION_ICON } from "@/lib/money-direction";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -54,9 +55,8 @@ import {
 import type { ScheduleGap } from "@/lib/schedule-gap-briefing";
 import type { MobileCampaignSalesResponse } from "@/lib/mobile-campaign-sales";
 import {
-  assignMonthLanes,
   getMonthGridWeeks,
-  getWeekLaneSegments,
+  layoutWeekLanes,
   toYmd,
   type MobileCalendarEvent,
   type MonthGridDay,
@@ -84,8 +84,9 @@ type CalendarViewProps = {
 
 const DAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
 
-// 데스크톱은 세로 여유가 있어 레인을 넉넉히 — 실 캠페인을 숨기지 않는다(P3 역방향).
-const DESKTOP_MAX_LANES = 20;
+// 데스크톱은 세로 여유가 있어 실 캠페인을 숨기지 않는다(P3 역방향). 종전의 레인 상한(20)은
+// 2026-12-28 오너 승인 시안 5번으로 없앴다 — 상한을 넘은 바가 「더 있음」 표시도 없이 사라졌다.
+// 레인은 주마다 새로 채우고(`layoutWeekLanes`) 주 높이는 그 주가 쓴 레인 수로 정한다.
 const BAR_HEIGHT = 24; // px per lane
 const BAR_GAP = 4;
 const BARS_PADDING = 4;
@@ -537,6 +538,9 @@ function GroupPopoverContent({
 }
 
 // ── 범례 ────────────────────────────────────────────────────────────
+/** 바 색을 설명하는 범례 점 — 상태 여덟 개와 「일정 겹침」이 같은 모양을 쓴다. */
+const LEGEND_DOT = "size-2.5 rounded-[3px]";
+
 function CalendarLegend({ showFinance }: { showFinance?: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/30 bg-muted/20 px-3 py-2 text-[11px] text-muted-foreground">
@@ -544,12 +548,16 @@ function CalendarLegend({ showFinance }: { showFinance?: boolean }) {
         ([status, label]) => (
           <span key={status} className="inline-flex items-center gap-1">
             <span
-              className={cn("size-2.5 rounded-[3px]", statusBarClassName[status])}
+              className={cn(LEGEND_DOT, calendarBarClassName[status])}
             />
             {label}
           </span>
         ),
       )}
+      <span className="inline-flex items-center gap-1">
+        <span className={cn(LEGEND_DOT, "border border-status-urgent bg-card")} aria-hidden="true" />
+        일정 겹침
+      </span>
       <span className="mx-1 h-3 w-px bg-border" aria-hidden="true" />
       <span className="inline-flex items-center gap-1">
         <MONEY_DIRECTION_ICON.in className="size-3 text-status-caution" aria-hidden="true" />
@@ -645,9 +653,9 @@ export function CalendarView({
       })),
     [entities],
   );
-  const laneMap = React.useMemo(
-    () => assignMonthLanes(laneEvents, year, monthIndex, DESKTOP_MAX_LANES),
-    [laneEvents, year, monthIndex],
+  const weekLayouts = React.useMemo(
+    () => weeks.map((week) => ({ week, ...layoutWeekLanes(laneEvents, week) })),
+    [weeks, laneEvents],
   );
 
   return (
@@ -668,12 +676,7 @@ export function CalendarView({
         </div>
 
         {/* Weeks */}
-        {weeks.map((week) => {
-          const { segments } = getWeekLaneSegments(laneEvents, laneMap, week);
-          const laneCount =
-            segments.length > 0
-              ? Math.max(...segments.map((s) => s.lane)) + 1
-              : 0;
+        {weekLayouts.map(({ week, segments, laneCount }) => {
           const barsAreaHeight = Math.max(
             MIN_BARS_HEIGHT,
             laneCount * (BAR_HEIGHT + BAR_GAP) + BARS_PADDING * 2,
@@ -738,10 +741,11 @@ export function CalendarView({
                         type="button"
                         className={cn(
                           "pointer-events-auto absolute flex cursor-pointer items-center gap-1 overflow-hidden rounded-md px-1.5 text-left text-[11px] font-medium shadow-soft-sm transition-[filter,box-shadow] duration-150 hover:brightness-105 hover:shadow-soft-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-1",
-                          statusBarClassName[entity.status],
+                          calendarBarClassName[entity.status],
                           segment.continuesLeft && "rounded-l-none",
                           segment.continuesRight && "rounded-r-none",
-                          hasConflict && "ring-2 ring-status-urgent/50 ring-offset-1",
+                          // 반투명(/50) 링은 흰 바탕에서 2:1 남짓이라 옅은 바 둘레에서 묻힌다 — 원색으로 그린다.
+                          hasConflict && calendarConflictRing(entity.status),
                         )}
                         style={{
                           left: `calc(${((segment.colStart - 1) / 7) * 100}% + ${BAR_GUTTER}px)`,
@@ -756,10 +760,14 @@ export function CalendarView({
                         // 가운뎃점을 쓰므로 상태는 괄호로 떼어 셋이 한 줄로 섞이지 않게 한다.
                         title={`${entity.label} (${campaignStatusLabels[entity.status]})`}
                       >
-                        <span className="sr-only">{campaignStatusLabels[entity.status]}: </span>
+                        <span className="sr-only">
+                          {campaignStatusLabels[entity.status]}
+                          {hasConflict ? ", 일정 겹침" : ""}:{" "}
+                        </span>
                         {entity.kind === "group" && (
                           <span
-                            className="inline-flex h-3.5 shrink-0 items-center gap-0.5 rounded-sm bg-current/15 px-0.5 text-[9px] font-semibold leading-none"
+                            // 칩 바탕은 글자색의 10% — 15% 면 옅은 초록 바(정산완료)에서 글자 대비가 4.5 아래로 떨어진다.
+                            className="inline-flex h-3.5 shrink-0 items-center gap-0.5 rounded-sm bg-current/10 px-0.5 text-[9px] font-semibold leading-none"
                           >
                             <Boxes className="size-2.5" aria-hidden="true" />
                             {entity.memberCount}
@@ -773,7 +781,7 @@ export function CalendarView({
                       <Tooltip>
                         <TooltipTrigger asChild>{bar}</TooltipTrigger>
                         <TooltipContent>
-                          <p className="text-xs font-medium">일정 충돌:</p>
+                          <p className="text-xs font-medium">일정 겹침:</p>
                           {conflictNames.map((name) => (
                             <p key={name} className="text-xs">
                               {name}

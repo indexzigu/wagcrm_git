@@ -1,11 +1,8 @@
 /**
  * 모바일 캘린더 홈의 월 그리드 날짜 계산 + 캠페인 스팬 바 레인 배치 순수 함수.
  *
- * 레인 배치(assignMonthLanes)는 lramos33/big-calendar(MIT)의
- * calculateMonthEventPositions(src/calendar/helpers.ts)를 참조 이식한 것:
- * 일 단위 점유 배열 + 기간 내림차순 그리디 배정. 원본과의 차이 —
- * date-fns 미사용(네이티브 Date, tremor 전이 의존 직접 참조 금지 규칙),
- * 레인 3→2단 캡(MOBILE_UX_PLAN §4-1), 주 단위 세그먼트 투영(getWeekLaneSegments) 추가.
+ * 데스크톱은 주마다 레인을 새로 채우고(`layoutWeekLanes`), 모바일은 겹치는 기간을 한 줄로 합친다
+ * (`getWeekSpanUnion`). date-fns 는 쓰지 않는다(네이티브 Date — tremor 전이 의존 직접 참조 금지 규칙).
  */
 
 export type MobileCalendarEvent = {
@@ -31,7 +28,6 @@ export type WeekLaneSegment = {
   continuesRight: boolean;
 };
 
-export const MAX_EVENT_LANES = 2;
 
 export function parseYmdLocal(value: string): Date {
   const [y, m, d] = value.slice(0, 10).split("-").map(Number);
@@ -78,72 +74,6 @@ export function getMonthGridWeeks(year: number, monthIndex: number): MonthGridDa
     weeks.push(week);
   }
   return weeks;
-}
-
-/**
- * 월 전체 기준으로 이벤트별 레인(0..MAX_EVENT_LANES-1)을 배정한다.
- * 배정 실패(레인 초과)는 -1 — 주별 "+N" 카운트 대상.
- * 정렬: 기간 내림차순 → 시작일 오름차순 (lramos33 원본과 동일).
- * ponytail: 점유 추적은 해당 월의 날짜만 대상 — 앞뒤 달 채움 셀 구간에서
- * 드물게 시각적 겹침이 생길 수 있음(월 밖 기간은 클램프됨). 필요 시 그리드
- * 전체 범위 점유로 확장하는 것이 업그레이드 경로.
- */
-export function assignMonthLanes(
-  events: MobileCalendarEvent[],
-  year: number,
-  monthIndex: number,
-  // 모바일은 공간 제약으로 2단 캡(기본값). 데스크톱 캘린더는 세로 여유가 있어
-  // 더 많은 레인을 허용하려고 이 값을 상향 주입한다(초과분만 "+N" 오버플로).
-  maxLanes: number = MAX_EVENT_LANES,
-): Map<string, number> {
-  const monthStart = new Date(year, monthIndex, 1);
-  const monthEnd = new Date(year, monthIndex + 1, 0);
-
-  const occupied = new Map<string, boolean[]>();
-  for (let d = 1; d <= monthEnd.getDate(); d++) {
-    occupied.set(toYmd(new Date(year, monthIndex, d)), new Array(maxLanes).fill(false));
-  }
-
-  const sorted = [...events].sort((a, b) => {
-    const aStart = parseYmdLocal(a.startDate);
-    const bStart = parseYmdLocal(b.startDate);
-    const aDuration = dayDiff(aStart, parseYmdLocal(a.endDate));
-    const bDuration = dayDiff(bStart, parseYmdLocal(b.endDate));
-    return bDuration - aDuration || aStart.getTime() - bStart.getTime();
-  });
-
-  const lanes = new Map<string, number>();
-
-  for (const event of sorted) {
-    const start = parseYmdLocal(event.startDate);
-    const end = parseYmdLocal(event.endDate);
-    if (end.getTime() < monthStart.getTime() || start.getTime() > monthEnd.getTime()) {
-      continue;
-    }
-    const clampedStart = maxDate(start, monthStart);
-    const clampedEnd = minDate(end, monthEnd);
-    const dayKeys: string[] = [];
-    for (let cursor = clampedStart; cursor.getTime() <= clampedEnd.getTime(); cursor = addDays(cursor, 1)) {
-      dayKeys.push(toYmd(cursor));
-    }
-
-    let lane = -1;
-    for (let i = 0; i < maxLanes; i++) {
-      if (dayKeys.every((key) => occupied.get(key)?.[i] === false)) {
-        lane = i;
-        break;
-      }
-    }
-    if (lane !== -1) {
-      for (const key of dayKeys) {
-        const slots = occupied.get(key);
-        if (slots) slots[lane] = true;
-      }
-    }
-    lanes.set(event.id, lane);
-  }
-
-  return lanes;
 }
 
 export type WeekSpanUnionSegment = {
@@ -206,43 +136,62 @@ export function getWeekSpanUnion(
   return merged;
 }
 
-/** 한 주(7일)에 겹치는 이벤트를 레인별 스팬 세그먼트로 투영한다. */
-export function getWeekLaneSegments(
+/**
+ * 한 주의 레인을 그 주 안에서만 배정한다(데스크톱 캘린더, 2026-12-28 오너 승인 시안 5번).
+ *
+ * 종전의 월 전체 기준 배정은 한 캠페인을 모든 주에서 같은 높이에 두는 대신,
+ * 다른 주에 자리를 잡은 바 때문에 이 주에 빈 층이 남는다. 여기서는 주마다 새로 채워
+ * 레인 번호에 빈 곳이 없고, 상한도 없어 어떤 바도 빠지지 않는다. 대신 주가 바뀌면 같은
+ * 캠페인의 높이가 달라질 수 있다(오너가 시안에서 확인한 맞바꿈).
+ *
+ * 정렬은 이 주 안으로 자른 기간으로 본다: 시작 열 → 긴 것 먼저 → 원래 시작일 → id.
+ * 그래서 주 중간에 끝나는 바가 한 주를 채우는 바 아래로 내려간다. 앞뒤 달 채움 칸에만
+ * 걸친 이벤트도 그린다.
+ */
+export function layoutWeekLanes(
   events: MobileCalendarEvent[],
-  laneMap: Map<string, number>,
   week: MonthGridDay[],
-): { segments: WeekLaneSegment[]; overflowCount: number } {
+): { segments: WeekLaneSegment[]; laneCount: number } {
   const weekStart = week[0].date;
   const weekEnd = week[6].date;
 
-  const segments: WeekLaneSegment[] = [];
-  let overflowCount = 0;
+  const clamped = events
+    .map((event) => {
+      const start = parseYmdLocal(event.startDate);
+      // 종료일이 시작일보다 앞선 잘못된 값이면 폭이 0 이하가 되어 바가 사라진다 — 하루짜리로 본다.
+      return { event, start, end: maxDate(start, parseYmdLocal(event.endDate)) };
+    })
+    .filter(({ start, end }) => end >= weekStart && start <= weekEnd)
+    .map(({ event, start, end }) => {
+      const segStart = maxDate(start, weekStart);
+      return {
+        event,
+        start,
+        colStart: dayDiff(weekStart, segStart) + 1,
+        colSpan: dayDiff(segStart, minDate(end, weekEnd)) + 1,
+        continuesLeft: start < weekStart,
+        continuesRight: end > weekEnd,
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.colStart - b.colStart ||
+        b.colSpan - a.colSpan ||
+        a.start.getTime() - b.start.getTime() ||
+        (a.event.id < b.event.id ? -1 : a.event.id > b.event.id ? 1 : 0),
+    );
 
-  for (const event of events) {
-    const start = parseYmdLocal(event.startDate);
-    const end = parseYmdLocal(event.endDate);
-    if (end.getTime() < weekStart.getTime() || start.getTime() > weekEnd.getTime()) {
-      continue;
-    }
-    const lane = laneMap.get(event.id) ?? -1;
-    if (lane === -1) {
-      overflowCount += 1;
-      continue;
-    }
-    const segStart = maxDate(start, weekStart);
-    const segEnd = minDate(end, weekEnd);
-    const colStart = dayDiff(weekStart, segStart) + 1;
-    const colSpan = dayDiff(segStart, segEnd) + 1;
-    segments.push({
-      event,
-      lane,
-      colStart,
-      colSpan,
-      continuesLeft: start.getTime() < weekStart.getTime(),
-      continuesRight: end.getTime() > weekEnd.getTime(),
-    });
-  }
+  /** 레인별로 마지막 바가 끝나는 열(1~7). */
+  const laneEnds: number[] = [];
+  const segments = clamped.map(
+    ({ event, colStart, colSpan, continuesLeft, continuesRight }): WeekLaneSegment => {
+      const free = laneEnds.findIndex((lastCol) => lastCol < colStart);
+      const lane = free === -1 ? laneEnds.length : free;
+      laneEnds[lane] = colStart + colSpan - 1;
+      return { event, lane, colStart, colSpan, continuesLeft, continuesRight };
+    },
+  );
 
   segments.sort((a, b) => a.lane - b.lane || a.colStart - b.colStart);
-  return { segments, overflowCount };
+  return { segments, laneCount: laneEnds.length };
 }

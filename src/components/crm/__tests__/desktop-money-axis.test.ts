@@ -21,6 +21,7 @@ const SETTLEMENT_PAGE = read("src/app/settlement/settlement-page-client.tsx");
 const COMPLETED_TABLE = read("src/components/crm/settlement-completed-table.tsx");
 const SIDE_PANEL = read("src/components/crm/campaign-side-panel.tsx");
 const PNL = read("src/components/crm/pnl-report-client.tsx");
+const PNL_WATERFALL = read("src/components/crm/pnl-waterfall.tsx");
 const INFLOW = read("src/components/crm/inflow-report-client.tsx");
 const SELECTION_BAR = read("src/components/crm/settlement-selection-bar.tsx");
 
@@ -108,9 +109,10 @@ describe("성과 리포트 — 손익", () => {
     expect(PNL).not.toContain('emphasis === "cost" && "text-money-out"');
   });
 
-  it("손익 타일은 각자 부호를 본다 (세전 흑자·세후 적자가 갈릴 수 있다)", () => {
-    expect(PNL).toContain("amount={totals.preTaxOperatingProfit}");
-    expect(PNL).toContain("amount={totals.afterTaxOperatingProfit}");
+  it("손익 두 줄은 각자 부호를 본다 (세전 흑자·세후 적자가 갈릴 수 있다)", () => {
+    // 줄마다 자기 금액으로 판정한다 — 렌더 동작은 `pnl-waterfall.test.tsx` 가 고정한다.
+    expect(PNL_WATERFALL).toContain("resolveProfitTone(row.amount)");
+    expect(PNL_WATERFALL).toContain("resolveProfitTone(netProfit)");
   });
 
   it("적자 배지가 status-urgent 로 정렬됐다 (shadcn 범용 destructive 폐기)", () => {
@@ -154,9 +156,9 @@ describe("밀도 축 — 표·원장은 적자만 칠한다", () => {
 });
 
 describe("밀도 축 — 초점 값은 양쪽 부호를 칠한다", () => {
-  it("손익 리포트 KPI 타일 (화면당 2개)", () => {
-    // 타일은 세전·세후 둘뿐이라 색이 여전히 값의 함수다. 여기서 초록을 걷는 것도 회귀다.
-    expect(PNL).toContain('tone && PROFIT_TONE_TEXT[tone]');
+  it("손익 리포트 「남는 돈」 (화면당 1개)", () => {
+    // 결론 하나뿐이라 색이 여전히 값의 함수다. 여기서 초록을 걷는 것도 회귀다.
+    expect(PNL_WATERFALL).toContain('tone && PROFIT_TONE_TEXT[tone]');
   });
 
   it("캠페인 상세 패널 헤더 요약 (패널당 1개)", () => {

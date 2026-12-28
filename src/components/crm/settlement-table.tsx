@@ -1,7 +1,6 @@
 "use client";
 
-import { FileSpreadsheet, Loader2 } from "lucide-react";
-import { badgeSizeClassName } from "@/components/ui/badge";
+import { Check, FileSpreadsheet, Loader2 } from "lucide-react";
 import { DataEmpty } from "@/components/ui/empty";
 import {
   settlementCheckboxCol,
@@ -17,112 +16,97 @@ import {
   resolveCampaignMoneySlots,
   resolveSlotBadgeText,
 } from "@/lib/tax-filing-board";
+import { getSettlementProgress } from "@/lib/settlement-progress";
 
 
 /**
- * 정산일정·계산서 배지의 **한글 라벨 문법**(오너 확정 2026-10-22 — 아이콘 문법을 대체).
+ * 정산 단계 줄(오너 승인 2026-12-28, 시안 1번) — 「계산서」 두 단계와 「입금·지급」 두 단계를 한 줄로 이어
+ * 왼쪽에서 오른쪽으로 읽게 한다. 단계마다 **짧은 이름 한 줄 + 날짜 한 줄**이 전부다.
  *
- * 배지 글자는 「상대(2글자) + 행위(2글자)」다 — `공급 입금` · `셀러 지급` · `공급 발행` · `셀러 수취`.
- * 완료 여부는 글자가 아니라 **색과 테두리**가 진다(아래 SlotLabelBadge).
+ * ## 폭과 높이가 이 칸의 계약이다
+ * 오너가 시안에서 지적한 것은 둘이다 — 단계가 세 줄로 쌓이는 것, 긴 이름 때문에 가로 스크롤이 생기는 것.
+ * - 글자 줄은 두 개뿐이고 둘 다 줄바꿈하지 않는다. 진행 표시는 글자 줄이 아니라 위쪽 3px 막대가 진다.
+ * - 이름은 종전 배지의 「상대 2자 + 행위 2자」(오너 확정 2026-10-22, `resolveSlotBadgeText`)를 그대로 쓴다.
+ *   ⛔ 「공급사 계산서 수취」 같은 전체 이름을 보이는 글자로 되돌리지 말 것 — 폭이 두 배가 된다.
+ *   전체 이름은 `title` 과 화면리더 글자가 진다.
+ * - 두 열의 폭 합(128+128)은 종전과 같아 표 최소폭(994)이 늘지 않는다.
  *
- * ## 왜 아이콘에서 돌아왔나
- * 2026-08-26 에 같은 칸을 글리프 2개(주체 + 화살표/문서)로 바꿨었다 — 목적은 가로 스크롤
- * 제거였다. 그 뒤 사이드바가 호버 오버레이로 바뀌어(#528) 1280px 에서 카드 안쪽 폭이
- * 1126px 가 되었고 표 최소폭(994)과의 여유가 생겼다. 오너가 「아이콘이 눈에 잘 안 들어온다」고
- * 지적해 낱말로 되돌리되, 종전 한글 배지(「공급사 입금」 5자, 64px)보다 짧은 4자로 줄여
- * 폭 증가를 열당 몇 px 로 묶었다.
+ * ## 왜 열을 하나로 합치지 않았나
+ * 계산서만, 또는 지급만 세로로 훑는 종전의 쓰임을 지키고, 「공급 수취」가 계산서라는 뜻을 머리글이 계속
+ * 말하게 하려고 `<th>` 는 둘로 두고 막대만 이어 보이게 한다. 모든 채널이 계산서 두 칸을 가지므로
+ * (`resolveCampaignInvoiceSlots`) 같은 단계가 행마다 같은 자리에 온다.
  *
- * ⛔ **「공급」을 「공급사」로 되돌리지 말 것** — 이 칸의 축약은 폭 예산 때문이다(아래 열 폭 주석).
- * 전체 이름(「공급사 지급 미완료」)은 `sr-only`·`title` 이 그대로 진다 — 화면리더·호버·페이지 내
- * 찾기(Ctrl+F)에서 종전과 같은 낱말로 잡힌다. 예외 하나: 해당 없음 칸의 이름은 「해당 없음」 →
- * 「해당없음」으로 붙였다(상태 낱말 붙여쓰기, P2 화면 문구 기준 ②) — 띄어 쓴 형태로는 더 안 잡힌다.
+ * ⚠️ 두 열이 **다른 낱말**을 쓰는 것이 방향 혼동(접근성 검토 2026-08-26)의 해법이다 — 계산서는 「발행·수취」,
+ * 돈은 「입금·지급」. ⛔ 두 열을 같은 화살표·기호 어휘로 압축하지 말 것.
  *
- * ⚠️ 두 열이 **다른 낱말**을 쓰는 것이 아이콘 시절 접근성 검토 차단 사유(2026-08-26)의 해법이다.
- * 같은 상대에 대해 두 열의 방향은 항상 반대다(우리가 계산서를 발행하면 돈이 들어온다 —
- * `resolveCampaignMoneySlots` 주석의 규칙). 「입금·지급」 과 「발행·수취」 는 한 어휘로 묶이지
- * 않으므로 왼쪽에서 배운 방향을 오른쪽에 적용해 뜻이 뒤집히는 일이 없다.
- * ⛔ 그러니 두 열을 같은 화살표·기호 어휘로 「압축」하지 말 것.
+ * ⚠️ 낱말이 방향을 지고 색은 **진행 여부**만 진다: 초록 = 완료, 청록 = 다음 할 단계(오너 결정 2026-07-30 · 승인 시안 2026-12-28). `money-direction.ts` 위반이 아니다 —
+ * 방향 토큰으로 옮기는 안은 대비 미달(3.93)로 기각됐다.
  *
- * ⚠️ **`money-direction.ts` 와의 계약 긴장 — 위반이 아니다.** 그 파일은 방향을 "아이콘 + 색
- * 한 쌍"으로 말하라고 하지만 여기서는 낱말이 방향을 지고 색은 **완료 여부**가 쓴다
- * (오너 결정 2026-07-30, 방향 토큰은 자기 틴트 위 3.93 으로 실측 기각). ⛔ 이 주석 없이 두면
- * 다음 세션이 「방향색 누락」으로 오판해 되돌린다.
- *
- * ⛔ **축약 라벨을 여기서 조립하지 말 것** — `resolveSlotBadgeText`(tax-filing-board SSOT)가
- * 상대 축약 표와 조합 규칙을 함께 소유한다. 화면이 「공급」 매핑을 다시 들면 SSOT 문구를 고칠 때
- * 조용히 어긋난다. 분기도 한글 문자열 비교가 아니라 코드값으로 한다.
+ * ⛔ **이름을 여기서 조립하지 말 것** — `resolveSlotBadgeText`(tax-filing-board SSOT)가 축약 표를 소유한다.
  */
 
-/** 「해당 없음」 칸의 날짜 자리 낱말. 상태 낱말은 붙여 쓴 한 낱말이다(P2 화면 문구 기준 ②). */
+/** 「해당 없음」 단계의 날짜 자리 낱말. 상태 낱말은 붙여 쓴 한 낱말이다(P2 화면 문구 기준 ②). */
 const INAPPLICABLE_WORD = "해당없음";
 
+type StepTone = "done" | "next" | "todo" | "na";
+
+const STEP_BAR_CLASS: Record<StepTone, string> = {
+  done: "bg-status-success",
+  next: "border border-primary bg-primary-tint",
+  todo: "bg-slate-300",
+  na: "border-t border-dashed border-slate-400",
+};
+
+const STEP_TEXT_CLASS: Record<StepTone, string> = {
+  done: "text-slate-600",
+  next: "font-semibold text-primary",
+  todo: "text-slate-600",
+  na: "text-slate-600",
+};
+
 /**
- * 라벨 배지 하나. 시각 사용자는 짧은 낱말로, 화면리더 사용자는 `sr-only` 의 전체 이름으로 받는다.
+ * 단계 하나. 완료는 막대 색에 더해 체크 표시로, 다음 할 단계는 굵은 글자로, 미완료는 「예정」·「미완료」 낱말로
+ * 갈린다 — 색만으로 전하지 않는다(SC 1.4.1).
  *
- * - **접근 가능한 이름은 `sr-only` 텍스트가 소유한다** — 보이는 축약 낱말은 `aria-hidden`.
- *   축약과 전체 이름을 둘 다 낭독시키면 행마다 같은 말이 두 번 나온다.
- *   ⛔ `role="img"` + `aria-label` 로 바꾸지 말 것: `aria-label` 은 브라우저 페이지 내 찾기에
- *   걸리지 않아 오너가 "셀러 지급"으로 행을 찾던 조작이 **조용히 사라진다**.
- * - **`sr-only` 문구는 SSOT 파생이다** — 전체 라벨에 완료 상태를 덧붙인다. 완료 여부는 화면에서
- *   색으로 전달되므로 화면리더에는 이 문구가 유일한 경로다(SC 1.4.1).
- * - **`title` 은 `aria-hidden` 안쪽 span 이 진다** — 바깥에 두면 이름의 부분집합이 배지마다
- *   중복 낭독된다. `aria-hidden` 요소의 `title` 도 네이티브 툴팁은 그대로 뜬다.
- * - ⚠️ `inline-flex items-center` 는 장식이 아니다 — 없으면 `h-4`(16px) 박스 안에서 글자가
- *   위로 붙어 날짜와 어긋난다(오너 신고 정렬 결함). ⛔ `badgeSizeClassName.compact` 에 넣어
- *   해결하지 말 것(무관한 소비처가 공유하는 전역 토큰이다).
- * - `px-1` 은 compact 토큰의 좌우 6px 를 이 배지에서만 4px 로 줄인다 — 표 열 폭(128) 안에
- *   「배지 + 날짜」 를 한 줄로 넣는 여유가 이것으로 2px → 6px 가 된다(아래 colgroup 주석).
- *   ⛔ 열을 넓혀 해결하지 말 것: 이웃 열에서 빌리면 브랜드명이 말줄임되거나 캠페인명이 갈라진다.
- * - `min-w-[5em] justify-center` 는 「상대만 있는」 해당 없음 배지(2자)를 4자 배지와 같은 폭으로
- *   맞춰 옆 날짜·낱말의 시작점을 세로로 맞춘다. `em` 이라 사용자가 최소 글꼴을 키우면 함께 커진다.
- *   `h-auto min-h-4` 는 그때 `h-4` 가 글자를 자르지 않게 하는 짝이다.
+ * - **접근 가능한 이름은 `sr-only` 가 소유한다** — 보이는 축약은 `aria-hidden`. ⛔ `aria-label` 로 바꾸지 말 것:
+ *   페이지 내 찾기에 안 걸려 "셀러 지급"으로 행을 찾던 조작이 사라진다.
+ * - `title` 은 `aria-hidden` 안쪽이 진다 — 바깥에 두면 같은 이름이 두 번 낭독된다.
+ * - ⛔ 이 컴포넌트 안에 지연·심각도 색을 넣지 말 것(아래 표 본문의 지연 경고 주석).
  */
-function SlotLabelBadge({
+function SettlementStep({
   text,
   label,
   tone,
   statusSuffix,
+  date,
+  dateText,
 }: {
   text: string;
   label: string;
-  tone: "done" | "todo" | "na";
+  tone: StepTone;
   statusSuffix: string;
+  /** 전체 날짜(연도 포함) — 화면에는 월·일만 보이고 이 값은 title·화면리더가 쓴다. */
+  date: string | null;
+  dateText: string;
 }) {
-  // 「해당 없음」 칸은 `statusSuffix` 가 **사유**다(예 "개인 셀러(원천징수 대상)") — 이름에 실린다.
   const fullText = [label, statusSuffix].filter(Boolean).join(" ");
-  // 완료 테두리는 **불투명**이어야 한다 — 알파를 섞으면 흰 셀 위 1.56:1 로 사실상 안 보인다
-  // (구 반투명 primary·destructive 링을 폐기한 것과 같은 실패 유형). 불투명은
-  // 흰 셀 5.48 · 배지 fill 5.21 · 선택 행 틴트 5.03 으로 세 표면 모두 통과하고, 완료 여부가
-  // **색 말고도** 남아 색각 이상·흑백 시야에서도 구분된다(SC 1.4.1).
-  //
-  // ⚠️ na 와 todo 는 **의도적으로 같은 색이다.** 종전에 「해당 없음」만 한 단계 흐렸는데
-  // (4.34:1) 10px 텍스트 AA(4.5) 미달이었다. 둘의 구분은 미완료의 **점선 테두리**와 해당 없음의
-  // 날짜 자리 낱말이 진다. ⛔ 「해당 없음」을 다시 흐리게 만들지 말 것.
-  //
-  // ⚠️ 이 근거를 className 속성 **안쪽 주석으로 옮기지 말 것** — 소스 스캔 계약
-  // (status-literal-token-alignment)이 그 속성 안을 훑으므로, 금지 문자열을 인용한 주석이
-  // 자기 자신을 위반으로 잡는다(이 레포가 세 번 밟은 함정).
-  // ⛔ 이 문단에 **백틱을 쓰지 말 것**: 스캐너 정규식이 백틱을 문자열 시작으로 물어 다음
-  // 백틱까지 수백 자를 통째로 삼키고, 그러면 진짜 className 블록이 매치에서 빠진다 —
-  // 단언이 삼켜진 덩어리를 보고 통과하는 **가짜 초록**이 된다(2026-08-26 실측으로 잡았다).
   return (
-    <span
-      className={cn(
-        badgeSizeClassName.compact,
-        "inline-flex h-auto min-h-4 min-w-[5em] items-center justify-center whitespace-nowrap px-1 font-semibold",
-        tone === "done"
-          ? "bg-status-success-bg text-status-success ring-1 ring-status-success"
-          : "bg-slate-100 text-slate-600",
-        tone === "todo" && "outline-1 outline-dashed outline-slate-500 -outline-offset-1",
-      )}
-    >
-      {/* `title` 과 `sr-only` 는 **같은 문자열**이다 — 시각 사용자(호버)와 화면리더가 같은
-          내용을 받는다. ⛔ `title` 을 이 바깥 span 으로 올리지 말 것(그러면 이름의 사본이 낭독된다). */}
-      <span aria-hidden="true" title={fullText}>
-        {text}
+    <li className="min-w-0" aria-current={tone === "next" ? "step" : undefined}>
+      <span aria-hidden="true" className={cn("mb-1 block h-[3px] rounded-full", STEP_BAR_CLASS[tone])} />
+      <span
+        aria-hidden="true"
+        title={[fullText, date].filter(Boolean).join(" · ")}
+        className={cn("block whitespace-nowrap text-[10px] leading-4 tracking-tight", STEP_TEXT_CLASS[tone])}
+      >
+        <span className="flex items-center gap-0.5">
+          {tone === "done" ? <Check className="size-2.5 shrink-0 text-status-success" strokeWidth={3} /> : null}
+          {text}
+        </span>
+        <span className="block tabular-nums">{dateText}</span>
       </span>
       <span className="sr-only">{fullText}</span>
-    </span>
+      {date ? <span className="sr-only">{date}</span> : null}
+    </li>
   );
 }
 
@@ -145,11 +129,17 @@ const formatCurrency = (value: number | null | undefined) => {
   return Math.round(Number(value)).toLocaleString();
 };
 
-const formatScheduleDate = (value: string | null | undefined) => {
-  if (!value) return "-";
-  const [year, month, day] = value.slice(0, 10).split("-");
-  return year && month && day ? `${year.slice(2)}-${month}-${day}` : "-";
+const datePart = (value: string | null | undefined) => {
+  const day = value?.slice(0, 10) ?? "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
 };
+
+/** 「12.26」 — 좁은 칸이라 연도는 뺀다. 연도까지는 title·화면리더 글자가 말한다. */
+const formatMonthDay = (day: string) => day.slice(5).replace("-", ".");
+
+/** 판매 기간 「12.07 ~ 12.23」. 날짜 해석은 종전과 같은 `formatDate`(YY-MM-DD)에 맡기고 연도만 뗀다. */
+const periodText = (campaign: Pick<CampaignRow, "startDate" | "endDate">) =>
+  [campaign.startDate, campaign.endDate].map((value) => formatDate(value).replace(/^\d{2}-(\d{2})-(\d{2})$/, "$1.$2")).join(" ~ ");
 
 export function SettlementTable({
   campaigns,
@@ -211,27 +201,17 @@ export function SettlementTable({
                     변경을 할 때는 **넓은 뷰포트에서 다시 잰다.** */}
                 <col />
                 {/* 브랜드·거래처 — 실측 필요폭 73px(내용 최대 41 + 여백 32)에 13px 여유.
-                    종전 110 은 아이콘화 이전 총폭이 이미 넘치던 시절의 값이라 근거가 없었다.
+                    종전 110 은 총폭이 이미 넘치던 시절의 값이라 근거가 없었다.
                     ⚠️ 이 둘이 폭 예산의 마지막 완충이다 — 더 줄이면 긴 브랜드명 말줄임이 빨라진다.
-                    ⛔ 정산일정·계산서 폭을 늘리려고 여기서 빌리지 말 것: 2026-10-22 에 80 으로 줄여 보니
-                    1280px 에서 8자 영문 대문자 브랜드명(데모 데이터)이 말줄임됐다. 캠페인명(흡수 열)에서
-                    빌려도 「(3차)」 회차 표기가 두 줄로 갈라졌다 — 그래서 배지 쪽을 줄였다(SlotLabelBadge). */}
+                    ⛔ 정산 단계 폭을 늘리려고 여기서 빌리지 말 것: 2026-10-22 에 80 으로 줄여 보니
+                    1280px 에서 8자 영문 대문자 브랜드명(데모 데이터)이 말줄임됐다. */}
                 <col style={settlementFluidCol(86)} />
                 <col style={settlementFluidCol(86)} />
-                {/* 정산일정·계산서는 **같은 구조**(라벨 배지 + 날짜)라 폭도 같다.
-                    128 = 여백(8+8) + 배지(50, 「공급 입금」 4자) + 간격(6) + 날짜(50) + 여유 6.
-                    배지·날짜 폭은 2026-10-22 최소폭(표 994px) 실렌더 실측이다. 배지 좌우 여백을 4px 로
-                    줄인 것(SlotLabelBadge 의 px-1)이 이 여유의 전제다 — 기본 6px 면 여유가 2px 뿐이다.
-                    ⛔ 「미완료」·「해당없음」 낱말을 위해 더 넓히지 말 것(2026-10-08 ss-ux 판정) — 캠페인명이
-                    대신 두 줄로 감긴다. 낱말은 날짜가 없을 때 날짜 자리에 들어가고, 날짜가 있는 미완료는
-                    배지의 점선 테두리가 진다(아래 SlotLabelBadge).
-                    ⛔ 다시 좁히지 말 것 — 종전 150px 는 콘텐츠 118px 로 날짜가 두 줄로 감겼다
-                    (실측 줄 높이 32px, 오너 신고 2026-08-25). 이력: 한글 배지(64px) 시절 170 →
-                    아이콘(40px) 128 → 4자 라벨(50px) 128.
-                    ⚠️ 아래 폭은 **한 벌로 계산됐다**(합 = 표 최소폭 994). 금액 4열의 여백을
-                    px-4→px-2 로 줄이고 실측 필요폭에 맞춘 것이 전제이므로, 한 열만 되돌리면
-                    가로 스크롤이 되살아난다. 실측 근거: 1280px 뷰포트에서 종전 1293px(스크롤
-                    296px) → 994px(스크롤 0). */}
+                {/* 계산서·입금·지급은 단계 두 개씩을 담는 **같은 구조**라 폭도 같다.
+                    128 = 여백(8+2) + 단계 57 × 2 + 사이 4. 단계 하나의 필요폭은 체크 10 + 2 + 「공급 지급」 4자 42 = 54.
+                    ⛔ 단계 이름이나 날짜에 글자를 더하지 말 것 — 여유가 3px 뿐이고, 열을 넓히면 표 최소폭(994)이
+                    늘어 1280px 에서 가로 스크롤이 되살아난다(오너 지적 2026-12-28).
+                    ⚠️ 아래 폭은 **한 벌로 계산됐다**(합 = 994). 한 열만 바꾸면 안 된다. */}
                 <col style={settlementFluidCol(128)} />
                 <col style={settlementFluidCol(128)} />
                 <col style={settlementFluidCol(82)} />
@@ -253,11 +233,9 @@ export function SettlementTable({
                   <th className="px-4 py-3">캠페인명</th>
                   <th className="px-4 py-3">브랜드</th>
                   <th className="px-4 py-3">거래처</th>
-                  <th className="px-2 py-3">정산일정</th>
-                  {/* 헤더 축은 내용 축을 따른다 — 이 표의 나머지 열이 전부 그렇다
-                      (금액 열 = text-right 헤더 + 우측 정렬 값). 종전 text-center 는
-                      좌측 정렬된 배지 위에 헤더만 가운데 떠 있어 이탈값이었다. */}
-                  <th className="px-2 py-3">계산서</th>
+                  {/* 읽는 순서 = 일하는 순서: 계산서가 항상 돈보다 먼저다(`settlement-progress.ts`). */}
+                  <th className="py-3 pl-2 pr-0.5">계산서</th>
+                  <th className="py-3 pl-0.5 pr-2">입금·지급</th>
                   <th className="px-2 py-3 text-right">총거래액</th>
                   <th className="px-2 py-3 text-right">수수료매출</th>
                   <th className="px-2 py-3 text-right">셀러지급액</th>
@@ -269,10 +247,12 @@ export function SettlementTable({
                   const isSelected = selectedIds.includes(campaign.id);
                   const profitTone = resolveProfitTone(campaign.operatingProfit);
                   const invoiceSlots = resolveCampaignInvoiceSlots(campaign);
-                  // 정산일정 칸도 계산서 칸과 같은 방식으로 채널 슬롯에서 파생한다 —
+                  // 입금·지급 칸도 계산서 칸과 같은 방식으로 채널 슬롯에서 파생한다 —
                   // 자사몰은 지급(공급사)+지급(셀러) 두 줄이고 입금 줄이 없다(#452,
                   // 정산 카드와 같은 SSOT). 여기서 입금/지급을 하드코딩하면 카드와 갈린다.
                   const moneySlots = resolveCampaignMoneySlots(campaign.salesChannel);
+                  // 「다음 할 단계」 판정은 캠페인 상세의 「정산처리」 목록과 같은 규칙이다 — 여기서 다시 세지 않는다.
+                  const nextStepKey = getSettlementProgress(campaign).next?.key ?? null;
 
                   return (
                     <tr
@@ -291,26 +271,27 @@ export function SettlementTable({
                         />
                       </td>
                       <td className="min-w-0 px-4 py-3">
-                        <div className="flex min-w-0 flex-col gap-1">
-                          <button
-                            type="button"
-                            onClick={() => onSelectCampaign(campaign)}
-                            // 한 줄 말줄임이면 끝의 회차가 먼저 잘려 같은 딜·셀러의 회차끼리 구별이 안 된다 —
-                            // 두 줄까지 보이고 그 너머는 title 로.
-                            className="max-w-full break-words line-clamp-2 text-left font-medium text-foreground hover:underline"
-                            title={`${campaign.dealName} - ${campaign.sellerName}${campaign.roundNumber ? ` (${campaign.roundNumber}차)` : ""}`}
-                          >
-                            {campaign.dealName} - {campaign.sellerName}
-                            {campaign.roundNumber ? (
-                              <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
-                                ({campaign.roundNumber}차)
-                              </span>
-                            ) : null}
-                          </button>
-                          <span className="text-[10px] text-muted-foreground">
-                            {formatDate(campaign.startDate)} ~ {formatDate(campaign.endDate)}
+                        {/* 이름 한 줄 + 「셀러 (N차) · 기간」 한 줄, 합쳐 두 줄까지(오너 지적 2026-12-28 — 종전에는 긴
+                            이름이 두 줄로 감겨 세 줄이 됐다). 회차·기간은 줄어들지 않고 셀러 이름만 말줄임되므로
+                            같은 판매 조건의 회차끼리 구별이 사라지지 않는다. */}
+                        <button
+                          type="button"
+                          onClick={() => onSelectCampaign(campaign)}
+                          className="group flex w-full min-w-0 flex-col gap-0.5 text-left"
+                          title={`${campaign.dealName} - ${campaign.sellerName}${campaign.roundNumber ? ` (${campaign.roundNumber}차)` : ""} · ${formatDate(campaign.startDate)} ~ ${formatDate(campaign.endDate)}`}
+                        >
+                          <span className="block w-full truncate font-medium text-foreground group-hover:underline">
+                            {campaign.dealName}
                           </span>
-                        </div>
+                          <span className="flex w-full min-w-0 items-center gap-1 text-[10px] text-muted-foreground">
+                            <span className="truncate">{campaign.sellerName}</span>
+                            {campaign.roundNumber ? (
+                              <span className="shrink-0">({campaign.roundNumber}차)</span>
+                            ) : null}
+                            <span aria-hidden="true" className="shrink-0">·</span>
+                            <span className="shrink-0 whitespace-nowrap tabular-nums">{periodText(campaign)}</span>
+                          </span>
+                        </button>
                       </td>
                       <td className="min-w-0 px-4 py-3">
                         <span className="block truncate text-[11px] text-slate-600">
@@ -322,55 +303,81 @@ export function SettlementTable({
                           {campaign.partnerName || "-"}
                         </span>
                       </td>
-                      <td className="px-2 py-3 text-xs text-slate-600">
-                        {/* 이 두 배지의 색은 **자금 방향축이 아니다**(오너 결정 2026-07-30).
-                            방향(입금/지급)은 배지의 라벨 텍스트가 이미 말하고, 색이 나르는 정보는
-                            `is*Completed` — 즉 **완료 여부**다. 방향축은 같은 행에서 이미 자기 자리를
-                            쓰고 있다(아래 판매 대행비 열의 `text-money-out`).
-                            ⛔ 방향 토큰(`--money-out`)으로 옮기는 안은 **실측으로 기각**: 자기 /10 틴트
-                            위에서 3.93 으로 10px font-semibold 의 AA(4.5) 미달이다. 그 토큰은 흰 배경
-                            4.70 이라 `-text` 짝이 없어, 이 안은 신규 토큰 신설을 요구했다(P8 §5).
-                            따라서 축은 완료 여부(생애주기/진행)이고 가드레일 2 가 적용된다 — 구
-                            blue-50/violet-600 리터럴을 StatusBadge 어휘로 옮긴다. 같은 행 오른쪽 끝
-                            "정산 완료" pill 과 같은 어휘다(정산 페이지 상단 Tracker 도 이 어휘를
-                            썼지만 그 카드는 #442 로 제거됐다).
-                            입금·지급은 **대칭으로** 움직인다(`money-direction.ts` 의 핵심 계약 —
-                            한쪽만 칠하면 "지급 = 나쁜 것"으로 오독된다).
-                            대비: --status-success on --status-success-bg = 5.21 ✅ */}
-                        <div className="flex flex-col gap-1">
-                          {/* 줄 구성은 moneySlots(채널 파생)가 정한다 — 자사몰은 「공급사 지급 /
-                              셀러 지급」 두 줄(입금 없음), 그 외는 종전과 같은 입금+지급이다.
-                              배지에 상대를 병기하는 이유: 자사몰의 두 줄이 같은 「지급」이라
-                              상대 없이는 구분이 안 되고, 옆 계산서 칸(「공급 수취」)과 문법을
-                              맞추면 두 칸이 같은 행 안에서 나란히 읽힌다(배지 최소폭도 동일). */}
+                      <td className="py-3 pl-2 pr-0.5 text-xs text-slate-600">
+                        {/* ⛔ 채널 분기·한글 매핑·완료 판정을 여기서 새로 쓰지 말 것 — 전부
+                            `resolveCampaignInvoiceSlots` 와 타임스탬프에서 파생한다. 이 레포는
+                            같은 도메인을 세 번 잘못 짚었고(정산 카드가 두 칸을 양쪽 다 「발행」으로
+                            하드코딩해 우리몰에서 라벨이 거짓말을 했다) 사본이 네 번째 사고를 만든다.
+                            색은 완료 여부 하나만 탄다 — 미완료는 정상 진행 상태이지 경고가 아니다.
+                            **이 표는 심각도 축을 싣지 않는다**(정산 지연은 대시보드 아젠다가 소유한다). */}
+                        <ol className="grid grid-cols-2 gap-x-1" aria-label="계산서 단계">
+                          {invoiceSlots.map((slot) => {
+                            const issuedAt = datePart(campaign[slot.field]);
+                            const tone: StepTone = !slot.applicable
+                              ? "na"
+                              : campaign[slot.field]
+                                ? "done"
+                                : slot.field === nextStepKey
+                                  ? "next"
+                                  : "todo";
+                            return (
+                              <SettlementStep
+                                key={slot.field}
+                                text={resolveSlotBadgeText(slot)}
+                                // ⛔ 「해당 없음」만 단독으로 쓰지 말 것 — 어느 쪽이 해당 없는지 알 수 없다.
+                                label={slot.applicable ? slot.title : `${slot.title} ${INAPPLICABLE_WORD}`}
+                                tone={tone}
+                                statusSuffix={
+                                  tone === "na"
+                                    ? (slot.inapplicableReason ?? "")
+                                    : tone === "done"
+                                      ? "완료"
+                                      : "미완료"
+                                }
+                                date={issuedAt}
+                                // ⛔ 의무가 없어도 값이 있으면 날짜를 지우지 않는다(2026-08-07 설계 §4-2) —
+                                // 기록이 화면에서 사라지면 오너가 해제할 경로도 없어진다. 그런 레거시 행이 실재한다.
+                                dateText={
+                                  issuedAt
+                                    ? formatMonthDay(issuedAt)
+                                    : tone === "na"
+                                      ? INAPPLICABLE_WORD
+                                      : tone === "done"
+                                        ? "-"
+                                        : "미완료"
+                                }
+                              />
+                            );
+                          })}
+                        </ol>
+                      </td>
+                      <td className="py-3 pl-0.5 pr-2 text-xs text-slate-600">
+                        {/* 줄 구성은 moneySlots(채널 파생)가 정한다 — 자사몰은 「공급사 지급 / 셀러 지급」(입금
+                            없음), 그 외는 입금 + 지급이다. 상대를 이름에 넣는 이유: 자사몰의 두 단계가 같은
+                            「지급」이라 상대 없이는 구분이 안 된다. 입금·지급은 **대칭으로** 그린다
+                            (`money-direction.ts` — 한쪽만 칠하면 "지급 = 나쁜 것"으로 오독된다). */}
+                        <ol className="grid grid-cols-2 gap-x-1" aria-label="입금·지급 단계">
                           {moneySlots.map((slot) => {
                             const completed = Boolean(campaign[slot.flagField]);
+                            // 끝난 단계는 실제 완료일, 남은 단계는 예정일 — 체크 옆 날짜가 예정일이면 거짓말이 된다.
+                            const day = datePart(
+                              completed
+                                ? campaign[slot.completedAtField] || campaign[slot.expectedField]
+                                : campaign[slot.expectedField] || campaign[slot.completedAtField],
+                            );
+                            const tone: StepTone = completed ? "done" : slot.key === nextStepKey ? "next" : "todo";
                             return (
-                              <div key={slot.flagField} className="flex items-center gap-1.5">
-                                {/* 보이는 축약은 SSOT `resolveSlotBadgeText` 가 만든다 — 여기서 kind 로
-                                    입금/지급을 다시 고르지 않는다(SSOT 주석이 반복 경고하는 「두 번째 인코딩」). */}
-                                <SlotLabelBadge
-                                  text={resolveSlotBadgeText(slot)}
-                                  label={`${slot.counterpartLabel} ${slot.verb}`}
-                                  tone={completed ? "done" : "todo"}
-                                  statusSuffix={completed ? "완료" : "미완료"}
-                                />
-                                {/* `whitespace-nowrap` 은 폭이 다시 빠듯해져도 날짜가
-                                    두 줄로 감겨 배지와 어긋나지 않게 하는 구조적 가드다.
-                                    `tabular-nums` 는 두 줄의 날짜 자릿수를 세로로 맞춘다.
-                                    `tracking-tight` 는 오너 요청(2026-08-26) — 8자 날짜에서 2.4px 를
-                                    벌어 폭 여유를 3px→5.4px 로 넓힌다. 사용자가 자간을 직접 키우면
-                                    그 설정이 이긴다(저자 선언이라 SC 1.4.12 와 충돌하지 않는다). */}
-                                <span className="whitespace-nowrap text-[11px] tracking-tight tabular-nums">
-                                  {/* 날짜가 없는 미완료는 「-」 대신 낱말을 날짜 자리에 둔다 — 폭이 늘지 않는다
-                                      (상태 표시 기준 ③, 2026-10-08). 날짜가 있으면 배지의 점선 테두리가 미완료를 진다. */}
-                                  {!completed && !(campaign[slot.expectedField] || campaign[slot.completedAtField])
-                                    ? "미완료"
-                                    : formatScheduleDate(
-                                        campaign[slot.expectedField] || campaign[slot.completedAtField],
-                                      )}
-                                </span>
-                              </div>
+                              <SettlementStep
+                                key={slot.flagField}
+                                text={resolveSlotBadgeText(slot)}
+                                label={`${slot.counterpartLabel} ${slot.verb}`}
+                                tone={tone}
+                                statusSuffix={completed ? "완료" : "미완료"}
+                                date={day}
+                                dateText={
+                                  day ? `${formatMonthDay(day)}${completed ? "" : " 예정"}` : completed ? "-" : "미완료"
+                                }
+                              />
                             );
                           })}
                           {/* ⛔ 지연 경고를 이 칸에 되살리지 말 것 (2026-08-25 오너 결정).
@@ -406,74 +413,7 @@ export function SettlementTable({
                                  신호」 카드다(오너 확정 2026-08-27).
                               ⛔ 그러니 **이 주석을 근거로 그 신호를 지우지도, 그 신호를 근거로 여기에
                                  지연 경고를 되살리지도 말 것.** 위 ①②③ 은 여전히 이 칸에 그대로 유효하다. */}
-                        </div>
-                      </td>
-                      <td className="px-2 py-3 text-xs text-slate-600">
-                        {/* ⛔ 채널 분기·한글 매핑·완료 판정을 여기서 새로 쓰지 말 것 — 전부
-                            `resolveCampaignInvoiceSlots` 와 타임스탬프에서 파생한다. 이 레포는
-                            같은 도메인을 세 번 잘못 짚었고(정산 카드가 두 칸을 양쪽 다 「발행」으로
-                            하드코딩해 우리몰에서 라벨이 거짓말을 했다) 사본이 네 번째 사고를 만든다.
-                            종전 이 자리의 「다음 업무」는 체크리스트 첫 미체크 항목이라 선행 단계가
-                            같으면 전 행이 같은 값으로 붕괴했고, 오너가 실제로 계산서를 처리하는
-                            정산 카드 경로가 체크리스트를 갱신하지 않아 열이 현실을 안 따라왔다.
-                            색은 완료 여부(생애주기 축) 하나만 탄다 — 미완료는 "아직 안 일어남"이라는
-                            정상 진행 상태이지 경고가 아니다. ⚠️ 종전 이 자리에 "심각도는 왼쪽
-                            정산일정 열의 지연 경고가 소유한다"고 적혀 있었으나 그 경고는 2026-08-25
-                            에 제거됐다(왼쪽 칸 묘비 주석 참조). **이 표는 이제 심각도 축을 싣지
-                            않는다** — 정산 지연은 대시보드 아젠다가 소유한다. 여기에 심각도를
-                            되들이지 말 것(한 칸에 두 축을 얹지 않는다는 규칙은 그대로다). */}
-                        <div className="flex flex-col gap-1">
-                          {invoiceSlots.map((slot) => {
-                            const issuedAt = campaign[slot.field];
-                            return (
-                              <div key={slot.field} className="flex items-center gap-1.5">
-                                {/* 보이는 축약은 SSOT `resolveSlotBadgeText` 가 만든다(「공급 발행」·「셀러 수취」).
-                                    「해당 없음」은 **상대를 살린 채** 행위 낱말만 빼고, 「해당없음」 낱말은
-                                    날짜 자리로 보낸다(그 칸은 날짜가 없어 자리가 비어 있다 — 배지 폭이 안 는다).
-                                    종전 `"해당 없음"` 단독 문자열은 상대를 지워버려 어느 쪽이 해당
-                                    없는지 배지만으로는 알 수 없었다. */}
-                                <SlotLabelBadge
-                                  text={resolveSlotBadgeText(slot)}
-                                  // ⛔ 「해당 없음」만 단독으로 쓰지 말 것 — 종전 문자열이 그랬고,
-                                  // 상대를 지워버려 어느 쪽이 해당 없는지 알 수 없었다.
-                                  // `shortTitle`(SSOT 파생, 예 "셀러 수취")을 앞에 세워 상대를 살린다.
-                                  label={slot.applicable ? slot.shortTitle : `${slot.shortTitle} ${INAPPLICABLE_WORD}`}
-                                  tone={!slot.applicable ? "na" : issuedAt ? "done" : "todo"}
-                                  statusSuffix={
-                                    !slot.applicable
-                                      ? // 사유는 화면리더에만 실린다 — 종전에는 `title` 로만 붙어 있어
-                                        // AT 사용자는 0% 받았다. 행당 최대 1개(개인 셀러 행)라 낭독
-                                        // 부담도 작다.
-                                        slot.inapplicableReason ?? ""
-                                      : issuedAt
-                                        ? "완료"
-                                        : "미완료"
-                                  }
-                                />
-                                {/* ⛔ 의무가 없어도 값이 있으면 날짜를 지우지 않는다(2026-08-07
-                                    설계 §4-2) — 기록이 화면에서 사라지면 오너가 해제할 경로도
-                                    없어진다. 프로덕션에 그런 레거시 행이 실재한다.
-                                    ⛔ 비적용 날짜를 `text-slate-400` 으로 되돌리지 말 것 — 흰 배경
-                                    2.63:1 로 12px 텍스트 AA(4.5) 크게 미달이었다. P8 데이터 그리드
-                                    규칙의 "소극 상태는 slate-500 이 하한"(4.76:1)을 따른다.
-                                    2026-10-22 slate-600 으로 올렸다: 「해당없음」 낱말이 개인 셀러 행마다 상시
-                                    보이게 됐는데, 선택 행 틴트(bg-primary/5) 위 slate-500 은 4.41:1 로 11px AA
-                                    미달이다(ss-ux 계산). 같은 줄 「미완료」와 같은 색 — 구분은 배지 테두리가 진다. */}
-                                {/* 날짜 자리 낱말 — 의무가 있는데 아직이면 「미완료」, 의무가 없으면 「해당없음」
-                                    (위 정산일정 칸과 같은 규칙). 의무가 없는데 날짜가 남아 있는 레거시 행은
-                                    날짜를 보인다(위 ⛔) — 그 행의 해당 없음은 행위 낱말이 빠진 배지와
-                                    호버·화면리더 이름이 진다. 두 낱말을 나란히 두면 이 열 폭이 그 행 때문에 는다. */}
-                                <span className={cn("whitespace-nowrap text-[11px] tracking-tight tabular-nums", !slot.applicable && "text-slate-600")}>
-                                  {issuedAt
-                                    ? formatScheduleDate(issuedAt)
-                                    : slot.applicable
-                                      ? "미완료"
-                                      : INAPPLICABLE_WORD}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
+                        </ol>
                       </td>
                       <td className="px-2 py-3 text-right font-medium tabular-nums text-slate-500">
                         {formatCurrency(campaign.actualSales)}

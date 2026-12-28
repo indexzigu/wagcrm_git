@@ -41,6 +41,12 @@ import { ReferralNetworkDialog } from "./referral-network-dialog";
 import { SegmentToggle } from "./segment-toggle";
 import { FollowerBarCell } from "./follower-bar-cell";
 import {
+  SellerSalesTrackCell,
+  SellerSalesTrackLegend,
+  SellerSalesTrackScale,
+  type SellerRhythmView,
+} from "./seller-sales-track";
+import {
   computeDormancyTier,
   DORMANCY_TIER_LABEL,
   DORMANT_DAYS,
@@ -71,8 +77,10 @@ import {
   type SellerSegment,
   compareByLongestDormancy,
   filterSellersBySegment,
+  hasNoNextCampaign,
   isDormantForReview,
 } from "@/lib/seller-segment";
+import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 
 type SellerRow = SellerSummary;
 
@@ -85,7 +93,55 @@ const STALE_SYNC_DAYS = 30;
 type SellerColumnsContext = {
   onAnalyze: (id: string) => void;
   analyzingId: string | null;
+  /**
+   * 거래 이력을 무엇으로 보이나. 기본은 막대 한 칸(「최근 12개월 판매」), "columns" 는 종전 두 칸
+   * (「누적 캠페인」·「거래 리듬」) — 거래가 없는 「발굴 후보」 보기는 막대가 빈 줄뿐이라 종전 칸을 쓴다.
+   */
+  history?: "track" | "columns";
 };
+
+/**
+ * 휴면 판정과 그 근거 문구 — 막대 칸과 종전 「거래 리듬」 칸이 함께 쓴다.
+ * null = 집계 실패(구 페이로드 포함): "0회"로 그리면 거래 이력을 지워 보여주게 된다.
+ *
+ * F1 1단계 — 마지막 진행 이후 경과로 본 휴면 티어(D20: 건강<90 · 휴면90~180 · 제외180+).
+ * 판정 SSOT는 `src/lib/seller-dormancy.ts`. **관찰 전용**이다 — 정렬·필터의 기본 기준으로 쓰지 않고
+ * `fitLevel`(옆 '평가' 열)과 합산하지도 않는다(D10).
+ *
+ * 왜 '평가'와 나란히 두 축으로 두나: 계정 신호(평가)와 거래 실적이 실제로 어긋난다는 것이
+ * 확인됐다(D10). 합치면 그 불일치가 숫자 하나 뒤로 숨는다.
+ */
+function resolveSellerRhythm(row: SellerRow): SellerRhythmView | null {
+  if (row.runCount === undefined) return null;
+  const verdict = computeDormancyTier(row.lastRunStartAt ?? null);
+  if (verdict.tier === "UNKNOWN") {
+    return {
+      dormantLabel: null,
+      excludedLabel: null,
+      unknownLabel: DORMANCY_TIER_LABEL.UNKNOWN,
+      note: "판정에 필요한 과거 진행 기록이 없습니다",
+    };
+  }
+  // 휴면이지만 시작예정·진행중 캠페인이 잡힌 셀러는 재계약 검토 대상이 아니다 — 「휴면」 보기와 **같은 판정**
+  // (`isDormantForReview`)으로 배지를 거둔다. 배지와 보기가 갈리면 배지가 붙었는데 보기에 없는 셀러가 생긴다.
+  const nextCampaignBooked = verdict.tier === "DORMANT" && !isDormantForReview(row);
+  const elapsed = `마지막 진행 시작 후 ${verdict.daysSinceLastRun}일 경과`;
+  return {
+    // 휴면은 경과일을 배지에 함께 쓴다(「휴면 132일」) — 「휴면」 보기가 오래 쉰 순이라 그 순서가 행에서
+    // 읽혀야 하고, title 만으로는 키보드·터치에서 안 보인다(2026-10-18 interfaces MEDIUM). 제외는 그대로.
+    dormantLabel:
+      verdict.tier === "DORMANT" && !nextCampaignBooked
+        ? `${DORMANCY_TIER_LABEL.DORMANT} ${verdict.daysSinceLastRun}일`
+        : null,
+    excludedLabel: verdict.tier === "EXCLUDED" ? DORMANCY_TIER_LABEL.EXCLUDED : null,
+    unknownLabel: null,
+    note: nextCampaignBooked
+      ? `다음 캠페인이 잡혀 있음 · ${elapsed}`
+      : verdict.tier === "HEALTHY"
+        ? elapsed
+        : `${elapsed} (휴면 ${DORMANT_DAYS}일 · 제외 ${EXCLUDE_DAYS}일 기준)`,
+  };
+}
 
 type SellersManagementProps = {
   initialSellers: SellerRow[];
@@ -98,11 +154,14 @@ type SellersManagementProps = {
 
 /** 셀러 표 컬럼 팩토리 — 테스트가 셀 렌더(휴면 배지 등)를 직접 확인하려고 내보낸다. */
 export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<SellerRow>[] {
+  const showTrack = ctx.history !== "columns";
+  // 폭 합(체크박스 44 포함)이 1149px 를 넘으면 1280px 창에서
+  // 표 안에 가로 스크롤이 생긴다. 창이 넓으면 남는 폭은 모든 칸이 나눠 갖는다.
   return [
   {
     key: "name",
     label: "이름",
-    width: 200,
+    width: 168,
     render: (row) => {
       const displayName = row.alias || row.name;
       const subName = row.alias ? ` (${row.name})` : "";
@@ -152,7 +211,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
   {
     key: "channelUrl",
     label: "채널",
-    width: 160,
+    width: 144,
     render: (row) => {
       const targetUrl = row.channelUrl || (
         row.snsType === "YOUTUBE"
@@ -167,7 +226,8 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-primary hover:underline font-mono overflow-hidden"
+          title={`@${row.snsHandle}`}
+          className="inline-flex max-w-full items-center gap-1.5 text-xs text-slate-600 hover:text-primary hover:underline font-mono overflow-hidden"
         >
           {row.snsType === "INSTAGRAM" ? (
             <InstagramIcon className="size-3.5 text-muted-foreground shrink-0" />
@@ -184,11 +244,13 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
   {
     key: "currentFollowers",
     label: "팔로워",
-    width: 180,
+    width: 112,
     align: "center",
     render: (row) => <FollowerBarCell count={row.currentFollowers} />,
   },
-  { key: "category", label: "카테고리", width: 100, align: "center" },
+  { key: "category", label: "카테고리", width: 84, align: "center" },
+  ...(!showTrack
+    ? ([
   {
     key: "campaignCount",
     label: "누적 캠페인",
@@ -214,8 +276,8 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
       // 판정 근거는 row의 캡 무관 서버 집계 신호(hasActiveCampaign 등, seller-summary.ts)가
       // 우선이고, row.campaigns(startDate desc 12건 캡)는 신호 부재 시 폴백이다.
       // 무채색 유지(ss-ux Q4): 이 행엔 이미 색 캐리어가 2개(평가 배지·점수 밴드) — 생애주기
-      // hue를 세 번째로 얹으면 D2가 회수한 "행당 무지개"가 재발한다. 바/도트 시각화는 기각됐다
-      // (ss-ux Q3: 같은 행 팔로워 바와 이중 바 경쟁 + 캠페인 수엔 자연 분모가 없음).
+      // hue를 세 번째로 얹으면 D2가 회수한 "행당 무지개"가 재발한다.
+      // 막대는 여기 두지 않는다 — 「발굴 후보」에는 그릴 판매가 없다(막대 칸은 아래 history: "track").
       const recency = campaignRecency(row.campaigns, Date.now(), row);
       // 그룹은 1건으로 센다(campaign-group-count.ts) — 딜 단위 행 수가 더 크면 "·N딜"로
       // 병기해 숫자 축소가 데이터 유실로 오독되지 않게 한다(오너 G3, 2026-07-30).
@@ -241,70 +303,40 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
     width: 104,
     align: "center",
     render: (row) => {
-      // F1 1단계 — 마지막 진행 이후 경과로 본 휴면 티어(D20: 건강<90 · 휴면90~180 · 제외180+).
-      // 판정 SSOT는 `src/lib/seller-dormancy.ts`. 이 열은 **관찰 전용**이다 — 정렬·필터의
-      // 기본 기준으로 쓰지 않고 `fitLevel`(옆 '평가' 열)과 합산하지도 않는다(D10).
-      //
-      // 왜 '평가'와 나란히 두 축으로 두나: 계정 신호(평가)와 거래 실적(이 열)이 실제로
-      // 어긋난다는 것이 확인됐다(D10). 합치면 그 불일치가 숫자 하나 뒤로 숨는다.
-      //
       // 색: **휴면만 유채색**이다. 이 행엔 이미 색 캐리어가 2개(평가 배지·AI 점수 밴드)라
       // 세 번째 hue를 상시로 얹으면 D2가 회수한 "행당 무지개"가 재발한다(ss-ux Q4).
       // 건강·제외는 무채색 — "볼 것 없음" 등급의 선언이지 랭크 부재가 아니다(P8 §2).
       // 재접촉 검토 대상은 휴면 구간뿐이라, 색이 뜨는 순간이 곧 "지금 봐야 할 셀러가
       // 생겼다"는 신호가 된다.
-      if (row.runCount === undefined) {
-        // 집계 실패(구 페이로드 포함) — "0회"로 그리면 거래 이력을 지워 보여주게 된다.
-        return <span className="text-xs text-slate-500">—</span>;
-      }
-      const verdict = computeDormancyTier(row.lastRunStartAt ?? null);
-      if (verdict.tier === "UNKNOWN") {
-        // 과거 진행 0건은 '판정 불가'다 — 0일(=건강)로 취급하지 않는다. 대시는 이 앱에서
-        // "값 모름"의 확립된 관용구인데, 여기 대시는 수치가 아니라 **판정 근거의 부재**를
-        // 가리키므로 "0을 대시로 그리지 말 것"(옆 누적 캠페인 열) 규칙과 충돌하지 않는다.
-        // ⚠️ 원인을 "이력 없음"으로 단정하지 않는다 — 미래 시작일뿐인 셀러도 여기로 온다.
-        // 진행 횟수는 그래도 보여준다: 이미 아는 값이고, 다른 티어와 2단 레이아웃이 맞는다.
-        return (
-          <span className="inline-flex flex-col items-center leading-tight">
-            {/* 「—」는 건강(할 일 없음)에 쓰므로 판정불가는 낱말로 구분한다(같은 열에서 둘이 같아 보이지 않게). */}
-            <span className="text-[10px] text-slate-500" title="판정에 필요한 과거 진행 기록이 없습니다">
-              {DORMANCY_TIER_LABEL.UNKNOWN}
-            </span>
-            <span className="text-[10px] text-slate-500 tabular-nums">진행 {row.runCount}회</span>
-          </span>
-        );
-      }
-      // 휴면이지만 시작예정·진행중 캠페인이 잡힌 셀러는 재계약 검토 대상이 아니다 — 「휴면」 보기와 **같은 판정**
-      // (`isDormantForReview`)으로 배지를 거둔다. 배지와 보기가 갈리면 배지가 붙었는데 보기에 없는 셀러가 생긴다.
-      const nextCampaignBooked = verdict.tier === "DORMANT" && !isDormantForReview(row);
+      const rhythm = resolveSellerRhythm(row);
+      if (!rhythm) return <span className="text-xs text-slate-500">—</span>;
+      const badge = rhythm.dormantLabel ?? rhythm.excludedLabel;
       return (
         <span className="inline-flex flex-col items-center leading-tight">
-          {nextCampaignBooked ? (
+          {rhythm.unknownLabel ? (
+            // 과거 진행 0건은 '판정 불가'다 — 0일(=건강)로 취급하지 않는다. 「—」는 건강(할 일 없음)에
+            // 쓰므로 판정불가는 낱말로 구분한다(같은 열에서 둘이 같아 보이지 않게).
+            // ⚠️ 원인을 "이력 없음"으로 단정하지 않는다 — 미래 시작일뿐인 셀러도 여기로 온다.
+            <span className="text-[10px] text-slate-500" title={rhythm.note}>
+              {rhythm.unknownLabel}
+            </span>
+          ) : badge ? (
             <span
-              className="text-xs text-slate-500"
-              title={`다음 캠페인이 잡혀 있음 · 마지막 진행 시작 후 ${verdict.daysSinceLastRun}일 경과`}
+              className={cn(
+                "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold shrink-0",
+                rhythm.dormantLabel
+                  ? "bg-status-caution-bg text-status-caution"
+                  : "border border-slate-200 bg-slate-100 text-slate-600",
+              )}
+              title={rhythm.note}
             >
+              {badge}
+            </span>
+          ) : (
+            // 건강(할 일 없음)이거나 다음 캠페인이 잡힌 셀러 — 낱말 대신 「—」(상태 낱말 기준 2026-10-08).
+            <span className="text-xs text-slate-500" title={rhythm.note}>
               —
             </span>
-          ) : verdict.tier === "HEALTHY" ? (
-            // 건강은 할 일이 없다 — 낱말 대신 「—」(상태 낱말 기준 2026-10-08). 휴면만 손이 필요하다.
-            <span className="text-xs text-slate-500" title={`마지막 진행 시작 후 ${verdict.daysSinceLastRun}일 경과`}>—</span>
-          ) : (
-          <span
-            className={cn(
-              "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold shrink-0",
-              verdict.tier === "DORMANT"
-                ? "bg-status-caution-bg text-status-caution"
-                : "border border-slate-200 bg-slate-100 text-slate-600",
-            )}
-            title={`마지막 진행 시작 후 ${verdict.daysSinceLastRun}일 경과 (휴면 ${DORMANT_DAYS}일 · 제외 ${EXCLUDE_DAYS}일 기준)`}
-          >
-            {/* 휴면은 경과일을 배지에 함께 쓴다(「휴면 132일」) — 「휴면」 보기가 오래 쉰 순이라 그 순서가 행에서
-                읽혀야 하고, title 만으로는 키보드·터치에서 안 보인다(2026-10-18 interfaces MEDIUM). 제외는 그대로. */}
-            {verdict.tier === "DORMANT"
-              ? `${DORMANCY_TIER_LABEL.DORMANT} ${verdict.daysSinceLastRun}일`
-              : DORMANCY_TIER_LABEL[verdict.tier]}
-          </span>
           )}
           {/* 진행 횟수를 함께 노출한다 — "재접촉으로 되살릴 휴면"과 "첫 거래 후 이탈"은
               개입이 다른데, 횟수가 없으면 둘이 구분되지 않는다. 제외 구간의 상당수가
@@ -315,10 +347,28 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
       );
     },
   },
+    ] satisfies GridColumn<SellerRow>[])
+    : ([
+  {
+    // 「누적 캠페인」·「거래 리듬」 두 칸을 합친 막대 칸(오너 승인 2026-12-28, 시안 3). 종전의 「바 시각화 기각」
+    // (ss-ux Q3: 팔로워 바와 이중 바 경쟁 · 캠페인 수에 분모 없음)은 이 승인으로 뒤집혔다 — 막대는 횟수가
+    // 아니라 **언제 팔았는지**를 시간축에 놓는다. 꾸준했는지 끊겼는지가 목록에서 바로 읽힌다.
+    // 막대는 보여주기만 한다: 점수·정렬에 쓰지 않는다. 정렬 키는 합치기 전 두 칸의 것을 그대로 잇는다.
+    key: "campaignCount",
+    label: "최근 12개월 판매",
+    width: 336,
+    header: {
+      sortTitle: "누적 캠페인 수로 정렬",
+      secondSort: { key: "lastRunStartAt", label: "지금", title: "마지막 진행 시작일로 정렬" },
+      below: <SellerSalesTrackScale now={new Date()} />,
+    },
+    render: (row) => <SellerSalesTrackCell row={row} rhythm={resolveSellerRhythm(row)} now={new Date()} />,
+  },
+    ] satisfies GridColumn<SellerRow>[])),
   {
     key: "collaborationScore",
     label: "평가",
-    width: 90,
+    width: 72,
     align: "center",
     render: (row) => {
       // 값이 없으면 「—」다. ⛔ 종전 `|| "비추천"` 은 아직 평가하지 않은 셀러를 비추천으로 보였다
@@ -442,8 +492,8 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
   },
   {
     key: "lastSyncedAt",
-    label: "최근 정보 갱신일",
-    width: 124,
+    label: "정보 갱신일",
+    width: 104,
     align: "center",
     render: (row) => {
       // 미수집: 한 번도 프로필/팔로워를 긁은 적 없음 → 재수집 최우선 후보로 caution 강조
@@ -525,6 +575,8 @@ export function SellersManagement({
     [linkFilter, engagementRatesUnavailable],
   );
   const [segment, setSegment] = useState<SellerSegment>(() => linkSegment ?? "all");
+  // 「다음 캠페인 없는 셀러만」 — 화면 상태로만 둔다(주소 파라미터는 봇과 맞춘 계약이라 늘리지 않는다).
+  const [noNextOnly, setNoNextOnly] = useState(false);
   // 원클릭 분석 진행 중인 셀러 id (중복 클릭 가드 + 스피너 표시). null이면 유휴.
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   // [셀러분석] 비교에 담은 셀러 id — 필터·검색·세그먼트가 바뀌어도 유지한다(보이지 않는 행도 담긴 채).
@@ -623,8 +675,13 @@ export function SellersManagement({
 
   // 상태·핸들러를 주입해 컬럼을 조립 (모듈 레벨 배열은 render에서 상태 접근 불가라 팩토리로 승격).
   const sellerColumns = useMemo(
-    () => buildSellerColumns({ onAnalyze: handleAnalyze, analyzingId }),
-    [handleAnalyze, analyzingId]
+    () =>
+      buildSellerColumns({
+        onAnalyze: handleAnalyze,
+        analyzingId,
+        history: segment === "prospect" ? "columns" : "track",
+      }),
+    [handleAnalyze, analyzingId, segment]
   );
 
   const sellerStats = useMemo(() => {
@@ -647,6 +704,17 @@ export function SellersManagement({
     return { instagramCount, youtubeCount, xCount, totalCampaigns };
   }, [sellers]);
 
+  // 집계가 실패해 신호가 하나도 없으면 토글을 막는다 — 걸면 이유 없이 0건이 된다.
+  const nextCampaignKnown = useMemo(
+    () =>
+      sellers.some(
+        (s) => s.runCount !== undefined && s.hasActiveCampaign !== undefined && s.hasUpcomingCampaign !== undefined,
+      ),
+    [sellers],
+  );
+  // 토글이 보이는 곳에서만 건다: 모바일과 「발굴 후보」에는 토글이 없어, 켜 둔 채 옮겨 가면 이유 없이 비어 보인다.
+  const noNextApplied = noNextOnly && nextCampaignKnown && !isMobile && segment !== "prospect";
+
   const filteredSellers = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     const list = normalized
@@ -667,7 +735,7 @@ export function SellersManagement({
         s,
         { ...appliedLinkFilter, segment: undefined },
         { engagementRate: engagementRates?.[s.id] ?? null },
-      ),
+      ) && (!noNextApplied || hasNoNextCampaign(s)),
     );
 
     // 「휴면」 보기는 오래 쉰 셀러부터 — 재계약 검토 순서(오너 결정 2026-10-18). 다른 보기는 종전 정렬.
@@ -683,7 +751,7 @@ export function SellersManagement({
       const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
       return dateB - dateA;
     });
-  }, [sellers, query, segment, appliedLinkFilter, engagementRates]);
+  }, [sellers, query, segment, appliedLinkFilter, engagementRates, noNextApplied]);
 
   const linkFilterChips = useMemo(() => describeSellerListFilter(appliedLinkFilter), [appliedLinkFilter]);
   const mobileLinkFilterChips = useMemo(
@@ -922,6 +990,27 @@ export function SellersManagement({
             </Button>
           </section>
           {linkFilterBar}
+          {/* 막대 칸이 있는 보기에서만 — 토글과 범례를 낮은 한 줄에 함께 둔다(도구줄은 1280px 에서 자리가 없다). */}
+          {segment !== "prospect" && sellers.length > 0 ? (
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-1">
+              <button
+                type="button"
+                aria-pressed={noNextApplied}
+                disabled={!nextCampaignKnown}
+                title={nextCampaignKnown ? undefined : "캠페인 일정을 불러오지 못해 지금은 고를 수 없습니다"}
+                onClick={() => setNoNextOnly((on) => !on)}
+                className={cn(
+                  "h-7 rounded-md border px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50",
+                  noNextApplied
+                    ? cn(SELECTED_TOGGLE, "border-primary/30")
+                    : cn(UNSELECTED_TOGGLE, "border-slate-200 bg-white hover:text-slate-900"),
+                )}
+              >
+                다음 캠페인 없는 셀러만
+              </button>
+              <SellerSalesTrackLegend />
+            </div>
+          ) : null}
 
           {sellers.length === 0 && !query ? (
             <div className="flex h-64 items-center justify-center">
