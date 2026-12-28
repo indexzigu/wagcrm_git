@@ -40,6 +40,7 @@ export function BankImportDialog({ month }: { month: string }) {
     const otherYears = result.years.filter((item: number) => item !== Number(month.slice(0, 4)));
     const summary = [
       `새 거래 ${result.added}건을 넣었습니다. 이미 있는 ${result.skipped}건은 건너뛰었습니다.`,
+      result.overlapped > 0 && `다른 탭에서 이미 넣은 날짜의 ${result.overlapped}건은 넣지 않았습니다.`,
       result.classified > 0 && `${result.classified}건은 자동으로 분류했습니다.`,
       result.aiFailed && "처음 보는 가게는 AI가 답하지 않아 비워 두었습니다. 다음에 넣을 때 다시 분류합니다.",
       result.tooOld > 0 && `${FIRST_LEDGER_YEAR}년 전 거래 ${result.tooOld}건은 넣지 않았습니다.`,
@@ -69,12 +70,12 @@ export function BankImportDialog({ month }: { month: string }) {
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>통장 내역 넣기</DialogTitle>
-          <DialogDescription>은행DB 탭의 내용을 복사해 붙여 넣으세요. 이미 넣은 거래는 건너뜁니다.</DialogDescription>
+          <DialogDescription>은행DB 탭이나 거래내역 탭의 내용을 복사해 붙여 넣으세요. 이미 넣은 거래는 건너뜁니다.</DialogDescription>
         </DialogHeader>
         <Textarea
           value={text}
           onChange={(event) => setText(event.target.value)}
-          aria-label="은행DB 내용"
+          aria-label="통장 내역"
           className="h-56 resize-none overflow-auto font-mono text-xs whitespace-pre [field-sizing:fixed]"
         />
         <DialogFooter>

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   LEDGER_CATEGORIES,
   isReadyForBook,
+  isSheetPaste,
   parseBankPaste,
+  parseSheetPaste,
   suggestCategory,
   usualEvidence,
   evidenceOf,
@@ -196,5 +198,42 @@ describe("parseLedgerYear", () => {
     expect(parseLedgerYear("2026", now)).toBe(2026);
     expect(parseLedgerYear("2028", now)).toBe(2027);
     expect(parseLedgerYear("2025", now)).toBe(2027);
+  });
+});
+
+describe("parseSheetPaste", () => {
+  const HEAD = "구분\t내용\t적요\t분개\t결제수단\t입금기관\t입금정보\t이체일자\t금액\t출금기관";
+  const line = (kind: string, note: string, party: string, pay: string, day: string, price: string, bank = "") =>
+    [kind, note, party, "", pay, "", "", day, price, bank].join("\t");
+
+  it("나간 돈은 음수로, 들어온 돈은 양수로 읽고 시트 순서를 지킨다", () => {
+    const text = [HEAD, line("출금", "가상상품 1차", "가상셀러", "현금", "25-08-07", "1,234"), line("입금", "", "（주）가상+상사", "", "25-08-07", "-5,678")].join("\n");
+    expect(isSheetPaste(text)).toBe(true);
+    const { rows, unreadable } = parseSheetPaste(text);
+    expect(unreadable).toEqual([]);
+    expect(rows.map((row) => [row.amount, row.counterparty, row.method])).toEqual([
+      [-1234, "가상셀러 (가상상품 1차)", "현금"],
+      [5678, "(주)가상 상사", ""],
+    ]);
+    expect(rows.map((row) => row.occurredAt.toISOString())).toEqual(["2025-08-06T15:00:00.000Z", "2025-08-06T15:00:01.000Z"]);
+  });
+
+  it("같은 날 같은 금액은 따로 두고, 이름을 고쳐도 식별값은 그대로다", () => {
+    const keys = (name: string) => parseSheetPaste([line("출금", name, "", "카드", "26-06-27", "100"), line("출금", name, "", "카드", "26-06-27", "100")].join("\n")).rows.map((row) => row.bankKey);
+    expect(new Set(keys("가")).size).toBe(2);
+    expect(keys("나")).toEqual(keys("가"));
+  });
+
+  it("다른 은행이 적힌 카드는 사업용 카드로 치지 않고, 카드 거래는 가게 이름만 남긴다", () => {
+    const [business, other] = parseSheetPaste([line("출금", "식대", "가상식당", "카드", "26-06-27", "100"), line("출금", "식대", "가상식당", "카드", "26-06-27", "200", "신한")].join("\n")).rows;
+    expect([business.method, business.counterparty]).toEqual(["체크", "가상식당"]);
+    expect([other.method, usualEvidence(other)]).toEqual(["카드 신한", null]);
+    // 가게 이름이 없는 카드 줄의 메모는 분류를 묻는 곳으로 보내지 않는다.
+    expect(parseSheetPaste(line("출금", "가상인 식대", "", "카드", "26-06-27", "100")).rows[0].method).toBe("카드");
+  });
+
+  it("날짜나 금액이 없거나 구분과 부호가 어긋난 줄은 넣지 않고 남긴다", () => {
+    const bad = [line("출금", "가", "", "", "", "100"), line("출금", "가", "", "", "26-02-30", "100"), line("출금", "가", "", "", "26-02-01", "-100"), line("입금", "가", "", "", "26-02-01", "0")];
+    expect(parseSheetPaste(bad.join("\n"))).toEqual({ rows: [], unreadable: bad });
   });
 });

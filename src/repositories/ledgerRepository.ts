@@ -1,28 +1,35 @@
 import type { Prisma } from "@prisma/client";
-import { orderByBalance, type BankMove } from "@/lib/cash-flow-plan";
+import { orderByBalance, type BankMove, type MoneyMove } from "@/lib/cash-flow-plan";
 import {
-  evidenceOf, spenderOf, type AutoHint, type BankRow, type CategoryHint, type LearnedCategory, type LedgerCategory, type LedgerEvidence, type LedgerRow, type Spender,
+  SHEET_KEY_PREFIX, evidenceOf, spenderOf, type AutoHint, type BankRow, type CategoryHint, type LearnedCategory, type LedgerCategory, type LedgerEvidence, type LedgerRow, type Spender,
 } from "@/lib/ledger-book";
 import { toKstYmd } from "@/lib/date-utils";
+import { FIRST_LEDGER_YEAR } from "@/lib/ledger-year";
 import { getPrisma } from "@/lib/prisma";
 
 /** 거래내역 한 줄 — 장부 행에 잔액, 캠페인 연결, 쓴 사람을 더했다. */
-export type LedgerMove = LedgerRow & BankMove & { spentBy: Spender | null };
+export type LedgerMove = LedgerRow & MoneyMove & { spentBy: Spender | null; /** 시트에서 옮긴 옛 거래는 null */ balance: number | null };
+
+/** 통장에서 온 거래인가 — 잔액이 찍혀 있어 잔액 계산에 쓸 수 있다. */
+export const hasBalance = (move: LedgerMove): move is LedgerMove & BankMove => move.balance != null;
+
+const FROM_SHEET = { bankKey: { startsWith: SHEET_KEY_PREFIX } };
+const kstYearStart = (year: number) => new Date(`${year}-01-01T00:00:00+09:00`);
 
 const MOVE_SELECT = {
-  id: true, occurredAt: true, amount: true, balance: true, counterparty: true, method: true,
+  id: true, bankKey: true, occurredAt: true, amount: true, balance: true, counterparty: true, method: true,
   category: true, evidence: true, confirmedAt: true, campaignId: true, moneySlot: true, spentBy: true,
 } as const;
 
 function toMove({
-  occurredAt, amount, balance, category, evidence, confirmedAt, spentBy, ...row
+  bankKey, occurredAt, amount, balance, category, evidence, confirmedAt, spentBy, ...row
 }: Prisma.LedgerEntryGetPayload<{ select: typeof MOVE_SELECT }>): LedgerMove {
   return {
     ...row,
     at: occurredAt.toISOString(),
     date: toKstYmd(occurredAt),
     amount: Number(amount),
-    balance: Number(balance),
+    balance: bankKey.startsWith(SHEET_KEY_PREFIX) ? null : Number(balance),
     category: category as LedgerCategory | null,
     evidence: evidenceOf({ ...row, category: category as LedgerCategory | null, evidence: evidence as LedgerEvidence | null }),
     confirmed: confirmedAt != null,
@@ -54,13 +61,23 @@ export const ledgerRepository = {
   /** 그 시각 바로 앞 거래에 찍힌 잔액. 같은 초의 거래가 여럿이면 잔액이 이어지는 마지막 줄이다. */
   async balanceBefore(at: Date): Promise<number | null> {
     const last = await getPrisma().ledgerEntry.findFirst({
-      where: { occurredAt: { lt: at } },
+      where: { occurredAt: { lt: at }, NOT: FROM_SHEET },
       orderBy: { occurredAt: "desc" },
       select: { occurredAt: true },
     });
     if (!last) return null;
-    const rows = await getPrisma().ledgerEntry.findMany({ where: { occurredAt: last.occurredAt }, select: MOVE_SELECT });
-    return orderByBalance(rows.map(toMove)).at(-1)!.balance;
+    const rows = await getPrisma().ledgerEntry.findMany({ where: { occurredAt: last.occurredAt, NOT: FROM_SHEET }, select: MOVE_SELECT });
+    return orderByBalance(rows.map(toMove).filter(hasBalance)).at(-1)!.balance;
+  },
+
+  /** 통장에서 온 첫 거래와 시트에서 옮긴 마지막 거래의 날 — 두 곳의 거래가 겹치지 않게 나누는 경계다. */
+  async sourceEdges(): Promise<{ firstBankDay: string | null; lastSheetDay: string | null }> {
+    const { ledgerEntry } = getPrisma();
+    const [bank, sheet] = await Promise.all([
+      ledgerEntry.findFirst({ where: { NOT: FROM_SHEET }, orderBy: { occurredAt: "asc" }, select: { occurredAt: true } }),
+      ledgerEntry.findFirst({ where: FROM_SHEET, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } }),
+    ]);
+    return { firstBankDay: bank && toKstYmd(bank.occurredAt), lastSheetDay: sheet && toKstYmd(sheet.occurredAt) };
   },
 
   /** 거래처마다 가장 최근에 고르거나 확인한 분류. 자동으로 넣은 것은 배우지 않는다. */
@@ -89,7 +106,7 @@ export const ledgerRepository = {
   async listYear(year: number): Promise<LedgerRow[]> {
     const rows = await getPrisma().ledgerEntry.findMany({
       where: {
-        occurredAt: { gte: new Date(`${year}-01-01T00:00:00+09:00`), lt: new Date(`${year + 1}-01-01T00:00:00+09:00`) },
+        occurredAt: { gte: kstYearStart(year), lt: kstYearStart(year + 1) },
       },
       orderBy: { occurredAt: "asc" },
       select: MOVE_SELECT,
@@ -97,10 +114,10 @@ export const ledgerRepository = {
     return rows.map(toMove);
   },
 
-  /** 오너가 아직 손대지 않은 거래 — 분류가 없거나 자동으로 넣은 것이다. */
+  /** 오너가 아직 손대지 않은 거래 — 분류가 없거나 자동으로 넣은 것이다. 장부를 만들지 않는 해의 거래는 뺀다. */
   async listUnconfirmed(): Promise<LedgerRow[]> {
     const rows = await getPrisma().ledgerEntry.findMany({
-      where: { confirmedAt: null },
+      where: { confirmedAt: null, occurredAt: { gte: kstYearStart(FIRST_LEDGER_YEAR) } },
       orderBy: { occurredAt: "asc" },
       select: MOVE_SELECT,
     });

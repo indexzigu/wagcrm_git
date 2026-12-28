@@ -21,6 +21,7 @@ import { FOCUS_RING, WonInput, cashFlowUrl, dayLabel, monthAround, ledgerTotals,
 import { CashFlowSchedule } from "./cash-flow-schedule";
 import { CashFlowTransactions, type TransactionFilter } from "./cash-flow-transactions";
 import { CrmShell } from "./crm-shell";
+import { MonthPicker } from "./month-picker";
 import { MONEY_STRIP_CLASS } from "./money-summary-strip";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -29,6 +30,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { CashFlowPageData } from "@/lib/cash-flow-data";
 import { firstShownDay, weekStart, type CashFlowFilter } from "@/lib/cash-flow-plan";
 import { isReadyForBook, lacksSpender } from "@/lib/ledger-book";
+import { FIRST_LEDGER_YEAR } from "@/lib/ledger-year";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -366,9 +368,13 @@ function MonthNav({
   return (
     <div role="group" aria-label="달 고르기" className="flex h-9 items-center rounded-lg border border-border/80 bg-white px-1 shadow-soft-sm">
       {step("앞 달", ChevronLeftIcon, previous)}
-      <span aria-live="polite" className="min-w-20 text-center text-xs font-semibold tabular-nums">
-        {month.slice(0, 4)}년 {Number(month.slice(5))}월
-      </span>
+      <MonthPicker
+        month={month}
+        today={today}
+        disabled={disabled}
+        onChange={onChange}
+        className={cn("h-7 min-w-24 rounded-lg px-1.5 text-xs font-semibold hover:bg-muted data-[state=open]:bg-muted", FOCUS_RING)}
+      />
       {step("다음 달", ChevronRightIcon, next)}
     </div>
   );
@@ -395,6 +401,18 @@ function Search({ value, onChange }: { value: string; onChange: (value: string) 
 function BookDownload({ data: { ledger } }: { data: CashFlowPageData }) {
   const year = ledger.month.slice(0, 4);
   const waiting = ledger.items.filter((item) => !isReadyForBook(item)).length;
+  if (Number(year) < FIRST_LEDGER_YEAR) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button type="button" variant="outline" aria-disabled className="h-9 text-xs aria-disabled:cursor-default aria-disabled:opacity-50">
+            장부 내려받기
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>장부는 {FIRST_LEDGER_YEAR}년부터 내려받을 수 있어요</TooltipContent>
+      </Tooltip>
+    );
+  }
   return (
     <Tooltip>
       <TooltipTrigger asChild>

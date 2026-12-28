@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { LedgerItem } from "@/lib/cash-flow-data";
 import { addDays, parseWon, type CashFlowRow } from "@/lib/cash-flow-plan";
 import { formatCurrency } from "@/lib/format";
-import { FIRST_LEDGER_YEAR } from "@/lib/ledger-year";
+import { FIRST_LEDGER_MONTH } from "@/lib/ledger-year";
 import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -36,7 +36,7 @@ export function cashFlowUrl(tab: CashFlowTab, month: string, today: string): str
 export function monthAround(month: string, today: string): { previous: string | null; next: string | null } {
   const previous = addDays(`${month}-01`, -1).slice(0, 7);
   const next = addDays(`${month}-01`, 31).slice(0, 7);
-  return { previous: previous < `${FIRST_LEDGER_YEAR}-01` ? null : previous, next: next > today.slice(0, 7) ? null : next };
+  return { previous: previous < FIRST_LEDGER_MONTH ? null : previous, next: next > today.slice(0, 7) ? null : next };
 }
 
 /** 한 달 합계. 직원 카드는 취소되어 돌아온 돈을 뺀다. */
