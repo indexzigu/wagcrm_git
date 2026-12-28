@@ -36,7 +36,6 @@ export type CashFlowCampaign = MobileSettlementCampaign & {
 /** 예정된 네이버 정산 입금 — 하루 합계. */
 export type NaverIncome = { date: string; amount: number };
 
-/** 통장 거래 한 줄. 오래된 것부터 온다. */
 /** 오간 돈 한 줄. 시트에서 옮긴 옛 거래는 잔액을 몰라 이것뿐이다. */
 export type MoneyMove = {
   id: string;
@@ -47,6 +46,7 @@ export type MoneyMove = {
   moneySlot: string | null;
 };
 
+/** 통장 거래 한 줄. 오래된 것부터 온다. */
 export type BankMove = MoneyMove & { balance: number };
 
 export type CashFlowAmountField = "sellerExpense" | "settlementGoodsCost" | "settlementSales";

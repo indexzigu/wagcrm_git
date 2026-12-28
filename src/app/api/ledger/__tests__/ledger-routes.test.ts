@@ -106,7 +106,7 @@ describe("통장 거래 API", () => {
     const one = "2026-12-01\t09:00:00\t2000\t0\t8000\t가\t체크\t\t가";
     const two = "2026-12-01\t09:00:00\t2000\t0\t6000\t가\t체크\t\t가";
     const response = await POST(send("POST", { text: [one, two, one].join("\n") }));
-    expect(await response.json()).toEqual({ added: 1, classified: 0, aiFailed: false, skipped: 2, tooOld: 0, years: [2026], unreadable: [] });
+    expect(await response.json()).toEqual({ added: 1, classified: 0, aiFailed: false, skipped: 2, overlapped: 0, tooOld: 0, years: [2026], unreadable: [] });
   });
 
   it("장부를 시작하기 전 해의 거래는 넣지 않고 알려 준다", async () => {

@@ -13,7 +13,7 @@ describe("달 고르기", () => {
     const user = userEvent.setup();
     show("2026-12");
     await user.click(screen.getByRole("button", { name: "2026년 12월" }));
-    expect(screen.getByRole("button", { name: "다음 해" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "다음 해" })).toHaveAttribute("aria-disabled", "true");
     await user.click(screen.getByRole("button", { name: "앞 해" }));
     await user.click(screen.getByRole("button", { name: "8월" }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith("2025-08");
@@ -24,7 +24,7 @@ describe("달 고르기", () => {
     const user = userEvent.setup();
     show("2024-11");
     await user.click(screen.getByRole("button", { name: "2024년 11월" }));
-    expect(screen.getByRole("button", { name: "앞 해" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "앞 해" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "10월" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "11월" }));
     expect(onChange).not.toHaveBeenCalled();

@@ -35,10 +35,10 @@ export function MonthPicker({
     <button
       type="button"
       aria-label={label}
-      disabled={blocked}
-      onClick={() => setYear(target)}
+      aria-disabled={blocked}
+      onClick={() => !blocked && setYear(target)}
       className={cn(
-        "grid place-items-center text-slate-700 hover:bg-muted disabled:pointer-events-none disabled:text-slate-300",
+        "grid place-items-center text-slate-700 hover:bg-muted aria-disabled:cursor-default aria-disabled:bg-transparent aria-disabled:text-slate-300",
         phone ? "size-11 rounded-xl" : "size-8 rounded-lg",
         FOCUS_RING,
       )}
@@ -55,7 +55,7 @@ export function MonthPicker({
       }}
     >
       <PopoverTrigger disabled={disabled} className={cn("flex items-center justify-center gap-1 whitespace-nowrap", className)}>
-        <span aria-live="polite" className="tabular-nums">
+        <span className="tabular-nums">
           {month.slice(0, 4)}년 {Number(month.slice(5))}월
         </span>
         <ChevronDownIcon aria-hidden className={cn("text-slate-500", phone ? "size-4" : "size-3")} />

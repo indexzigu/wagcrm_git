@@ -403,9 +403,14 @@ function BookDownload({ data: { ledger } }: { data: CashFlowPageData }) {
   const waiting = ledger.items.filter((item) => !isReadyForBook(item)).length;
   if (Number(year) < FIRST_LEDGER_YEAR) {
     return (
-      <Button type="button" variant="outline" disabled className="h-9 text-xs">
-        장부 내려받기
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button type="button" variant="outline" aria-disabled className="h-9 text-xs aria-disabled:cursor-default aria-disabled:opacity-50">
+            장부 내려받기
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>장부는 {FIRST_LEDGER_YEAR}년부터 내려받을 수 있어요</TooltipContent>
+      </Tooltip>
     );
   }
   return (

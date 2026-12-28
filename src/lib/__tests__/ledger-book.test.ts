@@ -228,6 +228,8 @@ describe("parseSheetPaste", () => {
     const [business, other] = parseSheetPaste([line("출금", "식대", "가상식당", "카드", "26-06-27", "100"), line("출금", "식대", "가상식당", "카드", "26-06-27", "200", "신한")].join("\n")).rows;
     expect([business.method, business.counterparty]).toEqual(["체크", "가상식당"]);
     expect([other.method, usualEvidence(other)]).toEqual(["카드 신한", null]);
+    // 가게 이름이 없는 카드 줄의 메모는 분류를 묻는 곳으로 보내지 않는다.
+    expect(parseSheetPaste(line("출금", "가상인 식대", "", "카드", "26-06-27", "100")).rows[0].method).toBe("카드");
   });
 
   it("날짜나 금액이 없거나 구분과 부호가 어긋난 줄은 넣지 않고 남긴다", () => {

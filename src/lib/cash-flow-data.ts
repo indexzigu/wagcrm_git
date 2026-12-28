@@ -266,7 +266,11 @@ export async function getCashFlowPageData(now: Date, monthParam?: string | null)
   const monthMoves = [...monthRows.filter((move) => !hasBalance(move)), ...orderByBalance(monthRows.filter(hasBalance))];
   const linkedIds = [...new Set([...moves, ...monthMoves].flatMap((move) => move.campaignId ?? []))];
   const campaigns = await loadCampaigns(addDays(monthStart < today ? monthStart : today, -LINK_LOOKBACK_DAYS), linkedIds);
-  const olderLinked = await ledgerRepository.listLinkedBefore(from, campaigns.map((campaign) => campaign.id));
+  // 일정은 보고 있는 달과 상관없이 같아야 한다 — 옛 달을 볼 때 함께 읽은 캠페인은 거래내역에만 쓴다.
+  const planCampaigns = month === today.slice(0, 7)
+    ? campaigns
+    : await loadCampaigns(addDays(`${today.slice(0, 7)}-01`, -LINK_LOOKBACK_DAYS), [...new Set(moves.flatMap((move) => move.campaignId ?? []))]);
+  const olderLinked = await ledgerRepository.listLinkedBefore(from, [...new Set([...campaigns, ...planCampaigns].map((campaign) => campaign.id))]);
 
   const amount = typedRow ? numberFromDecimal(typedRow.amount) : null;
   const typed = typedRow && amount != null ? { amount, asOf: typedRow.asOf.toISOString() } : null;
@@ -279,7 +283,7 @@ export async function getCashFlowPageData(now: Date, monthParam?: string | null)
     today,
     isOperator: false,
     balanceFrom,
-    plan: buildCashFlowPlan({ campaigns, naverIncome, typed, bank: { moves, before, olderLinked, olderUnlinked: olderMoves.filter((move) => hasBalance(move) && !move.campaignId) }, today }),
+    plan: buildCashFlowPlan({ campaigns: planCampaigns, naverIncome, typed, bank: { moves, before, olderLinked, olderUnlinked: olderMoves.filter((move) => hasBalance(move) && !move.campaignId) }, today }),
     ledger: buildLedgerMonth(month, monthMoves, campaigns, learned, today, [...moves, ...olderLinked]),
   };
 }
