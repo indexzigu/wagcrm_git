@@ -4,6 +4,7 @@
  * ⛔ 반환값에 이름·금액을 싣지 않는다(크론 응답은 기록으로 남는다).
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { reconSellerLabelsOf } from "@/lib/agent-internal/settlement-reconciliation";
 import { getRequestTypeForAction } from "@/lib/agent/approval-policy";
 import { resolveSupplierInvoiceDirection } from "@/lib/campaign-invoices";
 import { toKstYmd } from "@/lib/date-utils";
@@ -19,7 +20,6 @@ import { STATEMENT_MAIL_CREATED_BY, STATEMENT_PAYMENT_ACTION, type ApplyStatemen
 import { rejectProposal } from "@/lib/agent/reject-proposal";
 import { parseStoredJsonObject } from "@/lib/stored-json";
 import { ActionProposalRepository } from "@/repositories/actionProposalRepository";
-import { sellerLabelsOf } from "@/services/campaignInvoiceService";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** 판매 종료 뒤 이만큼까지 본다 — 이월분 정산서는 종료 다음다음 달 초까지 온다. */
@@ -92,7 +92,8 @@ export async function loadPaymentUnits(db: Db, now: Date): Promise<PaymentUnit[]
       unitKey,
       groupId: first.groupId,
       partnerName,
-      sellerLabels: sellerLabelsOf(first.seller),
+      // 별칭이 「활동명 본명」이면 정산서에는 활동명만 적혀 온다 — 활동명도 이름으로 쓴다. 금액이 맞아야 제안하는 것은 같다.
+      sellerLabels: reconSellerLabelsOf(first.seller),
       periodStart: new Date(Math.min(...members.map((m) => m.startDate.getTime()))),
       periodEnd,
       payoutDate: payout.expectedSupplierPayoutDate ? toKstYmd(payout.expectedSupplierPayoutDate) : null,
