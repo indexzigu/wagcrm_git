@@ -8,8 +8,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  *
  * 발급 경로는 둘이다(`naver-commerce-api.ts` · `naver-commerce-client.ts`). 둘 다
  * POST + form-urlencoded 본문(쿼리스트링 없음)으로 보낸다 — 이 형태가 바뀌거나(예: 값을
- * URL 쿼리로 이동) 제3의 발급 경로가 생기면 이 테스트가 깨진다.
+ * URL 쿼리로 이동) 알려진 모양의 제3 발급 경로가 생기면 이 테스트가 깨진다.
  * 값은 전부 가짜다.
+ *
+ * 소스 스캔의 범위: `src/` · `scripts/` · `prisma/` · `e2e/` · `infra/` 와 레포 루트 최상위 파일
+ * (`generated`·`node_modules`·점 시작 항목 제외). **모든 제3 발급 경로를 잡는다는 보증이 아니다.**
+ * 알려진 한계: 별칭(`const f = fetch`) · axios / https.request / got.post 같은 다른 클라이언트 ·
+ * 객체 맵에 담은 URL · `+=` 재할당 · 낱말 쪼개기(`"o"+"auth"`) · 8진 이스케이프 ·
+ * 해석 깊이 8 제한 · 다른 파일에서 import 한 상수.
  */
 
 const proxyFetchMock = vi.fn();
@@ -102,11 +108,11 @@ function calleeName(expr: ts.Expression): string | null {
 }
 
 /** 파일 전체(스코프 무관)의 `const X = <식>` 초기화식을 이름으로 모은 지도(참조 해석용). */
-function collectInitializers(sf: ts.SourceFile): Map<string, ts.Expression> {
-  const inits = new Map<string, ts.Expression>();
+function collectInitializers(sf: ts.SourceFile): Map<string, ts.Expression[]> {
+  const inits = new Map<string, ts.Expression[]>();
   const visit = (node: ts.Node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
-      inits.set(node.name.text, node.initializer);
+      inits.set(node.name.text, [...(inits.get(node.name.text) ?? []), node.initializer]);
     }
     ts.forEachChild(node, visit);
   };
@@ -115,28 +121,41 @@ function collectInitializers(sf: ts.SourceFile): Map<string, ts.Expression> {
 }
 
 /**
- * URL 인자식에서 확정 가능한 문자열 조각을 이어 붙인다 — 리터럴·템플릿·`+`·`new URL(a, b)`·
- * 상수 참조(초기화식을 재귀로 해석, 순환은 깊이 제한).
+ * URL 인자식이 취할 수 있는 문자열 후보들을 돌려준다 — 리터럴·템플릿·`+`·`new URL(a, b)`
+ * (`.toString()` / `.href` 포함)·상수 참조(초기화식 재귀 해석, 같은 이름이 여럿이면 전부 후보).
+ * 후보 폭발·순환은 깊이 8 · 개수 32 로 제한한다.
  */
-function urlText(expr: ts.Expression, inits: Map<string, ts.Expression>, depth = 0): string {
-  if (depth > 8) return '';
-  const rec = (e: ts.Expression) => urlText(e, inits, depth + 1);
-  if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) return expr.text;
+function urlTexts(expr: ts.Expression, inits: Map<string, ts.Expression[]>, depth = 0): string[] {
+  if (depth > 8) return [''];
+  const rec = (e: ts.Expression) => urlTexts(e, inits, depth + 1);
+  const cross = (parts: string[][]) =>
+    parts.reduce<string[]>((acc, opts) => acc.flatMap((x) => opts.map((o) => x + o)).slice(0, 32), ['']);
+  if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) return [expr.text];
   if (ts.isIdentifier(expr)) {
-    const init = inits.get(expr.text);
-    return init ? rec(init) : '';
+    const list = inits.get(expr.text);
+    return list ? list.flatMap(rec).slice(0, 32) : [''];
   }
   if (ts.isTemplateExpression(expr)) {
-    return expr.head.text + expr.templateSpans.map((sp) => rec(sp.expression) + sp.literal.text).join('');
+    return cross([[expr.head.text], ...expr.templateSpans.flatMap((sp) => [rec(sp.expression), [sp.literal.text]])]);
   }
   if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-    return rec(expr.left) + rec(expr.right);
+    return cross([rec(expr.left), rec(expr.right)]);
   }
   if (ts.isNewExpression(expr) && ts.isIdentifier(expr.expression) && expr.expression.text === 'URL') {
-    return (expr.arguments ?? []).map(rec).join('');
+    return cross((expr.arguments ?? []).map(rec));
+  }
+  // `<식>.href` / `<식>.toString()` 은 식 자체와 같은 문자열로 본다.
+  if (ts.isPropertyAccessExpression(expr) && expr.name.text === 'href') return rec(expr.expression);
+  if (
+    ts.isCallExpression(expr) &&
+    ts.isPropertyAccessExpression(expr.expression) &&
+    expr.expression.name.text === 'toString' &&
+    expr.arguments.length === 0
+  ) {
+    return rec(expr.expression.expression);
   }
   if (ts.isParenthesizedExpression(expr) || ts.isAsExpression(expr)) return rec(expr.expression);
-  return '';
+  return [''];
 }
 
 /** 소스에 fetch 계열 호출 중 URL 인자가 oauth2/token 을 담은 것이 있는가(AST 기준). */
@@ -155,7 +174,7 @@ function callsTokenEndpoint(source: string, fileName = 'probe.ts'): boolean {
     if (ts.isCallExpression(node)) {
       const name = calleeName(node.expression);
       if (name && FETCH_CALLEES.has(name) && node.arguments[0]) {
-        if (urlText(node.arguments[0], inits).includes('oauth2/token')) found = true;
+        if (urlTexts(node.arguments[0], inits).some((t) => t.includes('oauth2/token'))) found = true;
       }
     }
     ts.forEachChild(node, visit);
@@ -171,7 +190,7 @@ function walk(dir: string, out: string[] = []): string[] {
   const abs = join(process.cwd(), dir);
   if (!existsSync(abs)) return out;
   for (const entry of readdirSync(abs, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+    if (entry.name === 'node_modules' || entry.name === 'generated' || entry.name.startsWith('.')) continue;
     const rel = join(dir, entry.name);
     if (entry.isDirectory()) walk(rel, out);
     else if (SCAN_EXT.test(entry.name)) out.push(rel);
@@ -187,7 +206,7 @@ function rootFiles(): string[] {
 }
 
 describe('oauth2/token 호출 지점 계약(소스 스캔)', () => {
-  it('src/·scripts/ 에서 토큰 엔드포인트를 호출하는 파일은 발급 경로 둘뿐이다', () => {
+  it('스캔 범위(src·scripts·prisma·e2e·infra·루트 파일) 안에서 토큰 엔드포인트를 호출하는 파일은 발급 경로 둘뿐이다', () => {
     const files = [...walk('src'), ...walk('scripts'), ...EXTRA_DIRS.flatMap((d) => walk(d)), ...rootFiles()];
     expect(files.length).toBeGreaterThan(100); // 스캔이 실제로 코퍼스를 읽었다는 양성 대조
     const hits = files
@@ -211,6 +230,19 @@ describe('oauth2/token 호출 지점 계약(소스 스캔)', () => {
 
     it('유니코드 이스케이프 식별자도 사전 필터를 통과해 잡는다', () => {
       expect(callsTokenEndpoint('\\u0066etch("https://h/v1/oauth2/token")')).toBe(true);
+    });
+
+    it('같은 이름 const 가 여러 함수에 있어도 하나라도 엔드포인트면 잡는다(양쪽 순서)', () => {
+      const tok = 'async function a(){ const url = `${B}/v1/oauth2/token`; return fetch(url) }';
+      const other = 'async function b(){ const url = `${B}/v1/products`; return fetch(url) }';
+      expect(callsTokenEndpoint(`${tok} ${other}`)).toBe(true);
+      expect(callsTokenEndpoint(`${other} ${tok}`)).toBe(true);
+      expect(callsTokenEndpoint(other)).toBe(false);
+    });
+
+    it('new URL(...).toString() · .href 와 식별자의 .href 도 잡는다', () => {
+      expect(callsTokenEndpoint('fetch(new URL("/v1/oauth2/token", B).toString())')).toBe(true);
+      expect(callsTokenEndpoint('const u = new URL("/v1/oauth2/token", B); fetch(u.href)')).toBe(true);
     });
 
     it('상수 참조·proxyFetch·문자열 연결도 잡는다', () => {
