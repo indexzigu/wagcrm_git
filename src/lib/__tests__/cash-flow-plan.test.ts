@@ -403,6 +403,29 @@ describe("통장 거래와 대금 칸", () => {
       expect(run(open, [part, a, { ...b, amount: -11_500 }]).soon.amount).toBe(20_000);
     });
 
+    it("남은 돈이 비슷한 두 대금은 금액이 더 가까운 쪽에 거래를 붙인다", () => {
+      const near = { ...open, sellerExpense: 30_800 };
+      const exact = { ...open, id: "c2" };
+      for (const pair of [[near, exact], [exact, near]]) {
+        const result = plan(pair, 100_000, [], [part, { ...part, id: "p2", campaignId: "c2" }, last]);
+        const seen = (id: string) => result.rows.find((r) => r.campaignId === id)!.seenInBank;
+        expect([seen("c1"), seen("c2"), result.soon.amount]).toEqual([null, TODAY, 20_800]);
+      }
+    });
+
+    it("원천세를 떼고 보냈으면 뗀 금액이 더 가까운 대금에 붙인다", () => {
+      const half = { ...part, amount: -500_000 };
+      const slots = [{ ...open, sellerExpense: 1_000_000 }, { ...open, id: "c2", sellerExpense: 1_000_700 }];
+      const result = plan(slots, 100_000, [], [half, { ...half, id: "p2", campaignId: "c2" }, { ...last, amount: -467_677 }]);
+      expect(result.rows.filter((r) => r.campaignId).map((r) => [r.campaignId, r.seenInBank]).sort()).toEqual([["c1", null], ["c2", TODAY]]);
+    });
+
+    it("처리한 대금은 끝자리가 달라도 거래를 먼저 가져간다", () => {
+      const paid = { ...closed, sellerExpense: 30_800 };
+      const result = plan([{ ...open, id: "c2" }, paid], 100_000, [], [part, { ...part, id: "p2", campaignId: "c2" }, last]);
+      expect([result.balance, result.soon.amount]).toEqual([80_000, 20_000]);
+    });
+
     it("받을 돈과 묶음의 나머지도 여러 건의 합으로 찾는다", () => {
       const income = campaign({ ...NO_SUPPLIER, salesChannel: "BRAND_MALL", settlementSales: 80_000, expectedDepositDate: "2026-03-12", sellerExpense: 0 });
       const { counterparty } = plan([income], 1000).rows.find((r) => r.direction === "in")!;
