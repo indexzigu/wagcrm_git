@@ -93,10 +93,39 @@ describe("CampaignCard — 긴급도·할 일 배지가 색 말고 문구로도 
     expect(screen.getByText(/종료 임박/).className).toContain("sr-only");
   });
 
-  it("여유가 있으면 추가 문구가 없다(볼 것 없음 등급 — P8 §2)", () => {
+  it("판매중이고 여유가 있으면 마감 날짜 대신 남은 날을 말하고, 긴급 문구는 없다(오너 승인 2026-12-27)", () => {
     renderAt("2026-09-10T03:00:00Z");
-    expect(screen.getByText(/판매마감\s*09\.26/).textContent).not.toMatch(/지연|오늘/);
+    const left = screen.getByText("16일 남음");
+    expect(left.className).not.toContain("text-status-caution");
+    expect(screen.queryByText(/판매마감/)).toBeNull();
+    expect(screen.getByText(/^판매 \d+일 중 \d+일째$/).className).toContain("sr-only");
     expect(screen.queryByText(/종료일 지남|종료 임박/)).toBeNull();
+  });
+});
+
+describe("CampaignCard — 남은 날 표시는 판매중 카드만", () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
+
+  it("3일 이하로 남으면 주의색이고, 빠진 것 표시는 그대로 남는다", () => {
+    vi.setSystemTime(new Date("2026-09-23T03:00:00Z"));
+    render(
+      <CampaignCard campaign={makeCampaign({ actualSales: null })} onOpen={noop} onDelete={noop} onDuplicate={noop} />,
+    );
+    expect(screen.getByText("3일 남음").className).toContain("text-status-caution");
+    expect(screen.getByText("총거래액미입력")).toBeTruthy();
+  });
+
+  it("다른 상태와 기간 미정은 남은 날을 쓰지 않는다", () => {
+    vi.setSystemTime(new Date("2026-09-10T03:00:00Z"));
+    const { rerender } = render(
+      <CampaignCard campaign={makeCampaign({ status: "SETTLEMENT_WAIT" })} onOpen={noop} onDelete={noop} onDuplicate={noop} />,
+    );
+    expect(screen.getByText(/정산확인\s*10\.06/)).toBeTruthy();
+    expect(screen.queryByText(/일 남음/)).toBeNull();
+    rerender(
+      <CampaignCard campaign={makeCampaign({ periodUnset: true })} onOpen={noop} onDelete={noop} onDuplicate={noop} />,
+    );
+    expect(screen.queryByText(/일 남음/)).toBeNull();
   });
 });
 

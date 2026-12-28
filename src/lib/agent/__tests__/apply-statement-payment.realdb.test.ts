@@ -136,6 +136,16 @@ describe("기안 만들기", () => {
     expect((await run([statement(550_000)])).scan).not.toHaveBeenCalled();
   });
 
+  it("별칭이 「활동명 본명」이면 활동명만 적힌 두 달 치 정산서도 합계로 맞춘다", async () => {
+    await realPrisma.seller.update({ where: { id: "slr" }, data: { name: "가나다 홍길동 | 영양제", alias: "가나다 홍길동" } });
+    await campaign("c1");
+    const first = statement(200_000);
+    const second = statement(350_000, "2026-11-30");
+    second.outgoingPayment = { ...second.outgoingPayment!, yearMonth: "2026-10" };
+    expect((await run([first, second])).report).toMatchObject({ created: 1, unmatched: 0 });
+    expect(JSON.parse((await pending()).payload).args).toMatchObject({ totalKrw: 550_000, payoutDate: "2026-11-30", sellerMatched: true });
+  });
+
   it("브랜드 몰(우리가 받을 돈)은 대상이 아니다", async () => {
     await campaign("c1", { salesChannel: "BRAND_MALL" });
     expect((await run([statement(550_000)])).report.openUnits).toBe(0);

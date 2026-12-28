@@ -597,7 +597,7 @@ const stageFilterArb: fc.Arbitrary<StageFilter> = fc.constantFrom(
   "SETTLEMENT",
 );
 
-const viewModeArb: fc.Arbitrary<ViewMode> = fc.constantFrom("kanban", "table");
+const viewModeArb: fc.Arbitrary<ViewMode> = fc.constantFrom("kanban", "table", "timeline");
 
 const savedViewArb: fc.Arbitrary<SavedView> = fc.constantFrom(
   "DEFAULT",
@@ -708,7 +708,7 @@ describe("Property 15: Filter state URL serialization round-trip", () => {
 
     const invalidViewModeArb = fc
       .string({ minLength: 1, maxLength: 20 })
-      .filter((s) => !["kanban", "table"].includes(s));
+      .filter((s) => !["kanban", "table", "timeline"].includes(s));
 
     const invalidSavedViewArb = fc
       .string({ minLength: 1, maxLength: 20 })

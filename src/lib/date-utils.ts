@@ -11,6 +11,9 @@
  */
 export type DateUrgency = "overdue" | "imminent" | "normal" | "unset";
 
+/** 「마감이 가깝다」의 기준 일수(오늘 포함) — 카드 날짜 색·남은 날·타임라인이 같은 값을 읽는다. */
+export const IMMINENT_DAYS = 3;
+
 /**
  * Formats a date range as "MM.DD ~ MM.DD".
  * If either startDate or endDate is null, undefined, or empty string,
@@ -129,7 +132,7 @@ export function getDateUrgency(
     return "overdue";
   }
 
-  if (diffDays <= 3) {
+  if (diffDays <= IMMINENT_DAYS) {
     return "imminent";
   }
 

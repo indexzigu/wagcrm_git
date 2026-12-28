@@ -31,6 +31,8 @@ export type PaymentUnit = {
   groupId: string | null;
   partnerName: string;
   sellerLabels: string[];
+  /** 별칭의 활동명까지 더한 이름들 — 통째 이름으로 안 풀릴 때만 쓴다 */
+  sellerLooseLabels?: string[];
   periodStart: Date;
   periodEnd: Date;
   /** 지금 적힌 공급사 지급 예정일("YYYY-MM-DD") */
@@ -99,7 +101,24 @@ function inMonthRange(unit: PaymentUnit, yearMonth: string): boolean {
 
 type Match = { unit: PaymentUnit; payments: Payment[]; sellerMatched: boolean };
 
-function matchUnit(unit: PaymentUnit, payments: readonly Payment[]): Match | null {
+/** 정산서가 「활동명님」으로 이 셀러를 부르는가. 뒤에 다른 이름이 붙은 「활동명 ○○○님」은 다른 사람이라 걸리지 않는다. */
+function addressesByShortName(statement: StatementForPlan, unit: PaymentUnit): boolean {
+  return statementMentionsUnit(statement, (unit.sellerLooseLabels ?? []).map((label) => `${label}님`));
+}
+
+/** 활동명으로만 맞는 정산서 — 같은 거래처의 **다른 셀러**도 그 정산서에 걸리면 누구 것인지 모르므로 믿지 않는다. */
+function namedOnlyByShortName(statement: StatementForPlan, unit: PaymentUnit, units: readonly PaymentUnit[]): boolean {
+  if (statementMentionsUnit(statement, unit.sellerLabels) || !addressesByShortName(statement, unit)) return false;
+  const self = unit.sellerLabels.join("|");
+  return !units.some(
+    (other) =>
+      other.sellerLabels.join("|") !== self &&
+      statementFromCounterpart(statement, other.partnerName) &&
+      (statementMentionsUnit(statement, other.sellerLabels) || addressesByShortName(statement, other)),
+  );
+}
+
+function matchUnit(unit: PaymentUnit, payments: readonly Payment[], units: readonly PaymentUnit[]): Match | null {
   const entered = unit.members.every((m) => m.goodsCost !== null)
     ? unit.members.reduce((sum, m) => sum + (m.goodsCost as number), 0)
     : null;
@@ -109,14 +128,18 @@ function matchUnit(unit: PaymentUnit, payments: readonly Payment[]): Match | nul
   const pool = payments.filter(
     (p) => statementFromCounterpart(p.statement, unit.partnerName) && inMonthRange(unit, p.yearMonth),
   );
-  const named = pool.filter((p) => statementMentionsUnit(p.statement, unit.sellerLabels));
   const near = (amount: number) => Math.abs(amount - target) <= INVOICE_AMOUNT_TOLERANCE_WON;
-  if (named.length > 0 && near(named.reduce((sum, p) => sum + p.amountKrw, 0))) {
-    return { unit, payments: named, sellerMatched: true };
+  const inFull = pool.filter((p) => statementMentionsUnit(p.statement, unit.sellerLabels));
+  const byShortName = pool.filter((p) => namedOnlyByShortName(p.statement, unit, units));
+  const named = pool.filter((p) => inFull.includes(p) || byShortName.includes(p));
+  // 통째 이름이 적힌 정산서만으로 먼저 맞춘다 — 활동명은 그것으로 안 풀릴 때만 더한다.
+  for (const candidates of byShortName.length > 0 ? [inFull, named] : [inFull]) {
+    if (candidates.length === 0) continue;
+    if (near(candidates.reduce((sum, p) => sum + p.amountKrw, 0))) return { unit, payments: candidates, sellerMatched: true };
+    const single = candidates.filter((p) => near(p.amountKrw));
+    if (single.length === 1) return { unit, payments: single, sellerMatched: true };
+    if (single.length > 1) return null;
   }
-  const single = named.filter((p) => near(p.amountKrw));
-  if (single.length === 1) return { unit, payments: single, sellerMatched: true };
-  if (single.length > 1) return null;
   // 정산서의 셀러 이름이 CRM 과 다를 때가 있다(이름을 바꾼 셀러). 이름이 안 맞으면 원 단위까지 같은 한 통만 본다.
   const exact = pool.filter((p) => !named.includes(p) && p.amountKrw === target);
   return exact.length === 1 ? { unit, payments: exact, sellerMatched: false } : null;
@@ -153,7 +176,7 @@ export function planStatementPayments(input: {
   statements: readonly StatementForPlan[];
 }): { proposals: StatementPaymentProposal[]; unmatched: number; ambiguous: number } {
   const payments = latestPayments(input.statements);
-  const matches = input.units.map((unit) => matchUnit(unit, payments)).filter((m): m is Match => m !== null);
+  const matches = input.units.map((unit) => matchUnit(unit, payments, input.units)).filter((m): m is Match => m !== null);
   const claims = new Map<string, number>();
   for (const match of matches) for (const p of match.payments) claims.set(p.key, (claims.get(p.key) ?? 0) + 1);
 
@@ -169,7 +192,7 @@ export function planStatementPayments(input: {
         match.payments.some(
           (p) =>
             statementFromCounterpart(p.statement, other.partnerName) &&
-            statementMentionsUnit(p.statement, other.sellerLabels) &&
+            (statementMentionsUnit(p.statement, other.sellerLabels) || addressesByShortName(p.statement, other)) &&
             inMonthRange(other, p.yearMonth),
         ),
     );

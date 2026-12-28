@@ -4,6 +4,7 @@
  * ⛔ 반환값에 이름·금액을 싣지 않는다(크론 응답은 기록으로 남는다).
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { reconSellerLabelsOf } from "@/lib/agent-internal/settlement-reconciliation";
 import { getRequestTypeForAction } from "@/lib/agent/approval-policy";
 import { resolveSupplierInvoiceDirection } from "@/lib/campaign-invoices";
 import { toKstYmd } from "@/lib/date-utils";
@@ -93,6 +94,8 @@ export async function loadPaymentUnits(db: Db, now: Date): Promise<PaymentUnit[]
       groupId: first.groupId,
       partnerName,
       sellerLabels: sellerLabelsOf(first.seller),
+      // 별칭이 「활동명 본명」이면 정산서에는 활동명만 적혀 온다.
+      sellerLooseLabels: reconSellerLabelsOf(first.seller),
       periodStart: new Date(Math.min(...members.map((m) => m.startDate.getTime()))),
       periodEnd,
       payoutDate: payout.expectedSupplierPayoutDate ? toKstYmd(payout.expectedSupplierPayoutDate) : null,
