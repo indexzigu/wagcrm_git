@@ -165,6 +165,18 @@ describe("정산 카드 도구줄 — 페이지 머리 없음", () => {
     expect(tax.compareDocumentPosition(refresh) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("operator 에게는 세무 처리 버튼을 그리지 않고 건수도 조회하지 않는다", async () => {
+    document.cookie = "wag_crm_role=operator; path=/";
+    try {
+      render(<SettlementPageClient initialData={INITIAL_DATA} defaultMonth="2026-08" />);
+      await waitFor(() => expect(screen.queryByRole("button", { name: /세무 처리/ })).not.toBeInTheDocument());
+      expect(within(toolbar()).getByRole("button", { name: /새로고침/ })).toBeInTheDocument();
+      expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).includes("tax-filing-board"))).toBe(false);
+    } finally {
+      document.cookie = "wag_crm_role=; path=/; max-age=0";
+    }
+  });
+
   it("두 섹션 배지 건수는 그대로다(정산중 2 · 정산완료 1)", async () => {
     render(<SettlementPageClient initialData={INITIAL_DATA} defaultMonth="2026-08" />);
     await waitFor(() => expect(screen.getByText("2건")).toBeInTheDocument());

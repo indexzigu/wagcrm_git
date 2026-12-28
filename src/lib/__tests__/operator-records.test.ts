@@ -78,6 +78,27 @@ describe("메모 작성자", () => {
     warn.mockRestore();
   });
 
+  it("표시 이름이 비어 있으면 이메일 앞부분을 쓴다", async () => {
+    getCrmUsers.mockResolvedValue([{ id: "u2", email: staff.email, displayName: " " }]);
+    await addNote(post({ content: "메모" }), params);
+    expect(createNote.mock.calls[0][0].data.actorName).toBe("staff");
+  });
+
+  it("이름 조회가 끝나지 않아도 메모는 저장된다", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      getCrmUsers.mockReturnValue(new Promise(() => {}));
+      const pending = addNote(post({ content: "메모" }), params);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect((await pending).status).toBe(200);
+      expect(createNote.mock.calls[0][0].data.actorName).toBe("staff");
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("활동 기록 메모도 로그인한 계정으로 적는다", async () => {
     const response = await addMemo(post({ entityType: "SELLER", entityId: "s1", content: "메모", actor: "SYSTEM" }));
     expect(response.status).toBe(201);
