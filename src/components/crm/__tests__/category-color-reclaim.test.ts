@@ -82,21 +82,22 @@ describe("D2: 신뢰도 — 곁다리 색 재유입 금지 (목록·상세 양�
     // 2026-07-16 오너 확정 2차("목록에서 보여줄 필요가 있는거야?"): 1차의 캐비앗 텍스트 줄
     // ("신뢰도 보통/부족" 9px)도 회수했다 — 신뢰도의 홈은 상세 ScoreCard·리포트다.
     // 단 완전 비가시(title만)는 ss-ux P0로 기각: medium/low는 점수 숫자에 decoration-dotted
-    // (무채색) 캐리어 + title을 남긴다. '높음' 라벨과 hue 재유입을 함께 막는다.
-    const cell = slice(SELLERS, "const lowConfidence", "{staleLabel && (");
+    // (무채색) 캐리어 + 툴팁(CellHint)을 남긴다. '높음' 라벨과 hue 재유입을 함께 막는다.
+    const cell = slice(SELLERS, "const lowConfidence", "</CellHint>");
     expect(cell).not.toContain('"높음"');
     // 캐리어는 점선 밑줄 + 무채색 + 호버 발견성 — 셋 중 하나라도 빠지면 "비가시 회귀"다
     expect(cell).toContain("decoration-dotted");
     expect(cell).toContain("decoration-slate-400");
     expect(cell).toContain("cursor-help");
-    expect(cell).toContain("title=");
+    expect(cell).toContain("<CellHint");
     // 신뢰도 채널에 hue 금지(D2) — 점수 밴드 색과 경쟁하면 안 된다
     expect(cell).not.toContain("decoration-emerald");
     expect(cell).not.toContain("decoration-amber");
     expect(cell).not.toContain("text-emerald-600");
     expect(cell).not.toContain("text-amber-600");
-    // 구조 회귀 가드: 별도 9px 신뢰도 줄이 되살아나면 안 된다(스테일 줄은 슬라이스 밖)
+    // 구조 회귀 가드: 신뢰도·분석 경과 줄이 숫자 밑에 되살아나면 안 된다(오너 2026-12-28)
     expect(cell).not.toContain("text-[9px]");
+    expect(cell).not.toContain("flex-col");
   });
 
   it("상세 신뢰도 배지도 단일 상수다 (목록만 회수하면 상세에 3벌이 남는다)", () => {
