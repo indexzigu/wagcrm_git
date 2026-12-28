@@ -161,7 +161,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
   {
     key: "name",
     label: "이름",
-    width: 168,
+    width: 176,
     render: (row) => {
       const displayName = row.alias || row.name;
       const subName = row.alias ? ` (${row.name})` : "";
@@ -181,7 +181,15 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
                       <span className="relative inline-flex rounded-full h-2 w-2 bg-status-success"></span>
                     </span>
                   )}
-                  <span className="font-semibold text-slate-900 truncate block">{displayName}</span>
+                  {/* 이름이 먼저다 — 본명 칩은 통째로 들어갈 자리가 없으면 다음 줄로 밀려 숨는다(전체 이름은 툴팁). */}
+                  <span className="flex h-4.5 min-w-0 flex-wrap content-start items-center gap-x-1.5 gap-y-2 overflow-hidden">
+                    <span className="font-semibold text-slate-900 truncate block max-w-full">{displayName}</span>
+                    {row.alias && (
+                      <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-normal truncate max-w-[80px]">
+                        {row.name}
+                      </span>
+                    )}
+                  </span>
                   {/* 신규(등록 7일 이내) 마커 — 등록일 정렬 없이도 목록에서 바로 구분(오너 확정 2026-07-23).
                       브랜드 네이비 틴트라 상태 hue(성공/주의/경고) 축과 겹치지 않는다(P8 §1). */}
                   {isRecentlyRegistered(row.createdAt, Date.now()) && (
@@ -190,11 +198,6 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
                       className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded font-semibold shrink-0"
                     >
                       신규
-                    </span>
-                  )}
-                  {row.alias && (
-                    <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-normal shrink-0 truncate max-w-[80px]">
-                      {row.name}
                     </span>
                   )}
                 </span>
@@ -356,7 +359,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
     // 막대는 보여주기만 한다: 점수·정렬에 쓰지 않는다. 정렬 키는 합치기 전 두 칸의 것을 그대로 잇는다.
     key: "campaignCount",
     label: "최근 12개월 판매",
-    width: 336,
+    width: 328,
     header: {
       sortTitle: "누적 캠페인 수로 정렬",
       secondSort: { key: "lastRunStartAt", label: "지금", title: "마지막 진행 시작일로 정렬" },
