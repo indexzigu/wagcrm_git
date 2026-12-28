@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronDownIcon } from "lucide-react";
 
 import { CashFlowGraph } from "./cash-flow-graph";
-import { DayText, FOCUS_RING, FilterChips, TOP_AREA_HEIGHT, WonInput, dayLabel, shortDay, weekday, won } from "./cash-flow-parts";
+import { DayText, FOCUS_RING, FilterChips, TOP_AREA_HEIGHT, WonInput, dayLabel, kindText, partialText, shortDay, weekday, won } from "./cash-flow-parts";
 import { InlineDateField } from "./inline-date-field";
 import { Button } from "@/components/ui/button";
 import { DataEmpty } from "@/components/ui/empty";
@@ -176,7 +176,7 @@ function ScheduleRow({
   const [saving, setSaving] = useState(false);
   const [refreshing, startRefresh] = useTransition();
   const busy = saving || refreshing;
-  const name = `${row.counterparty} ${row.kindLabel}`;
+  const name = `${row.counterparty} ${kindText(row)}`;
   const balance = row.placed ? plan.balances[row.placed] : null;
   const due = row.overdue || row.date === today;
 
@@ -209,8 +209,8 @@ function ScheduleRow({
     if (editing === "amount") {
       return (
         <WonInput
-          value={row.amount}
-          label={`${name} 금액`}
+          value={row.partial?.total ?? row.amount}
+          label={row.partial ? `${name} 전체 금액` : `${name} 금액`}
           onSave={(next) => save(buildAmountPatch(row.amountField!, next))}
           onClose={() => setEditing(null)}
           className="h-7 w-full"
@@ -225,6 +225,7 @@ function ScheduleRow({
           {text}
         </button>
       );
+      if (row.partial) return <Hint text="누르면 전체 금액을 고칠 수 있어요">{button}</Hint>;
       return row.amount != null && !row.confirmed ? <Hint text="자동으로 계산한 금액이에요. 누르면 고칠 수 있어요">{button}</Hint> : button;
     }
     if (row.amount == null && row.campaignId) {
@@ -272,7 +273,17 @@ function ScheduleRow({
       <span className="min-w-0 truncate">
         <Counterparty row={row} />
       </span>
-      <span className="text-xs">{row.kindLabel}</span>
+      <span className="text-xs">
+        {row.partial ? (
+          <Hint text={partialText(row.partial, row.direction)}>
+            <span tabIndex={0} className={cn("cursor-help rounded-sm underline decoration-dotted underline-offset-4", FOCUS_RING)}>
+              {kindText(row)}
+            </span>
+          </Hint>
+        ) : (
+          row.kindLabel
+        )}
+      </span>
       {amount("out")}
       {amount("in")}
       {!isOperator && (

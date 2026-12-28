@@ -86,6 +86,8 @@ export type CashFlowRow = {
   seenInBank: string | null;
   /** 그 통장 거래의 돈을 세는 줄의 `key`. 그 줄이 함께 보이면 이 줄은 합계에 넣지 않는다 */
   bankLine: string | null;
+  /** 나눠 오간 돈 — 이어 둔 거래가 전체 금액에 못 미치면 `amount` 는 남은 돈이고, 여기에 전체와 이미 오간 돈을 적는다 */
+  partial: { total: number; paid: number; lastDate: string } | null;
   /** 캠페인과 상관없는 출금을 한 주씩 묶은 줄 */
   others: boolean;
 };
@@ -296,6 +298,7 @@ export function buildMoneyTargets(campaigns: readonly CashFlowCampaign[], today:
           undoable: done && date === today,
           seenInBank: null,
           bankLine: null,
+          partial: null,
           others: false,
         },
       });
@@ -351,6 +354,16 @@ export function linkedTarget(move: Pick<BankMove, "campaignId" | "moneySlot">, t
   return targets.find((t) => t.slotKey === move.moneySlot && t.memberIds.includes(move.campaignId!)) ?? null;
 }
 
+/** 대금 칸(`row.key`)마다 이어 둔 거래로 이미 오간 돈. */
+export function paidByKey(moves: readonly BankMove[], targets: readonly MoneyTarget[]): Map<string, number> {
+  const paid = new Map<string, number>();
+  for (const move of moves) {
+    const row = linkedTarget(move, targets)?.row;
+    if (row) paid.set(row.key, (paid.get(row.key) ?? 0) + paidThrough(row.direction, [move]));
+  }
+  return paid;
+}
+
 /** 이름·금액·날짜가 맞는 대금 칸이 **하나뿐일 때만** 짐작한다. 둘 이상이면 고르지 않는다. */
 export function guessTarget(move: Pick<BankMove, "at" | "amount" | "counterparty">, targets: readonly MoneyTarget[]): MoneyTarget | null {
   const day = toKstYmd(new Date(move.at));
@@ -385,9 +398,33 @@ export function matchMoves<T extends BankMove>(moves: readonly T[], targets: rea
   return { linked, guessed };
 }
 
+/** 이체 수수료·끝자리 차이로 보는 금액. 이만큼 모자란 것은 남은 돈이 아니다. */
+const ROUNDING_GAP = 1000;
+
+/** 전체 금액에서 아직 오가지 않은 돈. 원천세를 떼고 다 보냈거나 끝자리만 다르면 0 이다. */
+export function remainderOf(total: number, paid: number): number {
+  return total - paid <= ROUNDING_GAP || sameAmount(paid, total) ? 0 : total - paid;
+}
+
+/** 이어 둔 거래로 이 칸에 오간 돈. 되돌아온 돈은 뺀다. */
+export const paidThrough = (direction: CashFlowRow["direction"], moves: readonly Pick<BankMove, "amount">[]): number =>
+  moves.reduce((sum, move) => sum + move.amount, 0) * (direction === "in" ? 1 : -1);
+
+/**
+ * 오너가 이은 거래가 전체 금액에 못 미치면 남은 돈을 돌려준다. 원천세를 떼고 다 보낸 돈은 남은 것이 아니다.
+ * ⛔ 이름·금액으로 짐작한 거래에는 쓰지 말 것 — 남은 돈은 오너가 이은 거래로만 줄인다.
+ */
+function partialOf(row: CashFlowRow, moves: readonly BankMove[]): NonNullable<CashFlowRow["partial"]> | null {
+  if (row.amount == null || moves.length === 0) return null;
+  const paid = paidThrough(row.direction, moves);
+  if (paid <= 0 || remainderOf(row.amount, paid) === 0) return null;
+  const last = moves.reduce((a, b) => (b.at > a.at ? b : a));
+  return { total: row.amount, paid, lastDate: toKstYmd(new Date(last.at)) };
+}
+
 const emptyRow = {
   campaignId: null, title: "", accounts: [], dateField: null, confirmed: true, amountField: null, needsSales: false,
-  baseline: {}, overdue: false, flagField: null, undoable: false, seenInBank: null, bankLine: null, others: false,
+  baseline: {}, overdue: false, flagField: null, undoable: false, seenInBank: null, bankLine: null, partial: null, others: false,
 } satisfies Partial<CashFlowRow>;
 
 const othersKey = (date: string) => `others:${weekStart(date)}`;
@@ -414,6 +451,9 @@ export function buildCashFlowPlan(input: {
 
   const paidBy = new Map<MoneyTarget, BankMove[]>();
   const seen = new Map<MoneyTarget, BankMove>();
+  const linkedTo = new Map<MoneyTarget, BankMove[]>();
+  const addLinked = (target: MoneyTarget, move: BankMove) => linkedTo.set(target, [...(linkedTo.get(target) ?? []), move]);
+  for (const [move, target] of linked) addLinked(target, move);
   const rest: BankMove[] = [];
   for (const move of bank.moves) {
     const target = linked.get(move) ?? guessed.get(move);
@@ -430,11 +470,14 @@ export function buildCashFlowPlan(input: {
   };
   for (const move of bank.olderLinked) {
     const target = linkedTarget(move, targets);
-    if (target) addOlder(move, target);
+    if (!target) continue;
+    addLinked(target, move);
+    addOlder(move, target);
   }
   // 이미 보내고 완료 표시만 잊은 돈을 다시 보내지 않게, 지난 통장 거래에서도 짝을 찾는다.
   const unmatched = targets.filter((target) => !paidBy.has(target) && !seen.has(target));
-  for (const [move, target] of matchMoves(bank.olderUnlinked, unmatched).guessed) addOlder(move, target);
+  const olderGuessed = matchMoves(bank.olderUnlinked, unmatched).guessed;
+  for (const [move, target] of olderGuessed) addOlder(move, target);
   // 처리한 대금인데 짝이 하나로 정해지지 않았다면(금액이 조금 다르거나 같은 지급이 둘) 이름이 같은 거래를 하나씩 붙인다.
   // 붙이지 않으면 통장에서 이미 빠진 돈을 처리한 때에 한 번 더 뺀다.
   for (const target of targets) {
@@ -457,6 +500,39 @@ export function buildCashFlowPlan(input: {
     rest.splice(rest.indexOf(closest), 1);
   }
 
+  // 나눠 오간 대금의 남은 돈도 통장에서 찾는다 — 찾지 못하면 방금 보낸 돈을 잔액에서 두 번 뺀다.
+  const partials = new Map<MoneyTarget, NonNullable<CashFlowRow["partial"]>>();
+  for (const [target, moves] of linkedTo) {
+    const partial = partialOf(target.row, moves);
+    if (partial) partials.set(target, partial);
+  }
+  const restOfPartial = new Map<MoneyTarget, BankMove>();
+  const found = [...bank.olderUnlinked, ...rest].flatMap((move) => {
+    if (move.campaignId || guessed.has(move) || olderGuessed.has(move)) return [];
+    // 원천세는 마지막 이체가 아니라 전체에서 떼므로, 이 거래를 더한 합계로 견준다.
+    const hits = [...partials].filter(([{ row, names }, { total, paid }]) => {
+      const sum = paid + paidThrough(row.direction, [move]);
+      return (
+        sum > paid &&
+        sum - total <= ROUNDING_GAP &&
+        remainderOf(total, sum) === 0 &&
+        (row.date == null || Math.abs(daysBetween(row.date, toKstYmd(new Date(move.at)))) <= MATCH_WINDOW_DAYS) &&
+        names.some((name) => sameName(name, move.counterparty))
+      );
+    });
+    return hits.length === 1 ? [{ move, target: hits[0][0] }] : [];
+  });
+  for (const target of [...partials.keys()]) {
+    const moves = found.filter((item) => item.target === target).map((item) => item.move);
+    if (moves.length === 0) continue;
+    if (target.row.done) {
+      const last = moves.at(-1)!;
+      paidBy.set(target, [...paidBy.get(target)!, last].sort((a, b) => a.at.localeCompare(b.at)));
+      partials.delete(target);
+      if (rest.includes(last)) rest.splice(rest.indexOf(last), 1);
+    } else if (moves.length === 1) restOfPartial.set(target, moves[0]);
+  }
+
   // 시작 잔액은 더 나중에 확인한 쪽이다 — 통장 거래에 찍힌 잔액이거나 오너가 적은 잔액.
   const last = bank.moves.at(-1);
   const base =
@@ -467,24 +543,30 @@ export function buildCashFlowPlan(input: {
   for (const target of targets) {
     const moves = paidBy.get(target);
     const { row } = target;
+    const partial = partials.get(target) ?? null;
     if (!row.done) {
-      const move = seen.get(target);
+      // 일부만 오갔으면 남은 돈이 아직 움직이지 않았다. 이미 오간 돈은 통장 거래 줄과 잔액에 들어 있다.
+      const move = partial ? restOfPartial.get(target) : seen.get(target);
       const day = move ? toKstYmd(new Date(move.at)) : null;
-      rows.push({ ...row, seenInBank: day, bankLine: move && day && day >= from ? bankLineKey(day, move) : null });
+      const amount = partial ? partial.total - partial.paid : row.amount;
+      rows.push({ ...row, amount, partial, seenInBank: day, bankLine: move && day && day >= from ? bankLineKey(day, move) : null });
       continue;
     }
     // 잔액을 확인한 뒤에 처리한 돈은 그 잔액에 아직 없다. 통장 거래로 확인된 것은 이미 들어 있다.
-    if (balance != null && base && !moves && target.completedAt && row.amount != null && Date.parse(target.completedAt) > Date.parse(base.asOf)) {
-      balance += row.direction === "in" ? row.amount : -row.amount;
-    }
-    const date = moves ? toKstYmd(new Date(moves.at(-1)!.at)) : row.date;
+    // 나눠 보낸 돈은 이어 둔 앞의 거래만 들어 있고, 방금 처리한 남은 돈은 아직 없다.
+    const late = base != null && target.completedAt != null && Date.parse(target.completedAt) > Date.parse(base.asOf);
+    const notInBank = !late || row.amount == null ? 0 : !moves ? row.amount : partial ? partial.total - partial.paid : 0;
+    if (balance != null) balance += row.direction === "in" ? notInBank : -notInBank;
+    const settledByBank = moves && notInBank === 0;
+    const date = settledByBank ? toKstYmd(new Date(moves.at(-1)!.at)) : row.date;
     if (date == null || date < from) continue;
     rows.push({
       ...row,
       date,
       placed: date,
-      amount: moves ? Math.abs(moves.reduce((sum, move) => sum + move.amount, 0)) : row.amount,
-      undoable: row.undoable && !moves,
+      amount: settledByBank ? Math.abs(moves.reduce((sum, move) => sum + move.amount, 0)) : moves ? notInBank : row.amount,
+      partial: moves && !settledByBank ? partial : null,
+      undoable: row.undoable && !settledByBank,
     });
   }
 
@@ -637,9 +719,9 @@ export function buildWeeks(plan: CashFlowPlan, today: string, filter: CashFlowFi
   });
 }
 
-/** 화면에서 입금·지급 처리를 누를 수 있는 줄인가 — 날이 됐거나 통장에 이미 찍혔고, 금액을 안다. */
+/** 화면에서 입금·지급 처리를 누를 수 있는 줄인가 — 날이 됐거나 통장에 이미 찍혔거나 일부가 오갔고, 금액을 안다. */
 export function isMarkable(row: CashFlowRow, today: string): boolean {
-  return !row.done && (row.overdue || row.date === today || row.seenInBank != null) && row.amount != null && row.flagField != null;
+  return !row.done && (row.overdue || row.date === today || row.seenInBank != null || row.partial != null) && row.amount != null && row.flagField != null;
 }
 
 /** 오늘까지 보냈어야 하는데 아직 나가지 않은 돈. 통장에서 이미 나간 것은 다시 보내면 안 되므로 넣지 않는다. */

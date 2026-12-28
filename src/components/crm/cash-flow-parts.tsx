@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import type { LedgerItem } from "@/lib/cash-flow-data";
-import { addDays, parseWon } from "@/lib/cash-flow-plan";
+import { addDays, parseWon, type CashFlowRow } from "@/lib/cash-flow-plan";
 import { formatCurrency } from "@/lib/format";
 import { FIRST_LEDGER_YEAR } from "@/lib/ledger-year";
 import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
@@ -134,3 +134,9 @@ export function WonInput({
     />
   );
 }
+
+/** 구분 칸의 이름. 나눠 오간 돈이면 이 줄은 남은 돈이다. */
+export const kindText = (row: Pick<CashFlowRow, "kindLabel" | "partial">) => (row.partial ? `${row.kindLabel} 잔금` : row.kindLabel);
+
+export const partialText = ({ total, paid, lastDate }: NonNullable<CashFlowRow["partial"]>, direction: "in" | "out") =>
+  `전체 ${won(total)}원 중 ${won(paid)}원을 ${direction === "in" ? "받았어요" : "보냈어요"} (${dayLabel(lastDate)}까지)`;

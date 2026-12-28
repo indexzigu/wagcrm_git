@@ -19,7 +19,7 @@ const data: CashFlowPageData = {
     rows: [{
       key: "c1:payout", campaignId: "c1", title: "가상상품 · 가상셀러", counterparty: "가상셀러", accounts: [], kindLabel: "셀러 지급",
       direction: "out", date: "2026-03-12", placed: "2026-03-12", dateField: null, amount: 300, confirmed: true, amountField: null,
-      needsSales: false, baseline: {}, overdue: false, done: false, flagField: null, undoable: false, seenInBank: null, bankLine: null, others: false,
+      needsSales: false, baseline: {}, overdue: false, done: false, flagField: null, undoable: false, seenInBank: null, bankLine: null, partial: null, others: false,
     }],
     others: [], balance: 1000, balances: { "2026-03-12": 700 }, range: { from: "2026-03-09", to: "2026-04-05" },
     lowest: { date: "2026-03-12", balance: 700 }, soon: { amount: 300, unknown: 0 }, unknown: 0, stillSelling: 0, noChannel: 0,

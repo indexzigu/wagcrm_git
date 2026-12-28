@@ -15,7 +15,7 @@ import {
   SUMMARY_CLASS,
 } from "./mobile-cash-flow-parts";
 import { smoothLine } from "@/components/crm/cash-flow-graph";
-import { dayLabel, shortDay, weekday, won } from "@/components/crm/cash-flow-parts";
+import { dayLabel, kindText, shortDay, weekday, won } from "@/components/crm/cash-flow-parts";
 import { Button } from "@/components/ui/button";
 import type { CashFlowPageData } from "@/lib/cash-flow-data";
 import {
@@ -209,7 +209,7 @@ function Row({ row, onOpen }: { row: CashFlowRow; onOpen: () => void }) {
     ? `${verb(row)}완료`
     : row.seenInBank
       ? `${shortDay(row.seenInBank)} 통장에 ${row.direction === "in" ? "들어온" : "나간"} 기록`
-      : row.kindLabel;
+      : kindText(row);
   return (
     <button
       type="button"
@@ -277,7 +277,7 @@ function PaySheet({ row, today, isOperator, open, onClose }: { row: CashFlowRow;
       open={open}
       onClose={onClose}
       title={row.counterparty}
-      sub={row.done ? `${verb(row)}완료` : row.kindLabel}
+      sub={row.done ? `${verb(row)}완료` : kindText(row)}
       amount={<PhoneAmount amount={row.amount} income={row.direction === "in"} done={row.done} className="text-[22px] font-bold" />}
       action={
         (undo || isMarkable(row, today)) && (
@@ -296,6 +296,12 @@ function PaySheet({ row, today, isOperator, open, onClose }: { row: CashFlowRow;
         </DetailLine>
       )}
       <DetailLine label={row.done ? `${verb(row)}한 날` : `${verb(row)} 예정일`}>{row.date ? dayLabel(row.date) : "미정"}</DetailLine>
+      {row.partial && (
+        <>
+          <DetailLine label="전체 금액">{won(row.partial.total)}</DetailLine>
+          <DetailLine label={`이미 ${row.direction === "in" ? "받은" : "보낸"} 돈`}>{won(row.partial.paid)}</DetailLine>
+        </>
+      )}
       {row.seenInBank && <DetailLine label="통장 기록">{dayLabel(row.seenInBank)}</DetailLine>}
       {row.title && <DetailLine label="캠페인">{row.title}</DetailLine>}
     </DetailSheet>
