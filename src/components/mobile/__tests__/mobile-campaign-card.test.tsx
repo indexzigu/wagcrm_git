@@ -195,9 +195,10 @@ describe("MobileCampaignCard — 위험색 단일화", () => {
  */
 describe("MobileCampaignCard — 빠진 것 배지(getCampaignGaps)", () => {
   function isoFromToday(days: number): string {
+    // 판정(`campaign-actions` dayDiff)이 로컬 달력을 읽으므로 여기도 로컬로 센다 — UTC 로 세면 KST 00~09시에 하루 어긋난다.
     const d = new Date();
-    d.setUTCDate(d.getUTCDate() + days);
-    return d.toISOString().slice(0, 10);
+    d.setDate(d.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
   const prep = (overrides: Partial<CampaignRow>) =>
     makeCampaign({
@@ -297,9 +298,10 @@ describe("MobileCampaignCard — 빠진 것 배지(getCampaignGaps)", () => {
 
 describe("MobileCampaignCard — 할 일 배지 색", () => {
   function isoFromToday(days: number): string {
+    // 판정(`campaign-actions` dayDiff)이 로컬 달력을 읽으므로 여기도 로컬로 센다 — UTC 로 세면 KST 00~09시에 하루 어긋난다.
     const d = new Date();
-    d.setUTCDate(d.getUTCDate() + days);
-    return d.toISOString().slice(0, 10);
+    d.setDate(d.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
   it("다가오는 할 일은 무채색 — 같은 줄 「총거래액미입력」(info)과 다른 색", () => {

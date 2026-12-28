@@ -14,6 +14,7 @@ import { useUserRole } from "@/hooks/use-user-role";
 import { isSettlementLocked } from "@/lib/operator-limits";
 import { Button } from "@/components/ui/button";
 import { Badge, badgeSizeClassName } from "@/components/ui/badge";
+import { ProgressCircle } from "@/components/ui/progress-circle";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,6 +32,7 @@ import { type CampaignRow, type CampaignStatus, salesChannelLabels } from "@/lib
 import {
   formatCampaignActionDate,
   getCampaignAction,
+  getSaleRemaining,
   type CampaignActionTone,
 } from "@/lib/campaign-actions";
 import { GAPS_OWNED_BY_LAUNCH_READINESS, getCampaignGaps } from "@/lib/campaign-gaps";
@@ -221,6 +223,9 @@ export function CampaignCard({
   const setupGap = gaps.find((gap) => GAPS_OWNED_BY_LAUNCH_READINESS.has(gap.key)) ?? null;
   const salesGap = gaps.find((gap) => gap.key === "SALES_MISSING") ?? null;
   const showDue = Boolean(action.dueDate) && action.tone !== "done";
+  // 판매중 카드만 마감 날짜 대신 남은 날을 말한다(오너 승인 2026-12-27) — 종료일은 위 기간 줄에 이미 있다.
+  // 오늘 마감·지연·기간 미정이면 null 이라 아래 기한 배지가 종전대로 말한다.
+  const remaining = getSaleRemaining(campaign);
   const showStagnant = !setupGap && action.isStagnant && Boolean(action.stagnantDays);
   // 정산진행 단계 카드는 다음 할 일과 진행 막대를 보인다 — 수동 체크가 아니라 이미 기록된 계산서
   // 수취·발행일과 입금·지급 완료에서 자동 판정한다(오너 요청 2026-12-09, 근거 `settlement-progress.ts`).
@@ -432,7 +437,29 @@ export function CampaignCard({
             {/* 기한 배지 — 지연·오늘을 틴트 색만으로 말하지 않는다(WCAG 1.4.1). 문구가 같은 신호를
                 진다: 오늘이면 날짜 대신 「오늘」, 지났으면 날짜 뒤에 「지연」(압축 문체 「정체 N일」과 같다).
                 `tone !== "done"` 은 타입 좁히기다 — actionToneClass 가 도달 가능한 3개만 갖는 근거. */}
-            {showDue && action.dueDate && action.tone !== "done" ? (
+            {remaining ? (
+              <span className="flex shrink-0 items-center gap-1.5">
+                <ProgressCircle
+                  value={remaining.dayNumber}
+                  max={remaining.totalDays}
+                  size={16}
+                  strokeWidth={3}
+                  color="var(--primary)"
+                  trackColor="var(--color-slate-300)"
+                />
+                <span
+                  className={cn(
+                    "text-xs font-bold tabular-nums",
+                    remaining.isSoon ? "text-status-caution" : "text-foreground",
+                  )}
+                >
+                  {remaining.daysLeft}일 남음
+                </span>
+                <span className="sr-only">
+                  판매 {remaining.totalDays}일 중 {remaining.dayNumber}일째
+                </span>
+              </span>
+            ) : showDue && action.dueDate && action.tone !== "done" ? (
               <span className={cn("shrink-0", badgeSizeClassName.compact, actionToneClass[action.tone])}>
                 {action.label}{" "}
                 {action.tone === "today" ? "오늘" : formatCampaignActionDate(action.dueDate)}

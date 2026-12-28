@@ -21,7 +21,6 @@ import { buildKanbanDndAccessibility } from "@/components/crm/kanban-dnd-a11y";
 import { KanbanDragOverlay } from "@/components/crm/kanban-drag-overlay";
 import { campaignStatusLabels, type CampaignRow, type CampaignStatus } from "@/lib/crm-types";
 import {
-  countExecutionQuickFilters,
   matchesExecutionQuickFilter,
   type ExecutionQuickFilter,
 } from "@/lib/execution-quick-filters";
@@ -112,12 +111,13 @@ type ExecutionKanbanBoardProps = {
   onRowDuplicate: (campaign: CampaignRow) => void;
   onStatusChange: (campaignId: string, status: CampaignStatus) => Promise<void>;
   onAddCampaign?: (defaultStatus?: CampaignStatus) => void;
-  /** 빠른 필터 줄 오른쪽 끝에 붙이는 조작(판매 관리의 검색·조합 캠페인·보기 전환·캠페인 등록) — 보드 위에 조작만 담긴 줄을 따로 두지 않게. */
-  toolbarEnd?: React.ReactNode;
+  /**
+   * 빠른 필터와 「정산 및 종료」 전환은 도구줄(`pipeline-toolbar.tsx`)이 들고 있다 — 테이블·타임라인으로 바꿔도
+   * 고른 필터가 남아야 해서다(오너 승인 2026-12-27). 판정의 정본은 `execution-quick-filters`.
+   */
+  quickFilter?: ExecutionQuickFilter;
+  showSettled?: boolean;
 };
-
-// 빠른 필터 판정의 정본은 `execution-quick-filters` — 이 보드의 필터 칩이 그 술어를 읽는다.
-type QuickFilter = ExecutionQuickFilter;
 
 // ---------------------------------------------------------------------------
 // DraggableExecutionCard — useDraggable로 CampaignCard를 감싼다
@@ -371,11 +371,10 @@ export function ExecutionKanbanBoard({
   onRowDuplicate,
   onStatusChange,
   onAddCampaign,
-  toolbarEnd,
+  quickFilter = "ALL",
+  showSettled = false,
 }: ExecutionKanbanBoardProps) {
   const [localCampaigns, setLocalCampaigns] = React.useState<CampaignRow[]>(campaigns);
-  const [showDropped, setShowDropped] = React.useState(false);
-  const [quickFilter, setQuickFilter] = React.useState<QuickFilter>("ALL");
   const [activeId, setActiveId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -420,8 +419,6 @@ export function ExecutionKanbanBoard({
       },
     );
   }, [filteredCampaigns]);
-
-  const quickFilterCounts = React.useMemo(() => countExecutionQuickFilters(localCampaigns), [localCampaigns]);
 
   const handleDrop = React.useCallback(
     async (campaignId: string, targetStatus: CampaignStatus) => {
@@ -479,7 +476,7 @@ export function ExecutionKanbanBoard({
     [handleDrop],
   );
 
-  const visibleStatuses = showDropped ? SETTLED_VIEW_STATUS_ORDER : EXECUTION_STATUS_ORDER;
+  const visibleStatuses = showSettled ? SETTLED_VIEW_STATUS_ORDER : EXECUTION_STATUS_ORDER;
 
   // 메뉴 목적지 = 지금 화면에서 드래그로 놓을 수 있는 컬럼(보이고 · 드롭 허용). 드래그와 같은 능력만 준다.
   const moveTargets = React.useMemo<CampaignStageMoveTarget[]>(
@@ -521,35 +518,6 @@ export function ExecutionKanbanBoard({
 
   return (
     <div className="flex h-full flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {[
-            { value: "ALL", label: "전체 처리" },
-            { value: "TODAY", label: "오늘 처리" },
-            { value: "DELAYED", label: "지연" },
-            { value: "MISSING_SALES", label: "총거래액미입력" },
-          ].map((filter) => (
-            <Button
-              key={filter.value}
-              variant={quickFilter === filter.value ? "secondary" : "outline"}
-              size="sm"
-              onClick={() => setQuickFilter(filter.value as QuickFilter)}
-            >
-              {filter.label} {quickFilterCounts[filter.value as QuickFilter]}
-            </Button>
-          ))}
-        </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {toolbarEnd}
-          <Button
-            variant={showDropped ? "secondary" : "outline"}
-            size="sm"
-            onClick={() => setShowDropped((value) => !value)}
-          >
-            {showDropped ? "진행 중인 캠페인 보기" : "정산 및 종료 캠페인 보기"}
-          </Button>
-        </div>
-      </div>
       <DndContext
         // 안정적 id — dnd-kit이 aria-describedby(DndDescribedBy)를 모듈 카운터로 만들어
         // SSR/클라이언트 하이드레이션 미스매치를 내는 것을 방지(결정론화).

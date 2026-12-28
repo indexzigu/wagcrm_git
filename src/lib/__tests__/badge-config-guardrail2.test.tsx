@@ -42,7 +42,6 @@ const CONFIG = read("lib/badge-config.ts");
 const SUB_STAGE_BADGE = read("components/crm/sub-stage-badge.tsx");
 const STAGE_COLUMN = read("components/crm/stage-column.tsx");
 const STAGE_KANBAN = read("components/crm/stage-kanban-board.tsx");
-const GROUPED_TABLE = read("components/crm/grouped-table-view.tsx");
 const GROUP_SECTION = read("components/crm/campaign-group-section.tsx");
 const SIDE_PANEL = read("components/crm/campaign-side-panel.tsx");
 const CRM_DASHBOARD = read("components/crm/crm-dashboard.tsx");
@@ -108,8 +107,8 @@ describe("렌더 도달 (그렙이 못 보는 것)", () => {
     // 이 경로에서 CLOSED 배지의 계산 스타일까지 확인했다(2026-07-30, sqlite dev.db):
     // bg rgba(0,0,0,0) · color rgb(15,23,42) · border rgba(15,23,42,0.08) 1px.
     expect(SUB_STAGE_BADGE).toContain("export function SubStageBadge");
-    expect(GROUPED_TABLE).toContain("<SubStageBadge");
-    expect(CRM_DASHBOARD).toContain("<GroupedTableView");
+    // 판매 관리 테이블은 이 경로에서 빠졌다 — 상태가 묶음 제목이 되며 「상태」 칸이 없어졌다(오너 승인 2026-12-27).
+    // 실렌더 경로는 상세 패널의 조합 그룹 목록이다.
     expect(GROUP_SECTION).toContain("<SubStageBadge");
     expect(SIDE_PANEL).toContain("<CampaignGroupSection");
     expect(CRM_DASHBOARD).toContain("<CampaignSidePanel");
