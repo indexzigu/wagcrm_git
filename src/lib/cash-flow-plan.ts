@@ -403,7 +403,29 @@ const ROUNDING_GAP = 1000;
 
 /** 전체 금액에서 아직 오가지 않은 돈. 원천세를 떼고 다 보냈거나 끝자리만 다르면 0 이다. */
 export function remainderOf(total: number, paid: number): number {
-  return total - paid <= ROUNDING_GAP || sameAmount(paid, total) ? 0 : total - paid;
+  const net = total * (1 - WITHHOLDING_RATE.total);
+  return total - paid <= ROUNDING_GAP || Math.abs(paid - net) <= ROUNDING_GAP ? 0 : total - paid;
+}
+
+/** 남은 돈의 짝을 찾을 때 한 대금에서 살펴보는 거래 수. 조합을 모두 견주므로 최근 것부터 이만큼만 본다. */
+const REST_CANDIDATES = 12;
+
+/**
+ * 합해서 남은 돈을 다 채우는 거래들. 나머지도 여러 번에 나눠 보낼 수 있다.
+ * 적은 건수로 채우는 쪽을, 건수가 같으면 나중 거래를 고른다. 없으면 빈 배열이다.
+ * 원천세는 마지막 이체가 아니라 전체에서 떼므로, 이미 오간 돈까지 더한 합계로 견준다.
+ */
+function movesForRest<T extends BankMove>(row: CashFlowRow, { total, paid }: { total: number; paid: number }, moves: readonly T[]): T[] {
+  const recent = [...moves].sort((a, b) => a.at.localeCompare(b.at)).slice(-REST_CANDIDATES);
+  let best: T[] = [];
+  // 비트가 클수록 나중 거래다.
+  for (let mask = (1 << recent.length) - 1; mask > 0; mask -= 1) {
+    const picked = recent.filter((_, i) => mask & (1 << i));
+    if (best.length > 0 && picked.length >= best.length) continue;
+    const sum = paid + paidThrough(row.direction, picked);
+    if (sum - total <= ROUNDING_GAP && remainderOf(total, sum) === 0) best = picked;
+  }
+  return best;
 }
 
 /** 이어 둔 거래로 이 칸에 오간 돈. 되돌아온 돈은 뺀다. */
@@ -507,30 +529,29 @@ export function buildCashFlowPlan(input: {
     if (partial) partials.set(target, partial);
   }
   const restOfPartial = new Map<MoneyTarget, BankMove>();
-  const found = [...bank.olderUnlinked, ...rest].flatMap((move) => {
-    if (move.campaignId || guessed.has(move) || olderGuessed.has(move)) return [];
-    // 원천세는 마지막 이체가 아니라 전체에서 떼므로, 이 거래를 더한 합계로 견준다.
-    const hits = [...partials].filter(([{ row, names }, { total, paid }]) => {
-      const sum = paid + paidThrough(row.direction, [move]);
-      return (
-        sum > paid &&
-        sum - total <= ROUNDING_GAP &&
-        remainderOf(total, sum) === 0 &&
-        (row.date == null || Math.abs(daysBetween(row.date, toKstYmd(new Date(move.at)))) <= MATCH_WINDOW_DAYS) &&
-        names.some((name) => sameName(name, move.counterparty))
-      );
-    });
-    return hits.length === 1 ? [{ move, target: hits[0][0] }] : [];
-  });
-  for (const target of [...partials.keys()]) {
-    const moves = found.filter((item) => item.target === target).map((item) => item.move);
+  const free = new Set([...bank.olderUnlinked, ...rest].filter((move) => !move.campaignId && !guessed.has(move) && !olderGuessed.has(move)));
+  // 처리한 대금부터 찾는다 — 짝을 놓치면 통장에서 이미 나간 돈을 잔액에서 한 번 더 뺀다.
+  for (const [target, partial] of [...partials].sort(([a], [b]) => Number(b.row.done) - Number(a.row.done))) {
+    const { row, names } = target;
+    const moves = movesForRest(
+      row,
+      partial,
+      [...free].filter(
+        (move) =>
+          (row.direction === "in") === move.amount > 0 &&
+          (row.date == null || Math.abs(daysBetween(row.date, toKstYmd(new Date(move.at)))) <= MATCH_WINDOW_DAYS) &&
+          names.some((name) => sameName(name, move.counterparty)),
+      ),
+    );
     if (moves.length === 0) continue;
-    if (target.row.done) {
-      const last = moves.at(-1)!;
-      paidBy.set(target, [...paidBy.get(target)!, last].sort((a, b) => a.at.localeCompare(b.at)));
-      partials.delete(target);
-      if (rest.includes(last)) rest.splice(rest.indexOf(last), 1);
-    } else if (moves.length === 1) restOfPartial.set(target, moves[0]);
+    for (const move of moves) free.delete(move);
+    if (!row.done) {
+      restOfPartial.set(target, moves.at(-1)!);
+      continue;
+    }
+    paidBy.set(target, [...paidBy.get(target)!, ...moves].sort((a, b) => a.at.localeCompare(b.at)));
+    partials.delete(target);
+    for (const move of moves) if (rest.includes(move)) rest.splice(rest.indexOf(move), 1);
   }
 
   // 시작 잔액은 더 나중에 확인한 쪽이다 — 통장 거래에 찍힌 잔액이거나 오너가 적은 잔액.

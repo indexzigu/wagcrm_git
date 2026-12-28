@@ -8,6 +8,7 @@ import {
   isMarkable,
   orderByBalance,
   paidByKey,
+  remainderOf,
   parseWon,
   sumNaverIncome,
   type BankMove,
@@ -372,6 +373,39 @@ describe("통장 거래와 대금 칸", () => {
     it("마지막 이체의 끝자리가 달라도 처리한 돈을 다시 빼지 않는다", () => {
       const result = run(closed, [part, { ...last, amount: -19_500, balance: 80_500 }]);
       expect([result.balance, slot(result)!.amount]).toEqual([80_500, 29_500]);
+    });
+
+    it("나머지를 여러 번에 나눠 보냈어도 통장에서 모두 찾는다", () => {
+      const more = [
+        { ...last, id: "m2", at: "2026-03-10T02:00:00Z", amount: -8_000, balance: 92_000 },
+        { ...last, id: "m3", at: "2026-03-10T03:00:00Z", amount: -12_000, balance: 80_000 },
+      ];
+      const waiting = run(open, [part, ...more]);
+      expect(slot(waiting)).toMatchObject({ amount: 20_000, seenInBank: TODAY });
+      expect([waiting.soon.amount, waiting.balances["2026-03-12"]]).toEqual([0, 80_000]);
+      expect(buildWeeks(waiting, TODAY, "all", "")[0].out).toBe(30_000);
+
+      const paid = run(closed, [part, ...more]);
+      expect([paid.balance, slot(paid)!.amount, paid.others]).toEqual([80_000, 30_000, []]);
+
+      // 아직 덜 보냈거나 다른 사람에게 보낸 돈으로는 채우지 않는다.
+      expect(run(open, [part, more[0]]).soon.amount).toBe(20_000);
+      expect(run(open, [part, more[0], { ...more[1], counterparty: "다른이름" }]).soon.amount).toBe(20_000);
+    });
+
+    it("원천세와 끝자리 차이가 겹쳐도 다 보낸 것으로 본다", () => {
+      const big = { ...closed, sellerExpense: 1_000_000 };
+      const moves = [{ ...part, amount: -500_000, balance: 1_000_000 }, { ...last, amount: -466_500, balance: 533_500 }];
+      expect(run(big, moves).balance).toBe(533_500);
+      expect(remainderOf(1_000_000, 966_500)).toBe(0);
+      expect(remainderOf(1_000_000, 960_000)).toBe(40_000);
+    });
+
+    it("같은 이름의 두 대금이 거래 하나를 함께 쓰지 않고, 처리한 대금이 먼저 쓴다", () => {
+      const other = { ...open, id: "c2" };
+      const result = plan([other, closed], 100_000, [], [part, { ...part, id: "p2", campaignId: "c2" }, last]);
+      expect(result.balance).toBe(80_000);
+      expect(result.soon.amount).toBe(20_000);
     });
 
     it("지난 거래 하나를 두 대금에 붙이지 않는다", () => {
