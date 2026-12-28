@@ -20,11 +20,16 @@ const KIND_FILTERS = [
   { value: "SELLER", label: "셀러" },
 ] as const;
 
+/** 다른 탭에서 넘어올 때 열 방과 기록. */
+export type ArchiveSpot = { id: string; recordId: string };
+
 /** 카톡 대화 보관함 — 평소에는 방을 골라 읽고, 찾는 말이 있으면 모든 방에서 모아 보여 준다. */
-export const KatalkArchiveTab = memo(function KatalkArchiveTab({ query }: { query: string }) {
+export const KatalkArchiveTab = memo(function KatalkArchiveTab({ query, initial }: { query: string; initial?: ArchiveSpot }) {
   const rooms = useArchiveRooms();
   const [kind, setKind] = useState<(typeof KIND_FILTERS)[number]["value"]>("ALL");
-  const [picked, setPicked] = useState<{ id: string; spot: RoomSpot; turn: number } | null>(null);
+  const [picked, setPicked] = useState<{ id: string; spot: RoomSpot; turn: number } | null>(
+    initial ? { id: initial.id, spot: { recordId: initial.recordId }, turn: 0 } : null,
+  );
   // 다른 달로 넘긴 뒤 같은 것을 다시 눌러도 그 자리로 돌아가게 누를 때마다 새로 연다.
   const pick = (id: string, spot: RoomSpot) => setPicked((current) => ({ id, spot, turn: (current?.turn ?? 0) + 1 }));
 

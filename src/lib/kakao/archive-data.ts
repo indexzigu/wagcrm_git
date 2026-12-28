@@ -22,6 +22,7 @@ import { roomStatusOf } from "./room-status";
 import {
   roomId,
   type ArchiveAttachments,
+  type ArchiveFiles,
   type ArchiveHit,
   type ArchiveKind,
   type ArchiveMonth,
@@ -51,6 +52,7 @@ type RoomRef = { source: string; roomKey: string };
 const SOURCES = ["KAKAO", "KAKAO_TXT"];
 const PAGE_SIZE = 30;
 const MAX_ATTACHMENT_RECORDS = 300;
+const MAX_FILE_RECORDS = 2_000;
 const MAX_SEARCH_ATTACHMENT_RECORDS = 1_000;
 const NEWEST_FIRST = [{ sentAt: "desc" }, { id: "desc" }] satisfies Prisma.WorkRecordOrderByWithRelationInput[];
 const OLDEST_FIRST = [{ sentAt: "asc" }, { id: "asc" }] satisfies Prisma.WorkRecordOrderByWithRelationInput[];
@@ -156,6 +158,27 @@ export async function listArchiveAttachments(room: RoomRef): Promise<ArchiveAtta
       extract(rawText).map((label) => ({ recordId: id, sentAt: sentAt.toISOString(), label })),
     );
   return { files: collect(extractFiles), links: collect(extractLinks), more: rows.length > MAX_ATTACHMENT_RECORDS };
+}
+
+/** 모든 방에서 나온 파일, 최근 것부터. */
+export async function listArchiveFiles(): Promise<ArchiveFiles> {
+  const rows = await getPrisma().workRecord.findMany({
+    where: { source: { in: SOURCES }, roomKey: { not: null }, ...(await readable()), ...containsAny(FILE_NEEDLES) },
+    select,
+    orderBy: NEWEST_FIRST,
+    take: MAX_FILE_RECORDS + 1,
+  });
+  const files = rows.slice(0, MAX_FILE_RECORDS).flatMap((row) =>
+    extractFiles(row.rawText).map((name) => ({
+      recordId: row.id,
+      source: row.source,
+      roomKey: row.roomKey ?? "",
+      sentAt: row.sentAt.toISOString(),
+      sender: senderOf(row),
+      name,
+    })),
+  );
+  return { files, more: rows.length > MAX_FILE_RECORDS };
 }
 
 function periodStart(period: ArchivePeriod, now: Date): Date | undefined {

@@ -14,7 +14,7 @@ vi.mock("@/lib/prisma", () => ({
 }));
 vi.mock("@/lib/api-auth", () => ({ requireAuth }));
 
-const { listArchiveAttachments, listArchiveRooms, readArchiveMonth, searchArchive } = await import("../archive-data");
+const { listArchiveAttachments, listArchiveFiles, listArchiveRooms, readArchiveMonth, searchArchive } = await import("../archive-data");
 const { GET } = await import("@/app/api/kakao-archive/search/route");
 
 const room = { source: "KAKAO", roomKey: "r1" };
@@ -35,6 +35,7 @@ async function readAll() {
   await listArchiveRooms();
   await readArchiveMonth(room, {});
   await listArchiveAttachments(room);
+  await listArchiveFiles();
   await searchArchive({ query: "단가", kind: "talk", period: "all", offset: 0 });
 }
 
@@ -99,4 +100,15 @@ describe("GET /api/kakao-archive/search", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toContain("no-store");
   });
+});
+
+it("모든 방의 파일은 한 글에 여럿이면 나눠 내고, 직접 올린 대화는 보낸 사람을 비운다", async () => {
+  workRecord.findMany.mockResolvedValueOnce([
+    record("a", "2026-12-02T00:00:00Z", "단가표.xlsx\n시안.pdf"),
+    { ...record("b", "2026-12-01T00:00:00Z", "[14:05] 나: 견적.pdf"), source: "KAKAO_TXT" },
+    record("c", "2026-12-01T00:00:00Z", "파일은 내일 보낼게요"),
+  ]);
+  const { files, more } = await listArchiveFiles();
+  expect(files.map(({ name, sender }) => [name, sender])).toEqual([["단가표.xlsx", "가나상사"], ["시안.pdf", "가나상사"], ["견적.pdf", null]]);
+  expect(more).toBe(false);
 });

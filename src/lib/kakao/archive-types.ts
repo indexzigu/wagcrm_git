@@ -32,6 +32,10 @@ export type ArchiveMonth = {
 
 export type ArchiveAttachments = { files: ArchiveAttachment[]; links: ArchiveAttachment[]; more: boolean };
 
+/** 모든 방에서 나온 파일 하나. */
+export type ArchiveFile = { recordId: string; source: string; roomKey: string; sentAt: string; sender: string | null; name: string };
+export type ArchiveFiles = { files: ArchiveFile[]; more: boolean };
+
 export type ArchiveKind = "talk" | "file" | "link";
 export type ArchivePeriod = "all" | "quarter" | "year";
 

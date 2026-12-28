@@ -23,6 +23,9 @@ vi.mock("../upload-tab", () => ({
 vi.mock("../archive-tab", () => ({
   KatalkArchiveTab: () => <div data-testid="archive-tab" />,
 }));
+vi.mock("../files-tab", () => ({
+  KatalkFilesTab: () => <div data-testid="files-tab" />,
+}));
 vi.mock("../manage-tab", () => ({
   KatalkManageTab: () => <div data-testid="manage-tab" />,
 }));
