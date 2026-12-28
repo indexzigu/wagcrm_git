@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import {
   Bar,
-  BarChart,
   CartesianGrid,
   ComposedChart,
   Line,
@@ -13,18 +12,14 @@ import {
 import { InfoIcon } from "lucide-react";
 
 import { CrmShell } from "./crm-shell";
+import { PnlWaterfallCard } from "./pnl-waterfall";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import {
-  resolveProfitTone,
-  PROFIT_TONE_TEXT,
-  PROFIT_TONE_TEXT_DENSE,
-  PROFIT_TONE_FILL,
-} from "@/lib/profit-tone";
+import { resolveProfitTone, PROFIT_TONE_TEXT_DENSE } from "@/lib/profit-tone";
 import { salesChannelLabels } from "@/lib/crm-types";
 import {
   Card,
@@ -56,16 +51,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { CategoryBar } from "@/components/ui/category-bar";
-import { ProgressCircle } from "@/components/ui/progress-circle";
 import { cn } from "@/lib/utils";
 import { computeChartLeftMargin, formatYAxisLabel } from "@/lib/y-axis-format";
 import type { PnlCampaignRow, PnlReportData } from "@/lib/pnl-report";
 import { displayLabel } from "@/lib/display-label";
-
-const BRIDGE_CHART_CONFIG: ChartConfig = {
-  amount: { label: "금액", color: "var(--chart-1)" },
-};
 
 const MONTHLY_CHART_CONFIG: ChartConfig = {
   preTaxOperatingProfit: { label: "영업이익", color: "var(--chart-2)" },
@@ -113,47 +102,6 @@ function formatDateRange(row: PnlCampaignRow): string {
  */
 function channelLabel(channel: string): string {
   return displayLabel(salesChannelLabels, channel);
-}
-
-/**
- * KPI 타일.
- *
- * `emphasis="cost"` 는 색을 주지 않는다 — 라벨("셀러 지급액"·"공제세액")이 이미 비용이라고
- * 말하므로 색은 정보를 더하지 않고, 4개를 칠하면 습관화로 진짜 신호(적자)가 묻힌다.
- * 대신 이전의 `text-muted-foreground`(= "안 봐도 되는 값") **강등을 해제**한다 — 여기 버그는
- * 색이 없다는 게 아니라 KPI 값을 캡션처럼 흐리게 칠했다는 것이었다.
- *
- * `amount` 를 주면 손익 타일로 취급해 부호를 따른다(profit-tone SSOT). 이전엔
- * `emphasis="profit"` 이 `text-primary`(모든 제목과 같은 네이비)라 흑자·적자가 같은 색이었다.
- */
-function MetricCard({
-  label,
-  value,
-  description,
-  emphasis,
-  amount,
-}: {
-  label: string;
-  value: string;
-  description: string;
-  emphasis?: "profit" | "cost";
-  /** 손익 금액. 주면 부호에 따라 색이 갈린다(흑자=자금 유입 / 적자=경고). */
-  amount?: number | null;
-}) {
-  const tone = emphasis === "profit" ? resolveProfitTone(amount) : null;
-  return (
-    <Card size="sm" className="rounded-lg">
-      <CardHeader className="px-0">
-        <CardDescription>{label}</CardDescription>
-        <CardTitle className={cn("text-xl", tone && PROFIT_TONE_TEXT[tone])}>
-          {value}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="px-0 text-xs text-muted-foreground">
-        {description}
-      </CardContent>
-    </Card>
-  );
 }
 
 /**
@@ -208,25 +156,6 @@ function DetailLine({
 export function PnlReportClient({ report }: PnlReportClientProps) {
   const [selectedCampaign, setSelectedCampaign] = useState<PnlCampaignRow | null>(null);
   const { totals, taxEstimate } = report;
-  // 「순이익(세후)」 세그먼트와 「순이익률」 링이 같은 판정을 공유한다(값이 비유한이면 흑자 색).
-  // ⚠️ 적자면 두 도형 모두 **그려지지 않는다** — 막대는 음수 폭을 0 으로, 링은 음수 비율을 0 으로
-  // 자른다. 그래서 적자 색은 범례 표식에만 남고, 적자 신호는 링 가운데 이익률 숫자가 진다
-  // (아래 `afterTaxProfitLabelTone` — 밀집 맵이라 적자만 칠하고 흑자는 본문 색 그대로).
-  // 음수 전용 도형 표현은 이 묶음 범위 밖이다(codex 리뷰 지적, 2026-09-24).
-  const afterTaxProfitTone = resolveProfitTone(totals.afterTaxOperatingProfit);
-  const afterTaxProfitFill = PROFIT_TONE_FILL[afterTaxProfitTone ?? "profit"];
-  const afterTaxProfitLabelTone = afterTaxProfitTone
-    ? PROFIT_TONE_TEXT_DENSE[afterTaxProfitTone]
-    : undefined;
-
-  const bridgeChartData = useMemo(
-    () =>
-      report.bridge.map((row) => ({
-        ...row,
-        displayAmount: formatFullKRW(row.amount),
-      })),
-    [report.bridge],
-  );
 
   const monthlyChartData = useMemo(
     () =>
@@ -265,7 +194,6 @@ export function PnlReportClient({ report }: PnlReportClientProps) {
 
   const maxChartValue = Math.max(
     0,
-    ...report.bridge.map((row) => Math.abs(row.amount)),
     ...report.monthly.map((row) => Math.abs(row.preTaxOperatingProfit)),
     ...report.monthly.map((row) => Math.abs(row.afterTaxOperatingProfit)),
   );
@@ -291,115 +219,7 @@ export function PnlReportClient({ report }: PnlReportClientProps) {
 
           <div className="flex-1 overflow-y-auto p-4 md:p-5">
             <div className="flex flex-col gap-5">
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                <MetricCard
-                  label="총거래액"
-                  value={`${formatKRW(totals.grossSales)}원`}
-                  description="완료 캠페인의 판매 총액"
-                />
-                <MetricCard
-                  label="수수료매출"
-                  value={`${formatKRW(totals.commissionRevenue)}원`}
-                  description="브랜드/채널에서 확보한 수수료매출"
-                />
-                <MetricCard
-                  label="영업이익"
-                  value={`${formatKRW(totals.preTaxOperatingProfit)}원`}
-                  description="캠페인 비용과 공제세액 반영 후"
-                  emphasis="profit"
-                  amount={totals.preTaxOperatingProfit}
-                />
-                {/* 두 타일은 각자 부호를 본다 — 세금 부담이 크면 세전 흑자·세후 적자가 갈린다 */}
-                <MetricCard
-                  label="당기순이익(추정)"
-                  value={`${formatKRW(totals.afterTaxOperatingProfit)}원`}
-                  description={`예상 세금 ${formatKRW(totals.estimatedTotalTax)}원 차감`}
-                  emphasis="profit"
-                  amount={totals.afterTaxOperatingProfit}
-                />
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                <MetricCard
-                  label="셀러지급액"
-                  value={`${formatKRW(totals.sellerPayout)}원`}
-                  description="셀러 수수료와 지급 비용"
-                  emphasis="cost"
-                />
-                <MetricCard
-                  label="공제세액"
-                  value={`${formatKRW(totals.deductedTax)}원`}
-                  description="수수료매출에 든 부가세(납부 예정). 개인 셀러 원천세는 셀러 몫이라 손익에 넣지 않습니다"
-                  emphasis="cost"
-                />
-                <MetricCard
-                  label="운영비+기타"
-                  value={`${formatKRW(totals.operatingExpense + totals.miscExpense)}원`}
-                  description="택배비, 보정비, 기타 조정 비용"
-                  emphasis="cost"
-                />
-                <MetricCard
-                  label="예상 소득세+지방세"
-                  value={`${formatKRW(totals.estimatedTotalTax)}원`}
-                  description={`예상 유효세율 ${formatPercent(taxEstimate.effectiveTaxRate)}`}
-                  emphasis="cost"
-                />
-              </div>
-
-              {/* 수익 구성(CategoryBar) + 순이익률(ProgressCircle) — 카드 8개를 눈으로
-                  합산하지 않고 "수수료매출이 어디로 나가고 얼마 남나"를 그래픽으로. */}
-              <Card className="rounded-lg">
-                <CardHeader>
-                  <CardTitle>수익 구성 · 이익률</CardTitle>
-                  <CardDescription>
-                    수수료매출 {formatKRW(totals.commissionRevenue)}원이 어디로 나가고 얼마가 남는지
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
-                    {/* 색 배분(interfaces 묶음 F, 2026-09-24): 비용 4항목은 좋고 나쁨이 없는 **범주**라
-                        범주형 차트 팔레트(--chart-*)·무채색만 받는다(P8 §4). 종전 「예상 세금」은
-                        --status-caution(심각도 축 — 세금이 경고처럼 보였다), 「순이익(세후)」은
-                        구 골드(가드레일 3 예외 2건 밖 + 흰 배경 2.11:1)였다. 순이익은 판정 축의
-                        초점 값이라 profit-tone 도형 맵을 탄다(흑자 --money-in 3.77 · 적자 --status-urgent
-                        4.69, 비텍스트 3:1). 세금은 --chart-3(골드축 — 이익 골드와 겹쳐 읽힘)·--chart-4
-                        (--status-pending 과 같은 값 — 대기 상태로 오독)가 부적합해 slate-600(흰 배경
-                        7.58:1)으로 둔다 — chart-1 앵커 틸(#0F5F67)·slate-600·chart-5 slate-500·chart-2 중간 틸과
-                        명도 단이 겹치지 않는다(ss-ux-designer 판정). */}
-                    <CategoryBar
-                      total={totals.commissionRevenue}
-                      formatValue={(v) => `${formatKRW(v)}`}
-                      segments={[
-                        { label: "셀러지급액", value: totals.sellerPayout, color: "var(--chart-5)" },
-                        { label: "공제세액", value: totals.deductedTax, color: "var(--chart-2)" },
-                        { label: "운영비+기타", value: totals.operatingExpense + totals.miscExpense, color: "var(--chart-1)" },
-                        { label: "예상 세금", value: totals.estimatedTotalTax, color: "var(--color-slate-600)" },
-                        { label: "당기순이익(추정)", value: totals.afterTaxOperatingProfit, color: afterTaxProfitFill },
-                      ]}
-                    />
-                    <div className="flex flex-col items-center gap-1 md:border-l md:border-border/60 md:pl-6">
-                      <ProgressCircle
-                        color={afterTaxProfitFill}
-                        value={totals.afterTaxOperatingProfit}
-                        max={totals.commissionRevenue}
-                        label={
-                          <span className={afterTaxProfitLabelTone}>
-                            {formatPercent(
-                              totals.commissionRevenue > 0
-                                ? (totals.afterTaxOperatingProfit / totals.commissionRevenue) * 100
-                                : 0,
-                            )}
-                          </span>
-                        }
-                        caption="순이익률"
-                      />
-                      <span className="text-[10px] text-muted-foreground">
-                        수수료매출 대비 당기순이익(추정)
-                      </span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+              <PnlWaterfallCard totals={totals} effectiveTaxRate={taxEstimate.effectiveTaxRate} />
 
               <Alert>
                 <InfoIcon />
@@ -413,122 +233,67 @@ export function PnlReportClient({ report }: PnlReportClientProps) {
                 </AlertDescription>
               </Alert>
 
-              <div className="grid gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-                <Card className="rounded-lg">
-                  <CardHeader>
-                    <CardTitle>수익 브릿지</CardTitle>
-                    <CardDescription>
-                      총거래액에서 당기순이익(추정)까지의 금액 흐름
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {bridgeChartData.length > 0 ? (
-                      <ChartContainer
-                        config={BRIDGE_CHART_CONFIG}
-                        className="h-[290px] w-full"
+              <Card className="rounded-lg">
+                <CardHeader>
+                  <CardTitle>월별 순이익 흐름</CardTitle>
+                  <CardDescription>
+                    영업이익과 당기순이익(추정)의 월별 차이
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {monthlyChartData.length > 0 ? (
+                    <ChartContainer
+                      config={MONTHLY_CHART_CONFIG}
+                      className="h-[290px] w-full"
+                    >
+                      <ComposedChart
+                        data={monthlyChartData}
+                        margin={{
+                          top: 12,
+                          right: 12,
+                          left: computeChartLeftMargin(maxChartValue),
+                          bottom: 0,
+                        }}
                       >
-                        <BarChart
-                          data={bridgeChartData}
-                          margin={{
-                            top: 12,
-                            right: 12,
-                            left: computeChartLeftMargin(maxChartValue),
-                            bottom: 0,
-                          }}
-                        >
-                          <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                          <XAxis
-                            dataKey="label"
-                            tickLine={false}
-                            axisLine={false}
-                            tick={{ fontSize: 11 }}
-                          />
-                          <YAxis
-                            tickLine={false}
-                            axisLine={false}
-                            tickFormatter={(value) => formatYAxisLabel(value)}
-                            tick={{ fontSize: 11 }}
-                          />
-                          <ChartTooltip content={<ChartTooltipContent />} />
-                          <Bar
-                            dataKey="amount"
-                            name="금액"
-                            fill="var(--chart-1)"
-                            radius={[4, 4, 0, 0]}
-                            maxBarSize={38}
-                          />
-                        </BarChart>
-                      </ChartContainer>
-                    ) : (
-                      <div className="flex h-[240px] items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
-                        표시할 손익 데이터 없음
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-
-                <Card className="rounded-lg">
-                  <CardHeader>
-                    <CardTitle>월별 순이익 흐름</CardTitle>
-                    <CardDescription>
-                      영업이익과 당기순이익(추정)의 월별 차이
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {monthlyChartData.length > 0 ? (
-                      <ChartContainer
-                        config={MONTHLY_CHART_CONFIG}
-                        className="h-[290px] w-full"
-                      >
-                        <ComposedChart
-                          data={monthlyChartData}
-                          margin={{
-                            top: 12,
-                            right: 12,
-                            left: computeChartLeftMargin(maxChartValue),
-                            bottom: 0,
-                          }}
-                        >
-                          <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                          <XAxis
-                            dataKey="month"
-                            tickLine={false}
-                            axisLine={false}
-                            tick={{ fontSize: 11 }}
-                          />
-                          <YAxis
-                            tickLine={false}
-                            axisLine={false}
-                            tickFormatter={(value) => formatYAxisLabel(value)}
-                            tick={{ fontSize: 11 }}
-                          />
-                          <ChartTooltip content={<ChartTooltipContent />} />
-                          <ChartLegend content={<ChartLegendContent />} />
-                          <Bar
-                            dataKey="preTaxOperatingProfit"
-                            name="영업이익"
-                            fill="var(--chart-2)"
-                            radius={[4, 4, 0, 0]}
-                            maxBarSize={32}
-                          />
-                          <Line
-                            type="monotone"
-                            dataKey="afterTaxOperatingProfit"
-                            name="당기순이익(추정)"
-                            stroke="var(--chart-1)"
-                            strokeWidth={2}
-                            dot={{ r: 3, strokeWidth: 1.5, fill: "var(--background)" }}
-                          />
-                        </ComposedChart>
-                      </ChartContainer>
-                    ) : (
-                      <div className="flex h-[240px] items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
-                        완료된 캠페인 없음
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              </div>
+                        <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                        <XAxis
+                          dataKey="month"
+                          tickLine={false}
+                          axisLine={false}
+                          tick={{ fontSize: 11 }}
+                        />
+                        <YAxis
+                          tickLine={false}
+                          axisLine={false}
+                          tickFormatter={(value) => formatYAxisLabel(value)}
+                          tick={{ fontSize: 11 }}
+                        />
+                        <ChartTooltip content={<ChartTooltipContent />} />
+                        <ChartLegend content={<ChartLegendContent />} />
+                        <Bar
+                          dataKey="preTaxOperatingProfit"
+                          name="영업이익"
+                          fill="var(--chart-2)"
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={32}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="afterTaxOperatingProfit"
+                          name="당기순이익(추정)"
+                          stroke="var(--chart-1)"
+                          strokeWidth={2}
+                          dot={{ r: 3, strokeWidth: 1.5, fill: "var(--background)" }}
+                        />
+                      </ComposedChart>
+                    </ChartContainer>
+                  ) : (
+                    <div className="flex h-[240px] items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
+                      완료된 캠페인 없음
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
 
               <Card className="rounded-lg">
                 <CardHeader>

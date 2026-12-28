@@ -122,6 +122,11 @@ export function CalendarPageClient({
   // 오판한다(interfaces 점검 #9). 재조회 중에도 안내를 유지해야 「다시 불러오기」가 제자리에서
   // 돌다가 성공 시에만 사라진다 — 그래서 조회 시작에서 끄지 않고 결과에서만 바꾼다.
   const [loadError, setLoadError] = useState(false);
+  // 결과(성공·실패)가 화면에 반영된 달. 조회는 첫 화면이 그려진 **뒤** effect 에서 시작하므로
+  // `loading` 만 보면 그 사이가 「조회 중 아님 + 0건」이 되어 자료가 오기도 전에 「캠페인 없음」이라고
+  // 말한다. 보고 있는 달의 결과가 왔는지를 렌더 중에 판정해 첫 화면·달 이동 모두에서 막는다.
+  const [settledMonth, setSettledMonth] = useState<string | null>(null);
+  const monthPending = settledMonth !== month;
   const latestLoadRequestRef = useRef(0);
   const [syncing, setSyncing] = useState(false);
   // 결과가 결재함 기안이라 「캘린더에서 가져오기」는 관리자만 쓴다.
@@ -222,7 +227,10 @@ export function CalendarPageClient({
       setFinanceEvents([]);
       setLoadError(true);
     } finally {
-      if (!isStale()) setLoading(false);
+      if (!isStale()) {
+        setLoading(false);
+        setSettledMonth(targetMonth);
+      }
     }
   }, []);
 
@@ -312,7 +320,7 @@ export function CalendarPageClient({
           <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
             {formatMonthLabel(month)}
           </span>
-          {loading && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+          {(loading || monthPending) && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
           {month !== currentMonthStr() && (
             <Button
               variant="outline"
@@ -395,7 +403,8 @@ export function CalendarPageClient({
         </Button>
       </div>
 
-      {loadError && (
+      {/* 다른 달로 넘어가면 앞 달의 실패를 새 달의 실패처럼 말하지 않는다(같은 달 재조회 중에는 유지). */}
+      {loadError && !monthPending && (
         <DataLoadError
           title={`${formatMonthLabel(month)} 캠페인을 불러오지 못했습니다.`}
           description="아래 달력은 비어 보이지만 일정이 없는 것이 아닙니다. 연결을 확인하고 다시 불러오세요."
@@ -413,8 +422,15 @@ export function CalendarPageClient({
         onCreateDraft={openDraftDialog}
       />
 
+      {(monthPending || (loading && !loadError && filteredCampaigns.length === 0)) && (
+        <p role="status" className="text-center text-xs text-muted-foreground">
+          캠페인 불러오는 중
+        </p>
+      )}
+
       {filteredCampaigns.length === 0 &&
         !loading &&
+        !monthPending &&
         !loadError &&
         (campaigns.length > 0 ? (
           <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-border py-4 text-xs text-muted-foreground">

@@ -140,60 +140,39 @@ describe("campaign-card — 심각도 배지가 리터럴이 아니라 토큰을
   });
 });
 
-describe("settlement-table — 계산서 열의 완료 배지가 정산일정과 같은 토큰을 쓴다", () => {
-  // 두 열이 나란히 붙어 있어 한쪽만 다른 토큰을 쓰면 "같은 값 다른 색"이 된다.
-  //
-  // 2026-08-26 이후 두 열이 **한 컴포넌트**(`SlotLabelBadge`)를 공유하게 됐다.
-  // 그래서 이 계약은 "두 구간의 색이 우연히 같다"가 아니라 **"색을 정할 자리가 하나뿐이다"**
-  // 를 고정한다 — 구조적으로 더 강하다. 종전처럼 `{invoiceSlots.map(` 구간을 훑으면
-  // 그 안에 색 리터럴이 아예 없어 **앵커는 살아 있는데 단언만 빈 채로 초록**이 된다.
-  const badge = slice(SETTLEMENT, "function SlotLabelBadge", "interface SettlementTableProps");
+describe("settlement-table — 계산서 단계와 입금·지급 단계가 같은 토큰을 쓴다", () => {
+  // 두 칸이 한 줄로 이어 보이므로 한쪽만 다른 토큰을 쓰면 "같은 값 다른 색"이 된다. 이 계약은
+  // **"색을 정할 자리가 하나뿐이다"**(단계 공용 표 + `SettlementStep`)를 고정한다.
+  // 색이 className 속성 밖(공용 표)에 살아서 `classText()` 로는 안 잡힌다 — 주석만 걷어낸 원문을 훑는다.
+  const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+  const shared = code(slice(SETTLEMENT, "type StepTone", "interface SettlementTableProps"));
+  const invoiceRegion = code(slice(SETTLEMENT, "{invoiceSlots.map(", "</td>"));
+  const moneyRegion = code(slice(SETTLEMENT, "{moneySlots.map(", "{/* ⛔ 지연 경고를"));
 
   it("구간을 실제로 찾았다", () => {
-    expect(badge).toContain("tone");
-    expect(badge).toContain("sr-only");
+    expect(shared).toContain("tone");
+    expect(shared).toContain("sr-only");
   });
 
-  it("⛔ 두 열이 모두 그 한 컴포넌트를 쓴다 — 한쪽만 색을 인라인으로 되돌리면 깨진다", () => {
-    const money = slice(SETTLEMENT, "{moneySlots.map(", "{/* ⛔ 지연 경고를");
-    const invoice = slice(SETTLEMENT, "{invoiceSlots.map(", "</td>");
-    expect(money).toContain("<SlotLabelBadge");
-    expect(invoice).toContain("<SlotLabelBadge");
-    // 색은 두 소비처 어디에도 없어야 한다(있으면 사본이 생긴 것이다).
-    expect(classText(money)).not.toContain("bg-status-success-bg");
-    expect(classText(invoice)).not.toContain("bg-status-success-bg");
+  it("⛔ 두 칸이 모두 그 한 컴포넌트를 쓴다 — 한쪽만 색을 인라인으로 되돌리면 깨진다", () => {
+    expect(moneyRegion).toContain("<SettlementStep");
+    expect(invoiceRegion).toContain("<SettlementStep");
+    expect(moneyRegion).not.toContain("className");
+    expect(invoiceRegion).not.toContain("className");
   });
 
-  it("완료는 success 짝, 미완료·해당없음은 무채색이다", () => {
-    const classes = classText(badge);
-    expect(classes).toContain("bg-status-success-bg");
-    expect(classes).toContain("text-status-success");
-    expect(classes).toContain("bg-slate-100");
+  it("완료는 불투명한 success, 나머지는 무채색이다", () => {
+    expect(shared).toContain("bg-status-success");
+    // 알파를 섞으면 흰 셀 위에서 사실상 안 보인다(구 반투명 링 실패와 같은 유형).
+    expect(shared).not.toMatch(/status-success\/\d/);
   });
-
-  it("완료 테두리는 **불투명**이다 — 알파를 섞으면 사실상 안 보인다", () => {
-    // `ring-status-success/30` 은 흰 셀 위 1.56:1 로 구 `ring-primary/45`(2.4:1)·
-    // `ring-destructive/20`(1.31:1) 과 같은 실패 유형이다. 이 테두리는 완료 여부의
-    // **유일한 비색채 단서**(SC 1.4.1)라 흐려지면 축이 통째로 색으로 되돌아간다.
-    const classes = classText(badge);
-    expect(classes).toContain("ring-status-success");
-    expect(classes).not.toMatch(/ring-status-success\/\d/);
-  });
-
-  // ⚠️ 금지 hue 스캔은 **공유 템플릿과 두 소비처 셋 다**에 돌린다.
-  // 종전에는 계산서 소비처 구간 하나만 훑었는데, 색이 `SlotLabelBadge` 로 올라가면서 그 구간을
-  // 템플릿으로 **옮기기만** 하자 두 소비처가 어떤 금지 단언도 안 받게 됐다 — 뮤테이션으로
-  // 확인된 실제 구멍이다(계산서 날짜 span 에 `text-money-out`·`text-emerald-600` 을 넣어도
-  // 안 잡혔다). 소비처는 색을 아예 안 써야 하므로 스캔 비용도 거의 없다.
-  const moneyRegion = slice(SETTLEMENT, "{moneySlots.map(", "{/* ⛔ 지연 경고를");
-  const invoiceRegion = slice(SETTLEMENT, "{invoiceSlots.map(", "</td>");
 
   it.each(["emerald-", "rose-", "status-caution", "status-urgent", "money-in", "money-out"])(
     "%s 가 없다 — 색은 완료 여부(생애주기 축) 하나만 탄다",
     (banned) => {
-      expect(classText(badge), "공유 템플릿").not.toContain(banned);
-      expect(classText(moneyRegion), "정산일정 소비처").not.toContain(banned);
-      expect(classText(invoiceRegion), "계산서 소비처").not.toContain(banned);
+      expect(shared, "공용 단계").not.toContain(banned);
+      expect(moneyRegion, "입금·지급 소비처").not.toContain(banned);
+      expect(invoiceRegion, "계산서 소비처").not.toContain(banned);
     },
   );
 
@@ -226,8 +205,9 @@ describe("StatusBadge 정본(P8 가드레일 2)과 같은 토큰 짝을 쓴다 �
     expect(tone).toContain("bg-status-caution-bg text-status-caution");
   });
 
-  it("success 짝은 정산 표가 쓴다 (카드에서 done 이 빠져도 정본 3짝이 전부 소비된다)", () => {
-    expect(classText(SETTLEMENT)).toContain("bg-status-success-bg");
+  it("정산 표의 완료색은 정본과 같은 success 계열이다 (막대·체크라 배경 짝 없이 원색만 쓴다)", () => {
+    expect(SETTLEMENT).toContain('done: "bg-status-success"');
+    expect(classText(SETTLEMENT)).toContain("text-status-success");
   });
 
   it("Badge 의 status-urgent 변형이 -text 를 쓴다 (최저가 위반 배지의 대비 근거)", () => {

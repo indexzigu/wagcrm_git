@@ -76,8 +76,8 @@ type OutreachListProps = {
 
 
 
-/** updatedAt 기준으로 현재 상태에 머문 경과일 계산 */
-function getDaysInStatus(updatedAt: string | null | undefined, proposedAt: string, now: number): number {
+/** updatedAt 기준으로 현재 상태에 머문 경과일 계산 — 영업 관리 칸반의 정렬도 이 값을 쓴다. */
+export function getDaysInStatus(updatedAt: string | null | undefined, proposedAt: string, now: number): number {
   const base = updatedAt ? new Date(updatedAt) : new Date(proposedAt);
   const diff = now - base.getTime();
   return Math.floor(diff / (1000 * 60 * 60 * 24));

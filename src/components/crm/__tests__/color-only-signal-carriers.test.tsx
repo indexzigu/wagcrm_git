@@ -7,8 +7,6 @@
  * 렌더 결과). 색 자체는 각 표면의 기존 계약 테스트가 소유한다 — 여기선 색이 사라져도
  * 신호가 남는가만 본다.
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
@@ -18,9 +16,12 @@ import { LinkDetailSheet } from "../inflow-report-client";
 import { SystemRadarCard } from "../system-radar-card";
 import { CalendarView, type CalendarCampaign } from "../calendar-view";
 import { SellerGrowthChart } from "../seller-growth-chart";
+import { PnlWaterfallCard } from "../pnl-waterfall";
 import { campaignStatusLabels, type CampaignRow } from "@/lib/crm-types";
 import type { InflowLinkRow } from "@/lib/inflow-report";
 import { KNOWN_JOBS } from "@/lib/cron-jobs";
+import type { PnlReportData } from "@/lib/pnl-report";
+import { PROFIT_TONE_FILL, PROFIT_TONE_TEXT_DENSE } from "@/lib/profit-tone";
 
 function makeCampaign(overrides: Partial<CampaignRow> = {}): CampaignRow {
   return {
@@ -304,33 +305,53 @@ describe("SellerGrowthChart 범례 — 실선=팔로워 · 점선=게시물", ()
   });
 });
 
-// 손익 「수익 구성」 막대는 렌더에 리포트 전체 픽스처가 필요해 소스 계약으로 고정한다.
-// ⚠️ 주석을 걷어낸 뒤 판정한다 — 교체 근거 주석이 옛 토큰 이름을 인용하고 있어, 그대로 세면
-// 자기 설명을 위반으로 잡는다(레포 실사고 유형).
-describe("손익 리포트 수익 구성 막대 — 범주는 심각도·골드를 받지 않는다(가드레일 3 · P8 §4)", () => {
-  const source = readFileSync(join(process.cwd(), "src/components/crm/pnl-report-client.tsx"), "utf8");
-  const stripped = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  const start = stripped.indexOf("<CategoryBar");
-  const end = stripped.indexOf("/>", stripped.indexOf("segments={[", start));
+// 「수익 구성」 막대와 순이익률 링은 손익 폭포 카드(`pnl-waterfall.tsx`)로 합쳐졌다(오너 승인
+// 2026-12-28, 시안 4). 지키는 것은 그대로라 새 카드의 실제 렌더로 옮겨 본다.
+describe("손익 폭포 막대 — 범주는 심각도·달성색을 받지 않는다(가드레일 3 · P8 §4)", () => {
+  const profitTotals: PnlReportData["totals"] = {
+    grossSales: 900_000,
+    commissionRevenue: 270_000,
+    sellerPayout: 48_600,
+    deductedTax: 24_500,
+    operatingExpense: 7_900,
+    miscExpense: 3_000,
+    totalCampaignCosts: 84_000,
+    preTaxOperatingProfit: 186_000,
+    estimatedIncomeTax: 51_400,
+    estimatedLocalIncomeTax: 5_140,
+    estimatedTotalTax: 56_540,
+    afterTaxOperatingProfit: 129_460,
+    campaignCount: 1,
+  };
+  const renderBars = (totals: PnlReportData["totals"]) => {
+    const { container } = render(<PnlWaterfallCard totals={totals} effectiveTaxRate={30} />);
+    return (key: string) => {
+      const row = container.querySelector<HTMLElement>(`[data-row="${key}"]`);
+      if (!row) throw new Error(`${key} 줄이 없다`);
+      return { row, color: row.querySelector<HTMLElement>("[data-bar]")?.style.background ?? "" };
+    };
+  };
 
-  it("앵커가 살아 있다(공허 통과 방지)", () => {
-    expect(start).toBeGreaterThan(-1);
-    expect(end).toBeGreaterThan(start);
+  it("빠지는 항목 막대에 --status-* · --accent-achieve 가 없고, 순이익은 PROFIT_TONE_FILL 을 탄다", () => {
+    const at = renderBars(profitTotals);
+    for (const key of ["sellerPayout", "deductedTax", "campaignExpense", "incomeTax"]) {
+      expect(at(key).color).toMatch(/^var\(--/); // 앵커 — 막대가 실제로 칠해져 있다(공허 통과 방지)
+      expect(at(key).color).not.toMatch(/--status-|--accent-achieve|--money-/);
+    }
+    expect(at("afterTax").color).toBe(PROFIT_TONE_FILL.profit);
   });
 
-  it("세그먼트에 --status-* · --accent-achieve 가 없고, 순이익은 PROFIT_TONE_FILL 을 탄다", () => {
-    const bar = stripped.slice(start, end);
-    expect(bar).not.toMatch(/--status-|--accent-achieve/);
-    expect(bar).toMatch(/label: "당기순이익\(추정\)"[^}]*color: afterTaxProfitFill/);
-    expect(stripped).toMatch(/afterTaxProfitFill\s*=\s*PROFIT_TONE_FILL\[/);
-    // 같은 초점 값을 그리는 순이익률 링도 같은 판정을 쓴다(기본값 골드로 떨어지지 않게).
-    expect(stripped).toMatch(/<ProgressCircle\s+color=\{afterTaxProfitFill\}/);
-  });
-
-  it("적자는 도형이 0 폭으로 사라지므로 링 가운데 이익률 숫자가 적자색을 진다(흑자는 무채색)", () => {
-    expect(stripped).toMatch(
-      /afterTaxProfitLabelTone\s*=\s*afterTaxProfitTone\s*\?\s*PROFIT_TONE_TEXT_DENSE\[afterTaxProfitTone\]/,
-    );
-    expect(stripped).toMatch(/<span className=\{afterTaxProfitLabelTone\}>/);
+  it("적자는 막대 색뿐 아니라 「적자」 글자와 적자색 금액이 함께 진다", () => {
+    const at = renderBars({
+      ...profitTotals,
+      sellerPayout: 300_000,
+      preTaxOperatingProfit: -65_400,
+      estimatedTotalTax: 0,
+      afterTaxOperatingProfit: -65_400,
+    });
+    const { row, color } = at("afterTax");
+    expect(color).toBe(PROFIT_TONE_FILL.loss);
+    expect(within(row).getByText("적자")).toBeTruthy();
+    expect(within(row).getAllByRole("cell")[0].className).toContain(PROFIT_TONE_TEXT_DENSE.loss);
   });
 });
