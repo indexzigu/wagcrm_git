@@ -183,10 +183,10 @@ export function parseSheetPaste(text: string): { rows: BankRow[]; unreadable: st
       unreadable.push(line);
       continue;
     }
+    const [who, what] = [normalizeCounterparty(party), normalizeCounterparty(note)];
     // 다른 은행 이름이 적힌 카드는 사업용 카드가 아니다 — 카드 전표로 치지 않는다.
     // 가게 이름(적요) 없이 메모만 있는 카드 줄도 「체크」로 두지 않는다 — 「체크」의 이름은 분류를 물을 때 밖으로 나간다.
-    const method = payment === "카드" && !otherBank && party ? "체크" : [payment, otherBank].filter(Boolean).join(" ");
-    const [who, what] = [normalizeCounterparty(party), normalizeCounterparty(note)];
+    const method = payment === "카드" && !otherBank && who ? "체크" : [payment, otherBank].filter(Boolean).join(" ");
     const same = method === "체크" || !who || !what || who.includes(what) || what.includes(who);
     rows.push({
       bankKey: `${SHEET_KEY_PREFIX}${ymd}|${-paid!}|${count(`${ymd}|${paid}`)}`,

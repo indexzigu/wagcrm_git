@@ -36,11 +36,16 @@ describe("getCashFlowPageData", () => {
   });
 
   it("옛 달을 보아도 일정에 쓰는 캠페인은 이번 달을 볼 때와 같다", async () => {
+    // 이번 달 초의 거래에 이어 둔 캠페인도 빠지지 않는다.
+    const early = { ...move("월초", "2026-12-02T00:00:00.000Z", 1000), campaignId: "c1", moneySlot: "payout" };
+    const at = new Date(early.at);
+    listRange.mockImplementation(async (from: Date, to: Date) => (at >= from && at < to ? [early] : []));
     await getCashFlowPageData(now);
     const current = findCampaigns.mock.calls[0][0];
     findCampaigns.mockClear();
     await getCashFlowPageData(now, "2024-11");
     expect(findCampaigns).toHaveBeenCalledTimes(2);
     expect(findCampaigns.mock.calls[1][0]).toEqual(current);
+    expect(JSON.stringify(current)).toContain('"c1"');
   });
 });

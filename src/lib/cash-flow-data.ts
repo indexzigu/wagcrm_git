@@ -264,12 +264,16 @@ export async function getCashFlowPageData(now: Date, monthParam?: string | null)
   // 잔액을 모르는 옛 거래는 일정과 잔액 계산에 쓰지 않는다. 달 목록에서는 통장 거래보다 늘 앞선다.
   const moves = orderByBalance(rangeMoves.filter(hasBalance));
   const monthMoves = [...monthRows.filter((move) => !hasBalance(move)), ...orderByBalance(monthRows.filter(hasBalance))];
-  const linkedIds = [...new Set([...moves, ...monthMoves].flatMap((move) => move.campaignId ?? []))];
-  const campaigns = await loadCampaigns(addDays(monthStart < today ? monthStart : today, -LINK_LOOKBACK_DAYS), linkedIds);
+  const linkedIds = (rows: readonly LedgerMove[]) => [...new Set(rows.flatMap((move) => move.campaignId ?? []))];
+  const campaigns = await loadCampaigns(addDays(monthStart, -LINK_LOOKBACK_DAYS), linkedIds([...moves, ...monthMoves]));
   // 일정은 보고 있는 달과 상관없이 같아야 한다 — 옛 달을 볼 때 함께 읽은 캠페인은 거래내역에만 쓴다.
-  const planCampaigns = month === today.slice(0, 7)
+  const thisMonth = `${today.slice(0, 7)}-01`;
+  const planCampaigns = monthStart === thisMonth
     ? campaigns
-    : await loadCampaigns(addDays(`${today.slice(0, 7)}-01`, -LINK_LOOKBACK_DAYS), [...new Set(moves.flatMap((move) => move.campaignId ?? []))]);
+    : await loadCampaigns(
+        addDays(thisMonth, -LINK_LOOKBACK_DAYS),
+        linkedIds([...moves, ...(await ledgerRepository.listRange(kstDay(thisMonth), now))]),
+      );
   const olderLinked = await ledgerRepository.listLinkedBefore(from, [...new Set([...campaigns, ...planCampaigns].map((campaign) => campaign.id))]);
 
   const amount = typedRow ? numberFromDecimal(typedRow.amount) : null;
