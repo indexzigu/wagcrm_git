@@ -13,6 +13,7 @@ let db: any;
 vi.mock("@/lib/prisma", () => ({ getPrisma: () => db }));
 vi.mock("@/lib/prisma-client", () => ({ isSqliteDatabaseUrl: () => true, isRemoteDatabaseUrl: () => false }));
 
+import { readCampaignBrief } from "../read";
 import { BRIEF_ACTION, MAX_SENDS_PER_KIND, RETRO_ACTION, runCampaignBrief } from "../run";
 
 const NOW = new Date("2027-01-20T03:00:00Z");
@@ -370,5 +371,61 @@ describe("발송 실패", () => {
     const [first, second] = await Promise.all([run(), run()]);
     expect([first.busy, second.busy].sort()).toEqual([false, true]);
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe("봇 조회", () => {
+  const read = (id: string) => readCampaignBrief(db, id, NOW);
+  const plainSent = () => sent.map((text) => text.replace(/^\*(.*)\*$/m, "$1").split("\n").slice(0, -1).join("\n"));
+
+  it("자동 알림과 같은 글을 주고, 발송 표시와 메모는 남기지 않는다", async () => {
+    const live = await campaign();
+    const done = await ended({ actualSales: 100_000, quantity: 2 });
+    const brief = await read(live.id);
+    const retro = await read(done.id);
+    expect(brief).toMatchObject({ kind: "brief" });
+    expect(retro).toMatchObject({ kind: "retro" });
+    expect(await db.campaignActivity.count()).toBe(0);
+    expect(await db.campaignNote.count()).toBe(0);
+
+    await run();
+    expect(plainSent()).toEqual([brief?.text, retro?.text]);
+  });
+
+  it("먼저 등록한 상품이 더 늦게 끝난 조합도 자동 회고와 제목까지 같다", async () => {
+    await db.campaignGroup.create({ data: { id: "g1", sellerId: "s1" } });
+    const early = await ended({ groupId: "g1", endDate: day("2027-01-09"), createdAt: day("2026-12-01"), actualSales: 100_000 });
+    await ended({ groupId: "g1", dealId: "d2", endDate: day("2027-01-08"), createdAt: day("2026-12-02"), actualSales: 50_000 });
+    const answer = await read(early.id);
+    expect(answer?.text).toContain("가습기 외 1건");
+    await run();
+    expect(plainSent()).toEqual([answer?.text]);
+  });
+
+  it("주문 마감 전 자사몰은 자동 회고가 기다리는 동안 확정 전이라고 밝힌 회고를 준다", async () => {
+    await ended({ startDate: day("2026-12-12"), endDate: day("2026-12-16"), status: "COMPLETED", salesChannel: "OWN_MALL_NAVER", actualSales: 200_000 });
+    const waiting = await ended({ salesChannel: "OWN_MALL_NAVER", actualSales: 100_000 });
+    const answer = await read(waiting.id);
+    expect(answer?.kind).toBe("retro");
+    expect(answer?.text).toContain("아직 확정 전입니다");
+    expect(answer?.text).not.toContain("%");
+    await run();
+    expect(plainSent()).not.toContain(answer?.text);
+    expect(sent.some((text) => text.includes("확정 전"))).toBe(false);
+  });
+
+  it("조합 멤버를 물으면 조합 전체로 답하고, 한 멤버라도 판매 중이면 브리핑이다", async () => {
+    await db.campaignGroup.create({ data: { id: "g1", sellerId: "s1" } });
+    const first = await ended({ groupId: "g1", actualSales: 100_000 });
+    const second = await campaign({ groupId: "g1", dealId: "d2", status: "ACTIVE" });
+    const answers = [await read(first.id), await read(second.id)];
+    expect(answers[0]?.kind).toBe("brief");
+    expect(answers[0]).toEqual(answers[1]);
+  });
+
+  it("없거나 중단된 캠페인은 답하지 않는다", async () => {
+    const dropped = await campaign({ status: "DROPPED" });
+    expect(await read(dropped.id)).toBeNull();
+    expect(await read("missing")).toBeNull();
   });
 });

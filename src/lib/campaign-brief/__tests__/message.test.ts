@@ -48,6 +48,7 @@ const retro = (over: Partial<RetroFacts> = {}): RetroFacts => ({
   sales: 1_180_000,
   quantity: 6,
   salesMissing: 0,
+  provisional: false,
   orders: null,
   previous: past(),
   inflow: { kind: "unmeasured" },
@@ -128,6 +129,14 @@ describe("회고 문구", () => {
     expect(
       retroText(retro({ inflow: { kind: "paths", top: [{ path: "인스타그램", ratio: 62.4 }] } })),
     ).toContain("인스타그램 62%");
+  });
+
+  it("확정 전이면 그 사실을 밝히고 증감률을 만들지 않는다", () => {
+    const out = retroText(retro({ provisional: true }));
+    expect(out).toContain("아직 확정 전입니다");
+    expect(out).toContain("매출 1,000,000원");
+    expect(out).not.toMatch(/보다 매출/);
+    expect(retroText(retro())).not.toContain("확정 전");
   });
 
   it("비어 있는 기록과 기준 날짜를 적는다", () => {

@@ -74,4 +74,5 @@ export const OPERATION_LABELS: Record<string, string> = {
   get_campaign_items: "캠페인 품목",
   get_settlement_reconciliation: "정산 메일 대조",
   search_sellers: "셀러 검색",
+  get_campaign_brief: "캠페인 브리핑·회고",
 };

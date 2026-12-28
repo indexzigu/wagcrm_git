@@ -57,6 +57,7 @@ export const AgentJobOperationSchema = z.enum([
   "get_campaign_items",
   "get_settlement_reconciliation",
   "search_sellers",
+  "get_campaign_brief",
 ]);
 
 export const AgentJobRouteSchema = z.enum([
@@ -1555,6 +1556,17 @@ const settlementReconciliationInputSchema = z
   })
   .strict();
 
+/**
+ * 캠페인 브리핑·회고 글(`get_campaign_brief`, 2026-12-28) — 자동 슬랙 알림과 같은 글을 지금 값으로 만들어 준다. 전원
+ * 판매가 끝난 캠페인은 회고, 그 밖은 브리핑이다(묶음 멤버를 넣으면 묶음 전체). 실행 주체는 CRM 앱 봇 내부 창구이고
+ * 읽기만 한다.
+ */
+const campaignBriefInputSchema = z
+  .object({
+    campaignId: opaqueIdSchema,
+  })
+  .strict();
+
 const operationInputSchemas = {
   search_deals: searchDealsInputSchema,
   get_pipeline_status: pipelineStatusInputSchema,
@@ -1574,6 +1586,7 @@ const operationInputSchemas = {
   get_campaign_items: campaignItemsInputSchema,
   get_settlement_reconciliation: settlementReconciliationInputSchema,
   search_sellers: searchSellersInputSchema,
+  get_campaign_brief: campaignBriefInputSchema,
 };
 
 const secretLikeInputKey = /(?:api[_-]?key|authorization|credential|password|secret|token)/i;

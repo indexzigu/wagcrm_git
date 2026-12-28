@@ -53,6 +53,8 @@ export type RetroFacts = CommonFacts & {
   quantity: number | null;
   /** 조합 멤버 중 매출이 기록되지 않은 수. 0 이 아니면 매출은 합계의 일부라 지난 회차와 견주지 않는다. */
   salesMissing: number;
+  /** 결과가 아직 확정되지 않았다(주문 마감이나 매출 기록 전). 자동 회고는 보내지 않는 때라 봇 조회에서만 참이다. */
+  provisional: boolean;
   /** 결제 단위 주문 건수. null = 알 수 없음(브랜드몰, 주문 마감 전). */
   orders: number | null;
   previous: PastRun | null;
@@ -153,7 +155,7 @@ function comparisonLine(facts: RetroFacts): string {
   if (!previous) return "• 비교할 지난 회차가 없습니다";
   const label = `지난 회차(${roundPrefix(previous.roundNumber)}${periodText(previous)})`;
   const sameDeals = [...previous.dealIds].sort().join() === [...facts.dealIds].sort().join();
-  const complete = facts.salesMissing === 0 && previous.salesMissing === 0;
+  const complete = !facts.provisional && facts.salesMissing === 0 && previous.salesMissing === 0;
   if (sameDeals && complete && facts.sales !== null && previous.sales !== null && previous.sales > 0) {
     const percent = Math.round(((facts.sales - previous.sales) / previous.sales) * 100);
     return `• ${label}보다 매출 ${percent >= 0 ? "+" : ""}${percent}%`;
@@ -176,6 +178,7 @@ export function buildRetroMessage(facts: RetroFacts): CampaignMessage {
   if (facts.sales !== null && facts.salesMissing > 0) {
     lines.push(`• 매출이 0이거나 기록되지 않은 상품이 ${facts.salesMissing}개 있어 위 매출은 전체가 아닐 수 있습니다`);
   }
+  if (facts.provisional) lines.push("• 아직 확정 전입니다(주문 마감이나 매출 기록이 끝나지 않음). 매출이 더 바뀔 수 있습니다");
   lines.push(comparisonLine(facts), inflowLine(facts.inflow));
   if (facts.posts > 0) lines.push(`• 홍보 게시물: ${facts.posts}건 등록`);
   if (facts.inquiries !== null) lines.push(`• 상품 문의: ${facts.inquiries}건`);
