@@ -66,6 +66,7 @@ const ADMIN_ONLY_APIS: Record<string, string> = {
   "/api/cron/apify-webhook/youtube": "POST",
   "/api/cron/approval-outbox": "GET POST",
   "/api/cron/calendar-inbound-scan": "GET",
+  "/api/cron/campaign-brief": "GET",
   "/api/cron/capture-stories": "GET",
   "/api/cron/collect-campaign-posts": "GET",
   "/api/cron/collect-instagram": "GET",
