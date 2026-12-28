@@ -25,8 +25,8 @@ export const UNLINKED: FileOwner = { key: "UNLINKED", name: "연결 안 한 방"
 
 export type FileRow = ArchiveFile & { room: ArchiveRoom; owner: FileOwner; kind: FileKind };
 
-const ownerOf = ({ entityType, entityName }: ArchiveRoom): FileOwner =>
-  entityType && entityName ? { key: `${entityType}/${entityName}`, name: entityName, type: entityType } : UNLINKED;
+const ownerOf = ({ entityType, entityId, entityName }: ArchiveRoom): FileOwner =>
+  entityType && entityName ? { key: `${entityType}/${entityId}`, name: entityName, type: entityType } : UNLINKED;
 
 export function toFileRows(files: readonly ArchiveFile[], rooms: readonly ArchiveRoom[]): FileRow[] {
   const byId = new Map(rooms.map((room) => [roomId(room), room]));

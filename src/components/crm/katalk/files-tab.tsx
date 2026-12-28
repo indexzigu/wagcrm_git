@@ -48,7 +48,7 @@ export const KatalkFilesTab = memo(function KatalkFilesTab({ query, onOpen }: { 
   const picked = owners.some(({ key }) => key === owner) ? owner : ALL;
   const owned = named.filter((row) => picked === ALL || row.owner.key === picked);
   const kinds = (Object.keys(FILE_KIND_LABELS) as FileKind[])
-    .map((value) => ({ value, label: FILE_KIND_LABELS[value], count: owned.filter((row) => row.kind === value).length }))
+    .map((value) => ({ value, label: FILE_KIND_LABELS[value], count: owned.filter((row) => row.kind === value).length, capped: more }))
     .filter(({ count }) => count > 0);
   const shownKind = kinds.some(({ value }) => value === kind) ? kind : ALL;
   const shown = owned.filter((row) => shownKind === ALL || row.kind === shownKind);
@@ -84,13 +84,13 @@ export const KatalkFilesTab = memo(function KatalkFilesTab({ query, onOpen }: { 
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-12 shrink-0 items-center border-b border-border px-3">
-          <Pills label="파일 종류" value={shownKind} onChange={setKind} options={[{ value: ALL, label: "전체", count: owned.length }, ...kinds]} />
+          <Pills label="파일 종류" value={shownKind} onChange={setKind} options={[{ value: ALL, label: "전체", count: owned.length, capped: more }, ...kinds]} />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 [scrollbar-gutter:stable]">
           {shown.length === 0 ? (
-            <DataEmpty bordered={false} title="검색 결과 없음" />
+            <DataEmpty bordered={false} title={more ? "최근 파일 중에는 없음" : "검색 결과 없음"} />
           ) : (
-            <FileTable key={`${picked}/${shownKind}/${query}`} rows={shown} expanded={query !== ""} onOpen={onOpen} />
+            <FileTable key={`${picked}/${shownKind}/${query}`} rows={shown} more={more} expanded={query !== ""} onOpen={onOpen} />
           )}
         </div>
       </div>
@@ -98,7 +98,7 @@ export const KatalkFilesTab = memo(function KatalkFilesTab({ query, onOpen }: { 
   );
 });
 
-function FileTable({ rows, expanded, onOpen }: { rows: FileRow[]; expanded: boolean; onOpen: (spot: ArchiveSpot) => void }) {
+function FileTable({ rows, more, expanded, onOpen }: { rows: FileRow[]; more?: boolean; expanded: boolean; onOpen: (spot: ArchiveSpot) => void }) {
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
   const toggle = (month: string) =>
     setToggled((current) => {
@@ -124,7 +124,9 @@ function FileTable({ rows, expanded, onOpen }: { rows: FileRow[]; expanded: bool
           <TableHead className={cn(HEAD, "text-right")}>받은 날</TableHead>
         </TableRow>
       </TableHeader>
-      {groupByMonth(rows).map(({ month, rows: monthRows }, index) => {
+      {groupByMonth(rows).map(({ month, rows: monthRows }, index, months) => {
+        // 다 싣지 못했으면 가장 오래된 달이 잘려 있다.
+        const cut = more && index === months.length - 1;
         const open = (expanded || index < OPEN_MONTHS) !== toggled.has(month);
         return (
           <TableBody key={month}>
@@ -137,7 +139,7 @@ function FileTable({ rows, expanded, onOpen }: { rows: FileRow[]; expanded: bool
                   className={cn("flex h-8 w-full items-center gap-1.5 px-3 text-left text-xs text-slate-700 hover:bg-slate-200", FOCUS_RING)}
                 >
                   <strong className="tabular-nums">{`${month.slice(0, 4)}년 ${Number(month.slice(5))}월`}</strong>
-                  <span className="tabular-nums">{monthRows.length.toLocaleString("ko-KR")}개</span>
+                  <span className="tabular-nums">{`${monthRows.length.toLocaleString("ko-KR")}${cut ? "+" : ""}개`}</span>
                   <ChevronDownIcon aria-hidden className={cn("ml-auto size-4 text-muted-foreground", open && "rotate-180")} />
                 </button>
               </TableCell>

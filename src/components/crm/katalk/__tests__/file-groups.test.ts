@@ -3,7 +3,7 @@ import type { ArchiveFile, ArchiveRoom } from "@/lib/kakao/archive-types";
 import { UNLINKED, countOwners, fileKindOf, groupByMonth, matchName, toFileRows } from "../file-groups";
 
 const room = (roomKey: string, entityName: string | null): ArchiveRoom => ({
-  source: "KAKAO", roomKey, name: `방 ${roomKey}`, entityType: entityName ? "PARTNER" : null, entityName, ended: false, lastAt: "", lastText: "", count: 1,
+  source: "KAKAO", roomKey, name: `방 ${roomKey}`, entityType: entityName ? "PARTNER" : null, entityId: entityName, entityName, ended: false, lastAt: "", lastText: "", count: 1,
 });
 const file = (roomKey: string, name: string, sentAt: string): ArchiveFile => ({ recordId: name, source: "KAKAO", roomKey, sentAt, sender: null, name });
 

@@ -122,6 +122,7 @@ describe("operator — 화이트리스트 밖은 전부 차단된다", () => {
       ["POST", "/api/deals"],
       ["POST", "/api/kakao-uploads"],
       ["GET", "/api/kakao-archive/rooms"],
+      ["GET", "/api/kakao-archive/files"],
       ["GET", "/api/kakao-archive/messages"],
       ["GET", "/api/kakao-archive/attachments"],
       ["GET", "/api/kakao-archive/search"],

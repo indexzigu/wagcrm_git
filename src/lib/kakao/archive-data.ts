@@ -107,6 +107,7 @@ export async function listArchiveRooms(): Promise<ArchiveRoom[]> {
         roomKey,
         name: mapping?.roomName?.trim() || entityName || "이름 없는 방",
         entityType,
+        entityId: mapping?.entityId ?? null,
         entityName,
         ended: mapping !== undefined && roomStatusOf(mapping) === "ENDED",
         lastAt: _max.sentAt.toISOString(),
