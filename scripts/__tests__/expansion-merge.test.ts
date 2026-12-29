@@ -51,6 +51,7 @@ type Opts = {
   stop?: boolean; inprogress?: boolean; key?: string; containsRc?: number; head?: string; onMainRc?: number;
   shippedExtra?: string[]; prSeq?: unknown[]; tip?: string; deployedSha?: string; deployTo?: string; commits?: string[]; tipAfterDeploy?: string;
   linkSeq?: Array<number[] | null>; catFileRc?: number;
+  sql?: Record<string, string>; status?: Record<string, string>; mode?: string; showRc?: number;
 };
 function harness(o: Opts) {
   const files: Record<string, string> = {
@@ -73,6 +74,7 @@ function harness(o: Opts) {
   const sleeps: number[] = [];
   const linkCalls: string[] = [];
   let lastMergedPr = 0;
+  let showRef = "";
   let merged = false;
   const z = (xs: string[]) => xs.join("\0") + (xs.length ? "\0" : "");
   const deps = {
@@ -103,6 +105,24 @@ function harness(o: Opts) {
       if (args[0] === "cat-file") return { rc: o.catFileRc ?? 0, out: "" };
       if (args[0] === "rev-parse") return { rc: 0, out: `${args[1] === "origin/main" ? tipNow : (o.head ?? SHA)}\n` };
       if (args[0] === "log") return { rc: 0, out: (o.commits ?? ["abc1234 feat: earlier merge"]).join("\n") + "\n" };
+      // Migration list, derived from the same path lists the --name-only calls get. A file without an `sql` entry
+      // reads as empty SQL, which the gate refuses, so a forgotten fixture cannot pass by accident.
+      if (args[0] === "diff" && args.includes("--raw")) {
+        expect(args.slice(1, 5)).toEqual(["-z", "--no-renames", "--raw", "--ignore-submodules=none"]);
+        expect(args.slice(-2)).toEqual(["--", ":(icase)prisma/migrations/"]);
+        const refs = args.slice(5, -2);
+        showRef = refs.at(-1)!.split("...").at(-1)!;
+        const list = refs[0].includes("...") ? (o.prFiles ?? [])
+          : refs[1] === MERGED ? (o.shippedExtra ?? [])
+          : merged ? (o.rangeAfter ?? o.range ?? []) : (o.range ?? []);
+        return { rc: 0, out: z(list.filter((x) => /^prisma\/migrations\//i.test(x))
+          .flatMap((x) => [`:000000 ${o.mode ?? "100644"} 0000000 1111111 ${o.status?.[x] ?? "A"}`, x])) };
+      }
+      if (args[0] === "show") {
+        const [ref, path] = args[1].split(":");
+        expect(ref).toBe(showRef); // the file must be read at the commit being judged, not at whatever is checked out
+        return { rc: o.showRc ?? 0, out: o.sql?.[path] ?? "" };
+      }
       if (args[0] === "diff") {
         if (args.includes("ygrd-link/")) return { rc: 0, out: z(o.worker ?? []) };
         if (String(args[4]).includes("...")) return { rc: 0, out: z(o.prFiles ?? ["src/app/outreach/page.tsx"]) };
@@ -136,6 +156,101 @@ function harness(o: Opts) {
     get deployed() { return deployed; }, get stop() { return stop; }, get inprogress() { return inprogress; }, get merged() { return merged; },
   };
 }
+
+const MIG = "prisma/migrations/20270101000000_x/migration.sql";
+const ADDS = 'CREATE TABLE "Memo" ("id" TEXT NOT NULL);\nALTER TABLE "Deal" ADD COLUMN "memo" TEXT;';
+const DROPS = 'ALTER TABLE "Deal" DROP COLUMN "memo";';
+
+describe("existing DB data: SQL that can remove or change it needs the owner", () => {
+  it("in the bot PR itself: rejected before anything is merged, and the note quotes the file and the statement", async () => {
+    const h = harness({ decisions: [signed()], prFiles: ["src/a.ts", MIG], sql: { [MIG]: DROPS } });
+    expect(await M.run(h.deps)).toBe("rejected");
+    expect(h.merged).toBe(false);
+    expect(h.deployed).toBe(0);
+    expect(h.gh.some((a) => a[1] === "ready" || a[1] === "merge")).toBe(false);
+    expect(h.posts).toHaveLength(1);
+    expect(h.posts[0].id).toBe("note-merge-pr309"); // a note carries no button and is never auto-approved
+    expect(h.posts[0].body).toContain(MIG);
+    expect(h.posts[0].body).toContain('ALTER TABLE "Deal" DROP COLUMN "memo"');
+    expect(await M.run(h.deps)).toBe("idle");
+    expect(h.posts).toHaveLength(1);
+  });
+
+  it.each([["M", "수정"], ["D", "삭제"]])("an existing migration file with status %s in the PR is rejected", async (st, word) => {
+    const h = harness({ decisions: [signed()], prFiles: [MIG], status: { [MIG]: st }, sql: { [MIG]: ADDS } });
+    expect(await M.run(h.deps)).toBe("rejected");
+    expect(h.merged).toBe(false);
+    expect(h.posts[0].body).toContain(word);
+  });
+
+  it("in an earlier merge of the range: menubar only, no auto-approved deploy card, one note", async () => {
+    const h = harness({ decisions: [signed()], range: ["src/a.ts", MIG], sql: { [MIG]: DROPS } });
+    expect(await M.run(h.deps)).toBe("range-guarded");
+    expect(await M.run(h.deps)).toBe("range-guarded");
+    expect(h.merged).toBe(false);
+    expect(h.posts).toHaveLength(1);
+    expect(h.posts[0].kind).not.toBe("deploy");
+    expect(h.posts[0].body).toContain("메뉴바 「배포하기」");
+    expect(h.posts[0].body).toContain(MIG);
+  });
+
+  it("a signed deploy approval cannot carry it either", async () => {
+    const h = harness({ decisions: [signedDeploy()], done: [cardLine()], range: [".env/a", MIG], sql: { [MIG]: DROPS }, deployTo: TIP });
+    expect(await M.run(h.deps)).toBe("rejected");
+    expect(h.deployed).toBe(0);
+  });
+
+  it("entering the range between check and merge: merged but halted before deploy", async () => {
+    const h = harness({ decisions: [signed()], rangeAfter: [MIG], sql: { [MIG]: DROPS } });
+    expect(await M.run(h.deps)).toBe("deploy-failed");
+    expect(h.deployed).toBe(0);
+    expect(h.stop).toBe(true);
+  });
+
+  it("a .gitattributes change is rejected: it can make the checked-out SQL differ from what git shows", async () => {
+    for (const p of [".gitattributes", "prisma/migrations/.GitAttributes"]) {
+      const h = harness({ decisions: [signed()], prFiles: [p] });
+      expect(await M.run(h.deps)).toBe("rejected");
+    }
+  });
+
+  it("merged by someone else while waiting for the PR link: main is fetched again, so it halts before deploy", async () => {
+    const h = harness({ decisions: [signed()], sql: { [MIG]: DROPS } });
+    const { git, prLinks } = h.deps;
+    let waited = false;
+    let refetched = false;
+    h.deps.prLinks = (sha: string) => { waited = true; return prLinks(sha); };
+    h.deps.git = (args: string[]) => {
+      if (args[0] === "fetch" && waited) refetched = true;
+      const r = git(args);
+      return args.includes("--raw") && refetched ? { rc: 0, out: `:000000 100644 0000000 1111111 A\0${MIG}\0` } : r;
+    };
+    expect(await M.run(h.deps)).toBe("deploy-failed");
+    expect(h.deployed).toBe(0);
+    expect(h.stop).toBe(true);
+  });
+
+  it("unreadable SQL is retried, never treated as harmless", async () => {
+    for (const over of [{ prFiles: [MIG] }, { range: [MIG] }]) {
+      const h = harness({ decisions: [signed()], ...over, sql: { [MIG]: ADDS }, showRc: 128 });
+      expect(await M.run(h.deps)).toBe("transient");
+      expect(h.merged).toBe(false);
+    }
+  });
+
+  it("a symlink or submodule entry is rejected, even when git cannot show it", async () => {
+    for (const mode of ["120000", "160000"]) {
+      const h = harness({ decisions: [signed()], prFiles: [MIG], mode, sql: { [MIG]: ADDS }, showRc: 128 });
+      expect(await M.run(h.deps)).toBe("rejected");
+    }
+  });
+
+  it("a folder name differing only in case is not a way around", async () => {
+    const odd = "Prisma/Migrations/x/migration.sql";
+    const h = harness({ decisions: [signed()], prFiles: [odd], sql: { [odd]: ADDS } });
+    expect(await M.run(h.deps)).toBe("rejected");
+  });
+});
 
 describe("expansion-merge signature", () => {
   it("matches the hermes signer's known-answer vector", () => {
@@ -188,10 +303,11 @@ describe("expansion-merge run", () => {
     expect(h.gh).toEqual([]);
   });
 
-  // Owner standing instruction (2026-12-13): DB-structure, settlement and server-config paths ship without a stop.
+  // Owner standing instruction (2026-12-13): DB-structure, settlement and server-config paths ship without a stop —
+  // except SQL that can remove or change what is already in the DB (see "existing DB data" below).
   it("prisma/ · settlement · infra/ in the PR and the range: merged and deployed, no card, no wait", async () => {
     const paths = ["prisma/migrations/x/migration.sql", "src/lib/settlement-statement.ts", "infra/selfhost/release-deploy.sh"];
-    const h = harness({ decisions: [signed()], prFiles: paths, range: paths });
+    const h = harness({ decisions: [signed()], prFiles: paths, range: paths, sql: { [paths[0]]: ADDS } });
     expect(await M.run(h.deps)).toBe("deployed");
     expect(h.merged).toBe(true);
     expect(h.deployed).toBe(1);
@@ -545,6 +661,7 @@ describe("expansion-merge deploy card (merge path)", () => {
     ["ygrd-link look-alike (Kelvin sign)", { range: ["ygrd-lin\u212A/src/index.ts"] }],
     ["missing link-server marker", { workerMarker: "" }],
     ["executor itself changed", { range: ["infra/selfhost/expansion-merge.mjs"] }],
+    ["SQL gate changed", { range: ["infra/selfhost/expansion-sql-gate.mjs"] }],
     ["executor itself changed (case)", { range: ["Infra/Selfhost/Expansion-Merge.mjs"] }],
     ["more than 30 guarded paths", { range: Array.from({ length: 31 }, (_, i) => `.env/m${i}.sql`) }],
     ["paths do not fit the card body", { range: Array.from({ length: 30 }, (_, i) => `.env/${"a".repeat(80)}${i}.sql`) }],

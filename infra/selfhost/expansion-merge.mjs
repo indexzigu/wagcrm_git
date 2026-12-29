@@ -11,8 +11,8 @@
 // and the range commits. The deploy approval (HMAC-signed by hermes with the deploy prefix — at post time, or on
 // the owner's 「배포」 click when auto-approval is off) runs release-deploy.sh only while all three SHAs are
 // unchanged, the card is the latest one posted, and the approval is ≤ 24 h old; the deploy must then land exactly
-// on tip or the executor halts. Ranges touching ygrd-link/ (no rollback procedure), lacking a link-server marker, changing this file,
-// or holding > 30 guarded paths get no button — a plain note sends the owner to the menubar 「배포하기」.
+// on tip or the executor halts. Ranges touching ygrd-link/ (no rollback procedure), lacking a link-server marker, changing this file
+// or expansion-sql-gate.mjs, holding a migration that needs the owner, or > 30 guarded paths get no button — a plain note sends the owner to the menubar 「배포하기」.
 // Contract: side-session note t340-contract.md v1 (card payload, decision row, deploy signature message).
 //
 // Why: deployment.md clause ⑥ keeps exp/* PRs out of agent self-merge so the expansion loop cannot integrate
@@ -42,6 +42,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, 
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { migrationNeedsOwner, REGULAR_FILE } from "./expansion-sql-gate.mjs";
 
 export const SIG_PREFIX = "wag-expansion-merge-v1";
 export const BOT_AUTHOR = "app/wag-expansion-bot";
@@ -79,6 +80,7 @@ export const NO_MARKER = "(ygrd-link 배포 기록 없음)";
 // deploy.sh (passed through by release-deploy.sh) exits 75 when origin/main is not DEPLOY_EXPECT_SHA — before it
 // touches the checkout, build or markers.
 export const DEPLOY_PIN_MISMATCH = 75;
+const SELF_PATHS = ["infra/selfhost/expansion-merge.mjs", "infra/selfhost/expansion-sql-gate.mjs"];
 const DEPLOY_CARD_RE = /^(\d{8})-deploy-([0-9a-f]{8})-([0-9a-f]{8})$/;
 const AT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
@@ -105,7 +107,8 @@ export function verifyDeploySignature(d, key) {
 }
 
 // Paths that must never ship without a human session. Owner standing instruction (2026-12-13): expansion PRs
-// merge and deploy automatically, prisma/ · settlement · infra/ included — so only what keeps that automation
+// merge and deploy automatically, prisma/ · settlement · infra/ included (migrations are judged by their SQL, not
+// their path — see migrationHits) — so only what keeps that automation
 // honest stays guarded: secrets (.env), ygrd-link/ (no rollback, wrangler login), and the expansion chain itself
 // (executor, loop wrapper, their launchd agents) so a bot PR cannot rewrite this gate or the loop. Not guarded,
 // by the owner's choice: the deploy scripts this file calls (release-deploy.sh, deploy.sh) and the rest of infra/
@@ -118,6 +121,8 @@ export function isForbiddenPath(p) {
   const s = raw.toLowerCase();
   return (
     /(^|\/)\.env/.test(s) ||
+    // Can re-encode files on checkout, so the SQL prisma runs would differ from the SQL judged here.
+    /(^|\/)\.gitattributes$/.test(s) ||
     s.startsWith("ygrd-link/") ||
     (s.startsWith("infra/selfhost/") && s.includes("expansion")) ||
     // Rule docs (owner approval gate), CI/hook config, agent definitions and the public-repo push guards: a bot
@@ -249,8 +254,13 @@ const fold = (p) => String(p).normalize("NFKC").toLowerCase();
 export function menubarOnlyReason(hits) {
   if (hits.includes(NO_MARKER)) return "링크 서버 배포 기록 없음 — 메뉴바 배포가 링크 서버도 다시 올리며 wrangler 로그인이 필요할 수 있음";
   const f = hits.map(fold);
+  // Migrations needing the owner (migrationHits) must never reach a deploy card: hermes signs cards at post time, so a
+  // card would not ask anyone.
+  const db = hits.find((_, i) => f[i].startsWith("prisma/migrations/"));
+  if (db) return `기존 DB 표·데이터를 지우거나 바꿀 수 있는 변경(${escapePath(db)})`;
   if (f.some((p) => p.startsWith("ygrd-link/"))) return "ygrd-link/ 변경 — 되돌리는 절차 없음";
-  if (f.includes("infra/selfhost/expansion-merge.mjs")) return "실행기 infra/selfhost/expansion-merge.mjs 변경";
+  const self = f.find((p) => SELF_PATHS.includes(p));
+  if (self) return `실행기 ${self} 변경`;
   if (hits.length > MAX_DEPLOY_PATHS) return `걸린 경로 ${hits.length}개(${MAX_DEPLOY_PATHS}개 초과)`;
   return null;
 }
@@ -273,7 +283,7 @@ export function localDate(ms) {
 // Builds the 「배포 승인」 card. Every guarded path is always listed; commits are trimmed first to fit MAX_BODY.
 // Returns { card } or { reason } (body cannot fit with all paths → menubar only).
 export function buildDeployCard({ date, from, tip, marker, hits, commits }) {
-  // prisma/ and deploy-script warnings were dropped with those paths' guard (2026-12-13): they never reach a card.
+  // Deploy-script warnings were dropped with that guard (2026-12-13); migrations needing the owner are menubar-only.
   const head = [
     "운영에 아직 반영되지 않은 앞선 머지분에 사람 확인이 필요한 경로가 있어 확장 봇 PR 머지를 멈췄습니다. 이 구간을 지금 배포할지 정해 주세요.",
     `운영 sha: ${from}`,
@@ -341,13 +351,38 @@ function recordMenubarNotice(deps, from, tip, marker, reason, at) {
   deps.appendLine(deps.paths.done, { status: "menubar-notice", from, tip, marker, reason, at });
 }
 
-// Guarded paths between `from` (production) and `tip`. A missing link-server marker counts as a hit:
+// Migrations in a git range (`refs` = the range arguments, `tip` = where to read the files) that need the owner:
+// [{ path, why }]. null = unreadable (retry later). The pathspec ignores case because the host filesystem does.
+function migrationHits(deps, refs, tip) {
+  const list = deps.git(["diff", "-z", "--no-renames", "--raw", "--ignore-submodules=none", ...refs, "--", ":(icase)prisma/migrations/"]);
+  if (list.rc !== 0) return null;
+  const fields = zList(list.out);
+  const hits = [];
+  for (let i = 0; i < fields.length; i += 2) {
+    // ":<old mode> <new mode> <old blob> <new blob> <status>" then the path
+    const [, mode, , , status] = fields[i].split(" ");
+    const path = fields[i + 1];
+    let sql = "";
+    if (status === "A" && mode === REGULAR_FILE) {
+      const blob = deps.git(["show", `${tip}:${path}`]);
+      if (blob.rc !== 0) return null;
+      sql = blob.out;
+    }
+    const why = migrationNeedsOwner({ status, path, mode, sql });
+    if (why) hits.push({ path, why });
+  }
+  return hits;
+}
+
+// Guarded paths, and migrations that need the owner, between `from` (production) and `tip`. A missing link-server marker counts as a hit:
 // release-deploy.sh would then deploy ygrd-link/ unconditionally. null = unreadable (retry later).
 function rangeHits(deps, from, tip) {
   if (!SHA_RE.test(from)) return null;
   const crm = deps.git(["diff", "-z", "--no-renames", "--name-only", from, tip]);
   if (crm.rc !== 0) return null;
-  const hits = zList(crm.out).filter(isForbiddenPath);
+  const db = migrationHits(deps, [from, tip], tip);
+  if (db === null) return null;
+  const hits = [...new Set([...zList(crm.out).filter(isForbiddenPath), ...db.map((x) => x.path)])];
   const marker = (deps.readText(deps.paths.workerMarker) ?? "").trim();
   if (!SHA_RE.test(marker)) return [...hits, NO_MARKER];
   // A well-formed sha that is not a commit in this repo (e.g. from before the history-free repo move) cannot be
@@ -631,6 +666,15 @@ async function tryOne(deps, d, doneLines, nowIso, notify) {
   }
   const prHit = zList(prFiles.out).filter(isForbiddenPath);
   if (prHit.length) return reject(`사람 세션이 필요한 경로 변경: ${prHit.slice(0, 5).join(", ")}`);
+  const prDb = migrationHits(deps, [`origin/${BASE_BRANCH}...${d.sha}`], d.sha);
+  if (prDb === null) {
+    deps.log("FAIL", `pr=${d.pr} cannot read migrations — will retry`);
+    return "transient";
+  }
+  if (prDb.length) {
+    const more = prDb.length > 1 ? ` 외 ${prDb.length - 1}개 파일` : "";
+    return reject(`기존 DB 표·데이터를 지우거나 바꿀 수 있는 변경이 있어 오너 확인이 필요함 — ${escapePath(prDb[0].path)}: ${prDb[0].why}${more}. 이대로 반영하려면 Claude 세션에 「PR #${d.pr} 머지해줘」라고 지시해 주세요`);
+  }
 
   // Guarded paths between what runs in production and the current main tip (resolved once to a SHA, so the
   // deploy card names exactly the range that was checked).
@@ -724,7 +768,9 @@ async function tryOne(deps, d, doneLines, nowIso, notify) {
   // The wait can take minutes: an owner STOP created meanwhile must win over the deploy.
   if (deps.exists(paths.stop))
     return halt("STOP set while waiting for the PR link", `배포 보류 — PR #${d.pr} 은 머지됨`, "기다리는 사이 정지 표지가 생겨 배포하지 않았습니다(운영은 그대로).");
-  const postHits = rangeHits(deps, deployedBefore, `origin/${BASE_BRANCH}`);
+  // Others may have merged during that wait: judge main as it is now, which is what the deploy will fetch.
+  const latest = deps.git(["fetch", "-q", "origin", `+refs/heads/${BASE_BRANCH}:refs/remotes/origin/${BASE_BRANCH}`]);
+  const postHits = latest.rc === 0 ? rangeHits(deps, deployedBefore, `origin/${BASE_BRANCH}`) : null;
   if (postHits === null || postHits.length)
     return halt(`guarded paths in range after merge (${(postHits ?? ["unreadable"]).slice(0, 3).join(", ")})`,
       `배포 보류 — PR #${d.pr} 은 머지됨`, "머지 사이에 사람 확인이 필요한 경로가 함께 배포될 구간에 들어왔습니다.");
