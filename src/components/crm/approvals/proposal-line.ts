@@ -54,7 +54,14 @@ const ACTION_ORDER = [
 ];
 
 /** 돈이 오가거나 금액이 바뀌는 액션 — 한 건씩만 승인한다. */
-const ONE_BY_ONE_ACTIONS = new Set(["confirm_settlement", "update_settlement_amount", "apply_statement_payment"]);
+const ONE_BY_ONE_ACTIONS = new Set([
+  "confirm_settlement",
+  "update_settlement_amount",
+  "apply_statement_payment",
+  // 이미 도는 캠페인의 매출·부가 항목이 바뀐다.
+  "update_campaign_items",
+  "add_campaign_items",
+]);
 
 /** 기록 수정 중 묶어서 승인해도 되는 캠페인 칸. 입금·지급 완료나 금액 칸은 한 건씩 본다. */
 const LIGHT_CAMPAIGN_FIELDS = new Set([

@@ -62,7 +62,7 @@ export function PartnerWorkspace({
   const groups =
     activity.state === "ready"
       ? [
-          { label: "진행 중", rows: partners.filter(isBusy) },
+          { label: "진행중", rows: partners.filter(isBusy) },
           { label: "지금 거래 없음", rows: partners.filter((partner) => !isBusy(partner)) },
         ].filter((group) => group.rows.length > 0)
       : [{ label: "거래처", rows: partners }];

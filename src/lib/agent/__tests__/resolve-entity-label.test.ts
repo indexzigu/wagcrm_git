@@ -120,7 +120,7 @@ describe("resolveProposalArgLabels — [캘린더수집] 새 회차 기안의 �
   });
 
   it("정산 확정은 실행기와 같은 계획에서 칸·금액을 읽고, 금액이 없으면 null(미정)이다", async () => {
-    const row = { id: "c1", groupId: null, group: null, salesChannel: "BRAND_MALL", settlementSales: 1200000, actualSales: null, sellerExpense: null, actualPayoutAmount: null, settlementGoodsCost: null };
+    const row = { id: "c1", groupId: null, group: null, salesChannel: "BRAND_MALL", settlementSales: 1200000, actualSales: null, sellerExpense: null, actualPayoutAmount: null };
     const payload = { action: "confirm_settlement", args: { campaignId: "c1", target: "deposit" } };
     campaignFindUniqueMock.mockResolvedValue(row);
     const labels = await resolveProposalArgLabels(payload);

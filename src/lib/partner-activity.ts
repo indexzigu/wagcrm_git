@@ -52,15 +52,31 @@ type Side = "SUPPLIER" | "SELLER";
 const withRound = (c: PartnerActivityCampaign) =>
   c.roundNumber != null ? `${c.sellerName} ${c.roundNumber}차` : c.sellerName;
 
-function nextStepFor(campaign: PartnerActivityCampaign, side: Side) {
+function nextStepFor(campaign: PartnerActivityCampaign, side: Side, now: Date) {
   const invoices = new Map(resolveCampaignInvoiceSlots(campaign).map((slot) => [slot.field as string, slot]));
   const moneys = new Map(resolveCampaignMoneySlots(campaign.salesChannel).map((slot) => [slot.key as string, slot]));
-  const step = getSettlementProgress(campaign).steps.find(
+  const left = getSettlementProgress(campaign).steps.filter(
     (s) => !s.done && (invoices.get(s.key) ?? moneys.get(s.key))?.counterpart === side,
   );
-  if (!step) return null;
+  if (left.length === 0) return null;
+  // 날짜가 지난 입금·지급은 앞 단계(계산서)가 비어 있어도 먼저 보인다 — 「미완료」 뒤에 숨지 않게.
+  const isLate = (key: string) => {
+    const field = moneys.get(key)?.expectedField;
+    return field != null && isOverdueKst(campaign[field], now);
+  };
+  const step = left.find((s) => isLate(s.key)) ?? left[0];
   const money = moneys.get(step.key);
   return { label: step.label, dueDate: money ? campaign[money.expectedField] ?? null : null };
+}
+
+/** 이 갈래의 상대 거래처별로 모은다 — 공급사는 상품을 댄 곳, 셀러 쪽은 셀러의 소속사. */
+function byPartner(rows: PartnerActivityCampaign[], side: Side): Map<string, PartnerActivityCampaign[]> {
+  const result = new Map<string, PartnerActivityCampaign[]>();
+  for (const c of rows) {
+    const partnerId = side === "SUPPLIER" ? c.supplierPartnerId : c.sellerPartnerId;
+    if (partnerId) result.set(partnerId, [...(result.get(partnerId) ?? []), c]);
+  }
+  return result;
 }
 
 export function buildPartnerActivity(
@@ -71,30 +87,32 @@ export function buildPartnerActivity(
   const partners: Record<string, PartnerActivity> = {};
   const of = (id: string) => (partners[id] ??= { sales: [], settlements: [] });
 
-  for (const c of campaigns) {
-    if ((c.status !== "ACTIVE" && c.status !== "CLOSED") || !c.supplierPartnerId) continue;
-    of(c.supplierPartnerId).sales.push({
-      campaignId: c.id,
-      dealName: c.dealName,
-      sellerName: withRound(c),
-      status: c.status,
-      endDate: c.endDate,
-    });
+  for (const side of ["SUPPLIER", "SELLER"] as const) {
+    for (const [partnerId, rows] of byPartner(campaigns, side)) {
+      for (const status of ["ACTIVE", "CLOSED"] as const) {
+        for (const unit of foldByGroup(rows.filter((c) => c.status === status))) {
+          const sales = of(partnerId).sales;
+          // 공급사와 소속사가 같은 거래처면 한 번만 센다.
+          if (sales.some((sale) => sale.campaignId === unit[0].id)) continue;
+          sales.push({
+            campaignId: unit[0].id,
+            dealName: foldedUnitLabel(unit.map((c) => c.dealName), unit[0].groupName),
+            sellerName: withRound(unit[0]),
+            status,
+            endDate: unit[0].endDate,
+          });
+        }
+      }
+    }
   }
 
   const settling = campaigns.filter((c) => settlementStatuses.includes(c.status));
   for (const side of ["SUPPLIER", "SELLER"] as const) {
-    const byPartner = new Map<string, PartnerActivityCampaign[]>();
-    for (const c of settling) {
-      const partnerId = side === "SUPPLIER" ? c.supplierPartnerId : c.sellerPartnerId;
-      if (!partnerId) continue;
-      byPartner.set(partnerId, [...(byPartner.get(partnerId) ?? []), c]);
-    }
-    for (const [partnerId, rows] of byPartner) {
+    for (const [partnerId, rows] of byPartner(settling, side)) {
       // 묶어 정산하는 캠페인은 한 건으로 센다(정산 표면 공통 규칙).
       for (const unit of foldByGroup(rows)) {
         // 묶음 안에 채널이 섞이면 단계 구성이 다르다 — 남은 단계가 있는 첫 캠페인을 쓴다.
-        const next = unit.map((c) => nextStepFor(c, side)).find((step) => step != null);
+        const next = unit.map((c) => nextStepFor(c, side, now)).find((step) => step != null);
         if (!next) continue;
         of(partnerId).settlements.push({
           campaignId: unit[0].id,

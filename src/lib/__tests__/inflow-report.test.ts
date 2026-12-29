@@ -319,6 +319,8 @@ describe("판매 기간 묶음", () => {
     expect(await stageOf({ salesCampaign: campaign({ startDate: new Date("2026-06-01"), endDate: new Date("2026-06-10") }) })).toBe("closed");
     expect(await stageOf({ salesCampaign: campaign({ startDate: new Date("2026-08-06") }) })).toBe("upcoming");
     expect(await stageOf({ salesCampaignId: null, salesCampaign: null })).toBe("unlinked");
+    // 기간 미정이면 자리 채움 날짜로 판매중이라 하지 않는다.
+    expect(await stageOf({ salesCampaign: campaign({ periodPlaceholderAt: new Date("2026-08-01") }) })).toBe("upcoming");
   });
 
   it("종료일 당일은 밤까지 판매중이고, 자정이 지나면 마감이다 (KST)", async () => {

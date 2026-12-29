@@ -17,7 +17,7 @@ const build = (rows: PartnerActivityCampaign[]) => buildPartnerActivity(rows, SE
 
 describe("거래처별 걸려 있는 일", () => {
   it("상대가 그 거래처인 다음 단계만 남긴다", () => {
-    const result = build([campaign()]);
+    const result = build([campaign({ expectedSupplierPayoutDate: "2027-01-03" })]);
     expect(result.supplier.settlements.map((s) => [s.step, s.dueDate])).toEqual([["공급사 계산서 수취", null]]);
     expect(result.agency.settlements.map((s) => s.step)).toEqual(["셀러 계산서 수취"]);
   });
@@ -43,5 +43,16 @@ describe("거래처별 걸려 있는 일", () => {
     const result = build([campaign({ status: "ACTIVE" }), campaign({ id: "c2", status: "CLOSED", endDate: "2026-12-05" }), campaign({ id: "c3", status: "COMPLETED" })]);
     expect(result.supplier.sales.map((s) => s.campaignId)).toEqual(["c2", "c1"]);
     expect(result.supplier.settlements).toEqual([]);
+    // 셀러 소속사도 판매가 도는 동안은 「지금 거래 없음」이 아니다.
+    expect(result.agency.sales.map((s) => s.campaignId)).toEqual(["c2", "c1"]);
+  });
+
+  it("지급일이 지났으면 계산서가 비어 있어도 지난 지급을 먼저 보인다", () => {
+    expect(build([campaign()]).supplier.settlements[0]).toMatchObject({ step: "공급사 지급", overdue: true });
+  });
+
+  it("묶음 판매도 한 건, 공급사와 소속사가 같은 거래처면 한 번만 센다", () => {
+    const active = { status: "ACTIVE", sellerPartnerId: "supplier" };
+    expect(build([campaign({ ...active, id: "a", groupId: "g" }), campaign({ ...active, id: "b", groupId: "g" })]).supplier.sales).toHaveLength(1);
   });
 });

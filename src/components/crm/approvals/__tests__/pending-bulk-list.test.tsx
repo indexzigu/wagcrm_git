@@ -34,6 +34,7 @@ import type { ApprovalInboxItem } from "../approval-cards";
 import type { BulkApproveFn } from "../approval-hub-types";
 import type { BulkApproveResponse } from "@/lib/action-proposal-bulk";
 import { summarizeByAction } from "../pending-bulk-list";
+import { canApproveInGroup } from "../proposal-line";
 
 function makeProposal(overrides: Partial<ApprovalInboxItem> = {}): ApprovalInboxItem {
   return {
@@ -167,6 +168,14 @@ describe("결재함 대기 탭 — 묶음 목록", () => {
     );
     expect(within(group(/거래처 등록/)).queryByRole("button", { name: /건 (모두 )?승인/ })).toBeNull();
     expect(within(group(/기록 수정/)).getByRole("button", { name: "2건 승인" })).toBeInTheDocument();
+  });
+
+  it("⑦ 도는 캠페인의 매출·부가 항목을 바꾸는 기안도 한 건씩만 승인한다", () => {
+    const of = (action: string) => canApproveInGroup(makeProposal({ payload: { action, args: {} } }));
+    for (const action of ["confirm_settlement", "update_settlement_amount", "apply_statement_payment", "update_campaign_items", "add_campaign_items"]) {
+      expect(of(action), action).toBe(false);
+    }
+    expect(of("add_entity_memo")).toBe(true);
   });
 
   it("③ 확인 창은 종류별 건수와 CRM 데이터 변경 경고를 보여 준다 · ④ 취소하면 보내지 않는다", async () => {

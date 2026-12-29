@@ -167,15 +167,20 @@ export function InflowReportClient({ report }: { report: InflowReport }) {
                 </div>
                 {groups.map((group) => (
                   <div role="rowgroup" key={group.stage} aria-label={group.label}>
-                    <h2
+                    <div
+                      role="row"
                       className={cn(
-                        "flex h-9 min-w-[940px] items-center gap-2 border-b border-border bg-muted/60 px-5 text-xs font-semibold",
+                        "h-9 min-w-[940px] border-b border-border bg-muted/60 px-5 text-xs font-semibold",
                         group.stage === "silent" ? "text-status-caution-text" : "text-slate-800",
                       )}
                     >
-                      {group.label}
-                      <span className="font-medium tabular-nums text-slate-500">{group.rows.length}</span>
-                    </h2>
+                      <div role="cell" aria-colspan={6}>
+                        <h2 className="flex h-9 items-center gap-2">
+                          {group.label}
+                          <span className="font-medium tabular-nums text-slate-500">{group.rows.length}</span>
+                        </h2>
+                      </div>
+                    </div>
                     {group.rows.map((link) => (
                       <div
                         role="row"
@@ -255,7 +260,7 @@ function DailyBars({ link, peak }: { link: InflowLinkRow; peak: number }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div role="img" aria-label={`날짜별 클릭: ${summary}`} className="grid h-9 grid-cols-14 items-end gap-x-[3px]">
+        <div role="img" tabIndex={0} aria-label={`날짜별 클릭: ${summary}`} className="grid h-9 grid-cols-14 items-end gap-x-[3px] rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
           {days.map((clicks, i) =>
             clicks === 0 ? (
               <span key={i} className="h-px bg-slate-300" />

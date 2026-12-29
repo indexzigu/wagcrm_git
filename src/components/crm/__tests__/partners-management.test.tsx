@@ -117,7 +117,7 @@ describe("PartnersManagement", () => {
     renderWithQueryClient(<PartnersManagement initialPartners={initialPartners} />);
 
     const list = screen.getByRole("navigation", { name: "거래처 목록" });
-    await within(list).findByRole("heading", { name: /진행 중/ });
+    await within(list).findByRole("heading", { name: /진행중/ });
     const names = within(list).getAllByRole("button").map((button) => button.textContent);
     expect(names).toEqual(["CORINGCO정산 1건", "Nutrione"]);
 

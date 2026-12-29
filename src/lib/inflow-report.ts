@@ -1,5 +1,6 @@
 import type { AppPrismaClient } from "./prisma-client";
 import { toKstYmd } from "./date-utils";
+import { isCampaignPeriodUnset } from "./campaign-period";
 import { buildShortUrl } from "./short-link";
 
 /**
@@ -141,13 +142,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** 판매 기간은 KST 달력 날짜로 본다 — 종료일 당일까지 판매중이다. */
 function resolveStage(
-  campaign: { startDate: Date | null; endDate: Date | null } | null,
+  hasCampaign: boolean,
+  period: { startDate: Date; endDate: Date } | null,
   clicks: number,
   today: string,
 ): InflowStage {
-  if (!campaign?.startDate || !campaign.endDate) return "unlinked";
-  if (today < toKstYmd(campaign.startDate)) return "upcoming";
-  if (today > toKstYmd(campaign.endDate)) return "closed";
+  if (!hasCampaign) return "unlinked";
+  if (!period) return "upcoming";
+  if (today < toKstYmd(period.startDate)) return "upcoming";
+  if (today > toKstYmd(period.endDate)) return "closed";
   return clicks === 0 ? "silent" : "selling";
 }
 
@@ -183,6 +186,7 @@ export async function getInflowReport(
           roundNumber: true,
           startDate: true,
           endDate: true,
+          periodPlaceholderAt: true,
           // 정산 조인 — 값이 없는 것은 결함이 아니라 "아직 그 단계" 다.
           settlementSales: true,
           sellerExpense: true,
@@ -246,6 +250,8 @@ export async function getInflowReport(
   const rows: InflowLinkRow[] = links.map((link) => {
     const bucket = tally.get(link.code);
     const campaign = link.salesCampaign;
+    // 기간 미정 캠페인의 날짜는 자리 채움이라 없는 것으로 본다(`campaign-period.ts`).
+    const period = campaign && !isCampaignPeriodUnset(campaign) ? campaign : null;
     const clicks = bucket?.clicks ?? 0;
 
     // 매출 칸은 수수료매출(settlementSales) 하나로 고정한다. 정산 전이면 null — 상품 판매액
@@ -273,14 +279,14 @@ export async function getInflowReport(
       dealName: campaign?.deal?.dealName ?? null,
       sellerName: resolveSellerName(campaign?.seller ?? null),
       roundNumber: campaign?.roundNumber ?? null,
-      startDate: campaign?.startDate ?? null,
-      endDate: campaign?.endDate ?? null,
+      startDate: period?.startDate ?? null,
+      endDate: period?.endDate ?? null,
       isActive: link.isActive,
       expiresAt: link.expiresAt,
       clicks,
       visitDays: bucket?.visitors.size ?? 0,
-      dailyClicks: dailyClicksFrom(campaign?.startDate ?? null, bucket?.byDay ?? new Map(), today),
-      stage: resolveStage(campaign ?? null, clicks, today),
+      dailyClicks: dailyClicksFrom(period?.startDate ?? null, bucket?.byDay ?? new Map(), today),
+      stage: resolveStage(campaign != null, period, clicks, today),
       botClicks: bucket?.bots ?? 0,
       lastClickAt: bucket?.last ?? null,
 
