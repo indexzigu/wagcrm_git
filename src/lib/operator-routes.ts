@@ -126,6 +126,7 @@ const OPERATOR_APIS: Readonly<Record<string, string>> = {
   "/api/outreach/[id]": "PATCH",
   "/api/outreach/generate-message": "POST",
   "/api/partners": "GET POST",
+  "/api/partners/activity": "GET",
   "/api/partners/[id]": "PATCH",
   "/api/partners/[id]/business-info": "GET POST",
   "/api/partners/[id]/contacts": "POST",

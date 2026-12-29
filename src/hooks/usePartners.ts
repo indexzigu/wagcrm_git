@@ -1,7 +1,6 @@
 import { useState, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PartnerSummary } from "@/lib/crm-types";
-import { withMutationFeedback } from "@/lib/use-mutation-feedback";
 import { queryKeys } from "@/lib/query-keys";
 
 export type PartnerRow = PartnerSummary;
@@ -48,25 +47,6 @@ export function usePartners(initialPartners: PartnerRow[]) {
       prev.map((partner) => (partner.id === updated.id ? { ...partner, ...updated } : partner))
     );
     setSelectedPartner((prev) => (prev?.id === updated.id ? { ...prev, ...updated } : prev));
-  }, [setPartners]);
-
-  const handleInlinePatch = useCallback(async (id: string, patch: Record<string, unknown>) => {
-    return withMutationFeedback(
-      (async () => {
-        const response = await fetch(`/api/partners/${id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(patch),
-        });
-        if (!response.ok) throw new Error("거래처 수정에 실패했습니다");
-        const updated = (await response.json()) as PartnerRow;
-        setPartners((previous) =>
-          previous.map((row) => (row.id === id ? { ...row, ...updated } : row))
-        );
-        return updated;
-      })(),
-      "거래처 정보가 수정되었습니다."
-    ).catch(() => null);
   }, [setPartners]);
 
   const updatePartnerField = useCallback(async (
@@ -261,7 +241,6 @@ export function usePartners(initialPartners: PartnerRow[]) {
     setSelectedPartner,
     partnerPanelMode,
     setPartnerPanelMode,
-    handleInlinePatch,
     updatePartnerField,
     handlePartnerUpdated,
     handlePartnerCreated,

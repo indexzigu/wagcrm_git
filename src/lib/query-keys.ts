@@ -15,6 +15,8 @@
 export const queryKeys = {
   sellers: () => ["sellers"] as const,
   partners: () => ["partners"] as const,
+  /** 거래처별 진행 중인 판매·남은 정산(`/api/partners/activity`). */
+  partnerActivity: () => ["partner-activity"] as const,
   deals: {
     list: () => ["deals", "list"] as const,
     detail: (id: string) => ["deals", "detail", id] as const,
