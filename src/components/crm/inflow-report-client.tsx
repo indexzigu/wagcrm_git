@@ -1,11 +1,13 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link2Icon } from "lucide-react";
 
 import { CrmShell } from "./crm-shell";
 import { LinkPreviewRefresh } from "./link-preview-refresh";
-import { Badge } from "@/components/ui/badge";
+import { SegmentToggle } from "./segment-toggle";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -25,7 +27,9 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { PROFIT_TONE_TEXT_DENSE, resolveProfitTone } from "@/lib/profit-tone";
-import type { InflowLinkRow, InflowReport } from "@/lib/inflow-report";
+import { toKstYmd } from "@/lib/date-utils";
+import { toast } from "@/lib/toast";
+import type { InflowLinkRow, InflowReport, InflowStage } from "@/lib/inflow-report";
 
 /**
  * 유입 리포트 — 발급된 단축링크를 캠페인 가로질러 본다.
@@ -96,146 +100,209 @@ function formatDateTime(value: Date | string | null) {
 const nf = new Intl.NumberFormat("ko-KR");
 const krw = new Intl.NumberFormat("ko-KR", { style: "currency", currency: "KRW", maximumFractionDigits: 0 });
 
+const STAGE_GROUPS: ReadonlyArray<{ stage: InflowStage; label: string }> = [
+  { stage: "silent", label: "판매 중인데 클릭 없음" },
+  { stage: "selling", label: "판매중" },
+  { stage: "upcoming", label: "예정" },
+  { stage: "closed", label: "마감" },
+  { stage: "unlinked", label: "캠페인 없는 링크" },
+];
+
+// 1280 에서 가로 스크롤 없이 들어가는 폭. 더 좁으면 표 안에서만 민다.
+const ROW_GRID =
+  "grid min-w-[940px] grid-cols-[minmax(180px,1.1fr)_minmax(110px,0.5fr)_minmax(280px,1.7fr)_64px_92px_104px] items-center gap-x-4 px-5";
+
 export function InflowReportClient({ report }: { report: InflowReport }) {
   const [selected, setSelected] = useState<InflowLinkRow | null>(null);
+  const [onlySelling, setOnlySelling] = useState(false);
+
+  // 막대 높이는 화면 전체에서 한 눈금이다 — 셀러끼리 견줘지게(오너 승인 시안 2026-12-30).
+  const peak = Math.max(1, ...report.links.flatMap((link) => link.dailyClicks));
+  const groups = STAGE_GROUPS.map((group) => ({
+    ...group,
+    rows: report.links.filter((link) => link.stage === group.stage),
+  })).filter(
+    (group) => group.rows.length > 0 && (!onlySelling || group.stage === "silent" || group.stage === "selling"),
+  );
 
   return (
     <CrmShell>
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-4 md:p-6 md:px-8">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-ambient">
-          <div className="crm-topbar flex shrink-0 flex-col gap-3 border-b border-border bg-card px-4 py-4 md:flex-row md:items-start md:justify-between md:px-5">
-            {/* 페이지 머리(제목·설명) 없음 — 오너 디자인 방침(2026-10-21). 범위 배지만 카드 도구줄에 둔다 */}
-            <div className="flex flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline">링크 {nf.format(report.links.length)}개</Badge>
-                {report.attention.activeNoClickLinks > 0 && (
-                  // 판매 기간인데 클릭이 0 — 아직 안 뿌렸거나 셀러가 게시를 안 했다.
-                  // 이건 지금 손을 써야 하는 유일한 부류라 상단에 둔다.
-                  <Badge variant="status-urgent">
-                    판매 중 클릭 없음 {nf.format(report.attention.activeNoClickLinks)}건
-                  </Badge>
-                )}
-              </div>
-            </div>
+          {/* 페이지 머리(제목·설명) 없음 — 오너 디자인 방침(2026-10-21) */}
+          <div className="crm-topbar flex shrink-0 items-center border-b border-border bg-card px-5 py-2">
+            <SegmentToggle
+              ariaLabel="링크 범위"
+              options={[
+                { value: "all", label: "전체" },
+                { value: "selling", label: "판매중만" },
+              ]}
+              value={onlySelling ? "selling" : "all"}
+              onValueChange={(value) => setOnlySelling(value === "selling")}
+            />
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 md:p-5">
-            <div className="flex flex-col gap-5">
-              {/* 요약 행은 **지금 손을 써야 하는 것**만 답한다.
-                  ⛔ 전 기간 누적(총 클릭·총 방문자)을 되돌리지 말 것 — 단조증가라
-                  어떤 결정도 걸리지 않는 허영 지표다(오너 판단 2026-07-31). 셀러 비교는
-                  아래 표가 한다. */}
-              <div className="grid gap-3 md:grid-cols-3">
-                <SummaryTile
-                  label="판매 중 클릭 없음"
-                  value={report.attention.activeNoClickLinks}
-                  unit="건"
-                  note="아직 안 뿌렸거나 게시 전"
-                />
-                <SummaryTile
-                  label="클릭 없는 링크"
-                  value={report.attention.noClickLinks}
-                  unit="건"
-                  note={`전체 ${nf.format(report.links.length)}개 중`}
-                />
-                <SummaryTile
-                  label="만료 임박"
-                  value={report.attention.expiringSoonLinks}
-                  unit="건"
-                  note="7일 이내"
-                />
-              </div>
-
-              {report.links.length === 0 ? (
-                <EmptyState />
-              ) : (
-                <div className="overflow-hidden rounded-xl border border-border bg-card">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>캠페인</TableHead>
-                        <TableHead>셀러</TableHead>
-                        <TableHead>기간</TableHead>
-                        <TableHead className="text-right">클릭</TableHead>
-                        <TableHead className="text-right">직전 회차 대비</TableHead>
-                        <TableHead className="text-right">클릭당 수수료매출</TableHead>
-                        <TableHead className="text-right">클릭당 영업이익</TableHead>
-                        <TableHead className="text-right">마지막 클릭</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {report.links.map((link) => (
-                        <TableRow
-                          key={link.code}
-                          onClick={() => setSelected(link)}
-                          className="cursor-pointer"
-                        >
-                          <TableCell>
-                            {/* 행 클릭은 포인터 편의이고, 키보드 도달은 첫 칸의 실제 button 이 진다
-                                (아래 일자 표의 날짜 셀과 같은 규약 — interfaces 점검 묶음 G2).
-                                stopPropagation — 행 onClick 과 이중 호출 방지. */}
-                            <button
-                              type="button"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setSelected(link);
-                              }}
-                              className="flex flex-col items-start gap-0.5 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                            >
-                              <span className="font-medium text-foreground">
-                                {link.campaignName ?? link.label ?? "캠페인 미연결"}
-                              </span>
-                              <span className="font-mono text-[10px] text-muted-foreground">
-                                {link.code}
-                              </span>
-                            </button>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-1.5">
-                              <span>{link.sellerName ?? "-"}</span>
-                              {link.roundNumber != null && (
-                                <Badge variant="outline" className="text-[10px]">
-                                  {link.roundNumber}차
-                                </Badge>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
-                            {link.startDate ? `${formatDate(link.startDate)} ~ ${formatDate(link.endDate)}` : "-"}
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            <div className="flex flex-col items-end gap-0.5">
-                              <span>{nf.format(link.clicks)}</span>
-                              <span className="text-[10px] text-muted-foreground">
-                                연인원 {nf.format(link.visitDays)}
-                              </span>
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <RoundDelta clicks={link.clicks} previous={link.previousRoundClicks} />
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            <Money value={link.revenuePerClick} />
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            <Money value={link.profitPerClick} tone />
-                          </TableCell>
-                          <TableCell className="text-right text-xs text-muted-foreground">
-                            {formatDateTime(link.lastClickAt)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+          {report.links.length === 0 ? (
+            <div className="p-5">
+              <EmptyState />
+            </div>
+          ) : groups.length === 0 ? (
+            <p className="px-5 py-16 text-center text-xs text-slate-500">지금 판매 중인 링크 없음</p>
+          ) : (
+            <TooltipProvider delayDuration={200}>
+              <div role="table" aria-label="링크별 유입" className="min-h-0 flex-1 overflow-auto">
+                <div role="rowgroup" className="sticky top-0 z-10">
+                  <div role="row" className={cn(ROW_GRID, "h-9 border-b border-border bg-muted text-[11px] font-medium text-slate-500")}>
+                    <span role="columnheader">캠페인</span>
+                    <span role="columnheader">셀러</span>
+                    <span role="columnheader" aria-label="판매 시작부터 14일 동안의 클릭" className="grid grid-cols-14">
+                      <span className="col-span-6">1일째</span>
+                      <span className="col-span-6">7일째</span>
+                      <span className="col-span-2 whitespace-nowrap text-right">14일째</span>
+                    </span>
+                    <span role="columnheader" className="text-right">클릭</span>
+                    <span role="columnheader" className="text-right">클릭당 이익</span>
+                    <span role="columnheader" className="text-right">마지막 클릭</span>
+                  </div>
                 </div>
-              )}
-            </div>
-          </div>
+                {groups.map((group) => (
+                  <div role="rowgroup" key={group.stage} aria-label={group.label}>
+                    <h2
+                      className={cn(
+                        "flex h-9 min-w-[940px] items-center gap-2 border-b border-border bg-muted/60 px-5 text-xs font-semibold",
+                        group.stage === "silent" ? "text-status-caution-text" : "text-slate-800",
+                      )}
+                    >
+                      {group.label}
+                      <span className="font-medium tabular-nums text-slate-500">{group.rows.length}</span>
+                    </h2>
+                    {group.rows.map((link) => (
+                      <div
+                        role="row"
+                        key={link.code}
+                        onClick={() => setSelected(link)}
+                        className={cn(ROW_GRID, "h-13 cursor-pointer border-b border-border text-xs text-slate-700 transition-colors hover:bg-muted/40")}
+                      >
+                        <div role="cell" className="min-w-0">
+                          {/* 행 클릭은 포인터 편의이고, 키보드 도달은 이 button 이 진다(interfaces 점검 G2).
+                              stopPropagation — 행 onClick 과 이중 호출 방지. */}
+                          <button
+                            type="button"
+                            title={`${link.campaignName ?? link.label ?? "캠페인 미연결"} · ${link.code}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setSelected(link);
+                            }}
+                            className="block max-w-full truncate rounded-sm text-left text-[13px] font-semibold text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                          >
+                            {link.dealName ?? link.campaignName ?? link.label ?? "캠페인 미연결"}
+                          </button>
+                        </div>
+                        <div role="cell" className="truncate">
+                          {link.sellerName ? `${link.sellerName}${link.roundNumber != null ? ` ${link.roundNumber}차` : ""}` : "—"}
+                        </div>
+                        <div role="cell">
+                          <DailyBars link={link} peak={peak} />
+                        </div>
+                        <div role="cell" className="text-right text-[13px] font-semibold tabular-nums text-slate-800">
+                          {nf.format(link.clicks)}
+                        </div>
+                        <div role="cell" className="text-right tabular-nums">
+                          <Money value={link.profitPerClick} tone />
+                        </div>
+                        <div role="cell" className="text-right tabular-nums">
+                          {link.stage === "silent" ? (
+                            <CopyLinkButton url={link.shortUrl} />
+                          ) : (
+                            formatLastClick(link.lastClickAt, report.generatedAt)
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </TooltipProvider>
+          )}
         </div>
       </div>
 
       <LinkDetailSheet link={selected} onOpenChange={(open) => !open && setSelected(null)} />
     </CrmShell>
+  );
+}
+
+/** 오늘·어제는 말로, 그 전은 날짜로. */
+function formatLastClick(value: Date | null, now: Date) {
+  if (!value) return "—";
+  const text = formatDateTime(value);
+  const time = text.slice(-5);
+  const day = toKstYmd(new Date(value));
+  if (day === toKstYmd(new Date(now))) return `오늘 ${time}`;
+  if (day === toKstYmd(new Date(new Date(now).getTime() - 86_400_000))) return `어제 ${time}`;
+  return `${day.slice(5).replace("-", ".")} ${time}`;
+}
+
+/**
+ * 판매 시작일부터 14일 동안의 날짜별 클릭. 0 은 1px 선, 아직 오지 않은 날은 빈칸이다
+ * (없었던 것과 아직 모르는 것을 모양으로 가른다). 가장 많았던 날만 청록이다.
+ */
+function DailyBars({ link, peak }: { link: InflowLinkRow; peak: number }) {
+  const days = link.dailyClicks;
+  if (days.length === 0) return <span className="text-slate-500">—</span>;
+  const max = Math.max(...days);
+  const summary = days.map((clicks, i) => `${i + 1}일째 ${nf.format(clicks)}`).join(", ");
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <div role="img" aria-label={`날짜별 클릭: ${summary}`} className="grid h-9 grid-cols-14 items-end gap-x-[3px]">
+          {days.map((clicks, i) =>
+            clicks === 0 ? (
+              <span key={i} className="h-px bg-slate-300" />
+            ) : (
+              <span
+                key={i}
+                className={cn("rounded-t-sm", clicks === max ? "bg-primary" : "bg-slate-400")}
+                style={{ height: `${Math.max((clicks / peak) * 100, 8)}%` }}
+              />
+            ),
+          )}
+        </div>
+      </TooltipTrigger>
+      <TooltipContent side="top">
+        <span className="grid grid-cols-[auto_auto] gap-x-3 tabular-nums">
+          {days.map((clicks, i) => (
+            <Fragment key={i}>
+              <span>{i + 1}일째</span>
+              <span className="text-right">{nf.format(clicks)}</span>
+            </Fragment>
+          ))}
+        </span>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function CopyLinkButton({ url }: { url: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="h-8 w-20 text-xs"
+      onClick={async (event) => {
+        event.stopPropagation();
+        try {
+          await navigator.clipboard.writeText(url);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        } catch {
+          toast.error("복사하지 못했습니다");
+        }
+      }}
+    >
+      <span aria-live="polite">{copied ? "복사됨" : "링크 복사"}</span>
+    </Button>
   );
 }
 
@@ -289,6 +356,15 @@ function RoundDelta({ clicks, previous }: { clicks: number; previous: number | n
     >
       <span aria-hidden>{sign} {percent}%</span>
     </span>
+  );
+}
+
+function DetailFact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right tabular-nums text-foreground">{children}</dd>
+    </div>
   );
 }
 
@@ -422,6 +498,16 @@ export function LinkDetailSheet({
             />
           ) : null}
 
+          {snapshot?.startDate ? (
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+              <DetailFact label="기간">{`${formatDate(snapshot.startDate)} ~ ${formatDate(snapshot.endDate)}`}</DetailFact>
+              <DetailFact label="직전 회차 대비">
+                <RoundDelta clicks={snapshot.clicks} previous={snapshot.previousRoundClicks} />
+              </DetailFact>
+              {snapshot.expiresAt ? <DetailFact label="링크 만료">{formatDate(snapshot.expiresAt)}</DetailFact> : null}
+            </dl>
+          ) : null}
+
           <div className="flex items-center justify-between rounded-lg border border-border/70 bg-muted/30 px-3 py-2">
             <div className="flex flex-col">
               <span className="text-xs font-medium text-foreground">봇 클릭 포함</span>
@@ -496,7 +582,7 @@ export function LinkDetailSheet({
 /**
  * 정산 조인 — 리포트는 시차를 담는다. 아직 정산 전이면 그 사실을 말하고 0 을 만들지 않는다.
  *
- * 클릭당 **셀러비용**은 목록 표에 넣지 않았다(열이 이미 8개다). 여기서는 지면이 있으므로
+ * 목록 표에는 클릭당 이익만 있다. 여기서는 지면이 있으므로
  * 매출·비용·순이익 셋을 같이 놓아 "이 셀러의 트래픽을 얼마에 사서 얼마가 남았나" 를
  * 한눈에 본다.
  */

@@ -1,4 +1,5 @@
 import type { AppPrismaClient } from "./prisma-client";
+import { toKstYmd } from "./date-utils";
 import { buildShortUrl } from "./short-link";
 
 /**
@@ -19,6 +20,8 @@ export type InflowLinkRow = {
   campaignId: string | null;
   /** 캠페인명(자동 조합값). 없으면 딜명으로 대체한다. */
   campaignName: string | null;
+  /** 상품(판매 조건) 이름 — 표에서는 셀러 칸이 따로 있어 캠페인명 대신 이것을 쓴다. */
+  dealName: string | null;
   /** P2 Seller Alias Priority — 별칭이 있으면 실명 대신 별칭을 쓴다. */
   sellerName: string | null;
   roundNumber: number | null;
@@ -40,6 +43,13 @@ export type InflowLinkRow = {
    * 어긋난다(styleseed metric-integrity, 2026-07-31 오너 지적으로 정정).
    */
   visitDays: number;
+  /**
+   * 판매 시작일을 1일째로 놓은 날짜별 사람 클릭(최대 {@link DAILY_CLICK_DAYS}일).
+   * 아직 오지 않은 날은 배열에 없다 — 0 으로 채우면 「그날 클릭이 없었다」로 읽힌다.
+   */
+  dailyClicks: number[];
+  /** 지금 어느 묶음인가. `silent` = 판매 기간 안인데 클릭 0 — 손을 써야 하는 유일한 부류다. */
+  stage: InflowStage;
   /** 제외된 봇 클릭 수 — 0 으로 접지 않는다(제외 사실을 화면이 말해야 한다) */
   botClicks: number;
   lastClickAt: Date | null;
@@ -85,26 +95,20 @@ export type InflowLinkRow = {
   previousRoundClicks: number | null;
 };
 
-/**
- * 지금 손을 써야 하는 것 — 요약 행이 답해야 할 유일한 질문.
- *
- * ⛔ **전 기간 누적(총 클릭·총 방문자)을 여기에 되돌리지 말 것**(오너 판단 2026-07-31).
- * 단조증가하는 수치라 어떤 결정도 걸리지 않는 허영 지표이고, 인플루언서 마케팅에서
- * reach·EMV 로 판단하지 말라는 원칙과 같은 축이다. 셀러 비교는 아래 링크 표가 한다.
- */
-export type InflowAttention = {
-  /** 발급했는데 클릭이 0 인 링크 — 아직 안 뿌렸거나 셀러가 게시를 안 했다 */
-  noClickLinks: number;
-  /** 판매 기간 안인데 클릭이 0 인 링크 — 위보다 급하다 */
-  activeNoClickLinks: number;
-  /** 7일 안에 만료되는 링크 */
-  expiringSoonLinks: number;
-  /** 클릭은 쌓였는데 정산 수치가 아직 안 붙은 링크 — 시차가 정상이라 경고는 아니다 */
-  awaitingSettlementLinks: number;
-};
+/** 판매 기간 기준 묶음. 캠페인이 안 붙은 수동 링크는 `unlinked`. */
+export type InflowStage = "silent" | "selling" | "upcoming" | "closed" | "unlinked";
 
+/** 날짜별 막대가 보는 구간 — 판매 시작일부터 2주. */
+export const DAILY_CLICK_DAYS = 14;
+
+/**
+ * ⛔ **전 기간 누적(총 클릭·총 방문자) 합계를 되돌리지 말 것**(오너 판단 2026-07-31).
+ * 단조증가하는 수치라 어떤 결정도 걸리지 않는 허영 지표이고, 인플루언서 마케팅에서
+ * reach·EMV 로 판단하지 말라는 원칙과 같은 축이다. 셀러 비교는 링크 표가 한다.
+ */
 export type InflowReport = {
-  attention: InflowAttention;
+  /** 집계 시각 — 화면의 「오늘·어제」가 서버와 브라우저에서 갈리지 않게 함께 보낸다. */
+  generatedAt: Date;
   links: InflowLinkRow[];
 };
 
@@ -134,6 +138,27 @@ function perClick(total: number | null, clicks: number): number | null {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 판매 기간은 KST 달력 날짜로 본다 — 종료일 당일까지 판매중이다. */
+function resolveStage(
+  campaign: { startDate: Date | null; endDate: Date | null } | null,
+  clicks: number,
+  today: string,
+): InflowStage {
+  if (!campaign?.startDate || !campaign.endDate) return "unlinked";
+  if (today < toKstYmd(campaign.startDate)) return "upcoming";
+  if (today > toKstYmd(campaign.endDate)) return "closed";
+  return clicks === 0 ? "silent" : "selling";
+}
+
+function dailyClicksFrom(startDate: Date | null, byDay: Map<string, number>, today: string): number[] {
+  if (!startDate) return [];
+  const start = Date.parse(`${toKstYmd(startDate)}T00:00:00Z`);
+  const elapsed = Math.floor((Date.parse(`${today}T00:00:00Z`) - start) / DAY_MS) + 1;
+  return Array.from({ length: Math.min(DAILY_CLICK_DAYS, Math.max(0, elapsed)) }, (_, i) =>
+    byDay.get(new Date(start + i * DAY_MS).toISOString().slice(0, 10)) ?? 0,
+  );
+}
 
 export async function getInflowReport(
   prisma: AppPrismaClient,
@@ -170,17 +195,7 @@ export async function getInflowReport(
     },
   });
 
-  if (links.length === 0) {
-    return {
-      attention: {
-        noClickLinks: 0,
-        activeNoClickLinks: 0,
-        expiringSoonLinks: 0,
-        awaitingSettlementLinks: 0,
-      },
-      links: [],
-    };
-  }
+  if (links.length === 0) return { generatedAt: now, links: [] };
 
   const codes = links.map((link) => link.code);
 
@@ -194,10 +209,10 @@ export async function getInflowReport(
     _max: { occurredAt: true },
   });
 
-  type Tally = { clicks: number; visitors: Set<string>; bots: number; last: Date | null };
+  type Tally = { clicks: number; visitors: Set<string>; bots: number; last: Date | null; byDay: Map<string, number> };
   const tally = new Map<string, Tally>();
   for (const row of grouped) {
-    const bucket = tally.get(row.code) ?? { clicks: 0, visitors: new Set<string>(), bots: 0, last: null };
+    const bucket = tally.get(row.code) ?? { clicks: 0, visitors: new Set<string>(), bots: 0, last: null, byDay: new Map<string, number>() };
     if (row.isBot) {
       bucket.bots += row._count._all;
     } else {
@@ -207,6 +222,12 @@ export async function getInflowReport(
       // 죽은 링크가 살아 있는 것처럼 읽힌다.
       const occurred = row._max.occurredAt;
       if (occurred && (!bucket.last || occurred > bucket.last)) bucket.last = occurred;
+      // 해시에 KST 날짜가 들어 있어(`visitDays` 주석) 한 묶음의 클릭은 전부 같은 날이다 —
+      // 그래서 묶음의 마지막 시각만으로 날짜별 합이 나온다(클릭 행을 따로 읽지 않는다).
+      if (occurred) {
+        const day = toKstYmd(occurred);
+        bucket.byDay.set(day, (bucket.byDay.get(day) ?? 0) + row._count._all);
+      }
     }
     tally.set(row.code, bucket);
   }
@@ -219,6 +240,8 @@ export async function getInflowReport(
     const key = `${campaign.dealId}|${campaign.sellerId}|${campaign.roundNumber}`;
     clicksByRound.set(key, (clicksByRound.get(key) ?? 0) + (tally.get(link.code)?.clicks ?? 0));
   }
+
+  const today = toKstYmd(now);
 
   const rows: InflowLinkRow[] = links.map((link) => {
     const bucket = tally.get(link.code);
@@ -247,6 +270,7 @@ export async function getInflowReport(
       label: link.label,
       campaignId: link.salesCampaignId,
       campaignName: campaign?.campaignName ?? campaign?.deal?.dealName ?? null,
+      dealName: campaign?.deal?.dealName ?? null,
       sellerName: resolveSellerName(campaign?.seller ?? null),
       roundNumber: campaign?.roundNumber ?? null,
       startDate: campaign?.startDate ?? null,
@@ -255,6 +279,8 @@ export async function getInflowReport(
       expiresAt: link.expiresAt,
       clicks,
       visitDays: bucket?.visitors.size ?? 0,
+      dailyClicks: dailyClicksFrom(campaign?.startDate ?? null, bucket?.byDay ?? new Map(), today),
+      stage: resolveStage(campaign ?? null, clicks, today),
       botClicks: bucket?.bots ?? 0,
       lastClickAt: bucket?.last ?? null,
 
@@ -272,32 +298,5 @@ export async function getInflowReport(
     };
   });
 
-  const nowMs = now.getTime();
-  const isWithinSalePeriod = (row: InflowLinkRow) =>
-    row.startDate != null &&
-    row.endDate != null &&
-    row.startDate.getTime() <= nowMs &&
-    nowMs <= row.endDate.getTime() + DAY_MS;
-
-  return {
-    attention: {
-      noClickLinks: rows.filter((row) => row.clicks === 0).length,
-      activeNoClickLinks: rows.filter((row) => row.clicks === 0 && isWithinSalePeriod(row)).length,
-      // 링크 만료 = KST 종료일 + 유예일(resolveLinkExpiry, short-link.ts). 유예가 이 7일 창보다
-      // 짧으면 진행 중 캠페인도 마지막 며칠 동안 여기 걸려 건강한 공구가 상시 "주의 필요"로
-      // 잡힌다. 지금(유예 7일)은 종료 뒤에만 걸리지만, isWithinSalePeriod 로 진행 중 캠페인을
-      // 모집단에서 빼 두어 유예를 줄여도 "조치가 필요한, 이미 끝난 캠페인의 링크"라는 의미를 지킨다.
-      expiringSoonLinks: rows.filter(
-        (row) =>
-          row.expiresAt != null &&
-          row.expiresAt.getTime() >= nowMs &&
-          row.expiresAt.getTime() <= nowMs + 7 * DAY_MS &&
-          !isWithinSalePeriod(row),
-      ).length,
-      // 클릭은 들어왔는데 매출이 아직 안 붙은 것 — 정산 시차라 정상이다. 경고가 아니라
-      // "언제 다시 볼지" 의 표시다.
-      awaitingSettlementLinks: rows.filter((row) => row.clicks > 0 && row.sales === null).length,
-    },
-    links: rows,
-  };
+  return { generatedAt: now, links: rows };
 }
