@@ -1013,3 +1013,46 @@ describe('동기화 실패 문구는 원인 사슬을 보존한다', () => {
     expect(result.error).not.toContain('fake_pw');
   });
 });
+
+describe('fetchChangedProductOrderIds — 24시간 넘게 밀린 변경분', () => {
+  const now = Date.parse('2026-07-10T12:00:00.000Z');
+  const HOUR = 60 * 60 * 1000;
+
+  /** 네이버처럼 시작부터 최대 24시간 안의 변경만 주는 대역. 기록된 변경은 1시간마다 하나다. */
+  async function feed(hoursBehind: number) {
+    const clientModule = await import('@/lib/order-converter/naver-commerce-client');
+    const { fetchChangedProductOrderIds } = await import('@/lib/order-converter/naver-order-sync');
+    const from = now - hoursBehind * HOUR;
+    const changes = Array.from({ length: hoursBehind }, (_, i) => from + i * HOUR + 1);
+    const api = vi.spyOn(clientModule, 'apiRequest').mockImplementation(async (_m, _p, _b, query: any) => {
+      const start = Date.parse(query.lastChangedFrom);
+      const end = query.lastChangedTo ? Date.parse(query.lastChangedTo) : start + 24 * HOUR;
+      if (end - start > 24 * HOUR) throw new Error('조회 기간은 최대 24시간');
+      return { data: { lastChangeStatuses: changes.filter((at) => at >= start && at <= end).map((at) => ({ productOrderId: at })) } };
+    });
+    const ids = await fetchChangedProductOrderIds(new Date(from).toISOString(), now);
+    return { ids, changes: changes.map(String), queries: api.mock.calls.map(([, , , query]: any) => query) };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('여러 날 밀려도 지금까지의 변경을 빠짐없이 가져온다', async () => {
+    const { ids, changes, queries } = await feed(64);
+    expect(ids).toEqual(changes);
+    expect(queries).toHaveLength(3);
+  });
+
+  it('24시간 안이면 종전처럼 한 번만, 끝 시각 없이 묻는다', async () => {
+    const { ids, changes, queries } = await feed(24);
+    expect(ids).toEqual(changes);
+    expect(queries).toEqual([{ lastChangedFrom: '2026-07-09T12:00:00.000Z' }]);
+  });
+
+  it('보존 창(30일)보다 오래된 구간은 묻지 않는다', async () => {
+    const { queries } = await feed(40 * 24);
+    expect(queries).toHaveLength(30);
+    expect(queries[0].lastChangedFrom).toBe('2026-06-10T12:00:00.000Z');
+  });
+});

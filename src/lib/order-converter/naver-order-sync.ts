@@ -192,11 +192,33 @@ export function toDateKeyKst(d: Date): string {
 
 const MAX_CHANGED_STATUS_PAGES = 50; // more/moreSequence 페이징 무한루프 방지용 상한
 
+/** 네이버 주문 조회가 한 번에 받아 주는 최대 기간. 끝 시각을 안 주면 시작부터 이만큼만 준다. */
+const CHANGED_FEED_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 /**
- * 변경피드(last-changed-statuses)에서 fromIso 이후 변경된 productOrderId 목록을 수집한다.
- * more/moreSequence 페이징을 최대 시도 횟수 제한 하에 따라간다.
+ * 변경피드(last-changed-statuses)에서 fromIso 부터 지금까지 변경된 productOrderId 목록을 수집한다.
+ *
+ * 마지막 동기화가 24시간 넘게 밀렸으면 24시간씩 끊어 끝까지 묻는다. 한 번만 물으면 뒤쪽 변경분이
+ * 빠진 채 호출부가 커서를 지금으로 옮겨, 그 사이 주문이 다시는 조회되지 않는다(서버가 하루 가까이
+ * 꺼졌다 켜진 경우). 스냅샷 보존 창보다 오래된 구간은 어차피 버려지므로 묻지 않는다.
  */
-export async function fetchChangedProductOrderIds(fromIso: string): Promise<string[]> {
+export async function fetchChangedProductOrderIds(fromIso: string, nowMs: number = Date.now()): Promise<string[]> {
+  const fromMs = Date.parse(fromIso);
+  if (!Number.isFinite(fromMs) || nowMs - fromMs <= CHANGED_FEED_WINDOW_MS) return fetchChangedIdsInWindow(fromIso);
+
+  const ids = new Set<string>();
+  let startMs = Math.max(fromMs, nowMs - SNAPSHOT_WINDOW_DAYS * CHANGED_FEED_WINDOW_MS);
+  while (startMs < nowMs) {
+    const endMs = Math.min(startMs + CHANGED_FEED_WINDOW_MS, nowMs);
+    const found = await fetchChangedIdsInWindow(new Date(startMs).toISOString(), new Date(endMs).toISOString());
+    for (const id of found) ids.add(id);
+    startMs = endMs;
+  }
+  return Array.from(ids);
+}
+
+/** 한 구간(최대 24시간)의 변경분. more/moreSequence 페이징을 최대 시도 횟수 제한 하에 따라간다. */
+async function fetchChangedIdsInWindow(fromIso: string, toIso?: string): Promise<string[]> {
   const ids: string[] = [];
   let currentFrom = fromIso;
   let moreSequence: string | undefined;
@@ -205,6 +227,7 @@ export async function fetchChangedProductOrderIds(fromIso: string): Promise<stri
   while (attempts < MAX_CHANGED_STATUS_PAGES) {
     attempts++;
     const query: Record<string, string> = { lastChangedFrom: currentFrom };
+    if (toIso) query.lastChangedTo = toIso;
     if (moreSequence) query.moreSequence = moreSequence;
 
     const res = await apiRequest('GET', '/v1/pay-order/seller/product-orders/last-changed-statuses', undefined, query);
@@ -655,7 +678,7 @@ export async function runChangedSync(): Promise<SyncResult> {
       fromIso = new Date(now.getTime() - CHANGED_SYNC_DEFAULT_LOOKBACK_MIN * 60 * 1000).toISOString();
     }
 
-    const changedIds = await fetchChangedProductOrderIds(fromIso);
+    const changedIds = await fetchChangedProductOrderIds(fromIso, now.getTime());
 
     const affectedDatesSet = new Set<string>();
     // 날짜별 upsert 중 하나라도 실패하면 true. true인 동안은 커서를 전진시키지 않고
