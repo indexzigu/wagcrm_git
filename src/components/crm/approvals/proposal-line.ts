@@ -61,6 +61,8 @@ const ONE_BY_ONE_ACTIONS = new Set([
   // 이미 도는 캠페인의 매출·부가 항목이 바뀐다.
   "update_campaign_items",
   "add_campaign_items",
+  // 이미 저장된 상품 가격을 덮어쓸 수 있다.
+  "upsert_product_mappings",
 ]);
 
 /** 기록 수정 중 묶어서 승인해도 되는 캠페인 칸. 입금·지급 완료나 금액 칸은 한 건씩 본다. */

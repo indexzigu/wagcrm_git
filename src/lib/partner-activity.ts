@@ -112,7 +112,8 @@ export function buildPartnerActivity(
       // 묶어 정산하는 캠페인은 한 건으로 센다(정산 표면 공통 규칙).
       for (const unit of foldByGroup(rows)) {
         // 묶음 안에 채널이 섞이면 단계 구성이 다르다 — 남은 단계가 있는 첫 캠페인을 쓴다.
-        const next = unit.map((c) => nextStepFor(c, side, now)).find((step) => step != null);
+        const steps = unit.map((c) => nextStepFor(c, side, now)).filter((step) => step != null);
+        const next = steps.find((step) => isOverdueKst(step.dueDate, now)) ?? steps[0];
         if (!next) continue;
         of(partnerId).settlements.push({
           campaignId: unit[0].id,
@@ -128,8 +129,8 @@ export function buildPartnerActivity(
 
   for (const activity of Object.values(partners)) {
     activity.sales.sort((a, b) => a.endDate.localeCompare(b.endDate));
-    // 날짜 없는 할 일(계산서)이 먼저, 그다음 예정일 순.
-    activity.settlements.sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? ""));
+    // 날짜가 지난 것, 날짜 없는 할 일(계산서), 예정일 순.
+    activity.settlements.sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.dueDate ?? "").localeCompare(b.dueDate ?? ""));
   }
   return partners;
 }

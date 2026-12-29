@@ -172,7 +172,7 @@ describe("결재함 대기 탭 — 묶음 목록", () => {
 
   it("⑦ 도는 캠페인의 매출·부가 항목을 바꾸는 기안도 한 건씩만 승인한다", () => {
     const of = (action: string) => canApproveInGroup(makeProposal({ payload: { action, args: {} } }));
-    for (const action of ["confirm_settlement", "update_settlement_amount", "apply_statement_payment", "update_campaign_items", "add_campaign_items"]) {
+    for (const action of ["confirm_settlement", "update_settlement_amount", "apply_statement_payment", "update_campaign_items", "add_campaign_items", "upsert_product_mappings"]) {
       expect(of(action), action).toBe(false);
     }
     expect(of("add_entity_memo")).toBe(true);
