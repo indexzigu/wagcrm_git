@@ -41,13 +41,13 @@ describe('주문관리 화면 — 미리보기 표 앵커 계약', () => {
     // 목록을 배열로 펼쳐(flatMap) 카드와 표를 같은 형제로 두는 구조가 ①의 실체다.
     // ⚠️ 서식이 아니라 구조를 본다 — 리터럴 대조는 arrow-paren 설정·줄바꿈 하나에 거짓 빨강이 된다.
     expect(CODE, '목록을 flatMap 으로 펼치지 않으면 표를 카드 사이에 끼울 자리가 없다').toMatch(
-      /campaigns\s*\.\s*flatMap\s*\(/,
+      /orderedCampaigns\s*\.\s*flatMap\s*\(/,
     );
 
     // ⛔ 배치를 **개수로 세지 말 것** — 개수는 "어느 자리인가"를 구분하지 못한다. 접힌 줄 배치를
     // 지우고 엉뚱한 곳에 하나 끼워 넣어도 총계는 그대로라 초록이다(리뷰에서 잡힌 실제 공백).
     // 그래서 분기를 잘라 **그 안에** 자리가 있는지 본다.
-    const listBody = CODE.slice(CODE.search(/campaigns\s*\.\s*flatMap\s*\(/));
+    const listBody = CODE.slice(CODE.search(/orderedCampaigns\s*\.\s*flatMap\s*\(/));
     // ⚠️ 분기를 자를 때 **끝 경계를 반드시 잡는다.** 파일 끝까지 슬라이스하면 나중에 이 컴포넌트
     // 아무 데나 같은 호출이 생겼을 때 분기에서 자리를 지워도 초록이 된다(거짓 통과).
     const fallbackAt = listBody.indexOf('...(!isPreviewAnchored');
