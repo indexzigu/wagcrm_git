@@ -5,7 +5,6 @@ import Link from "next/link";
 import { CheckCheckIcon, Loader2Icon, MessageSquareIcon, ShieldCheckIcon, ZapIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { ENTITY_TYPE_LABELS, actionHasNoTargetYet } from "./entity-type-labels";
 import { RejectConfirmButton } from "./reject-confirm-button";
 import { CloseFailedButton } from "./close-failed-button";
@@ -112,7 +111,7 @@ export function cardHeading(item: ApprovalInboxItem): { name: string | null; tas
   return { name, task };
 }
 
-function PayloadSummary({ item }: { item: ApprovalInboxItem }) {
+export function PayloadSummary({ item }: { item: ApprovalInboxItem }) {
   const content = memoContent(item);
   if (content !== null) {
     // 메모 본문 자체를 링크로 만들면 읽는 글에 밑줄이 깔린다 — 끈은 뒤에 짧게 단다.
@@ -157,7 +156,7 @@ function PayloadSummary({ item }: { item: ApprovalInboxItem }) {
   );
 }
 
-function EntityBadge({ item }: { item: ApprovalInboxItem }) {
+export function EntityBadge({ item }: { item: ApprovalInboxItem }) {
   // [캘린더수집] 새 회차 생성은 기안 시점에 대상 캠페인이 아직 없다 — 이름 없는 「캠페인」 배지를 달지 않는다.
   if (actionHasNoTargetYet(item.payload?.action)) return null;
   // 제목 머리가 이미 그 캠페인 이름을 굵게 적었으면 같은 이름을 배지로 다시 적지 않는다(`cardHeading`).
@@ -185,36 +184,22 @@ const FAILURE_LINE_CLASS = "border-l-2 border-destructive pl-2.5 text-xs text-st
 const CARD_ROOT_CLASS =
   "flex flex-col gap-2 rounded-lg border border-border p-4 shadow-soft-sm";
 
-/** 일괄 승인용 행 선택 — 대기 탭 목록(`pending-bulk-list.tsx`)만 넘긴다. */
-export type PendingCardSelection = {
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-};
-
 /**
- * 대기 카드 — 기존 승인/반려 버튼(M1 pending 처리 무변경).
- * `selection` 이 있으면 카드 머리에 선택 체크박스를 단다(일괄 승인). 없으면 종전 그대로다.
+ * 대기 기안 한 건의 승인·반려 진행 상태 — 카드(`PendingCard`)와 묶음 줄(`pending-row.tsx`)이 함께 쓴다.
+ *
+ * M1 [Major, 차단] 수정: onApprove/onReject가 반환하는 Promise를 반드시 await하고, 성공/실패 어느 경로든
+ * finally에서 pending을 해제한다. 이전에는 fire-and-forget이라 실패 시(409/500/502) 버튼이 영구 disabled에
+ * 스피너가 무한 회전했다. 성공 시엔 부모가 목록을 갱신해 언마운트되고, 실패 시엔 그대로 남아 에러 문구와 함께
+ * 다시 누를 수 있다.
  */
-export function PendingCard({
-  item,
-  onApprove,
-  onReject,
-  selection,
-}: {
-  item: ApprovalInboxItem;
-  onApprove: (id: string, options?: ApproveOptions) => Promise<unknown>;
-  onReject: (id: string) => Promise<unknown>;
-  selection?: PendingCardSelection;
-}) {
+export function useProposalDecision(
+  item: ApprovalInboxItem,
+  onApprove: (id: string, options?: ApproveOptions) => Promise<unknown>,
+  onReject: (id: string) => Promise<unknown>,
+) {
   const [pending, setPending] = React.useState(false);
   // 거래처 등록 기안에서 「계산서에서 채우기」로 고른 값 — 승인 요청에 함께 싣는다.
   const [partnerEnrichment, setPartnerEnrichment] = React.useState<PartnerEnrichment | undefined>();
-  // 일괄 승인은 보강 값을 싣지 않는다 — 계산서 값을 저장하기로 한 카드는 일괄 선택에서 빼야
-  // 「승인은 됐는데 대표자·주소가 빠진」 거래처가 조용히 생기지 않는다(교차 검토 2026-10-15).
-  const excludedFromBulk = selection !== undefined && partnerEnrichment !== undefined;
-  React.useEffect(() => {
-    if (excludedFromBulk && selection?.checked) selection.onCheckedChange(false);
-  }, [excludedFromBulk, selection]);
   const [error, setError] = React.useState<string | null>(item.errorMessage ?? null);
   // 언마운트된 뒤(성공 시 목록에서 빠짐) setState를 호출하지 않기 위한 가드.
   const mountedRef = React.useRef(true);
@@ -225,104 +210,87 @@ export function PendingCard({
     };
   }, []);
 
-  // M1 [Major, 차단] 수정: onApprove/onReject가 반환하는 Promise를 반드시 await하고,
-  // 성공/실패 어느 경로든 finally에서 pending을 해제한다. 이전에는 fire-and-forget이라
-  // (promise 미반환) finally가 즉시 실행되어 실패 시(409/500/502) 버튼이 영구 disabled에
-  // 스피너가 무한 회전했다 — 유일한 복구가 새로고침이라 HITL 운영 화면에서 치명적이었다.
-  // 성공 시엔 부모가 목록을 갱신해 이 카드가 언마운트되므로 pending 해제가 보이지 않을 뿐,
-  // 실패 시엔 이 카드가 그대로 남아 pending=false + 에러 문구 + 재클릭 가능 상태가 된다.
-  const handleApprove = async () => {
+  const run = async (task: () => Promise<unknown>, fallback: string) => {
     if (pending) return;
     setPending(true);
     setError(null);
     try {
-      await (partnerEnrichment ? onApprove(item.id, { partnerEnrichment }) : onApprove(item.id));
+      await task();
     } catch (err) {
-      if (mountedRef.current) {
-        setError(err instanceof Error ? err.message : "승인 처리 중 오류가 발생했습니다.");
-      }
+      if (mountedRef.current) setError(err instanceof Error ? err.message : fallback);
     } finally {
-      if (mountedRef.current) {
-        setPending(false);
-      }
+      if (mountedRef.current) setPending(false);
     }
   };
 
-  const handleReject = async () => {
-    if (pending) return;
-    setPending(true);
-    setError(null);
-    try {
-      await onReject(item.id);
-    } catch (err) {
-      if (mountedRef.current) {
-        setError(err instanceof Error ? err.message : "반려 처리 중 오류가 발생했습니다.");
-      }
-    } finally {
-      if (mountedRef.current) {
-        setPending(false);
-      }
-    }
+  return {
+    pending,
+    error,
+    partnerEnrichment,
+    setPartnerEnrichment,
+    approve: () =>
+      run(
+        () => (partnerEnrichment ? onApprove(item.id, { partnerEnrichment }) : onApprove(item.id)),
+        "승인 처리 중 오류가 발생했습니다.",
+      ),
+    reject: () => run(() => onReject(item.id), "반려 처리 중 오류가 발생했습니다."),
   };
+}
+
+/** 승인·반려가 실패했을 때의 오류 상자. */
+export function DecisionError({ message }: { message: string }) {
+  // 버튼을 누른 **뒤에** 나타나는 글이라 초점이 옮겨 가지 않는다 — 말해 주지 않으면
+  // 화면낭독기 사용자는 아무 일도 없었다고 읽는다(WCAG 4.1.3).
+  return (
+    <p
+      role="alert"
+      className="rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1 text-xs text-status-urgent-text"
+    >
+      {message}
+    </p>
+  );
+}
+
+/** 대기 카드 — 일괄 승인 훅이 없는 자리에서 쓴다. 대기 탭 목록은 `pending-row.tsx` 가 그린다. */
+export function PendingCard({
+  item,
+  onApprove,
+  onReject,
+}: {
+  item: ApprovalInboxItem;
+  onApprove: (id: string, options?: ApproveOptions) => Promise<unknown>;
+  onReject: (id: string) => Promise<unknown>;
+}) {
+  const decision = useProposalDecision(item, onApprove, onReject);
 
   return (
-    <li className={cn(CARD_ROOT_CLASS, selection?.checked && "bg-primary/5")}>
-      <div className="flex items-start justify-between gap-2">
-        {selection && (
-          // 체크박스 자체는 16px 이지만 감싼 label 이 24px 클릭 영역을 만든다(고밀도 CRM 표면
-          // 하한 — styleseed Golden Rule 8). 배지 줄과 높이를 맞추려고 위로 2px 당긴다.
-          <label className="-mt-0.5 flex size-6 shrink-0 cursor-pointer items-center justify-center">
-            <input
-              type="checkbox"
-              checked={selection.checked}
-              disabled={excludedFromBulk}
-              title={excludedFromBulk ? "계산서 값을 함께 저장하는 기안은 이 카드에서 승인하세요" : undefined}
-              onChange={(event) => selection.onCheckedChange(event.target.checked)}
-              aria-label={`${item.title} 선택`}
-              className="size-4 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-            />
-          </label>
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <EntityBadge item={item} />
-            <SourceBadge createdBy={item.createdBy} />
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {formatShortDateTime(item.createdAt)}
-            </span>
-          </div>
-          <div className="mt-1.5">
-            <PayloadSummary item={item} />
-          </div>
-          {item.payload?.action === "create_partner" && (
-            <div className="mt-2">
-              <PartnerInvoiceEnrichment
-                proposalId={item.id}
-                onSelectedChange={setPartnerEnrichment}
-                bulkSelectable={selection !== undefined}
-              />
-            </div>
-          )}
+    <li className={CARD_ROOT_CLASS}>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <EntityBadge item={item} />
+          <SourceBadge createdBy={item.createdBy} />
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {formatShortDateTime(item.createdAt)}
+          </span>
         </div>
+        <div className="mt-1.5">
+          <PayloadSummary item={item} />
+        </div>
+        {item.payload?.action === "create_partner" && (
+          <div className="mt-2">
+            <PartnerInvoiceEnrichment proposalId={item.id} onSelectedChange={decision.setPartnerEnrichment} />
+          </div>
+        )}
       </div>
 
-      {/* 버튼을 누른 **뒤에** 나타나는 글이라 초점이 옮겨 가지 않는다 — 말해 주지
-          않으면 화면낭독기 사용자는 아무 일도 없었다고 읽는다(WCAG 4.1.3). */}
-      {error && (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1 text-xs text-status-urgent-text"
-        >
-          {error}
-        </p>
-      )}
+      {decision.error && <DecisionError message={decision.error} />}
 
       <div className="flex items-center gap-2">
-        <Button size="sm" onClick={handleApprove} disabled={pending}>
-          {pending ? <Loader2Icon className="size-3.5 animate-spin" /> : null}
+        <Button size="sm" onClick={decision.approve} disabled={decision.pending}>
+          {decision.pending ? <Loader2Icon className="size-3.5 animate-spin" /> : null}
           승인
         </Button>
-        <RejectConfirmButton onReject={handleReject} disabled={pending} />
+        <RejectConfirmButton onReject={decision.reject} disabled={decision.pending} />
       </div>
     </li>
   );

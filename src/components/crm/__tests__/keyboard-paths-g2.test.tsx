@@ -101,8 +101,7 @@ describe("InlineDataGrid — 행 열기 키보드 경로", () => {
 });
 
 describe("DealsGrid — 행 열기 버튼 안에는 구문 콘텐츠만", () => {
-  // InlineDataGrid 가 첫 칸 render 결과를 「행 열기」 button 으로 감싸므로, 소비처 render 가
-  // div 를 돌려주면 button 안 block 요소(무효 HTML)가 된다(교차 검증 지적). 이름은 딜명으로 시작한다.
+  // 줄 전체도 클릭으로 열리므로 button 클릭이 두 번 열지 않아야 한다. 이름은 딜명으로 시작한다.
   it("딜명 칸 button 에 div 가 없고 접근 이름이 딜명으로 시작한다", async () => {
     const onSelect = vi.fn();
     const user = userEvent.setup();

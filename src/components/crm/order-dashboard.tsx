@@ -49,6 +49,10 @@ import { deriveReplySentDates } from '@/lib/order-converter/invoice-reply-status
 import { InvoiceReplyLine } from './invoice-reply-line';
 import { PoReadyLine } from './po-ready-line';
 import { StatusDot } from './status-dot';
+import { SegmentToggle } from './segment-toggle';
+import { cautionLabel, OrderListGroupHeader, OrderListHeader, OrderListLegend, OrderListRow } from './order-campaign-list';
+import { resolveOrderListStage, sortForOrderList, type OrderListAction } from '@/lib/order-converter/order-list-stage';
+import { useOrderViewMode, type OrderViewMode } from '@/hooks/use-order-view-mode';
 import { useCampaigns } from '@/hooks/useCampaigns';
 import { useNaverProducts } from '@/hooks/useNaverProducts';
 import { notify } from '@/lib/toast';
@@ -493,6 +497,11 @@ type OrderActionLogRow = {
   actor: string;
   createdAt: string;
 };
+
+const ORDER_VIEW_OPTIONS: ReadonlyArray<{ value: OrderViewMode; label: string }> = [
+  { value: 'card', label: '카드' },
+  { value: 'list', label: '목록' },
+];
 
 /** 서버가 요약으로 접어 보낸 캠페인인가(`settled-campaign-collapse` 가 찍는 표식). */
 const isCollapsedCampaign = (camp: CampaignPayload): boolean => (camp as unknown as { isCollapsed?: boolean }).isCollapsed === true;
@@ -997,6 +1006,12 @@ export default function OrderDashboard() {
   // ⚠️ **서버가 접어 보낸 자리에만 끼운다.** 무조건 사본을 우선하면 서버가 최신 전체 응답을
   // 줘도(마감 취소로 다시 활성이 된 경우 등) 낡은 사본이 이겨 화면이 마감 상태에 머문다.
   const campaigns = mergeExpandedCampaignDetails(rawCampaigns, settledDetails) as CampaignPayload[];
+
+  // 보기 전환 — 목록은 같은 캠페인을 묶음 순서로 세우고, 펼친 줄 아래에 기존 카드를 그대로 그린다.
+  const [viewMode, setViewMode] = useOrderViewMode();
+  const isListView = viewMode === 'list';
+  const orderedCampaigns = isListView ? sortForOrderList(campaigns) : campaigns;
+  const [openListCampaignId, setOpenListCampaignId] = useState<string | null>(null);
 
   // Accordion State
   const [expandedCampaignId, setExpandedCampaignId] = useState<string | null>(null);
@@ -1664,6 +1679,8 @@ export default function OrderDashboard() {
     // 종전의 독립 카드 모양(흰 배경 + sm 그림자)을 그대로 쓴다.
     <div
       key="campaign-data-preview"
+      // 목록 보기는 줄들이 한 카드 안에 붙어 있어 사방 여백을 직접 준다(카드 보기의 끌어올림 여백을 대신한다).
+      style={isListView ? { margin: 16 } : undefined}
       // 테두리 등급이 앵커 여부에 따라 갈린다(P8 「구분선 2단」): 붙었을 때는 **섹션 경계**
       // (`border-slate-200/60`) 라 위 카드에 딸린 영역으로 읽히고, 독립 카드로 설 때는 카드
       // 테두리(`border-border`) 를 그대로 쓴다. ⛔ 앵커 변형에 카드 테두리를 두르면 틴트로
@@ -1824,6 +1841,39 @@ export default function OrderDashboard() {
       </div>
     </div>
   ) : null;
+  const runListAction = (camp: CampaignPayload, action: OrderListAction) => {
+    if (action === 'confirm') void handleDownloadExcel(camp.id);
+    else if (action === 'request-po') openEmailModal(camp.id);
+    else void handleFetchInvoice(camp);
+  };
+  /** 목록 보기의 묶음 머리(묶음 첫 줄 앞에만)와 줄. 카드 보기에서는 빈 배열. */
+  const listSlot = (camp: CampaignPayload, index: number): React.ReactElement[] => {
+    if (!isListView) return [];
+    const { group } = resolveOrderListStage(camp);
+    const isCollapsed = isCollapsedCampaign(camp);
+    const isFirst = index === 0 || resolveOrderListStage(orderedCampaigns[index - 1]).group !== group;
+    return [
+      ...(isFirst
+        ? [<OrderListGroupHeader key={`group-${group}`} group={group} count={orderedCampaigns.filter(c => resolveOrderListStage(c).group === group).length} />]
+        : []),
+      <OrderListRow
+        key={`row-${camp.id}`}
+        camp={camp}
+        isCollapsed={isCollapsed}
+        isOpen={!isCollapsed && openListCampaignId === camp.id}
+        isLoading={expandingSettledId === camp.id}
+        isActionBusy={isActionBusy(`confirmOrder:${camp.id}`) || isActionBusy(`fetchInvoice:${camp.id}`)}
+        progress={activeProgress?.campaignId === camp.id ? activeProgress : null}
+        error={settledErrors[camp.id] ?? null}
+        cautions={isCollapsed ? [] : rankCampaignCardCautions(camp)}
+        onToggle={() => {
+          setOpenListCampaignId(!isCollapsed && openListCampaignId === camp.id ? null : camp.id);
+          if (isCollapsed) void expandSettledCampaign(camp.id);
+        }}
+        onAction={(action) => runListAction(camp, action)}
+      />,
+    ];
+  };
   // 앵커 자리는 **한 곳이 소유한다.** 접힌 요약 줄과 펼친 카드 두 분기가 같은 조건을 각자
   // 적으면, 앵커 규칙이 바뀔 때 한쪽만 고쳐져 "접은 것만 안 따라온다"가 조용히 생긴다.
   const anchorSlot = (campaignId: string): React.ReactElement[] =>
@@ -1835,6 +1885,7 @@ export default function OrderDashboard() {
           {/* 카드 도구줄 — 반품·교환 입구·동기화 안내·새로고침·캠페인 등록(리뉴얼 전 자리, 오른쪽 정렬).
               페이지 머리(제목·설명)는 두지 않는다(오너 방침 2026-10-21). */}
           <div className="flex flex-wrap items-center justify-end gap-2 border-b border-border px-5 py-2">
+            <SegmentToggle options={ORDER_VIEW_OPTIONS} value={viewMode} onValueChange={setViewMode} ariaLabel="주문 관리 보기" className="mr-auto" slide />
             {/* 반품/교환 처리 큐 입구 — 별도 행이 아니라 툴바 동급 버튼(h-9 규약, 위험색만 유지) */}
             {inProgressClaimCount > 0 && (
               <button
@@ -1959,24 +2010,30 @@ export default function OrderDashboard() {
           등록된 캠페인이 없습니다. 우측 상단의 [캠페인 등록] 버튼을 눌러주세요.
         </div>
       ) : (
-        <div className="grid gap-6">
-          {[...campaigns.flatMap(camp => {
+        <div className={isListView ? 'overflow-hidden rounded-2xl border border-border bg-card shadow-soft-sm' : 'grid gap-6'}>
+          {isListView && <OrderListHeader />}
+          {[...orderedCampaigns.flatMap((camp, index) => {
             // 정산까지 끝난 캠페인은 서버가 요약만 내려보낸다(초기 로딩에서 제외). 펼치기 전에는
             // 한 줄로 두고, 눌렀을 때 그 캠페인만 받아 아래 카드로 교체한다.
             if (isCollapsedCampaign(camp)) {
               return [
-                <SettledCampaignRow
+                ...(isListView ? listSlot(camp, index) : [<SettledCampaignRow
                   key={camp.id}
                   camp={camp}
                   isLoading={expandingSettledId === camp.id}
                   error={settledErrors[camp.id] ?? null}
                   onExpand={() => expandSettledCampaign(camp.id)}
-                />,
+                />,]),
                 ...anchorSlot(camp.id),
               ];
             }
+            // 목록 보기에서 펼치지 않은 캠페인은 줄만 그린다.
+            if (isListView && openListCampaignId !== camp.id) {
+              return [...listSlot(camp, index), ...anchorSlot(camp.id)];
+            }
             return [
-            <div key={camp.id} className={`bg-card rounded-2xl shadow-soft-sm border border-border relative transition-opacity ${camp.isActive === false ? 'opacity-60 hover:opacity-100' : ''}`}>
+            ...listSlot(camp, index),
+            <div key={camp.id} style={isListView ? { margin: 16 } : undefined} className={`bg-card rounded-2xl shadow-soft-sm border border-border relative transition-opacity ${camp.isActive === false ? 'opacity-60 hover:opacity-100' : ''}`}>
               {/* 카드 상단 (헤더) */}
               <div 
                 className={`p-6 flex flex-col md:flex-row gap-6 items-start md:items-center cursor-pointer hover:bg-muted/60 transition-colors relative ${expandedCampaignId === camp.id ? 'rounded-t-2xl' : 'rounded-2xl'}`}
@@ -2080,15 +2137,7 @@ export default function OrderDashboard() {
                         periodMismatch: camp.periodMismatch,
                       });
                       if (cautions.length === 0) return null;
-                      const labelFor = (kind: CampaignCardCaution): string => {
-                        switch (kind) {
-                          // 상태 낱말은 붙여 쓴 한 낱말(상태 낱말 기준 ①, 오너 확정 2026-10-08) — 풀이는 팝오버·설명창이 진다.
-                          case 'store-drift': return camp.storePeriodDrift?.scope === 'end-only' ? '스토어종료차이' : '스토어기간차이';
-                          case 'post-period': return `종료후주문 ${(camp as any).postPeriodOrderCount}건`;
-                          case 'frozen-drift': return '기간미반영';
-                          case 'period-mismatch': return '기간불일치';
-                        }
-                      };
+                      const labelFor = (kind: CampaignCardCaution) => cautionLabel(kind, camp);
                       const renderCaution = (kind: CampaignCardCaution) => {
                         switch (kind) {
                           case 'store-drift': return (
@@ -2569,6 +2618,7 @@ export default function OrderDashboard() {
           // 귀속 캠페인이 목록에 아예 없을 때만 끝에 둔다 — 같은 배열이라 이동이다.
           // ⛔ "다시 접혔을 때"를 여기 되돌리지 말 것: 접힌 줄도 앵커 대상이다(위 isPreviewAnchored).
           ...(!isPreviewAnchored && dataPreviewPanel ? [dataPreviewPanel] : [])]}
+          {isListView && <OrderListLegend />}
         </div>
       )}
 

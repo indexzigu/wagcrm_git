@@ -65,17 +65,11 @@ const humanRow = (code: string, hash: string, n: number, at = new Date("2026-08-
 });
 
 describe("getInflowReport — 기본", () => {
-  it("링크가 없으면 조회를 건너뛰고 0 으로 채운다", async () => {
+  it("링크가 없으면 클릭 조회를 건너뛴다", async () => {
     const { prisma, groupBy } = prismaWith([], []);
     const report = await getInflowReport(prisma, NOW);
 
     expect(report.links).toEqual([]);
-    expect(report.attention).toEqual({
-      noClickLinks: 0,
-      activeNoClickLinks: 0,
-      expiringSoonLinks: 0,
-      awaitingSettlementLinks: 0,
-    });
     expect(groupBy).not.toHaveBeenCalled();
   });
 
@@ -171,7 +165,6 @@ describe("정산 조인 — 리포트는 시차를 담는다", () => {
     expect(row.operatingProfit).toBeNull();
     expect(row.revenuePerClick).toBeNull();
     expect(row.profitPerClick).toBeNull();
-    expect(report.attention.awaitingSettlementLinks).toBe(1);
   });
 
   it("정산이 붙으면 클릭당 매출·비용·순이익이 나온다", async () => {
@@ -196,7 +189,6 @@ describe("정산 조인 — 리포트는 시차를 담는다", () => {
     expect(row.costPerClick).toBe(3_000);
     expect(row.profitPerClick).toBe(4_000);
     expect(row.quantity).toBe(40);
-    expect(report.attention.awaitingSettlementLinks).toBe(0);
   });
 
   it("수수료매출이 없으면 실매출이 있어도 sales·revenuePerClick 은 null 이다", async () => {
@@ -209,7 +201,6 @@ describe("정산 조인 — 리포트는 시차를 담는다", () => {
     expect(report.links[0].sales).toBeNull();
     expect(report.links[0].salesSource).toBeNull();
     expect(report.links[0].revenuePerClick).toBeNull();
-    expect(report.attention.awaitingSettlementLinks).toBe(1);
   });
 
   it("행마다 수수료매출 유무가 갈려도 NaN 없이 값·null 이 그대로 나온다 (정렬·합계가 건너뛸 수 있는 형태)", async () => {
@@ -315,56 +306,58 @@ describe("직전 회차 대비", () => {
   });
 });
 
-describe("조치가 필요한 것 (요약 행)", () => {
-  it("판매 기간 안에서 클릭이 0 인 링크를 따로 센다", async () => {
-    // "발급했는데 아무도 안 눌렀다" 중에서도 **지금 판매 중인 것**이 급하다.
-    const { prisma } = prismaWith(
-      [
-        // 판매 중(08-01~08-10, now=08-05) · 클릭 0
-        link({ code: "active0" }),
-        // 이미 끝난 캠페인 · 클릭 0
-        link({
-          code: "past0",
-          salesCampaign: campaign({
-            startDate: new Date("2026-06-01"),
-            endDate: new Date("2026-06-10"),
-          }),
-        }),
-        // 판매 중 · 클릭 있음
-        link({ code: "activeOk" }),
-      ],
-      [humanRow("activeOk", "v1", 3)],
-    );
-    const report = await getInflowReport(prisma, NOW);
+describe("판매 기간 묶음", () => {
+  const stageOf = async (over: Record<string, unknown>, clicks = 0, now = NOW) => {
+    const { prisma } = prismaWith([link(over)], clicks > 0 ? [humanRow("aaaa1111", "v1", clicks)] : []);
+    return (await getInflowReport(prisma, now)).links[0].stage;
+  };
 
-    expect(report.attention.noClickLinks).toBe(2);
-    expect(report.attention.activeNoClickLinks).toBe(1);
+  it("판매 중인데 클릭이 0 인 링크만 따로 뽑는다", async () => {
+    expect(await stageOf({})).toBe("silent");
+    expect(await stageOf({}, 3)).toBe("selling");
+    // 끝난 캠페인의 클릭 0 은 지금 손쓸 일이 아니다.
+    expect(await stageOf({ salesCampaign: campaign({ startDate: new Date("2026-06-01"), endDate: new Date("2026-06-10") }) })).toBe("closed");
+    expect(await stageOf({ salesCampaign: campaign({ startDate: new Date("2026-08-06") }) })).toBe("upcoming");
+    expect(await stageOf({ salesCampaignId: null, salesCampaign: null })).toBe("unlinked");
+    // 기간 미정이면 자리 채움 날짜로 판매중이라 하지 않는다.
+    expect(await stageOf({ salesCampaign: campaign({ periodPlaceholderAt: new Date("2026-08-01") }) })).toBe("upcoming");
   });
 
-  it("7일 안에 만료되는 링크를 센다 — 단, 종료된 캠페인만", async () => {
-    // 링크 만료 = KST 종료일 + 유예일(resolveLinkExpiry). 유예가 7일 창보다 짧아지면 진행 중
-    // 캠페인도 "만료 임박"에 걸린다 — isWithinSalePeriod 가 그것을 빼서 "조치가 필요한,
-    // 이미 끝난 캠페인의 링크"라는 의미를 지킨다(유예 7일인 지금은 방어용 필터다).
-    const endedCampaign = campaign({
-      startDate: new Date("2026-06-01"),
-      endDate: new Date("2026-06-10"),
-    });
-    const { prisma } = prismaWith(
+  it("종료일 당일은 밤까지 판매중이고, 자정이 지나면 마감이다 (KST)", async () => {
+    expect(await stageOf({}, 3, new Date("2026-08-10T14:59:00Z"))).toBe("selling");
+    expect(await stageOf({}, 3, new Date("2026-08-10T15:01:00Z"))).toBe("closed");
+  });
+});
+
+describe("날짜별 클릭 (판매 시작일 = 1일째)", () => {
+  const dailyOf = async (grouped: GroupRow[], now = NOW) =>
+    (await getInflowReport(prismaWith([link()], grouped).prisma, now)).links[0].dailyClicks;
+
+  it("KST 날짜로 나누고, 오지 않은 날은 채우지 않는다", async () => {
+    // now = 08-05 → 1~5일째까지만. 08-02 15:30Z 는 한국 시각으로 08-03 이다.
+    expect(
+      await dailyOf([
+        humanRow("aaaa1111", "a", 4, new Date("2026-08-01T03:00:00Z")),
+        humanRow("aaaa1111", "b", 2, new Date("2026-08-01T09:00:00Z")),
+        humanRow("aaaa1111", "c", 1, new Date("2026-08-02T15:30:00Z")),
+      ]),
+    ).toEqual([6, 0, 1, 0, 0]);
+  });
+
+  it("시작 전 클릭·봇 클릭은 세지 않고, 14일까지만 본다", async () => {
+    const days = await dailyOf(
       [
-        // 종료된 캠페인 · 7일 안에 만료 → 센다
-        link({ code: "soon", salesCampaign: endedCampaign, expiresAt: new Date("2026-08-09T00:00:00Z") }),
-        // 진행 중 캠페인(now=08-05, 08-01~08-10) · 7일 안에 만료 → 세지 않는다(핵심)
-        link({ code: "activeSoon", expiresAt: new Date("2026-08-09T00:00:00Z") }),
-        // 종료된 캠페인 · 만료가 멀다 → 세지 않는다
-        link({ code: "later", salesCampaign: endedCampaign, expiresAt: new Date("2026-09-30T00:00:00Z") }),
-        // 종료된 캠페인 · 이미 만료됨 → 세지 않는다
-        link({ code: "already", salesCampaign: endedCampaign, expiresAt: new Date("2026-07-01T00:00:00Z") }),
-        // 캠페인 없음(수동 링크) · 만료값 없음 → 세지 않는다
-        link({ code: "never", expiresAt: null }),
+        humanRow("aaaa1111", "pre", 9, new Date("2026-07-31T03:00:00Z")),
+        { ...humanRow("aaaa1111", "bot", 7, new Date("2026-08-01T03:00:00Z")), isBot: true },
+        humanRow("aaaa1111", "last", 1, new Date("2026-08-14T03:00:00Z")),
+        humanRow("aaaa1111", "after", 5, new Date("2026-08-15T03:00:00Z")),
       ],
-      [],
+      new Date("2026-09-01T00:00:00Z"),
     );
-    const report = await getInflowReport(prisma, NOW);
-    expect(report.attention.expiringSoonLinks).toBe(1);
+    expect(days).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+  });
+
+  it("아직 시작 전이면 비어 있다", async () => {
+    expect(await dailyOf([], new Date("2026-07-20T00:00:00Z"))).toEqual([]);
   });
 });

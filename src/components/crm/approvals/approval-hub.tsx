@@ -119,7 +119,8 @@ export function ApprovalHub({ hooks }: { hooks?: Partial<ApprovalHubHooks> } = {
         ))}
       </nav>
 
-      <div className="p-5">
+      {/* 대기 탭은 묶음 목록이 카드 끝까지 닿는다 — 안쪽 여백은 그 목록이 줄마다 갖는다. */}
+      <div className={tab === "pending" ? undefined : "p-5"}>
         {tab === "reads" ? (
           <ReadsTabBody useReadRecords={resolved.useReadRecords} />
         ) : tab === "activity" ? (

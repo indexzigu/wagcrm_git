@@ -44,13 +44,13 @@ const MONEY_FIELDS = [
   ["shippingFee", "배송비"],
 ] as const;
 
-function asRecord(value: unknown): Record<string, unknown> | null {
+export function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
 }
 
-function asText(value: unknown): string | null {
+export function asText(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value : null;
 }
 
@@ -60,7 +60,7 @@ function asMoney(value: unknown): string | null {
     : null;
 }
 
-function asRecordList(value: unknown): Record<string, unknown>[] {
+export function asRecordList(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value)
     ? value.map(asRecord).filter((row): row is Record<string, unknown> => row !== null)
     : [];
@@ -239,7 +239,7 @@ function asAmountOrNull(value: unknown): number | null | undefined {
  * 값을 숨기면 승인자는 무엇 위에 덮어쓰는지 모른다. `null` 은 「비어 있음」으로 적는다
  * (0원과 다르다 — 물품대금의 0 은 다른 캠페인 계산서에 합산됐다는 표시다).
  */
-function readSettlementAmountArgs(args: Record<string, unknown>) {
+export function readSettlementAmountArgs(args: Record<string, unknown>) {
   const field = args.field;
   const expected = asAmountOrNull(args.expectedCurrentKrw);
   const next = asAmountOrNull(args.newAmountKrw);
@@ -282,7 +282,7 @@ function isRecordScalar(value: unknown): boolean {
  * 대상 칸은 종류(「캠페인」)가 아니라 서버가 푼 그 대상의 이름을 보인다 — 종류만으로는 어느 캠페인인지
  * 판단할 수 없다. 이름을 못 풀었으면 칸을 뺀다(값 없는 칸은 빼는 이 컴포넌트의 규칙).
  */
-function readRecordArgs(args: Record<string, unknown>) {
+export function readRecordArgs(args: Record<string, unknown>) {
   const entityType = args.entityType;
   const changes = asRecord(args.changes);
   const expected = asRecord(args.expected);
@@ -856,7 +856,7 @@ function CreateSalesCampaignGroupRoundPreview({ args }: { args: Record<string, u
 }
 
 /** `YYYY-MM-DD` 두 날 → 「시작 ~ 끝」, 같은 날이면 하루만. */
-function periodText(start: string | null, end: string | null): string | null {
+export function periodText(start: string | null, end: string | null): string | null {
   if (!start || !end) return null;
   return start === end ? start : `${start} ~ ${end}`;
 }

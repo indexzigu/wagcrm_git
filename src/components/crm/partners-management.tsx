@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useFilterParams } from "@/hooks/use-filter-params";
 import { PlusIcon, SearchIcon, Loader2, Building2 } from "lucide-react";
@@ -13,25 +14,15 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import {
-  partnerStatusLabel,
-  partnerTypeLabels,
-  type DashboardData,
-  type PartnerSummary,
-} from "@/lib/crm-types";
-import { formatLastContact } from "@/lib/partner-seller-display";
+import type { DashboardData, PartnerSummary } from "@/lib/crm-types";
+import type { PartnerActivityResponse } from "@/lib/partner-activity";
+import { queryKeys } from "@/lib/query-keys";
+import { filterBySearchText } from "@/lib/search-filter";
 import { formatBusinessNumber } from "@/lib/format";
 import { CrmShell } from "./crm-shell";
 import { DataSourceBanner } from "./data-source-banner";
-import { InlineDataGrid, type GridColumn } from "./inline-data-grid";
+import { PartnerWorkspace, type PartnerActivityState } from "./partner-workspace";
 import { PartnersPanel } from "./partners-panel";
-import { StatusDot } from "./status-dot";
-import { displayLabel } from "@/lib/display-label";
-
-/** 거래처 요약의 「브랜드 외」 합계에 들어가는 유형 이름(그 합계 식과 같은 네 유형). */
-const NON_BRAND_TYPE_NAMES = (["VENDOR", "AGENCY", "AGENT", "SELLER"] as const)
-  .map((type) => partnerTypeLabels[type])
-  .join(" / ");
 
 type PartnerRow = PartnerSummary;
 
@@ -40,101 +31,6 @@ type PartnersManagementProps = {
   dataSource?: DashboardData["dataSource"];
   dataSourceMessage?: string;
 };
-
-const partnerColumns: GridColumn<PartnerRow>[] = [
-  { key: "name", label: "이름", width: 200 },
-  {
-    key: "type",
-    label: "유형",
-    width: 100,
-    render: (row) => <span>{displayLabel(partnerTypeLabels, row.type)}</span>,
-  },
-  {
-    key: "status",
-    label: "상태",
-    width: 100,
-    render: (row) => {
-      // 화면 낱말은 `partnerStatusLabel` 한 곳에서 온다(저장값 두 벌 — 영문 코드·한글 — 을 한 벌로).
-      // 거래중은 할 일이 없어 점·색 없이 글자만, 손이 필요한 상태만 점 + 낱말(상태 낱말 기준 2026-10-08).
-      // 색은 원시 emerald/red/amber 가 아니라 상태 토큰(P8 가드레일 2).
-      const label = partnerStatusLabel(row.status);
-      if (!label) return <span className="text-muted-foreground">-</span>;
-      if (label === "거래중") return <span className="text-xs text-foreground">{label}</span>;
-      const tone = label === "거래중단" ? "urgent" : label === "거래보류" ? "caution" : "neutral";
-      return <StatusDot tone={tone} label={label} />;
-    },
-  },
-  {
-    key: "companyStatus",
-    label: "사업자 상태",
-    width: 120,
-    render: (row) => {
-      const status = row.companyStatus;
-      if (!status) return <span className="text-muted-foreground">-</span>;
-      const isNormal = status === "계속사업자";
-      return (
-        <span
-          className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-            isNormal
-              ? "bg-slate-100 text-slate-600 ring-slate-200"
-              : "bg-status-urgent-bg text-status-urgent-text ring-status-urgent/30"
-          }`}
-        >
-          {status}
-        </span>
-      );
-    },
-  },
-  {
-    key: "dealCount",
-    label: "연결된 판매 조건",
-    width: 100,
-    render: (row) => (
-      <span className="font-semibold text-slate-700 tabular-nums">
-        {row.dealCount ?? 0}개
-      </span>
-    ),
-  },
-  {
-    key: "businessNumber",
-    label: "사업자번호",
-    width: 130,
-    render: (row) => (
-      <span className="text-xs text-muted-foreground tabular-nums">
-        {row.businessNumber ? formatBusinessNumber(row.businessNumber) : "-"}
-      </span>
-    ),
-  },
-  {
-    key: "contactInfo",
-    label: "대표 담당자",
-    width: 240,
-    render: (row) => {
-      const firstContact = row.contacts?.[0];
-      if (!firstContact) return <span className="text-muted-foreground">-</span>;
-      const contactDetail = firstContact.phoneNumber || firstContact.email || "";
-      return (
-        <span className="text-xs">
-          <span className="font-medium text-foreground">{firstContact.name}</span>
-          {contactDetail && (
-            <span className="ml-1 text-muted-foreground">({contactDetail})</span>
-          )}
-        </span>
-      );
-    },
-  },
-  {
-    key: "lastContactAt",
-    label: "최근 컨택",
-    width: 120,
-    render: (row) => {
-      const value = row.lastContactAt;
-      if (!value) return <span className="text-muted-foreground">-</span>;
-      const d = new Date(value);
-      return <span className="text-xs tabular-nums">{formatLastContact(d)}</span>;
-    },
-  },
-];
 
 export function PartnersManagement({
   initialPartners,
@@ -152,7 +48,6 @@ export function PartnersManagement({
     setSelectedPartner,
     partnerPanelMode,
     setPartnerPanelMode,
-    handleInlinePatch,
     updatePartnerField,
     handlePartnerUpdated,
     handlePartnerCreated,
@@ -216,57 +111,53 @@ export function PartnersManagement({
     }
   }, [routeSelectedPartner, setSelectedPartner, setPartnerPanelMode]);
 
-  const partnerStats = useMemo(() => {
-    const brandCount = partners.filter((p) => p.type === "BRAND").length;
-    const vendorCount = partners.filter((p) => p.type === "VENDOR").length;
-    const agencyCount = partners.filter((p) => p.type === "AGENCY").length;
-    const agentCount = partners.filter((p) => p.type === "AGENT").length;
-    const sellerCount = partners.filter((p) => p.type === "SELLER").length;
-    const totalDeals = partners.reduce(
-      (sum, p) => sum + (p.dealCount ?? 0),
-      0
-    );
-    return { brandCount, vendorCount, agencyCount, agentCount, sellerCount, totalDeals };
-  }, [partners]);
+  // 거래 현황 — 목록의 서버 캐시와 따로, 화면에 들어올 때마다 새로 읽는다(api/partners/activity).
+  const activityQuery = useQuery({
+    queryKey: queryKeys.partnerActivity(),
+    queryFn: async (): Promise<PartnerActivityResponse> => {
+      const res = await fetch("/api/partners/activity");
+      if (!res.ok) throw new Error("거래 현황을 불러오지 못했습니다.");
+      return res.json();
+    },
+    refetchOnMount: "always",
+  });
+  const activity: PartnerActivityState = activityQuery.data
+    ? { state: "ready", partners: activityQuery.data.partners }
+    : { state: activityQuery.isError ? "error" : "loading" };
+
+  const visiblePartners = useMemo(
+    () =>
+      filterBySearchText(partners, query, (p) => [
+        p.name,
+        ...(p.businessNumber ? [p.businessNumber, formatBusinessNumber(p.businessNumber)] : []),
+        ...(p.contacts ?? []).flatMap((c) => [c.name, c.phoneNumber ?? "", c.email ?? ""]),
+      ]),
+    [partners, query],
+  );
+
+  // 오른쪽에 펼친 거래처. 편집 패널이 열려 있으면 그 거래처, 아니면 마지막에 고른 거래처, 없으면 맨 위.
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const busyFirst = useMemo(() => {
+    // 현황을 읽는 중에는 비워 둔다 — 먼저 펼친 거래처가 곧바로 다른 거래처로 바뀌지 않게.
+    if (activityQuery.isPending) return null;
+    const data = activityQuery.data?.partners;
+    return visiblePartners.find((p) => data?.[p.id]) ?? visiblePartners[0] ?? null;
+  }, [activityQuery.data, activityQuery.isPending, visiblePartners]);
+  const focusedPartner =
+    activePartner ?? visiblePartners.find((p) => p.id === focusedId) ?? busyFirst;
 
   return (
     <CrmShell>
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
-        {/* 1줄 통계 요약 바 (유리 박스 외부 상단 배치) */}
-        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs text-slate-600 shadow-soft-sm shrink-0">
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="font-medium">전체 거래처:</span>
-            <span className="font-semibold text-slate-800 dark:text-slate-200">{partners.length}개</span>
-          </div>
-          <span className="hidden md:inline text-slate-200 dark:text-slate-800">|</span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="font-medium">브랜드:</span>
-            <span className="font-semibold text-slate-800 dark:text-slate-200">{partnerStats.brandCount}</span>
-          </div>
-          <span className="hidden md:inline text-slate-200 dark:text-slate-800">|</span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {/* 아래 합계는 브랜드 외 네 유형을 모두 센다 — 이름표도 같은 네 유형을 라벨 표에서 그대로 쓴다(종전엔 에이전트가 빠져 있었다). */}
-            <span className="font-medium">{NON_BRAND_TYPE_NAMES}:</span>
-            <span className="font-semibold text-slate-800 dark:text-slate-200">
-              {partnerStats.vendorCount + partnerStats.agencyCount + partnerStats.agentCount + partnerStats.sellerCount}
-            </span>
-          </div>
-          <span className="hidden md:inline text-slate-200 dark:text-slate-800">|</span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="font-medium">연결된 판매 조건:</span>
-            <span className="font-semibold text-slate-800 dark:text-slate-200">{partnerStats.totalDeals}개</span>
-          </div>
-        </div>
-
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-ambient">
           {dataSource === "mock" && dataSourceMessage ? (
             <div className="px-5 pt-5">
               <DataSourceBanner message={dataSourceMessage} />
             </div>
           ) : null}
-          {/* 카드 도구줄 — 검색 + 신규 거래처(페이지 머리 없음, 2026-10-21 오너). 빈 칸 없이 오른쪽 정렬, 높이는 좁게(py-2). */}
-          <section className="flex shrink-0 items-center justify-end gap-2 border-b border-border px-5 py-2">
-            <InputGroup className="w-48 shrink-0 border border-slate-200 bg-white h-9 rounded-lg shadow-soft-sm">
+          {/* 카드 도구줄 — 검색 + 신규 거래처(페이지 머리 없음, 2026-10-21 오너). 찾기는 목록 위(왼쪽), 만들기는 오른쪽. */}
+          <section className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-5 py-2">
+            <InputGroup className="w-54 shrink-0 border border-slate-200 bg-white h-9 rounded-lg shadow-soft-sm">
               <InputGroupAddon>
                 {localQuery !== query ? (
                   <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-muted-foreground" />
@@ -291,14 +182,14 @@ export function PartnersManagement({
                   const val = (e.target as HTMLInputElement).value;
                   debouncedSetFilter(val);
                 }}
-                placeholder="검색"
+                placeholder="거래처 검색"
                 aria-label="거래처 검색"
-                className="h-full border-0 focus-visible:ring-0 text-xs"
+                className="h-full border-0 focus-visible:ring-0 text-xs md:text-xs"
               />
             </InputGroup>
             {/* 검색 상태 스크린리더 고지 (4.1.3) */}
             <span className="sr-only" role="status" aria-live="polite">
-              {localQuery !== query ? "검색 중" : `거래처 ${partners.length}개`}
+              {localQuery !== query ? "검색 중" : `거래처 ${visiblePartners.length}개`}
             </span>
             <Button
               size="sm"
@@ -333,17 +224,17 @@ export function PartnersManagement({
               </DataEmpty>
             </div>
           ) : (
-            <InlineDataGrid
-              rows={partners}
-              columns={partnerColumns}
-              globalFilter={query}
-              disableInlineEdit
-              persistId="partners-grid"
-              onRowClick={(row) => {
+            <PartnerWorkspace
+              partners={visiblePartners}
+              activity={activity}
+              selected={focusedPartner}
+              query={query}
+              onSelect={(partner) => setFocusedId(partner.id)}
+              onEdit={(partner) => {
                 setPartnerPanelMode("view");
-                setSelectedPartner(row);
+                setSelectedPartner(partner);
               }}
-              onPatch={handleInlinePatch}
+              onRetry={() => void activityQuery.refetch()}
             />
           )}
         </div>
@@ -355,6 +246,7 @@ export function PartnersManagement({
         open={activePartner !== null || partnerPanelMode === "create"}
         onOpenChange={(open) => {
           if (!open) {
+            if (activePartner) setFocusedId(activePartner.id);
             setSelectedPartner(null);
             setPartnerPanelMode("view");
             if (routeSelectedPartnerId) {

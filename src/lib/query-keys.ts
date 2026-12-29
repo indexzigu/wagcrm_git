@@ -15,10 +15,14 @@
 export const queryKeys = {
   sellers: () => ["sellers"] as const,
   partners: () => ["partners"] as const,
+  /** 거래처별 진행 중인 판매·남은 정산(`/api/partners/activity`). */
+  partnerActivity: () => ["partner-activity"] as const,
   deals: {
     list: () => ["deals", "list"] as const,
     detail: (id: string) => ["deals", "detail", id] as const,
     profitability: () => ["deals", "profitability"] as const,
+    /** 판매 조건 목록의 8주 일정(`/api/deals/schedule`). */
+    schedule: () => ["deals", "schedule"] as const,
   },
   campaigns: () => ["campaigns"] as const,
   mobilePulse: () => ["mobile-pulse"] as const,
