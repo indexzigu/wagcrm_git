@@ -4,8 +4,19 @@ import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { PlusIcon, SearchIcon } from "lucide-react";
 import { CrmShell } from "@/components/crm/crm-shell";
-import { DealsGrid, type DealRow } from "@/components/crm/deals-grid";
+import { DealsGrid, type DealRow, type DealScheduleState } from "@/components/crm/deals-grid";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDeals } from "@/hooks/useDeals";
+import { queryKeys } from "@/lib/query-keys";
+import {
+  defaultPeriodForWeek,
+  layoutDealSchedule,
+  scheduleWeeks,
+  type DealScheduleResponse,
+  type ScheduleWeek,
+} from "@/lib/deal-schedule";
+import { CampaignCreationForm } from "@/components/crm/campaign-creation-form";
+import { SegmentToggle } from "@/components/crm/segment-toggle";
 import {
   DealsPanel,
 } from "@/components/crm/deals-panel";
@@ -147,6 +158,44 @@ export function DealsPageClient({
     return filtered;
   }, [deals, query, activeStatus]);
 
+  // 8주 일정 — 캠페인을 만들면 바로 보여야 해서 서버 캐시 밖에서 따로 읽는다(api/deals/schedule).
+  const queryClient = useQueryClient();
+  const scheduleQuery = useQuery({
+    queryKey: queryKeys.deals.schedule(),
+    queryFn: async (): Promise<DealScheduleResponse> => {
+      const res = await fetch("/api/deals/schedule");
+      if (!res.ok) throw new Error("일정을 불러오지 못했습니다.");
+      return res.json();
+    },
+    enabled: activeTab === "deals",
+    // 캠페인은 다른 화면에서도 바뀐다 — 돌아올 때마다 새로 읽는다.
+    refetchOnMount: "always",
+  });
+  const scheduleItems = scheduleQuery.data?.items;
+  const schedule: DealScheduleState = scheduleItems
+    ? { state: "ready", items: scheduleItems }
+    : { state: scheduleQuery.isError ? "error" : "loading" };
+
+  const [onlyVacant, setOnlyVacant] = useState(false);
+  const gridDeals = useMemo(() => {
+    if (!onlyVacant || !scheduleItems) return visibleDeals;
+    const weeks = scheduleWeeks(new Date());
+    const booked = new Set(
+      scheduleItems
+        .filter((item) => layoutDealSchedule([item], weeks).bars.length > 0)
+        .map((item) => item.dealId),
+    );
+    // 접은(보류) 조건은 채울 일이 없다.
+    return visibleDeals.filter((deal) => deal.status !== "DROPPED" && !booked.has(deal.id));
+  }, [onlyVacant, scheduleItems, visibleDeals]);
+
+  const [campaignDraft, setCampaignDraft] = useState<{ deal: DealRow; week: ScheduleWeek } | null>(null);
+  const draftPeriod = campaignDraft ? defaultPeriodForWeek(campaignDraft.week, new Date()) : null;
+  const clearAll = useCallback(() => {
+    setOnlyVacant(false);
+    clearFilters();
+  }, [clearFilters]);
+
   // Fetch profitability data when the analysis tab is active.
   useEffect(() => {
     if (activeTab !== "profitability") return;
@@ -196,47 +245,10 @@ export function DealsPageClient({
     [handleSelect]
   );
 
-  const dealStats = useMemo(() => {
-    const activeCount = initialDeals.filter((d) =>
-      ["NEGOTIATING", "SAMPLE_TESTING", "ARCHIVED"].includes(d.status)
-    ).length;
-    const sourcingCount = initialDeals.filter(
-      (d) => d.status === "SOURCING"
-    ).length;
-    const totalCampaigns = initialDeals.reduce(
-      (sum, d) => sum + (d.campaignCount ?? 0),
-      0
-    );
-    return { activeCount, sourcingCount, totalCampaigns };
-  }, [initialDeals]);
-
   return (
     <>
       <CrmShell>
         <section className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
-          {/* 1줄 통계 요약 바 (유리 박스 외부 상단 배치) */}
-          <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs text-slate-600 shadow-soft-sm shrink-0">
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-medium">전체 판매 조건:</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">{initialDeals.length}개</span>
-            </div>
-            <span className="hidden md:inline text-slate-200 dark:text-slate-800">|</span>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-medium">진행 중:</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">{dealStats.activeCount}개</span>
-            </div>
-            <span className="hidden md:inline text-slate-200 dark:text-slate-800">|</span>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-medium">소싱 중:</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">{dealStats.sourcingCount}개</span>
-            </div>
-            <span className="hidden md:inline text-slate-200 dark:text-slate-800">|</span>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-medium">총 캠페인:</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">{dealStats.totalCampaigns}건</span>
-            </div>
-          </div>
-
           {/* 테이블 카드 컨테이너 */}
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-ambient">
             {/* 탭 & 조작 도구 인라인 배치 (CSV 제거) */}
@@ -259,6 +271,18 @@ export function DealsPageClient({
               </Tabs>
 
               <div className="flex items-center gap-2">
+                {activeTab === "deals" && scheduleItems ? (
+                  <SegmentToggle
+                    ariaLabel="일정 보기"
+                    options={[
+                      { value: "all", label: "전체" },
+                      { value: "vacant", label: "8주 비어 있음" },
+                    ]}
+                    value={onlyVacant ? "vacant" : "all"}
+                    onValueChange={(value) => setOnlyVacant(value === "vacant")}
+                    className="shrink-0"
+                  />
+                ) : null}
                 <InputGroup className="w-full sm:max-w-xs border border-slate-200 bg-white h-9 rounded-lg shadow-soft-sm">
                   <InputGroupAddon>
                     <SearchIcon className="h-4 w-4 text-muted-foreground" />
@@ -282,7 +306,7 @@ export function DealsPageClient({
                     }}
                     placeholder="판매 조건 검색 (2글자 이상)"
                     aria-label="판매 조건 검색"
-                    className="h-full text-xs"
+                    className="h-full text-xs md:text-xs"
                   />
                 </InputGroup>
                 <FilterPopover
@@ -305,11 +329,14 @@ export function DealsPageClient({
             {/* 탭 콘텐츠 */}
             {activeTab === "deals" ? (
               <DealsGrid
-                initialDeals={visibleDeals}
+                initialDeals={gridDeals}
                 onSelect={handleSelect}
-                isFiltered={deals.length > 0 && Boolean(query.trim() || activeStatus)}
+                isFiltered={deals.length > 0 && Boolean(query.trim() || activeStatus || onlyVacant)}
                 filterQuery={query}
-                onClearFilters={clearFilters}
+                onClearFilters={clearAll}
+                schedule={schedule}
+                onRetrySchedule={() => void scheduleQuery.refetch()}
+                onCreateCampaign={(deal, week) => setCampaignDraft({ deal, week })}
               />
             ) : profitabilityLoading ? (
               <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
@@ -369,6 +396,27 @@ export function DealsPageClient({
               onCancel={() => setNewDealDialogOpen(false)}
             />
           </FormDialogFrame>
+        </Dialog>
+
+        {/* 빈 주에서 만드는 캠페인 */}
+        <Dialog open={campaignDraft != null} onOpenChange={(open) => !open && setCampaignDraft(null)}>
+          {campaignDraft && draftPeriod ? (
+            <FormDialogFrame title="신규 캠페인" aria-describedby={undefined}>
+              <CampaignCreationForm
+                key={`${campaignDraft.deal.id}-${campaignDraft.week.start}`}
+                initialDealId={campaignDraft.deal.id}
+                initialDealName={campaignDraft.deal.dealName}
+                initialStartDate={draftPeriod.start}
+                initialEndDate={draftPeriod.end}
+                onCancel={() => setCampaignDraft(null)}
+                onSuccess={() => {
+                  setCampaignDraft(null);
+                  void queryClient.invalidateQueries({ queryKey: queryKeys.deals.schedule() });
+                  void queryClient.invalidateQueries({ queryKey: queryKeys.campaigns() });
+                }}
+              />
+            </FormDialogFrame>
+          ) : null}
         </Dialog>
 
         {/* CSV Import Dialog */}

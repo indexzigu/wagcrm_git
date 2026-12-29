@@ -89,6 +89,7 @@ const OPERATOR_APIS: Readonly<Record<string, string>> = {
   "/api/categories": "GET POST",
   "/api/comments": "GET POST",
   "/api/deals": "GET POST",
+  "/api/deals/schedule": "GET",
   "/api/deals/[id]": "GET PATCH",
   "/api/deals/[id]/asset-drafts": "GET POST",
   "/api/deals/[id]/claims": "GET POST PATCH",

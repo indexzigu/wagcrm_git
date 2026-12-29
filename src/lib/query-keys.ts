@@ -19,6 +19,8 @@ export const queryKeys = {
     list: () => ["deals", "list"] as const,
     detail: (id: string) => ["deals", "detail", id] as const,
     profitability: () => ["deals", "profitability"] as const,
+    /** 판매 조건 목록의 8주 일정(`/api/deals/schedule`). */
+    schedule: () => ["deals", "schedule"] as const,
   },
   campaigns: () => ["campaigns"] as const,
   mobilePulse: () => ["mobile-pulse"] as const,

@@ -132,12 +132,11 @@ describe("hover 로만 보이는 버튼 — 키보드 포커스에서도 보인�
 describe("InlineDataGrid 첫 칸 render — 행 열기 button 안에 들어가므로 block 요소 금지", () => {
   /**
    * onRowClick 을 주는 소비처의 **첫 컬럼** render 는 button 안에 그려진다. div·p 를 돌려주면
-   * button 안 block 요소(무효 HTML)가 된다 — 행위 테스트는 DealsGrid 만 렌더하므로(셀러 관리는
+   * button 안 block 요소(무효 HTML)가 된다 — 셀러 관리는 렌더 테스트가 없으므로(
    * 라우터·검색 파라미터 의존이 커서) 셀러 쪽은 여기서 소스로 막는다.
    */
   it.each([
     ["sellers-management.tsx", /key: "name",[\s\S]*?\n  \},\n  \{\n    key: "channelUrl"/],
-    ["deals-grid.tsx", /key: "dealName",[\s\S]*?\n          \},\n          \{/],
   ])("%s", (file, sectionRe) => {
     const section = code(file).match(sectionRe)?.[0];
     expect(section, `${file}: 첫 컬럼 정의 구간을 못 찾았다 — 정규식 재확인`).toBeTruthy();

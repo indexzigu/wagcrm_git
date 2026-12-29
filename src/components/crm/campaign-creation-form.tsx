@@ -35,6 +35,9 @@ export type CampaignCreationFormProps = {
   initialDealId?: string;
   /** 사전 선택된 딜 이름 (표시용) */
   initialDealName?: string;
+  /** 미리 채울 기간(`YYYY-MM-DD`) — 판매 조건 목록의 빈 주에서 만들 때. */
+  initialStartDate?: string;
+  initialEndDate?: string;
 };
 
 type DealSearchResult = {
@@ -70,6 +73,8 @@ export function CampaignCreationForm({
   onCancel,
   initialDealId,
   initialDealName,
+  initialStartDate,
+  initialEndDate,
 }: CampaignCreationFormProps) {
   // Form state
   const [dealId, setDealId] = useState(initialDealId ?? "");
@@ -78,8 +83,8 @@ export function CampaignCreationForm({
   const [sellerId, setSellerId] = useState("");
   const [sellerName, setSellerName] = useState("");
   const [salesChannel, setSalesChannel] = useState<SalesChannel>("UNSPECIFIED");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [startDate, setStartDate] = useState(initialStartDate ?? "");
+  const [endDate, setEndDate] = useState(initialEndDate ?? "");
 
   // Options state for selected deal
   const [dealOptions, setDealOptions] = useState<DealOptionItem[]>([]);

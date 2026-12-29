@@ -49,7 +49,7 @@ export function FilterPopover({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1.5">
+        <Button variant="outline" size="sm" className="h-9 gap-1.5 rounded-lg text-xs">
           <FilterIcon className="size-3.5" />
           <span>필터</span>
           {activeCount > 0 && (
