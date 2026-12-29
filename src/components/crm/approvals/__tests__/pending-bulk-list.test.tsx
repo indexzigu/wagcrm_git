@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 /**
- * 결재함 대기 탭 일괄 승인 (`pending-bulk-list.tsx`) — 허브에 스텁 훅을 주입해 검증한다
+ * 결재함 대기 탭 묶음 목록 (`pending-bulk-list.tsx`) — 허브에 스텁 훅을 주입해 검증한다
  * (`approval-hub.test.tsx` 와 같은 관례, 네트워크 없음).
  *
- * ① 대기 카드마다 이름 있는 체크박스가 있고, 「현재 페이지 전체 선택」이 전부 고르고 푼다
- * ② 0건이면 승인 버튼이 꺼져 있고, 고르면 「선택한 N건 승인」이 된다
- * ③ 확인 창: 종류별 건수 · CRM 데이터 변경 경고 · (정산 확정이면) 되돌릴 수 없음 경고
- * ④ 취소하면 아무것도 보내지 않는다
+ * ① 같은 종류끼리 묶고, 정산이 맨 위 · 메모가 맨 아래다
+ * ② 줄에는 이름과 바뀌는 값만 있고, 누르면 전체 내용이 펼쳐진다. 가격이 든 기안은 처음부터 펼쳐져 있다
+ * ③ 확인 창: 종류별 건수 · CRM 데이터 변경 경고 ④ 취소하면 아무것도 보내지 않는다
  * ⑤ 승인하면 화면 순서대로 id 를 넘기고, 진행률을 보이고, 끝나면 결과 요약(실행·실패·건너뜀)
- * ⑥ 일괄 승인 훅이 없는 스텁(종전)은 체크박스 없이 종전 화면을 그린다
+ * ⑥ 일괄 승인 훅이 없는 스텁은 종전 카드 화면을 그린다
+ * ⑦ 돈이 오가거나 금액이 바뀌는 기안은 묶음 승인에 들어가지 않는다
  */
 import { render, screen, fireEvent, within, waitFor, act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -79,68 +79,113 @@ function makeHooks(items: ApprovalInboxItem[], approveMany?: BulkApproveFn): App
   };
 }
 
-function rowCheckbox(title: string): HTMLInputElement {
-  return screen.getByRole("checkbox", { name: `${title} 선택` }) as HTMLInputElement;
-}
+const groupNames = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+const group = (name: RegExp) => screen.getByRole("region", { name });
 
-describe("결재함 대기 탭 — 일괄 승인", () => {
-  it("① 카드마다 이름 있는 체크박스가 있고 전체 선택이 고르고 푼다", () => {
-    render(<ApprovalHub hooks={makeHooks(ITEMS, vi.fn())} />);
+const settlement = makeProposal({
+  id: "s1",
+  title: "캠페인 「가상 캠페인」 정산 셀러 지급 처리",
+  targetEntityType: "CAMPAIGN",
+  targetEntityName: "가상 캠페인",
+  payload: { action: "confirm_settlement", args: { target: "payout" } },
+  argLabels: { seller: null, deal: null, settlement: { slotLabel: "셀러 지급", amountKrw: 1200000, memberCount: 1 } },
+});
 
-    for (const item of ITEMS) expect(rowCheckbox(item.title)).not.toBeChecked();
+describe("결재함 대기 탭 — 묶음 목록", () => {
+  it("① 같은 종류끼리 묶고 정산을 맨 위, 메모를 맨 아래에 둔다", () => {
+    render(<ApprovalHub hooks={makeHooks([...ITEMS, settlement], vi.fn())} />);
 
-    const selectAll = screen.getByRole("checkbox", { name: /현재 페이지 전체 선택/ });
-    fireEvent.click(selectAll);
-    for (const item of ITEMS) expect(rowCheckbox(item.title)).toBeChecked();
-    expect(screen.getByRole("button", { name: "선택한 4건 승인" })).toBeEnabled();
-
-    fireEvent.click(selectAll);
-    for (const item of ITEMS) expect(rowCheckbox(item.title)).not.toBeChecked();
+    expect(groupNames()).toEqual(["정산 확정1", "거래처 등록1", "메모 추가3"]);
+    expect(within(group(/메모 추가/)).getAllByRole("listitem")).toHaveLength(3);
   });
 
-  it("② 0건이면 승인 버튼이 꺼져 있고, 일부만 고르면 전체 선택이 반쯤 찬 상태가 된다", () => {
-    render(<ApprovalHub hooks={makeHooks(ITEMS, vi.fn())} />);
+  it("② 줄에는 바뀌는 값만 있고 누르면 전체가 펼쳐진다", () => {
+    const status = makeProposal({
+      id: "d1",
+      payload: { action: "change_deal_status", args: { newStatus: "NEGOTIATING" } },
+      argLabels: { seller: null, deal: null, dealStatus: "SOURCING" },
+    });
+    render(<ApprovalHub hooks={makeHooks([status], vi.fn())} />);
 
-    expect(screen.getByRole("button", { name: "선택한 0건 승인" })).toBeDisabled();
-    fireEvent.click(rowCheckbox("메모 2"));
-    expect(screen.getByRole("button", { name: "선택한 1건 승인" })).toBeEnabled();
-    const selectAll = screen.getByRole("checkbox", { name: /현재 페이지 전체 선택/ }) as HTMLInputElement;
-    expect(selectAll.indeterminate).toBe(true);
-    expect(selectAll).not.toBeChecked();
+    const row = within(group(/판매 조건 상태 변경/));
+    expect(row.getByText("발굴")).toBeInTheDocument();
+    expect(row.getByText("협의")).toBeInTheDocument();
+    const toggle = row.getByRole("button", { name: "테스트 판매 조건" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(row.queryByText("어시스턴트")).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(row.getByRole("link", { name: "판매 조건에 메모 추가" })).toHaveAttribute("href", "/approvals/d1");
+  });
+
+  it("②-b 가격이 든 기안은 처음부터 펼쳐 둔다 — 감춘 가격을 못 본 채 승인하지 않게", () => {
+    const deal = makeProposal({
+      id: "c1",
+      payload: { action: "create_deal", args: { mainDeal: { dealName: "가상 상품", sellingPrice: 12000 } } },
+    });
+    render(<ApprovalHub hooks={makeHooks([deal], vi.fn())} />);
+    expect(screen.getByText("12,000원")).toBeVisible();
+  });
+
+  it("⑦ 정산 확정·금액 수정·입금완료 기록은 여러 건이어도 묶음 승인 버튼이 없다", () => {
+    const amount = (id: string) =>
+      makeProposal({
+        id,
+        targetEntityType: "CAMPAIGN",
+        payload: { action: "update_settlement_amount", args: { field: "actualSales", expectedCurrentKrw: 1000, newAmountKrw: 2000 } },
+      });
+    const deposit = (id: string) =>
+      makeProposal({
+        id,
+        targetEntityType: "CAMPAIGN",
+        payload: {
+          action: "update_record",
+          args: { entityType: "CAMPAIGN", changes: { isDepositReceived: true }, expected: { isDepositReceived: false } },
+        },
+      });
+    render(
+      <ApprovalHub
+        hooks={makeHooks([settlement, { ...settlement, id: "s2" }, amount("a1"), amount("a2"), deposit("r1"), deposit("r2")], vi.fn())}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /건 (모두 )?승인/ })).toBeNull();
+    expect(screen.getAllByText("되돌릴 수 없음")).toHaveLength(2);
+    expect(screen.getAllByText("셀러 지급 1,200,000원")).toHaveLength(2);
+  });
+
+  it("⑦-b 1건뿐인 묶음에는 묶음 버튼이 없고, 금액 기록이 섞이면 가벼운 것만 센다", () => {
+    const record = (id: string, field: string, next: string | boolean) =>
+      makeProposal({
+        id,
+        targetEntityType: "CAMPAIGN",
+        payload: { action: "update_record", args: { entityType: "CAMPAIGN", changes: { [field]: next }, expected: { [field]: null } } },
+      });
+    render(
+      <ApprovalHub
+        hooks={makeHooks([ITEMS[1], record("r1", "endDate", "2027-01-01"), record("r2", "startDate", "2027-01-01"), record("r3", "isPayoutCompleted", true)], vi.fn())}
+      />,
+    );
+    expect(within(group(/거래처 등록/)).queryByRole("button", { name: /건 (모두 )?승인/ })).toBeNull();
+    expect(within(group(/기록 수정/)).getByRole("button", { name: "2건 승인" })).toBeInTheDocument();
   });
 
   it("③ 확인 창은 종류별 건수와 CRM 데이터 변경 경고를 보여 준다 · ④ 취소하면 보내지 않는다", async () => {
     const approveMany = vi.fn();
     render(<ApprovalHub hooks={makeHooks(ITEMS, approveMany)} />);
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /현재 페이지 전체 선택/ }));
-    fireEvent.click(screen.getByRole("button", { name: "선택한 4건 승인" }));
+    fireEvent.click(screen.getByRole("button", { name: "3건 모두 승인" }));
 
     const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).getByText("선택한 기안 4건 승인")).toBeInTheDocument();
+    expect(within(dialog).getByText("기안 3건 승인")).toBeInTheDocument();
     expect(within(dialog).getByText(/CRM 데이터가 바뀝니다/)).toBeInTheDocument();
     const kinds = within(dialog).getByRole("list", { name: "승인할 기안 종류" });
     const rows = within(kinds).getAllByRole("listitem").map((row) => row.textContent);
-    expect(rows).toEqual(["메모 추가3건", "거래처 등록1건"]);
+    expect(rows).toEqual(["메모 추가3건"]);
     expect(within(dialog).queryByText(/정산 확정/)).toBeNull();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(approveMany).not.toHaveBeenCalled();
-  });
-
-  it("③-b 정산 확정이 섞이면 되돌릴 수 없다는 경고를 건수와 함께 보여 준다", async () => {
-    const items = [
-      ...ITEMS.slice(0, 1),
-      makeProposal({ id: "s1", title: "정산 확정: 캠페인", payload: { action: "confirm_settlement", args: {} } }),
-    ];
-    render(<ApprovalHub hooks={makeHooks(items, vi.fn())} />);
-
-    fireEvent.click(screen.getByRole("checkbox", { name: /현재 페이지 전체 선택/ }));
-    fireEvent.click(screen.getByRole("button", { name: "선택한 2건 승인" }));
-
-    const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).getByText(/정산 확정 1건이 포함돼 있습니다/)).toBeInTheDocument();
   });
 
   it("⑤ 승인하면 화면 순서대로 id 를 넘기고, 진행률을 보이고, 끝나면 결과 요약을 보여 준다", async () => {
@@ -154,16 +199,12 @@ describe("결재함 대기 탭 — 일괄 승인", () => {
     });
     render(<ApprovalHub hooks={makeHooks(ITEMS, approveMany)} />);
 
-    // 화면 순서와 다르게 고른다 — 넘기는 순서는 고른 순서가 아니라 화면 순서다.
-    fireEvent.click(rowCheckbox("메모 3"));
-    fireEvent.click(rowCheckbox("메모 1"));
-    fireEvent.click(rowCheckbox("거래처 등록: 새 브랜드"));
-    fireEvent.click(screen.getByRole("button", { name: "선택한 3건 승인" }));
+    fireEvent.click(screen.getByRole("button", { name: "3건 모두 승인" }));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "3건 승인" }));
 
     await waitFor(() => expect(approveMany).toHaveBeenCalledTimes(1));
-    expect(approveMany.mock.calls[0][0]).toEqual(["m1", "p1", "m3"]);
+    expect(approveMany.mock.calls[0][0]).toEqual(["m1", "m2", "m3"]);
 
     const progress = await screen.findByRole("progressbar", { name: "일괄 승인 진행" });
     expect(progress).toHaveAttribute("aria-valuenow", "0");
@@ -176,7 +217,7 @@ describe("결재함 대기 탭 — 일괄 승인", () => {
       resolveRun({
         results: [
           { id: "m1", ok: true, outcome: "executed", status: "EXECUTED" },
-          { id: "p1", ok: false, outcome: "failed", status: "FAILED", error: "실행 실패: 중복 거래처" },
+          { id: "m2", ok: false, outcome: "failed", status: "FAILED", error: "실행 실패: 대상 없음" },
           { id: "m3", ok: false, outcome: "skipped", status: "EXECUTED", error: "다른 요청이 먼저 처리했습니다." },
         ],
         counts: { total: 3, executed: 1, failed: 1, skipped: 1 },
@@ -187,8 +228,8 @@ describe("결재함 대기 탭 — 일괄 승인", () => {
     await within(resultDialog).findByText("일괄 승인 결과");
     expect(within(resultDialog).getByRole("status").textContent).toBe("승인·실행 1건 · 실패 1건 · 건너뜀 1건");
     // 실패·건너뜀은 기안 제목과 사유를 함께 보여 준다(id 가 아니라).
-    expect(within(resultDialog).getByText("거래처 등록: 새 브랜드")).toBeInTheDocument();
-    expect(within(resultDialog).getByText(/실행 실패: 중복 거래처/)).toBeInTheDocument();
+    expect(within(resultDialog).getByText("메모 2")).toBeInTheDocument();
+    expect(within(resultDialog).getByText(/실행 실패: 대상 없음/)).toBeInTheDocument();
     expect(within(resultDialog).getByText(/다른 요청이 먼저 처리했습니다/)).toBeInTheDocument();
     expect(within(resultDialog).getByRole("link", { name: "실패 탭" })).toHaveAttribute(
       "href",
@@ -200,8 +241,6 @@ describe("결재함 대기 탭 — 일괄 승인", () => {
 
     fireEvent.click(within(resultDialog).getByRole("button", { name: "닫기" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-    // 닫으면 선택을 비운다.
-    expect(screen.getByRole("button", { name: "선택한 0건 승인" })).toBeDisabled();
   });
 
   it("⑤-b 승인 뒤 목록이 비어도(전부 대기에서 빠짐) 결과 창이 남는다", async () => {
@@ -211,9 +250,8 @@ describe("결재함 대기 탭 — 일괄 승인", () => {
     }));
     const { rerender } = render(<ApprovalHub hooks={makeHooks(ITEMS, approveMany)} />);
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /현재 페이지 전체 선택/ }));
-    fireEvent.click(screen.getByRole("button", { name: "선택한 4건 승인" }));
-    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "4건 승인" }));
+    fireEvent.click(screen.getByRole("button", { name: "3건 모두 승인" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "3건 승인" }));
     await screen.findByText("일괄 승인 결과");
 
     // 무효화 뒤 다시 받은 대기 목록이 비었다.

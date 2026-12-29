@@ -231,8 +231,13 @@ describe("ApprovalHub — 상태", () => {
   // 스켈레톤의 용도는 **자리 예약** 하나뿐이다 — 실제 카드와 높이가 다르면 목록이
   // 뜨는 순간 화면이 뛴다(P8 Layout Stability). 기안 카드(배지+본문+버튼 줄)는
   // 조회 결과 카드(세 줄)보다 높으므로 두 탭의 스켈레톤 높이도 달라야 한다.
-  it("⑤-b 스켈레톤 높이가 탭별 카드 높이를 따른다 (기안 h-36 · 기록 h-20)", () => {
-    const draft = render(<ApprovalHub hooks={makeHooks({ isLoading: true })} />);
+  it("⑤-b 스켈레톤 높이가 탭별 카드 높이를 따른다 (대기 줄 h-11 · 기안 h-36 · 기록 h-20)", () => {
+    const pending = render(<ApprovalHub hooks={makeHooks({ isLoading: true })} />);
+    const pendingSkeletons = [...pending.container.querySelectorAll('[data-slot="skeleton"]')];
+    expect(pendingSkeletons.length).toBeGreaterThan(0);
+    expect(pendingSkeletons.every((el) => el.className.includes("h-11"))).toBe(true);
+
+    const draft = render(<ApprovalHub hooks={makeHooks({ tab: "executed", isLoading: true })} />);
     const draftSkeletons = [...draft.container.querySelectorAll('[data-slot="skeleton"]')];
     expect(draftSkeletons.length).toBeGreaterThan(0);
     expect(draftSkeletons.every((el) => el.className.includes("h-36"))).toBe(true);

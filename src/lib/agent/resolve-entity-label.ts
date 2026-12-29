@@ -8,6 +8,8 @@
  */
 import { getPrisma } from "@/lib/prisma";
 import { sellerDisplayName } from "@/lib/seller-display-name";
+import { resolveSettlementConfirmPlan } from "@/lib/settlement-confirm-preview";
+import { SETTLEMENT_TARGETS, settlementSlotLabel } from "@/lib/settlement-status";
 
 export type ResolvableEntityType = "PARTNER" | "SELLER" | "DEAL" | "CAMPAIGN";
 
@@ -79,6 +81,10 @@ export type ProposalArgLabels = {
   linkedDeals?: Readonly<Record<string, LinkedDealLabel>>;
   /** 판매캠페인 품목 추가 — 상위 판매 조건의 단위. 새 하위품목이 저장될 이름(`plannedOptionDealName`)을 미리보기가 그린다. */
   dealUnit?: string | null;
+  /** 정산 확정 — 어느 칸을 얼마로 확정하는가. 실행기와 같은 계획(`resolveSettlementConfirmPlan`)에서 읽는다. 금액 null = 미정. */
+  settlement?: { slotLabel: string; amountKrw: number | null; memberCount: number } | null;
+  /** 판매 조건 상태 변경 — 지금 상태(기안에는 바꿀 상태만 있다). */
+  dealStatus?: string | null;
 };
 
 /**
@@ -93,6 +99,15 @@ export async function resolveProposalArgLabels(payload: unknown): Promise<Propos
   if (action === "add_campaign_items" && typeof args === "object" && args !== null) {
     return resolveCampaignItemsLabels(args as { mainDealId?: unknown; items?: unknown });
   }
+  if (action === "confirm_settlement" && typeof args === "object" && args !== null) {
+    return resolveSettlementLabels(args as { campaignId?: unknown; target?: unknown });
+  }
+  if (action === "change_deal_status" && typeof args === "object" && args !== null) {
+    const { dealId } = args as { dealId?: unknown };
+    if (typeof dealId !== "string") return null;
+    const deal = await getPrisma().deal.findUnique({ where: { id: dealId }, select: { status: true } });
+    return { seller: null, deal: null, dealStatus: deal?.status ?? null };
+  }
   if (action !== "create_campaign_round" || typeof args !== "object" || args === null) return null;
   const { dealId, sellerId } = args as { dealId?: unknown; sellerId?: unknown };
   if (typeof dealId !== "string" || typeof sellerId !== "string") return null;
@@ -104,6 +119,19 @@ export async function resolveProposalArgLabels(payload: unknown): Promise<Propos
   ]);
   const sellerLabel = seller ? sellerDisplayName(seller) : null;
   return { seller: sellerLabel, deal: deal?.dealName ?? null };
+}
+
+/** 정산 확정 — 읽기만 한다. 금액·칸 판정은 실행기와 같은 계획이 소유하고 여기서 다시 세지 않는다. */
+async function resolveSettlementLabels(args: { campaignId?: unknown; target?: unknown }): Promise<ProposalArgLabels | null> {
+  const target = SETTLEMENT_TARGETS.find((value) => value === args.target);
+  if (typeof args.campaignId !== "string" || !target) return null;
+  const plan = await resolveSettlementConfirmPlan(getPrisma(), args.campaignId, target);
+  if (!plan?.slot) return null;
+  return {
+    seller: null,
+    deal: null,
+    settlement: { slotLabel: settlementSlotLabel(plan.slot), amountKrw: plan.amountKrw, memberCount: plan.memberCount },
+  };
 }
 
 /** 판매캠페인 품목 추가 — 상위 판매 조건 이름과 연결 줄 하위품목 이름을 한 번에 푼다(셀러는 대상 배지가 보여 준다). */

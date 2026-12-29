@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { cn } from "@/lib/utils";
 import {
   PendingCard,
   ExecutedCard,
@@ -82,7 +83,16 @@ export function ProposalTabBody({
   } = useApprovalInbox(def.status ?? "PENDING_APPROVAL", def.kind ?? "WRITE");
 
   // 기안 카드는 배지 줄 + 본문 + 버튼 줄이라 조회 결과 카드보다 높다(hub-states 주석).
-  if (isLoading) return <CardListSkeleton height="h-36" />;
+  // 대기 탭은 한 줄 목록이고 허브가 안쪽 여백을 주지 않는다(`approval-hub.tsx`).
+  if (isLoading) {
+    return tab === "pending" ? (
+      <div className="p-5">
+        <CardListSkeleton rows={6} height="h-11" />
+      </div>
+    ) : (
+      <CardListSkeleton height="h-36" />
+    );
+  }
 
   // 대기 탭만 일괄 승인을 단다 — 하루치 기안을 한 번에 결재하는 탭이다. ⚠️ 오류·빈 목록
   // 분기보다 **앞에** 둔다: 승인이 끝나 목록이 비어도 결과 창이 떠 있어야 한다(빈 화면은
@@ -109,7 +119,7 @@ export function ProposalTabBody({
 
   // 목록은 한 장에 50건이다 — 그 이전 기안을 화면에서 찾으려면 이어 받아야 한다.
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn("flex flex-col gap-2", tab === "pending" && "p-5")}>
       <ul className="flex flex-col gap-2">
         {items.map((item) => (
           <ProposalCard key={item.id} tab={tab} item={item} approve={approve} reject={reject} close={close} />

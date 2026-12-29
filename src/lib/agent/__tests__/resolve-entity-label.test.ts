@@ -119,6 +119,26 @@ describe("resolveProposalArgLabels — [캘린더수집] 새 회차 기안의 �
     expect(labels).toEqual({ seller: "샘플셀러", deal: null });
   });
 
+  it("정산 확정은 실행기와 같은 계획에서 칸·금액을 읽고, 금액이 없으면 null(미정)이다", async () => {
+    const row = { id: "c1", groupId: null, group: null, salesChannel: "BRAND_MALL", settlementSales: 1200000, actualSales: null, sellerExpense: null, actualPayoutAmount: null, settlementGoodsCost: null };
+    const payload = { action: "confirm_settlement", args: { campaignId: "c1", target: "deposit" } };
+    campaignFindUniqueMock.mockResolvedValue(row);
+    const labels = await resolveProposalArgLabels(payload);
+    expect(labels?.settlement).toMatchObject({ amountKrw: 1200000, memberCount: 1 });
+    expect(labels?.settlement?.slotLabel).toContain("입금");
+
+    campaignFindUniqueMock.mockResolvedValue({ ...row, settlementSales: null });
+    expect((await resolveProposalArgLabels(payload))?.settlement?.amountKrw).toBeNull();
+    campaignFindUniqueMock.mockResolvedValue(null);
+    expect(await resolveProposalArgLabels(payload)).toBeNull();
+  });
+
+  it("판매 조건 상태 변경은 지금 상태를 함께 준다", async () => {
+    dealFindUniqueMock.mockResolvedValue({ status: "SOURCING" });
+    const labels = await resolveProposalArgLabels({ action: "change_deal_status", args: { dealId: "d1", newStatus: "NEGOTIATING" } });
+    expect(labels?.dealStatus).toBe("SOURCING");
+  });
+
   it("다른 액션·모양이 깨진 내용은 조회 없이 null", async () => {
     expect(await resolveProposalArgLabels({ action: "update_record", args: {} })).toBeNull();
     expect(await resolveProposalArgLabels({ action: "create_campaign_round", args: { dealId: 1 } })).toBeNull();

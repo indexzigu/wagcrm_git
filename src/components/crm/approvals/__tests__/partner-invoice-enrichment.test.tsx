@@ -12,6 +12,7 @@ vi.mock("next/link", () => ({
 
 import { PartnerInvoiceEnrichment, type PartnerInvoiceLookupResponse } from "../partner-invoice-enrichment";
 import { PendingCard, type ApprovalInboxItem } from "../approval-cards";
+import { PendingBulkList } from "../pending-bulk-list";
 
 const FOUND: PartnerInvoiceLookupResponse = {
   lookup: {
@@ -173,23 +174,35 @@ describe("PendingCard — 거래처 등록 기안", () => {
     await waitFor(() => expect(onApprove).toHaveBeenCalledWith("p1"));
   });
 
-  it("계산서 값을 저장하기로 한 카드는 일괄 선택에서 빠진다(일괄 승인은 그 값을 싣지 않는다)", async () => {
+  it("계산서 값을 저장하기로 한 기안은 묶음 승인에서 빠진다(묶음 승인은 그 값을 싣지 않는다)", async () => {
     fetchMock.mockReturnValue(respond(FOUND));
-    const onCheckedChange = vi.fn();
+    const list = (["p1", "p2", "p3"] as const).map((id) => ({ ...item, id, title: `거래처 등록 ${id}` }));
+    const noop = vi.fn().mockResolvedValue({});
     render(
-      <PendingCard
-        item={item}
-        onApprove={vi.fn()}
-        onReject={vi.fn()}
-        selection={{ checked: true, onCheckedChange }}
+      <PendingBulkList
+        items={list}
+        approve={noop}
+        reject={noop}
+        approveMany={vi.fn()}
+        hasMore={false}
+        loadMore={vi.fn()}
+        isLoadingMore={false}
+        isError={false}
+        onRetry={vi.fn()}
+        emptyMessage=""
       />,
     );
+    expect(screen.getByRole("button", { name: "3건 모두 승인" })).toBeTruthy();
+    const toggle = screen.getAllByRole("button", { expanded: false })[0];
+    fireEvent.click(toggle);
     fireEvent.click(screen.getByRole("button", { name: "계산서에서 찾기" }));
     await screen.findByText("서울 가상로 1", {}, { timeout: 3000 });
 
-    await waitFor(() => expect(onCheckedChange).toHaveBeenCalledWith(false));
-    expect((screen.getByRole("checkbox", { name: "거래처 등록 선택" }) as HTMLInputElement).disabled).toBe(true);
-    expect(screen.getByText(/일괄 승인에는 실리지 않습니다/)).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("button", { name: "2건 승인" })).toBeTruthy());
+    expect(screen.getByText(/모두 승인에는 실리지 않습니다/)).toBeTruthy();
+    // 줄을 접어도 고른 값은 남아 있으므로 계속 빠져 있어야 한다.
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "2건 승인" })).toBeTruthy();
   });
 
   it("거래처 등록이 아닌 기안에는 이 칸이 없다", () => {

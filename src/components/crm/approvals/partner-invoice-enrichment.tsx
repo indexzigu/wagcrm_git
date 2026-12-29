@@ -183,7 +183,7 @@ function SaveToggle({
       </label>
       {bulkSelectable && include ? (
         <p className="text-muted-foreground">
-          일괄 승인에는 실리지 않습니다. 이 카드의 승인 버튼으로 승인하세요.
+          모두 승인에는 실리지 않습니다. 이 기안의 승인 버튼으로 승인하세요.
         </p>
       ) : null}
     </>
@@ -256,7 +256,7 @@ function Result({
  * 계산서에서 채우기 칸. 고른 값(승인 때 실을 보강 값)이 바뀔 때마다 `onSelectedChange` 로
  * 카드에 알린다 — 승인 버튼은 카드가 갖고 있기 때문이다. 저장하지 않기로 하면 `undefined`.
  *
- * @param bulkSelectable 카드에 일괄 선택 체크가 있는가. 일괄 승인은 보강 값을 싣지 않으므로 안내한다.
+ * @param bulkSelectable 묶음 「모두 승인」이 있는 목록인가. 묶음 승인은 보강 값을 싣지 않으므로 안내한다.
  */
 export function PartnerInvoiceEnrichment({
   proposalId,
