@@ -180,6 +180,46 @@ describe("formatRecovery", () => {
   });
 });
 
+describe("formatRecovery — 확인 대상 0건 회차(작업별 선언)", () => {
+  const evidenceAt = (targets?: number) => ({
+    runAt: "2026-10-18T00:05:00.000Z",
+    ...(targets === undefined ? {} : { targets }),
+  });
+  const recover = (jobKey: string, targets?: number) =>
+    formatRecovery(
+      incident({ jobKey, normalizedAt: new Date("2026-10-18T00:10:00Z"), normalizedEvidence: evidenceAt(targets) }),
+      "최저가 모니터링",
+      NOW,
+    );
+
+  it("선언한 작업 + 대상 0건 → 성공 아이콘 없이 사실만 적는다", () => {
+    const msg = recover("price-monitoring", 0);
+    expect(msg.icon).not.toBe("✅");
+    expect(msg.title).toBe("최저가 모니터링 실패 멈춤(확인 대상 없음)");
+    expect(msg.detail).toBe(
+      "09:05 실행은 확인 대상이 0건이었습니다. 고쳐졌는지는 대상이 생긴 첫 실행에서 판단됩니다.",
+    );
+    expect(msg.key).toBe("incident-inc1-ok");
+    expect(msg.ackField).toBe("recoveryAlertedAt");
+  });
+
+  it("선언한 작업이라도 targets 가 없거나 1 이상이면 기존 문구", () => {
+    for (const targets of [undefined, 1, 7]) {
+      const msg = recover("price-monitoring", targets);
+      expect(msg.icon).toBe("✅");
+      expect(msg.title).toBe("최저가 모니터링 정상화");
+      expect(msg.detail).toBe("09:05 실행부터 정상입니다.");
+    }
+  });
+
+  it("선언하지 않은 작업은 대상 0건이어도 기존 문구(연결형 작업은 0건 성공도 정상화 증거)", () => {
+    const msg = recover("naver-settlement-sync", 0);
+    expect(msg.icon).toBe("✅");
+    expect(msg.title).toBe("최저가 모니터링 정상화");
+    expect(msg.detail).toBe("09:05 실행부터 정상입니다.");
+  });
+});
+
 describe("digestWindow", () => {
   it("KST 오늘 08:00 이후면 전날 08:00 ~ 오늘 08:00", () => {
     const { start, end } = digestWindow(NOW);
@@ -198,6 +238,43 @@ describe("formatDigest", () => {
   const resolvedOne = digestItem({
     id: "r1",
     normalizedAt: new Date("2026-10-17T21:15:00Z"), // KST 06:15
+  });
+
+  describe("대상 0건 정상화 표시(작업별 선언)", () => {
+    const zero = (over: Partial<DigestIncident> = {}) =>
+      digestItem({
+        id: "z1",
+        jobKey: "price-monitoring",
+        jobName: "최저가 모니터링",
+        normalizedAt: new Date("2026-10-17T21:15:00Z"), // KST 06:15
+        normalizedEvidence: { runAt: "2026-10-17T21:10:00.000Z", targets: 0 },
+        ...over,
+      });
+    const lineOf = (i: DigestIncident, retry: DigestIncident[] = []) =>
+      formatDigest([i], [], 0, NOW, retry)!.detail.split("\n")[1];
+
+    it("선언한 작업 + 대상 0건이면 마지막 칸이 「정상화(대상 없음) HH:mm」", () => {
+      expect(lineOf(zero())).toBe("10-18 03:00 최저가 모니터링 · 네트워크 끊김 · 정상화(대상 없음) 06:15");
+    });
+
+    it("기록된 조치가 있으면 원인 · 조치 · 정상화(대상 없음) 순서", () => {
+      const line = lineOf(zero({ actions: [{ at: "2026-10-17T20:00:00Z", what: "다시 시도" }] }));
+      expect(line).toBe("10-18 03:00 최저가 모니터링 · 네트워크 끊김 · 다시 시도 · 정상화(대상 없음) 06:15");
+    });
+
+    it("재시도 정상화 문구가 있으면 원인 · 재시도 문구 · 정상화(대상 없음) 순서", () => {
+      const line = lineOf(zero({ normalizedEvidence: { runAt: "2026-10-17T21:10:00.000Z", targets: 0, attempt: 2 } }));
+      expect(line).toBe(
+        "10-18 03:00 최저가 모니터링 · 네트워크 끊김 · 자동 재시도로 정상화 · 정상화(대상 없음) 06:15",
+      );
+    });
+
+    it("targets 가 없거나 1 이상이거나 미선언 작업이면 기존 「정상화 HH:mm」", () => {
+      const base = "10-18 03:00 최저가 모니터링 · 네트워크 끊김 · 정상화 06:15";
+      expect(lineOf(zero({ normalizedEvidence: { runAt: "2026-10-17T21:10:00.000Z" } }))).toBe(base);
+      expect(lineOf(zero({ normalizedEvidence: { runAt: "2026-10-17T21:10:00.000Z", targets: 2 } }))).toBe(base);
+      expect(lineOf(zero({ jobKey: "naver-settlement-sync" }))).toBe(base);
+    });
   });
 
   it("정상화·조치대기가 모두 0이면 null(막은 건만으로는 보내지 않는다)", () => {

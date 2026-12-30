@@ -530,6 +530,16 @@ describe("withSystemTaskStatus 사고 장부", () => {
     expect(upsert.mock.calls[1][0].update.lastProducedAt).toBeUndefined();
   });
 
+  it("대상 0건 성공도 A 사고는 닫는다(문구만 정직하게 바뀐다) — 대상 수는 정상화 증거에 남는다", async () => {
+    const handler = vi.fn(async () => Response.json({ ok: true, failed: false, targets: 0 }));
+    await withSystemTaskStatus("price-monitoring", handler)(makeRequest(`Bearer ${SECRET}`));
+
+    const closed = incidentUpdateMany.mock.calls.find((c) => c[0].where.kind.in.includes("A"));
+    expect(closed?.[0].where).toMatchObject({ jobKey: "price-monitoring" });
+    expect(closed?.[0].data.normalizedEvidence).toMatchObject({ targets: 0 });
+    expect(incidentCreate).not.toHaveBeenCalled();
+  });
+
   it("산출이 생기면 B 사고를 닫고 lastProducedAt 을 남긴다", async () => {
     const handler = vi.fn(async () => Response.json({ ok: true, targets: 3, produced: 2 }));
     await withSystemTaskStatus(DECLARED_JOB, handler)(makeRequest(`Bearer ${SECRET}`));

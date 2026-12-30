@@ -1,6 +1,7 @@
 import type { CronErrorKind } from "@/lib/cron-error-kind";
 import type { IncidentKind } from "@/lib/cron-incident";
 import { ownerActionFor } from "@/lib/cron-incident-escalation";
+import { KNOWN_JOBS } from "@/lib/cron-jobs";
 import { toKstYmd } from "@/lib/date-utils";
 
 /**
@@ -126,7 +127,28 @@ function recoveryRunAt(i: ReportIncident, now: Date): Date {
   return i.normalizedAt ?? now;
 }
 
+const ZERO_TARGET_NOT_PROOF_JOBS: ReadonlySet<string> = new Set(
+  KNOWN_JOBS.filter((job) => job.zeroTargetNotProof).map((job) => job.key),
+);
+
+/** 선언한 작업(`KnownJob.zeroTargetNotProof`)이 확인 대상 0건으로 「정상화」된 사고인가 — 증거에 `targets: 0` 이 있을 때만. */
+function recoveredWithZeroTargets(i: ReportIncident): boolean {
+  if (!ZERO_TARGET_NOT_PROOF_JOBS.has(i.jobKey)) return false;
+  return (i.normalizedEvidence as { targets?: unknown } | null | undefined)?.targets === 0;
+}
+
 export function formatRecovery(i: ReportIncident, jobName: string, now: Date = new Date()): OutboxMessage {
+  if (recoveredWithZeroTargets(i)) {
+    // 성공 아이콘·「정상입니다」를 쓰지 않는다 — 대상이 없던 회차는 고쳐졌다는 증거가 못 된다. 사고는 닫혔고 키는 같다.
+    return {
+      key: `incident-${i.id}-ok`,
+      icon: "📋",
+      title: `${jobName} 실패 멈춤(확인 대상 없음)`,
+      detail: `${kstTimeOrDateTime(recoveryRunAt(i, now), now)} 실행은 확인 대상이 0건이었습니다. 고쳐졌는지는 대상이 생긴 첫 실행에서 판단됩니다.`,
+      ackField: "recoveryAlertedAt",
+      incidentIds: [i.id],
+    };
+  }
   return {
     key: `incident-${i.id}-ok`,
     icon: "✅",
@@ -199,7 +221,7 @@ function resolvedLine(i: DigestIncident, pool: readonly RetryHealedRecord[]): st
     const nth = retryOrdinal(i, pool);
     parts.push(nth >= 2 ? `${RETRY_RESOLVED_ACTION} (7일 중 ${nth}번째)` : RETRY_RESOLVED_ACTION);
   }
-  parts.push(`정상화 ${i.normalizedAt ? kstTime(i.normalizedAt) : "시각 모름"}`);
+  parts.push(`${recoveredWithZeroTargets(i) ? "정상화(대상 없음)" : "정상화"} ${i.normalizedAt ? kstTime(i.normalizedAt) : "시각 모름"}`);
   return parts.join(" · ");
 }
 

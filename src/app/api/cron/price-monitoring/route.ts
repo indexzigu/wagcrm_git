@@ -477,6 +477,9 @@ async function handler(request: Request) {
       failed,
       failureReason: failureReasons.length > 0 ? failureReasons.join(" ") : undefined,
       snapshotDate,
+      // 정상화 증거용 최상위 대상 수 — 래퍼(`settleIncidentsAfterSuccess`)가 읽는다. 이 작업은 `output: null` 이라
+      // targets 가 있어도 산출 판정(사고 B)은 켜지지 않는다.
+      targets: summary.total,
       summary,
       officialMall,
     });
