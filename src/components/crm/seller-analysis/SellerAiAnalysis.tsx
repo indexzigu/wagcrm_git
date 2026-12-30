@@ -290,7 +290,7 @@ export function SellerAiAnalysis({ sellerId, snsType, current, onAutoApplied }: 
           {/* T3 전체 분석 리포트 (딥다이브·피드 프리뷰) */}
           <a
             href={`/sellers/${sellerId}`}
-            className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-primary border border-primary/30 rounded-lg py-2 hover:bg-primary-tint"
+            className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-primary border border-primary/30 bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed rounded-lg py-2 hover:bg-primary-tint"
           >
             <ExternalLink className="size-3" />
             전체 분석 리포트 열기

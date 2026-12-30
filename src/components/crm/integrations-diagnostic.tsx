@@ -232,7 +232,7 @@ export function IntegrationsDiagnostic({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 rounded-lg text-xs gap-1 px-3 border-slate-200 hover:bg-slate-50"
+                    className="h-8 rounded-lg text-xs gap-1 px-3 hover:bg-slate-50"
                     onClick={triggerDriveDiagnostic}
                     disabled={driveLoading}
                   >
@@ -302,7 +302,7 @@ export function IntegrationsDiagnostic({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 rounded-lg text-xs gap-1 px-3 border-slate-200 hover:bg-slate-50"
+                    className="h-8 rounded-lg text-xs gap-1 px-3 hover:bg-slate-50"
                     onClick={triggerCalendarDiagnostic}
                     disabled={calendarLoading}
                   >

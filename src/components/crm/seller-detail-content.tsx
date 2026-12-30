@@ -551,7 +551,7 @@ export function SellerDetailContent({
                       href={`/${seller.portalSlug}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/30 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                      className="inline-flex items-center gap-1 rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                     >
                       리포트 열기
                       <ExternalLink className="size-3.5" />
@@ -674,12 +674,12 @@ export function SellerDetailContent({
                           className={cn(
                             "h-7 px-3 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer select-none shrink-0",
                             isSelected ? (
-                              (level === "추천" && "bg-status-success-bg text-status-success border-status-success/30 shadow-soft-sm") ||
-                              (level === "보류" && "bg-status-caution-bg text-status-caution-text border-status-caution/30 shadow-soft-sm") ||
-                              (level === "비추천" && "bg-status-urgent-bg text-status-urgent-text border-status-urgent/30 shadow-soft-sm") ||
-                              "bg-slate-100 text-slate-700 border-slate-300 shadow-soft-sm"
+                              (level === "추천" && "bg-status-success-bg text-status-success border-status-success/30") ||
+                              (level === "보류" && "bg-status-caution-bg text-status-caution-text border-status-caution/30") ||
+                              (level === "비추천" && "bg-status-urgent-bg text-status-urgent-text border-status-urgent/30") ||
+                              "bg-slate-100 text-slate-700 border-slate-300"
                             ) : (
-                              "bg-white text-slate-500 border-slate-200 hover:text-slate-600 hover:bg-slate-50"
+                              "border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed text-slate-600 hover:bg-slate-50"
                             )
                           )}
                         >
@@ -1144,7 +1144,7 @@ export function SellerDetailContent({
                               required
                               value={newSnapshotDate}
                               onChange={(e) => setNewSnapshotDate(e.target.value)}
-                              className="w-full rounded border border-border/80 px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none"
+                              className="w-full rounded border border-border/80 px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none shadow-well"
                             />
                           </div>
                           <div className="space-y-1 col-span-1">
@@ -1156,7 +1156,7 @@ export function SellerDetailContent({
                               placeholder="예: 15000"
                               value={newFollowersCount}
                               onChange={(e) => setNewFollowersCount(e.target.value)}
-                              className="w-full rounded border border-border/80 px-2.5 py-1.5 text-xs font-mono focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none"
+                              className="w-full rounded border border-border/80 px-2.5 py-1.5 text-xs font-mono focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none shadow-well"
                             />
                           </div>
                           <div className="space-y-1 col-span-1">
@@ -1167,7 +1167,7 @@ export function SellerDetailContent({
                               placeholder="예: 250"
                               value={newPostsCount}
                               onChange={(e) => setNewPostsCount(e.target.value)}
-                              className="w-full rounded border border-border/80 px-2.5 py-1.5 text-xs font-mono focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none"
+                              className="w-full rounded border border-border/80 px-2.5 py-1.5 text-xs font-mono focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none shadow-well"
                             />
                           </div>
                           <div className="flex justify-end gap-1.5 col-span-1">
@@ -1542,7 +1542,7 @@ function SellerAssetSection({ sellerId }: { sellerId: string }) {
           <select
             value={section}
             onChange={(e) => setSection(e.target.value as AssetSection)}
-            className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring"
+            className="h-8 w-full rounded-lg border border-key-edge bg-card px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring bg-(image:--face-key) shadow-key"
           >
             {SELLER_ASSET_SECTIONS.map((s) => (
               <option key={s.value} value={s.value}>{s.label}</option>

@@ -474,7 +474,7 @@ export function ReferenceInboxClient() {
       <CrmShell>
         <div className="flex flex-col gap-6 p-6 md:p-8">
           {/* 상단 일괄 추가 입력 */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-soft-md">
+          <div className="flex flex-col gap-3 rounded-2xl border border-panel-edge bg-card p-5 shadow-soft-md">
             <div data-testid="reference-inbox-toolbar" className="flex items-center gap-2">
               <InboxIcon className="size-4 text-muted-foreground" />
               <h2 className="text-sm font-semibold text-foreground">링크 일괄 추가</h2>
@@ -491,7 +491,7 @@ export function ReferenceInboxClient() {
               onChange={(e) => setText(e.target.value)}
               rows={2}
               placeholder="인스타/틱톡/유튜브 URL을 줄바꿈으로 여러 개 붙여넣기"
-              className="w-full resize-y rounded-lg border border-border/60 bg-background px-3 py-2 text-sm text-foreground shadow-soft-sm outline-none focus:border-primary/40 focus:ring-2 focus:ring-focus-ring"
+              className="w-full resize-y rounded-lg border border-border/60 bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary/40 focus:ring-2 focus:ring-focus-ring shadow-well"
             />
             <div className="flex items-center justify-between">
               <p className="text-xs text-muted-foreground">
@@ -522,7 +522,7 @@ export function ReferenceInboxClient() {
                 {Array.from({ length: 5 }, (_, i) => (
                   <div
                     key={i}
-                    className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-soft-md"
+                    className="flex flex-col overflow-hidden rounded-2xl border border-panel-edge bg-card shadow-soft-md"
                   >
                     <div className="aspect-[4/5] w-full animate-pulse bg-muted" />
                     <div className="flex flex-col gap-1.5 p-3">

@@ -1738,7 +1738,7 @@ function PartnerAssetSection({ partnerId }: { partnerId: string }) {
           <select
             value={section}
             onChange={(e) => setSection(e.target.value as AssetSection)}
-            className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring"
+            className="h-8 w-full rounded-lg border border-key-edge bg-card px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring bg-(image:--face-key) shadow-key"
           >
             {PARTNER_ASSET_SECTIONS.map((s) => (
               <option key={s.value} value={s.value}>{s.label}</option>

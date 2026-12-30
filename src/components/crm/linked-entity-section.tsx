@@ -214,7 +214,7 @@ export function LinkedEntitySection({
           <Button
             variant="outline"
             onClick={onLinkClick}
-            className="h-5.5 text-[10px] px-2 py-0 gap-0.5 rounded-md border-slate-200 text-slate-600 inline-flex items-center"
+            className="h-5.5 text-[10px] px-2 py-0 gap-0.5 rounded-md text-slate-600 inline-flex items-center"
           >
             <Link2 className="size-2.5" />
             <span>{linkButtonLabel ?? "연결"}</span>

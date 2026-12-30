@@ -430,7 +430,7 @@ function CampaignPopoverContent({
       <Link
         href="/pipeline"
         onClick={() => onCampaignClick?.(member.id)}
-        className="flex items-center justify-center gap-1.5 rounded-lg border border-border py-1.5 text-xs font-medium text-primary hover:bg-muted"
+        className="flex items-center justify-center gap-1.5 rounded-lg border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed py-1.5 text-xs font-medium text-primary hover:bg-muted"
       >
         판매 관리에서 열기
         <ExternalLink className="size-3" aria-hidden="true" />

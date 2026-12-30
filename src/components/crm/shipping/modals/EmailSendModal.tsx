@@ -67,7 +67,7 @@ function ensureXlsxName(raw: string): string {
 }
 
 const inputClass =
-  'w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-focus-ring focus:border-primary transition-[border-color,box-shadow,opacity] shadow-soft-sm disabled:opacity-50';
+  'w-full border border-slate-200 bg-white shadow-well text-slate-900 placeholder-slate-400 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-focus-ring focus:border-primary transition-[border-color,box-shadow,opacity] disabled:opacity-50';
 
 export default function EmailSendModal({
   campaignId,

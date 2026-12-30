@@ -91,7 +91,7 @@ export function DealAssetSection({ dealId }: { dealId: string }) {
           <select
             value={section}
             onChange={(e) => setSection(e.target.value as AssetSection)}
-            className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring"
+            className="h-8 w-full rounded-lg border border-key-edge bg-card px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring bg-(image:--face-key) shadow-key"
           >
             {DEAL_ASSET_SECTIONS.map((s) => (
               <option key={s.value} value={s.value}>
@@ -134,7 +134,7 @@ export function DealAssetSection({ dealId }: { dealId: string }) {
           placeholder="인스타 릴스/게시물 URL 붙여넣기"
           aria-label="레퍼런스 URL"
           disabled={linkBusy}
-          className="h-8 min-w-0 flex-[2] rounded-lg border border-input bg-transparent px-2.5 text-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring disabled:opacity-50"
+          className="h-8 min-w-0 flex-[2] rounded-lg border border-input bg-transparent px-2.5 text-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring disabled:opacity-50 shadow-well"
         />
         <input
           type="text"
@@ -144,7 +144,7 @@ export function DealAssetSection({ dealId }: { dealId: string }) {
           aria-label="표시 이름"
           maxLength={120}
           disabled={linkBusy}
-          className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 text-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring disabled:opacity-50"
+          className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 text-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring disabled:opacity-50 shadow-well"
         />
         <button
           type="button"

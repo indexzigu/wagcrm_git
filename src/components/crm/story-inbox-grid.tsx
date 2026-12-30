@@ -77,7 +77,7 @@ export function StoryInboxGrid({
                 className={`rounded-full px-3 py-1.5 text-xs transition-colors ${
                   active
                     ? SELECTED_TOGGLE
-                    : `${UNSELECTED_TOGGLE} bg-card border border-slate-200 hover:bg-slate-50`
+                    : `${UNSELECTED_TOGGLE} border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed text-slate-600 hover:bg-slate-50`
                 }`}
               >
                 {tab.label} {count}
@@ -131,14 +131,14 @@ export function StoryInboxGrid({
                         <button
                           type="button"
                           onClick={() => classify(s.id, s.displayName, "CAMPAIGN")}
-                          className="flex-1 rounded-md bg-status-success py-1 text-[11px] font-bold text-white hover:brightness-90"
+                          className="flex-1 rounded-md bg-status-success bg-(image:--face-key-primary) shadow-key-primary active:shadow-key-pressed py-1 text-[11px] font-bold text-white hover:brightness-90"
                         >
                           캠페인
                         </button>
                         <button
                           type="button"
                           onClick={() => classify(s.id, s.displayName, "OTHER")}
-                          className="flex-1 rounded-md bg-slate-200 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-300"
+                          className="flex-1 rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50"
                         >
                           무관
                         </button>

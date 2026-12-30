@@ -362,15 +362,15 @@ function ManualForm({
     >
       <label className="grid gap-1 text-[10px] text-muted-foreground">
         작성일
-        <input type="date" required value={writtenDate} onChange={(e) => setWrittenDate(e.target.value)} className="h-7 w-full min-w-0 rounded-md border border-border px-1.5 text-xs text-foreground" />
+        <input type="date" required value={writtenDate} onChange={(e) => setWrittenDate(e.target.value)} className="h-7 w-full min-w-0 rounded-md border border-border px-1.5 text-xs text-foreground shadow-well" />
       </label>
       <label className="grid gap-1 text-[10px] text-muted-foreground">
         합계(원)
-        <input inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value)} className="h-7 w-full min-w-0 rounded-md border border-border px-1.5 text-right text-xs tabular-nums text-foreground" />
+        <input inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value)} className="h-7 w-full min-w-0 rounded-md border border-border px-1.5 text-right text-xs tabular-nums text-foreground shadow-well" />
       </label>
       <label className="grid gap-1 text-[10px] text-muted-foreground">
         승인번호(선택)
-        <input value={approvalNo} onChange={(e) => setApprovalNo(e.target.value)} className="h-7 w-full min-w-0 rounded-md border border-border px-1.5 text-xs tabular-nums text-foreground" />
+        <input value={approvalNo} onChange={(e) => setApprovalNo(e.target.value)} className="h-7 w-full min-w-0 rounded-md border border-border px-1.5 text-xs tabular-nums text-foreground shadow-well" />
       </label>
       <div className="col-span-3 flex items-center justify-end gap-2">
         {isFuture ? (

@@ -767,7 +767,7 @@ export function MarketPriceMonitor({
                               fetchSingleItem(item, res?.searchedQuery ?? item.searchQuery);
                             }
                           }}
-                          className="w-full h-8 pl-8 pr-3 rounded-md border text-xs bg-white"
+                          className="w-full h-8 pl-8 pr-3 rounded-md border text-xs bg-white shadow-well"
                           placeholder="검색어 입력..."
                         />
                       </div>
@@ -800,7 +800,7 @@ export function MarketPriceMonitor({
                           onKeyDown={(e) => {
                             if (e.key === "Enter") saveAliases(item);
                           }}
-                          className="h-8 min-w-0 flex-1 rounded-md border bg-white px-3 text-xs"
+                          className="h-8 min-w-0 flex-1 rounded-md border bg-white px-3 text-xs shadow-well"
                           placeholder="제조사·공식몰 이름 (쉼표로 구분)"
                         />
                         <Button
