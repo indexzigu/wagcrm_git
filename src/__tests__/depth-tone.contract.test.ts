@@ -32,7 +32,7 @@ describe("누르는 맛 토큰", () => {
     const hex = (name: string) => desktop.match(new RegExp(`${name}: (#[0-9A-F]{6})`))![1];
     expect(contrast("#475569", hex("--well"))).toBeGreaterThanOrEqual(4.5);
     expect(contrast("#475569", hex("--ground"))).toBeGreaterThanOrEqual(4.5);
-const tokens = readRootTokens(css);
+    const tokens = readRootTokens(css);
     expect(contrast(tokens["--primary"], tokens["--primary-tint"])).toBeGreaterThanOrEqual(4.5);
   });
 

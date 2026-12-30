@@ -1267,7 +1267,7 @@ function WorkspaceSection({
                 <Plus className="size-3" />
               </button>
             ) : null}
-            <span className="rounded-full bg-muted px-2.5 py-1 text-xs tabular-nums text-slate-600">
+            <span className="rounded-full bg-muted px-2.5 py-1 text-xs tabular-nums pointer-fine:bg-card text-slate-600">
               {count}
             </span>
             {onCollapse && (

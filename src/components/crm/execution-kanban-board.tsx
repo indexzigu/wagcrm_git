@@ -248,7 +248,7 @@ function ExecutionColumn({
               <h3 className="truncate text-[12px] font-semibold text-foreground">
                 {meta.title}
               </h3>
-              <span className="inline-flex shrink-0 items-center rounded-full bg-card px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-slate-600">
+              <span className="inline-flex shrink-0 items-center rounded-full bg-slate-100 pointer-fine:bg-card px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-slate-600">
                 {column.length}
               </span>
             </div>

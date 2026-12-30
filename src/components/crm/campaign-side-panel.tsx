@@ -2347,7 +2347,7 @@ function SettlementFinancialSummary({
                 <Button
                   type="button"
                   size="xs"
-                  className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-soft-sm transition-colors hover:bg-primary/95 disabled:opacity-45"
+                  className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/95 disabled:opacity-45"
                   onClick={handleEdit}
                   // 칸이 56px 고정이라 글자는 바꾸지 않는다(「확인 중…」은 잘린다) — 잠금 + 이유는 title·aria-busy 로.
                   disabled={isFreshnessPending}
