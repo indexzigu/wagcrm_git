@@ -1247,8 +1247,8 @@ export function AssetManager({
                           title="캠페인 홍보로 등록(성과추적 시작)"
                           className={`flex-1 rounded py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring disabled:opacity-50 ${
                             s.recommended
-                              ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                              : "bg-primary/10 text-primary hover:bg-primary/20"
+                              ? "bg-primary bg-(image:--face-key-primary) text-primary-foreground shadow-key-primary active:shadow-key-pressed hover:bg-primary/90"
+                              : "border border-primary/30 bg-card bg-(image:--face-key) text-primary shadow-key active:shadow-key-pressed hover:bg-primary-tint"
                           }`}
                         >
                           {addingSuggestion === s.permalink ? "등록 중..." : "홍보"}
@@ -1258,7 +1258,7 @@ export function AssetManager({
                           disabled={addingSuggestion === s.permalink || dismissingPostUrl === s.permalink}
                           onClick={() => void dismissPostCandidate(s)}
                           title="캠페인과 무관 처리(목록에서 숨김)"
-                          className="flex-1 rounded bg-muted py-1 text-[11px] font-medium text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring hover:bg-muted/70 disabled:opacity-50"
+                          className="flex-1 rounded border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed py-1 text-[11px] font-medium text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring hover:bg-muted/70 disabled:opacity-50"
                         >
                           {dismissingPostUrl === s.permalink ? "처리 중..." : "무관"}
                         </button>
@@ -1364,7 +1364,7 @@ export function AssetManager({
                         disabled={droppingPostId === asset.id}
                         onClick={() => void dropRegisteredPost(asset)}
                         title="캠페인과 무관 처리: 홍보에서 제외하고 목록에서 숨김(후보로 되돌아오지 않음)"
-                        className="ml-auto shrink-0 rounded bg-muted px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring hover:bg-muted/70 disabled:opacity-50"
+                        className="ml-auto shrink-0 rounded border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring hover:bg-muted/70 disabled:opacity-50"
                       >
                         {droppingPostId === asset.id ? "처리 중..." : "무관"}
                       </button>
@@ -1479,7 +1479,7 @@ export function AssetManager({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void classifyStorySnapshot(story, "OTHER")}
-                                className="flex-1 rounded bg-muted py-0.5 text-[10px] font-medium text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring hover:bg-muted/70 disabled:opacity-50"
+                                className="flex-1 rounded border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed py-0.5 text-[10px] font-medium text-slate-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring hover:bg-muted/70 disabled:opacity-50"
                               >
                                 무관
                               </button>

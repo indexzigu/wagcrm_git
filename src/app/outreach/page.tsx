@@ -1421,8 +1421,8 @@ function SalesTaskDetailPanel({
             </div>
             <Button
               size="xs"
-              variant="secondary"
-              className="h-6 px-2 text-[10px] gap-1 shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium border border-slate-200/60"
+              variant="outline"
+              className="h-6 px-2 text-[10px] gap-1 shrink-0 text-slate-600 font-medium"
               onClick={() => setIsSellerSearchOpen(true)}
             >
               <Link2 className="size-3" />
@@ -1444,8 +1444,8 @@ function SalesTaskDetailPanel({
             </div>
             <Button
               size="xs"
-              variant="secondary"
-              className="h-6 px-2 text-[10px] gap-1 shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium border border-slate-200/60"
+              variant="outline"
+              className="h-6 px-2 text-[10px] gap-1 shrink-0 text-slate-600 font-medium"
               onClick={() => setIsDealSearchOpen(true)}
             >
               <Link2 className="size-3" />
@@ -1481,7 +1481,7 @@ function SalesTaskDetailPanel({
             <Button
               size="xs"
               variant="outline"
-              className="gap-1 font-medium bg-slate-50 border-slate-200"
+              className="gap-1 font-medium"
               onClick={() => void onCreateCampaign(task.id)}
             >
               <Megaphone className="size-3 text-slate-500" />
@@ -1961,7 +1961,7 @@ function TaskAssetSection({ taskId }: { taskId: string }) {
           <select
             value={section}
             onChange={(e) => setSection(e.target.value as AssetSection)}
-            className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring"
+            className="h-8 w-full rounded-lg border border-key-edge bg-card px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring bg-(image:--face-key) shadow-key"
           >
             {TASK_ASSET_SECTIONS.map((s) => (
               <option key={s.value} value={s.value}>{s.label}</option>

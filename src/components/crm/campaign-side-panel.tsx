@@ -965,7 +965,7 @@ export function CampaignSidePanel({
                       }
                       onCampaignUpdated(result.data);
                     }}
-                    className="h-7 w-20 justify-self-end rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    className="h-7 w-20 justify-self-end rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none shadow-well"
                   />
                 </label>
 
@@ -991,7 +991,7 @@ export function CampaignSidePanel({
                       }
                       onCampaignUpdated(result.data);
                     }}
-                    className="h-7 w-20 justify-self-end rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    className="h-7 w-20 justify-self-end rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none shadow-well"
                   />
                 </label>
               </div>
@@ -1024,7 +1024,7 @@ export function CampaignSidePanel({
                       }
                       onCampaignUpdated(result.data);
                     }}
-                    className="h-7 w-16 justify-self-end rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    className="h-7 w-16 justify-self-end rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none shadow-well"
                   />
                 </label>
 
@@ -1051,7 +1051,7 @@ export function CampaignSidePanel({
                       }
                       onCampaignUpdated(result.data);
                     }}
-                    className="h-7 w-16 justify-self-end rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    className="h-7 w-16 justify-self-end rounded-md border border-slate-200 bg-white px-2 text-right text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none shadow-well"
                   />
                 </label>
 
@@ -1590,7 +1590,7 @@ function SettlementItemEditRow({
         onChange={(event) =>
           onChange({ ...item, invoiceMode: event.target.value as SettlementInvoiceMode })
         }
-        className="h-6 w-[74px] shrink-0 rounded-md border border-slate-200 bg-white px-1 text-[11px] text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring disabled:bg-slate-50 disabled:text-slate-400"
+        className="h-6 w-[74px] shrink-0 rounded-md border border-key-edge bg-card px-1 text-[11px] text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring disabled:bg-slate-50 disabled:text-slate-400 bg-(image:--face-key) shadow-key"
       >
         {SETTLEMENT_INVOICE_MODES.map((mode) => (
           <option key={mode} value={mode}>
@@ -1609,7 +1609,7 @@ function SettlementItemEditRow({
             invoiceMode: normalizeSettlementItemMode(counterparty, item.invoiceMode),
           });
         }}
-        className="h-6 w-[62px] shrink-0 rounded-md border border-slate-200 bg-white px-1 text-[11px] text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring"
+        className="h-6 w-[62px] shrink-0 rounded-md border border-key-edge bg-card px-1 text-[11px] text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring bg-(image:--face-key) shadow-key"
       >
         {SETTLEMENT_COUNTERPARTIES.map((counterparty) => (
           <option key={counterparty} value={counterparty}>
@@ -1622,7 +1622,7 @@ function SettlementItemEditRow({
         value={item.note}
         placeholder="비고"
         onChange={(event) => onChange({ ...item, note: event.target.value })}
-        className="h-6 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-1.5 text-[11px] text-slate-800 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring"
+        className="h-6 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-1.5 text-[11px] text-slate-800 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring shadow-well"
       />
       <input
         aria-label="금액(VAT 포함)"
@@ -1631,7 +1631,7 @@ function SettlementItemEditRow({
         type="number"
         value={item.amount}
         onChange={(event) => onChange({ ...item, amount: event.target.value })}
-        className="h-6 w-[76px] shrink-0 rounded-md border border-slate-200 bg-white px-1 text-right text-[11px] tabular-nums text-slate-800 outline-none placeholder:text-slate-400 focus:border-primary focus:ring-1 focus:ring-focus-ring"
+        className="h-6 w-[76px] shrink-0 rounded-md border border-slate-200 bg-white px-1 text-right text-[11px] tabular-nums text-slate-800 outline-none placeholder:text-slate-400 focus:border-primary focus:ring-1 focus:ring-focus-ring shadow-well"
       />
       <button
         type="button"
@@ -2811,7 +2811,7 @@ function FinancialEditInput({
         aria-describedby={invalid ? errorId : undefined}
         onChange={(event) => onChange?.(event.target.value)}
         className={cn(
-          "h-7 w-full min-w-0 rounded-lg border px-2 text-right text-xs tabular-nums outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-focus-ring",
+          "h-7 w-full min-w-0 rounded-lg border px-2 text-right text-xs tabular-nums outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-focus-ring shadow-well",
           readOnly
             ? "border-slate-100 bg-slate-50 text-slate-500"
             : "border-slate-200 bg-white text-slate-800",
@@ -2839,7 +2839,7 @@ function FinancialRateInput({
         type="number"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-6 w-16 justify-self-end rounded-md border border-slate-100 bg-slate-50 px-2 text-right text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        className="h-6 w-16 justify-self-end rounded-md border border-slate-100 bg-slate-50 px-2 text-right text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none shadow-well"
       />
     </label>
   );
@@ -2861,7 +2861,7 @@ function FinancialValueInput({
         type="number"
         value={value ?? ""}
         onChange={(event) => onChange(event.target.value)}
-        className="h-6 w-20 justify-self-end rounded-md border border-slate-100 bg-slate-50 px-2 text-right text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        className="h-6 w-20 justify-self-end rounded-md border border-slate-100 bg-slate-50 px-2 text-right text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none shadow-well"
       />
     </label>
   );
@@ -3060,7 +3060,7 @@ function SettlementInfo({
               value={campaign.sellerTaxType ?? ""}
               disabled={isSavingTaxType || (isOperator && isSettlementLocked(campaign.status))}
               onChange={(event) => void handleTaxTypeChange(event.target.value)}
-              className="h-6 w-full min-w-0 rounded-md border border-slate-200 bg-white px-1.5 text-xs font-medium text-slate-700 outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-focus-ring disabled:opacity-60"
+              className="h-6 w-full min-w-0 rounded-md border border-key-edge bg-card px-1.5 text-xs font-medium text-slate-700 outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-focus-ring disabled:opacity-60 bg-(image:--face-key) shadow-key"
               aria-label="세무 유형"
             >
               <option value="" disabled>{taxTypeLabel}</option>
@@ -3308,7 +3308,7 @@ function EditableAccountCell({
             }
           }}
           aria-label={label}
-          className="h-6 w-full min-w-0 rounded-md border border-slate-200 bg-white px-1.5 text-xs font-medium text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring"
+          className="h-6 w-full min-w-0 rounded-md border border-slate-200 bg-white px-1.5 text-xs font-medium text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring shadow-well"
         />
       ) : (
         <>
@@ -3775,7 +3775,7 @@ export function MarketingLinkConverter({
             if (e.key === "Enter") void handleConvert();
           }}
           placeholder="https://example.com/product/..."
-          className="flex-1 h-8 rounded-md border border-border bg-background px-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring"
+          className="flex-1 h-8 rounded-md border border-border bg-background px-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring shadow-well"
         />
         <Button size="sm" onClick={() => void handleConvert()} disabled={isSaving} className="shrink-0">
           {isSaving ? "저장중..." : "변환"}

@@ -18,7 +18,7 @@ import {
 } from "@/lib/price-monitor/channel-prices";
 
 const INPUT_CLASS =
-  "h-8 w-full rounded-md border bg-white px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
+  "h-8 w-full rounded-md border bg-white shadow-well px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring";
 const LABEL_CLASS = "mb-1 block text-xs font-medium text-slate-700";
 
 const EMPTY_FORM = { mall: "", price: "", shippingFee: "", url: "" };

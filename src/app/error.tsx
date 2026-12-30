@@ -58,7 +58,7 @@ export default function Error({
           <Button
             variant="outline"
             size="sm"
-            className="rounded-lg h-9 px-4 text-xs border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800"
+            className="rounded-lg h-9 px-4 text-xs hover:bg-slate-50"
             onClick={reset}
           >
             <RefreshCw className="size-3.5 mr-1.5" />

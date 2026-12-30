@@ -277,7 +277,7 @@ export function CampaignShortLinkCard({
                 placeholder="https://브랜드사스토어/상품페이지"
                 // 검증 오류는 `aria-invalid` 가 지고 포커스 링은 중립 토큰을 유지한다
                 // (P8 Focus Ring Standard — 두 상태를 한 캐리어에 이중 인코딩하지 않는다).
-                className="h-8 flex-1 rounded-md border border-border bg-background px-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/40"
+                className="h-8 flex-1 rounded-md border border-border bg-background px-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-focus-ring aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/40 shadow-well"
               />
               <Button
                 size="sm"

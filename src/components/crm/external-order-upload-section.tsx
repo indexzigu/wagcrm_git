@@ -267,7 +267,7 @@ export function ExternalOrderUploadSection({
               <label key={column} className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-muted-foreground">{label}</span>
                 <select
-                  className="h-8 w-40 rounded-xl border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  className="h-8 w-40 rounded-xl border border-key-edge bg-card px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring bg-(image:--face-key) shadow-key"
                   value={preview.selection.mapping[column] ?? ""}
                   disabled={busy}
                   onChange={(e) => onMappingChange(column, e.target.value)}

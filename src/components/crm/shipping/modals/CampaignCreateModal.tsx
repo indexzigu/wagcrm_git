@@ -265,11 +265,11 @@ export default function CampaignCreateModal({
             <div className="grid grid-cols-2 gap-5">
               <div className="col-span-2">
                 <label htmlFor="campaign-create-name" className="block text-xs font-bold text-slate-600 mb-1.5">캠페인(상품)명 (자동입력)</label>
-                <input id="campaign-create-name" required readOnly value={newName} className="w-full border border-slate-200 bg-slate-50 text-slate-900 rounded-xl p-3 text-sm font-medium focus:outline-none shadow-soft-sm" />
+                <input id="campaign-create-name" required readOnly value={newName} className="w-full border border-slate-200 bg-slate-50 text-slate-900 rounded-xl p-3 text-sm font-medium focus:outline-none shadow-well" />
               </div>
               <div>
                 <label htmlFor="campaign-template-create" className="block text-xs font-bold text-slate-600 mb-1.5">거래처 양식</label>
-                <select id="campaign-template-create" value={newTemplate} onChange={e => handleBrandChange(e.target.value)} className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-white text-slate-900 focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-soft-sm">
+                <select id="campaign-template-create" value={newTemplate} onChange={e => handleBrandChange(e.target.value)} className="w-full border border-key-edge rounded-xl p-3 text-sm bg-card text-slate-900 focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] bg-(image:--face-key) shadow-key">
                   <option value="" disabled={templateOptions.length > 0}>
                     {templateOptions.length === 0
                       ? (brandLoadError ? '목록을 불러오지 못했습니다. 새로고침' : '발주 브랜드 없음 (거래처에서 수신 이메일 설정)')
@@ -282,15 +282,15 @@ export default function CampaignCreateModal({
               </div>
               <div>
                 <label htmlFor="campaign-create-seller" className="block text-xs font-bold text-slate-600 mb-1.5">셀러명 (메일 본문 식별용)</label>
-                <input id="campaign-create-seller" required value={newSellerName} onChange={e => setNewSellerName(e.target.value)} className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-white text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-soft-sm" placeholder="예: 와이그라운드(김본명)" />
+                <input id="campaign-create-seller" required value={newSellerName} onChange={e => setNewSellerName(e.target.value)} className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-white text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-well" placeholder="예: 와이그라운드(김본명)" />
               </div>
               <div className="col-span-1">
                 <label htmlFor="campaign-create-to" className="block text-xs font-bold text-slate-600 mb-1.5">수신 이메일 주소</label>
-                <input id="campaign-create-to" required value={newToEmail} onChange={e => setNewToEmail(e.target.value)} className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-xl p-3 text-sm focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-soft-sm" placeholder="예: order@example.com" />
+                <input id="campaign-create-to" required value={newToEmail} onChange={e => setNewToEmail(e.target.value)} className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-xl p-3 text-sm focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-well" placeholder="예: order@example.com" />
               </div>
               <div className="col-span-1">
                 <label htmlFor="campaign-create-cc" className="block text-xs font-bold text-slate-600 mb-1.5">참조 이메일 주소 (선택)</label>
-                <input id="campaign-create-cc" value={newCcEmail} onChange={e => setNewCcEmail(e.target.value)} className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-xl p-3 text-sm focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-soft-sm" placeholder="예: cc@example.com" />
+                <input id="campaign-create-cc" value={newCcEmail} onChange={e => setNewCcEmail(e.target.value)} className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-xl p-3 text-sm focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-well" placeholder="예: cc@example.com" />
               </div>
               
               <div className="col-span-2 mt-2">
@@ -326,25 +326,25 @@ export default function CampaignCreateModal({
                             <input value={m.productName} onChange={(e) => {
                               const newM = [...mappings]; newM[idx] = { ...newM[idx], productName: e.target.value }; setMappings(newM);
                             }} onPaste={(e) => handleTablePaste(e, idx, 0)} aria-label={`${idx + 1}행 상품명`}
-                            className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow]" placeholder="상품명 일부" />
+                            className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-well" placeholder="상품명 일부" />
                           </td>
                           <td className="px-2 py-1.5">
                             <input value={m.optionName} onChange={(e) => {
                               const newM = [...mappings]; newM[idx] = { ...newM[idx], optionName: e.target.value }; setMappings(newM);
                             }} onPaste={(e) => handleTablePaste(e, idx, 1)} aria-label={`${idx + 1}행 옵션명`}
-                            className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow]" placeholder="옵션명 일부" />
+                            className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-well" placeholder="옵션명 일부" />
                           </td>
                           <td className="px-2 py-1.5">
                             <input value={m.brandCode} onChange={(e) => {
                               const newM = [...mappings]; newM[idx] = { ...newM[idx], brandCode: e.target.value }; setMappings(newM);
                             }} onPaste={(e) => handleTablePaste(e, idx, 2)} aria-label={`${idx + 1}행 상품코드`}
-                            className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow]" placeholder="매핑 코드" />
+                            className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-well" placeholder="매핑 코드" />
                           </td>
                           <td className="px-2 py-1.5">
                             <input type="number" value={m.price} onChange={(e) => {
                               const newM = [...mappings]; newM[idx] = { ...newM[idx], price: Number(e.target.value) }; setMappings(newM);
                             }} onPaste={(e) => handleTablePaste(e, idx, 3)} aria-label={`${idx + 1}행 단가`}
-                            className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow]" />
+                            className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-well" />
                           </td>
                           <td className="px-2 py-1.5 text-center">
                             <button

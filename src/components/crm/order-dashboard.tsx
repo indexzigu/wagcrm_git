@@ -1792,7 +1792,7 @@ export default function OrderDashboard() {
                       <button
                         onClick={() => submitTrackingData(previewTracking, { skipDownload: true, campaign: previewTrackingCampaign ?? undefined })}
                         disabled={submitBusy}
-                        className="flex items-center gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2 rounded-lg font-bold text-sm shadow-soft-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-primary"
+                        className="flex items-center gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground bg-(image:--face-key-primary) shadow-key-primary active:shadow-key-pressed px-4 py-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-primary"
                       >
                         {submitBusy ? (
                           <><RefreshCw className="w-4 h-4 animate-spin" />발송처리 중…</>
@@ -1890,7 +1890,7 @@ export default function OrderDashboard() {
             {inProgressClaimCount > 0 && (
               <button
                 onClick={() => setClaimFilter({ kind: 'all-in-progress' })}
-                className="flex h-9 items-center gap-1.5 rounded-lg border border-destructive/25 bg-card px-3 text-xs font-bold text-destructive transition-colors hover:bg-destructive/5 focus-visible:ring-2 focus-visible:ring-focus-ring focus:outline-none"
+                className="flex h-9 items-center gap-1.5 rounded-lg border border-destructive/25 bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3 text-xs font-bold text-destructive transition-colors hover:bg-destructive/5 focus-visible:ring-2 focus-visible:ring-focus-ring focus:outline-none"
                 title="진행 중인 반품·교환 전체 보기"
               >
                 반품·교환 {inProgressClaimCount}
@@ -2263,7 +2263,7 @@ export default function OrderDashboard() {
                               }}
                               aria-expanded={expanded}
                               title={expanded ? '주의 표시 접기' : `다른 주의 표시: ${hidden.map(labelFor).join(' · ')}`}
-                              className={`rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-200/70 focus-visible:ring-2 focus-visible:ring-focus-ring focus:outline-none cursor-pointer whitespace-nowrap ${CAUTION_HIT_AREA}`}
+                              className={`rounded-full border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-focus-ring focus:outline-none cursor-pointer whitespace-nowrap ${CAUTION_HIT_AREA}`}
                             >
                               {expanded ? '접기' : `+${hidden.length}`}
                             </button>

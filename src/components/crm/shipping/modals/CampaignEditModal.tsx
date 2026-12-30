@@ -413,11 +413,11 @@ export default function CampaignEditModal({
               </div>
               <div className="col-span-1">
                 <label htmlFor="campaign-edit-seller" className="block text-[11px] font-bold text-slate-500 mb-1">셀러명</label>
-                <input id="campaign-edit-seller" required value={editSellerName} onChange={e => setEditSellerName(e.target.value)} className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-soft-sm h-[34px]" />
+                <input id="campaign-edit-seller" required value={editSellerName} onChange={e => setEditSellerName(e.target.value)} className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] h-[34px] shadow-well" />
               </div>
               <div className="col-span-1">
                 <label htmlFor="campaign-template-edit" className="block text-[11px] font-bold text-slate-500 mb-1">거래처 양식</label>
-                <select id="campaign-template-edit" value={editTemplate} onChange={e => handleBrandChange(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white text-slate-900 focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-soft-sm h-[34px]">
+                <select id="campaign-template-edit" value={editTemplate} onChange={e => handleBrandChange(e.target.value)} className="w-full border border-key-edge rounded-lg px-2.5 py-1.5 text-xs bg-card text-slate-900 focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] h-[34px] bg-(image:--face-key) shadow-key">
                   <option value="" disabled={templateOptions.length > 0}>
                     {templateOptions.length === 0
                       ? (brandLoadError ? '목록 로드 실패: 새로고침' : '발주 브랜드 없음')
@@ -430,11 +430,11 @@ export default function CampaignEditModal({
               </div>
               <div className="col-span-1">
                 <label htmlFor="campaign-edit-to" className="block text-[11px] font-bold text-slate-500 mb-1">수신 이메일 주소</label>
-                <input id="campaign-edit-to" required value={editToEmail} onChange={e => setEditToEmail(e.target.value)} className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-soft-sm h-[34px]" />
+                <input id="campaign-edit-to" required value={editToEmail} onChange={e => setEditToEmail(e.target.value)} className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] h-[34px] shadow-well" />
               </div>
               <div className="col-span-2">
                 <label htmlFor="campaign-edit-cc" className="block text-[11px] font-bold text-slate-500 mb-1">참조 이메일 주소</label>
-                <input id="campaign-edit-cc" value={editCcEmail} onChange={e => setEditCcEmail(e.target.value)} className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-soft-sm h-[34px]" />
+                <input id="campaign-edit-cc" value={editCcEmail} onChange={e => setEditCcEmail(e.target.value)} className="w-full border border-slate-200 bg-white text-slate-900 placeholder-slate-400 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] h-[34px] shadow-well" />
               </div>
               {/* 발주서 자동 준비(발주 자동화 2단계) — 항상 렌더하고 상태만 바꾼다(조건부 마운트로 창 높이를 흔들지 않는다, P8 Layout Stability). */}
               <div className="col-span-3 flex items-start gap-2">
@@ -517,12 +517,12 @@ export default function CampaignEditModal({
                           <td className="px-2 py-1">
                             <input value={m.productName} onChange={(e) => {
                               const newM = [...editMappings]; newM[idx] = { ...newM[idx], productName: e.target.value }; setEditMappings(newM);
-                            }} onPaste={(e) => handleTablePaste(e, idx, 0)} aria-label={`${idx + 1}행 상품명`} className="w-full border border-slate-200 rounded-lg px-1.5 py-1 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-focus-ring" />
+                            }} onPaste={(e) => handleTablePaste(e, idx, 0)} aria-label={`${idx + 1}행 상품명`} className="w-full border border-slate-200 rounded-lg px-1.5 py-1 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-focus-ring shadow-well" />
                           </td>
                           <td className="px-2 py-1">
                             <input value={m.optionName} onChange={(e) => {
                               const newM = [...editMappings]; newM[idx] = { ...newM[idx], optionName: e.target.value }; setEditMappings(newM);
-                            }} onPaste={(e) => handleTablePaste(e, idx, 1)} aria-label={`${idx + 1}행 옵션명`} aria-describedby={m.storeSyncNote ? `store-sync-note-${idx}` : undefined} className="w-full border border-slate-200 rounded-lg px-1.5 py-1 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-focus-ring" />
+                            }} onPaste={(e) => handleTablePaste(e, idx, 1)} aria-label={`${idx + 1}행 옵션명`} aria-describedby={m.storeSyncNote ? `store-sync-note-${idx}` : undefined} className="w-full border border-slate-200 rounded-lg px-1.5 py-1 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-focus-ring shadow-well" />
                             {m.storeSyncNote && (
                               // 스토어 동기화 뒤 스토어 옵션과 짝이 안 맞는 기존 줄 — 지우지 않고 남겨 둔 것을 알린다.
                               // 가격 확인 배지와 같은 "배경 없는 텍스트+아이콘" 어휘.
@@ -535,12 +535,12 @@ export default function CampaignEditModal({
                           <td className="px-2 py-1">
                             <input value={m.brandCode} onChange={(e) => {
                               const newM = [...editMappings]; newM[idx] = { ...newM[idx], brandCode: e.target.value }; setEditMappings(newM);
-                            }} onPaste={(e) => handleTablePaste(e, idx, 2)} aria-label={`${idx + 1}행 상품코드`} className="w-full border border-slate-200 rounded-lg px-1.5 py-1 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-focus-ring" />
+                            }} onPaste={(e) => handleTablePaste(e, idx, 2)} aria-label={`${idx + 1}행 상품코드`} className="w-full border border-slate-200 rounded-lg px-1.5 py-1 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-focus-ring shadow-well" />
                           </td>
                           <td className="px-2 py-1">
                             <input type="number" value={m.price} onChange={(e) => {
                               const newM = [...editMappings]; newM[idx] = { ...newM[idx], price: Number(e.target.value) }; setEditMappings(newM);
-                            }} onPaste={(e) => handleTablePaste(e, idx, 3)} aria-label={`${idx + 1}행 단가`} className="w-full border border-slate-200 rounded-lg px-1.5 py-1 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-focus-ring" />
+                            }} onPaste={(e) => handleTablePaste(e, idx, 3)} aria-label={`${idx + 1}행 단가`} className="w-full border border-slate-200 rounded-lg px-1.5 py-1 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-focus-ring shadow-well" />
                           </td>
                           <td className="px-2 py-1">
                             {(() => {
@@ -563,7 +563,7 @@ export default function CampaignEditModal({
                                     }}
                                     aria-label={`${idx + 1}행 캠페인`}
                                     aria-describedby={priceMismatch ? `price-check-${idx}` : undefined}
-                                    className={`w-full border rounded-lg pl-1.5 pr-2 py-1 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-focus-ring text-ellipsis ${m.campaignDealId ? 'border-slate-300 bg-white text-foreground font-bold' : 'border-slate-200 bg-slate-50 text-slate-500'}`}
+                                    className={`w-full border rounded-lg pl-1.5 pr-2 py-1 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-focus-ring text-ellipsis ${m.campaignDealId ? 'border-slate-300 bg-card text-foreground font-bold' : 'border-key-edge bg-slate-50 text-slate-500'} bg-(image:--face-key) shadow-key`}
                                   >
                                     <option value="">미지정</option>
                                     {availableDeals.length > 0 && (

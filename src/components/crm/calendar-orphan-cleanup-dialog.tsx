@@ -120,7 +120,7 @@ export function CalendarOrphanCleanupDialog() {
         variant="outline"
         onClick={handleScan}
         disabled={scanning}
-        className="h-8 gap-1 rounded-lg border-slate-200 px-3 text-xs hover:bg-slate-50"
+        className="h-8 gap-1 rounded-lg px-3 text-xs hover:bg-slate-50"
       >
         {scanning ? (
           <Loader2 className="size-3 shrink-0 animate-spin" />

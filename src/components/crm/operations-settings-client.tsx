@@ -356,7 +356,7 @@ export function OperationsSettingsClient() {
                   variant="outline"
                   onClick={() => saveChannel(channel)}
                   disabled={savingSection === channel.channel}
-                  className="h-8 rounded-lg text-[11px] shadow-soft-sm hover:bg-slate-50"
+                  className="h-8 rounded-lg text-[11px] hover:bg-slate-50"
                 >
                   <Save className="mr-1 size-3" />
                   저장

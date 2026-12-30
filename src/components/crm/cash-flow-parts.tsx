@@ -130,7 +130,7 @@ export function WonInput({
       }}
       inputMode="numeric"
       aria-label={label}
-      className={cn("rounded-lg border border-border bg-background px-2 text-right tabular-nums text-foreground", FOCUS_RING, className)}
+      className={cn("rounded-lg border border-border bg-background px-2 text-right tabular-nums text-foreground shadow-well", FOCUS_RING, className)}
     />
   );
 }
