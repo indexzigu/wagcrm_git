@@ -72,16 +72,16 @@ export function KatalkPage() {
   return (
     <CrmShell>
       <div className="flex h-full min-h-[32rem] w-full flex-col px-5 pb-5 pt-5 md:px-8">
-        <Tabs value={tab} onValueChange={changeTab} className="min-h-0 flex-1 gap-0 rounded-2xl border border-border bg-card shadow-ambient">
+        <Tabs value={tab} onValueChange={changeTab} className="min-h-0 flex-1 gap-0 rounded-2xl border border-transparent bg-card shadow-ambient">
           <div data-testid="katalk-toolbar" className="flex min-h-12 shrink-0 flex-wrap items-center gap-4 border-b border-border px-5 py-3">
-            <TabsList className="mr-auto h-9 bg-transparent p-0">
+            <TabsList className="mr-auto h-9 bg-transparent p-0 shadow-none">
               <TabsTrigger value="talk" className={TAB_CLASS}>대화</TabsTrigger>
               <TabsTrigger value="files" className={TAB_CLASS}>파일</TabsTrigger>
               <TabsTrigger value="upload" className={TAB_CLASS}>업로드</TabsTrigger>
               {!isOperator && <TabsTrigger value="manage" className={TAB_CLASS}>방 관리</TabsTrigger>}
             </TabsList>
             {searchTab && (
-              <InputGroup className="h-9 rounded-lg border border-slate-200 bg-white shadow-soft-sm sm:w-72">
+              <InputGroup className="h-9 rounded-lg border border-well-edge bg-well shadow-well sm:w-72">
                 <InputGroupAddon>
                   <SearchIcon aria-hidden className="size-4 text-muted-foreground" />
                 </InputGroupAddon>
@@ -93,7 +93,7 @@ export function KatalkPage() {
                   aria-label={SEARCH_LABELS[searchTab]}
                   title="두 글자부터 찾습니다"
                   maxLength={100}
-                  className="h-full text-xs md:text-xs"
+                  className="h-full text-xs md:text-xs md:text-xs"
                 />
               </InputGroup>
             )}

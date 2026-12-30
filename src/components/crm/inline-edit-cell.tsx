@@ -152,7 +152,7 @@ export function InlineEditCell({
         <Select value={displayValue} onValueChange={handleSelectChange}>
           <SelectTrigger
             className={cn(
-              "h-8 w-full rounded-md border-transparent bg-transparent px-2 text-xs shadow-none hover:bg-slate-100 focus:ring-0 transition-colors",
+              "h-8 w-full rounded-md border-transparent bg-transparent bg-none px-2 text-xs shadow-none hover:bg-slate-100 focus:ring-0 transition-colors",
               flashError && "border-status-urgent bg-status-urgent-bg text-status-urgent-text"
             )}
           >

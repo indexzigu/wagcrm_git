@@ -49,7 +49,7 @@ import {
  */
 
 /** 흰 패널 표면 — sm 그림자 + 헤어라인(P8 Elevation Ladder: 화면에 여러 개 = sm). */
-const PANEL = "rounded-2xl border border-border bg-card shadow-soft-sm overflow-hidden text-sm text-card-foreground";
+const PANEL = "rounded-2xl border border-transparent bg-card shadow-soft-sm overflow-hidden text-sm text-card-foreground";
 /** 2~4줄 공통 좌우 비율 — 줄마다 세로 이음매가 같은 x 에 선다. */
 const SEAM = "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]";
 
@@ -549,7 +549,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
 
   return (
     <CrmShell>
-      <main className="min-h-full bg-slate-50 px-5 pb-8 pt-5 md:px-8">
+      <main className="min-h-full bg-ground px-5 pb-8 pt-5 md:px-8">
         <div className="space-y-6">
           {/* =========================================================================
              ROW 1: 목표 판(진한 청록) + 흰 지표 2칸 (data-band="kpi-strip")

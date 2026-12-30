@@ -681,7 +681,7 @@ export default function EmailSendModal({
                   type="button"
                   disabled={isBusy}
                   onClick={handleClose}
-                  className="px-5 py-2 text-sm text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 font-bold transition-[background-color,opacity] disabled:opacity-50"
+                  className="px-5 py-2 text-sm text-slate-600 border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed rounded-lg hover:bg-slate-50 font-bold transition-[background-color,opacity] disabled:opacity-50"
                 >
                   취소
                 </button>
@@ -706,7 +706,7 @@ export default function EmailSendModal({
                   type="button"
                   disabled={isBusy}
                   onClick={() => { setPreview(null); setError(null); setStep('IDLE'); }}
-                  className="px-5 py-2 text-sm text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 font-bold transition-[background-color,opacity] disabled:opacity-50"
+                  className="px-5 py-2 text-sm text-slate-600 border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed rounded-lg hover:bg-slate-50 font-bold transition-[background-color,opacity] disabled:opacity-50"
                 >
                   뒤로
                 </button>
@@ -736,7 +736,7 @@ export default function EmailSendModal({
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="px-5 py-2 text-sm text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 font-bold transition-[background-color,opacity]"
+                  className="px-5 py-2 text-sm text-slate-600 border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed rounded-lg hover:bg-slate-50 font-bold transition-[background-color,opacity]"
                 >
                   {step === 'MAIL_FAILED' ? '메일 보내지 않고 닫기' : '닫기'}
                 </button>

@@ -736,7 +736,7 @@ export function SettlementSection({
                           type="button"
                           disabled={issuingKey === `${campaign.id}:${slot.field}`}
                           onClick={() => void handleIssue(slot)}
-                          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 shadow-soft-sm transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"
+                          className="rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2 py-1 text-[10px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"
                         >
                           {issuingKey === `${campaign.id}:${slot.field}` ? "전송 중" : "홈택스 발행"}
                         </button>
@@ -750,7 +750,7 @@ export function SettlementSection({
                           setOpenReceiptSlot(slot.field);
                           void handleCheckReceipt();
                         }}
-                        className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 shadow-soft-sm transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"
+                        className="rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2 py-1 text-[10px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"
                       >
                         {/* ⛔ 상태마다 다른 말을 쓰지 않는다 — 첫 조회든 재조회든 같은 동작이다
                             (ss-copy 「한 액션 한 표기」). 칸 제목이 이미 대상을 말한다. */}

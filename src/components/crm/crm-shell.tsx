@@ -16,7 +16,7 @@ type CrmShellProps = {
  */
 export function CrmShell({ children }: CrmShellProps) {
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-background">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-ground">
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {/* scrollbar-gutter: 데스크톱 CRM 전 페이지의 실제 세로 스크롤러가 이 div다 —
             스크롤바 등장/소멸로 콘텐츠 폭이 튀는 것을 자리 예약으로 원천 차단(오너 반복 지적 2026-07-23, P8 등재). */}

@@ -147,7 +147,7 @@ export function StoryInboxGrid({
                       <button
                         type="button"
                         onClick={() => classify(s.id, s.displayName, "UNREVIEWED")}
-                        className="flex-1 rounded-md border border-slate-200 py-1 text-[11px] font-medium text-slate-500 hover:bg-slate-50"
+                        className="flex-1 rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed py-1 text-[11px] font-medium text-slate-500 hover:bg-slate-50"
                       >
                         {now === "CAMPAIGN" ? "✓ 캠페인 홍보" : "무관"} (되돌리기)
                       </button>

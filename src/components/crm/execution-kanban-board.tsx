@@ -235,31 +235,31 @@ function ExecutionColumn({
     <div
       ref={setNodeRef}
       className={cn(
-        "crm-horizontal-accent flex w-[300px] flex-none shrink-0 flex-col overflow-hidden rounded-xl border bg-card shadow-soft-sm transition-colors",
+        "crm-horizontal-accent flex w-[300px] flex-none shrink-0 flex-col overflow-hidden rounded-xl border transition-colors",
         droppable && isOver
           ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
-          : "border-border",
+          : "border-transparent",
       )}
     >
-      <div className="border-b px-4 py-3 border-border">
+      <div className="px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <h3 className="truncate text-[12px] font-semibold text-foreground">
                 {meta.title}
               </h3>
-              <span className="inline-flex shrink-0 items-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-slate-600">
+              <span className="inline-flex shrink-0 items-center rounded-full bg-card px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-slate-600">
                 {column.length}
               </span>
             </div>
             <div className="mt-2 flex items-center gap-1.5 text-[10px] text-slate-600">
               <div className="flex items-center gap-0.5">
-                <span className="text-slate-500">지연</span>
+                <span className="text-slate-600">지연</span>
                 <span className="font-semibold">{delayedCount}</span>
               </div>
               <span className="text-slate-300">/</span>
               <div className="flex items-center gap-0.5">
-                <span className="text-slate-500">미입력</span>
+                <span className="text-slate-600">미입력</span>
                 <span className="font-semibold">{missingSalesCount}</span>
               </div>
             </div>
@@ -280,7 +280,7 @@ function ExecutionColumn({
 
       <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-2 py-2">
         {column.length === 0 && !(droppable && isOver) ? (
-          <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/80 px-4 py-10 text-center text-xs text-muted-foreground">
+          <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-300 px-4 py-10 text-center text-xs text-slate-600">
             {meta.emptyLabel}
           </div>
         ) : (

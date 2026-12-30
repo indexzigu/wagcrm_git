@@ -108,6 +108,16 @@
   --shadow-soft-hover: var(--shadow-soft-hover);
   --shadow-ambient: var(--shadow-ambient);
   --shadow-overlay: var(--shadow-overlay);
+  /* 누르는 맛 축(값·이유는 :root 「누르는 맛」 블록) */
+  --shadow-key: var(--shadow-key);
+  --shadow-key-primary: var(--shadow-key-primary);
+  --shadow-key-pressed: var(--shadow-key-pressed);
+  --shadow-well: var(--shadow-well);
+  --shadow-thumb: var(--shadow-thumb);
+  --color-ground: var(--ground);
+  --color-key-edge: var(--key-edge);
+  --color-well: var(--well);
+  --color-well-edge: var(--well-edge);
   --radius-soft: 12px;
   --radius-softer: 16px;
   --animate-fade-in-up: fade-in-up var(--duration-normal) ease-out;
@@ -239,6 +249,23 @@
      (#42526E)인 것도 의도다 — 순색 네이비를 이 블러(80px)에 얹으면 헤일로가 무겁게
      깔린다. 새 값이 아니라 이름 없던 관례에 이름을 준 것이다. */
   --shadow-ambient: 0 24px 80px rgba(66, 82, 110, 0.08);
+  /* 누르는 맛 (오너 선택 2026-12-30: 판 높이 1 + 버튼 깊이 3~4 사이).
+     높이(elevation)와 다른 축이다 — 볼록(key)은 「누를 수 있다」, 오목(well)은 「담는 자리」(검색칸·분할 버튼
+     트레이)를 말한다. 표시용 숫자 칸·막대·배지에는 쓰지 않는다. 선택된 토글은 볼록하지 않다(selection-tone.ts).
+     그림자 한 겹은 8% 이하, 세기는 겹 수로 낸다. 면(--face-*)은 반투명 덧칠이라 아래 bg-* 색과 hover 색이 살아 있다.
+     여기 값은 터치 기기용 기본(평평함 = 종전 모습)이고, 마우스가 있는 기기 값은 바로 아래 미디어 블록이 정한다
+     — 모바일 프레스 언어(P8 딤·틴트)를 바꾸지 않기 위해서다. */
+  --shadow-key: 0 0 #0000;
+  --shadow-key-primary: 0 0 #0000;
+  --shadow-key-pressed: 0 0 #0000;
+  --shadow-well: 0 0 #0000;
+  --shadow-thumb: 0 0 #0000;
+  --face-key: none;
+  --face-key-primary: none;
+  --ground: #F8FAFC;
+  --key-edge: rgba(15, 23, 42, 0.08);
+  --well: #FFFFFF;
+  --well-edge: #E2E8F0;
   --shadow-card-inset: inset 0 1px 0 rgba(255, 255, 255, 0.6);
   --glass-bg: rgba(255, 255, 255, 0.85);
   --glass-blur: 16px;
@@ -307,6 +334,25 @@
   --glow-opacity-hover: 0.4;
   --highlight-gradient: linear-gradient(135deg, rgba(255, 255, 255, 0.8) 0%, transparent 50%, transparent 100%);
   --stagger-delay: 50ms;
+}
+
+/* 누르는 맛 — 마우스가 있는 기기(데스크톱) 값. 토큰 뜻은 위 :root 「누르는 맛」 주석. */
+@media (hover: hover) and (pointer: fine) {
+  :root {
+    --shadow-key: inset 0 1px 0 #FFFFFF, 0 1px 1px rgba(15, 35, 42, 0.08), 0 1px 2px rgba(15, 35, 42, 0.08), 0 2px 3px rgba(15, 35, 42, 0.04);
+    --shadow-key-primary: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 1px 1px rgba(15, 35, 42, 0.08), 0 1px 2px rgba(15, 35, 42, 0.08), 0 2px 3px rgba(15, 35, 42, 0.08), 0 3px 5px rgba(15, 35, 42, 0.04);
+    --shadow-key-pressed: inset 0 1px 1px rgba(15, 35, 42, 0.08), inset 0 2px 3px rgba(15, 35, 42, 0.08);
+    --shadow-well: inset 0 1px 1px rgba(15, 35, 42, 0.07), inset 0 1px 3px rgba(15, 35, 42, 0.08);
+    --shadow-thumb: 0 1px 1px rgba(15, 35, 42, 0.08), 0 1px 2px rgba(15, 35, 42, 0.08), 0 2px 3px rgba(15, 35, 42, 0.08);
+    --face-key: linear-gradient(rgba(15, 60, 72, 0), rgba(15, 60, 72, 0.075));
+    --face-key-primary: linear-gradient(rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0.13));
+    --ground: #F0F3F5;
+    --key-edge: #BECACF;
+    --well: #E0E8EA;
+    --well-edge: #C3CED3;
+    /* 판은 테두리 대신 옅은 접촉 그림자로 바탕과 나눈다(판 높이 1). */
+    --shadow-ambient: 0 24px 80px rgba(66, 82, 110, 0.08), 0 1px 2px rgba(15, 35, 42, 0.08), 0 1px 3px rgba(15, 35, 42, 0.04);
+  }
 }
 
 .dark {

@@ -297,7 +297,7 @@ function CandidateCard({
             type="button"
             disabled={busy}
             onClick={onDismiss}
-            className="h-7 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            className="h-7 rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2.5 text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-50"
           >
             이 메일이 아님
           </button>
@@ -1004,7 +1004,7 @@ export function CampaignInvoiceSlot({
               setDialogOpen(true);
               requestScan("manual");
             }}
-            className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 shadow-soft-sm transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"
+            className="rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2 py-1 text-[10px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"
           >
             {scanLoading ? "조회 중" : "조회"}
           </button>

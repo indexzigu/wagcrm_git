@@ -16,6 +16,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
+import { WELL_SURFACE } from "@/lib/depth-tone";
 
 export type SegmentOption<T extends string> = { value: T; label: string };
 
@@ -86,7 +87,8 @@ export function SegmentToggle<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex h-9 shrink-0 items-center rounded-lg border border-slate-200 bg-white p-1",
+        "inline-flex h-9 shrink-0 items-center rounded-lg border p-1",
+        WELL_SURFACE,
         slide && "relative",
         className
       )}
@@ -96,7 +98,7 @@ export function SegmentToggle<T extends string>({
           aria-hidden="true"
           className={cn(
             SELECTED_TOGGLE,
-            "absolute left-1 top-[3px] h-7 w-16 rounded-md",
+            "bg-primary-tint shadow-thumb absolute left-1 top-[3px] h-7 w-16 rounded-md",
             still
               ? "transition-none"
               : "transition-transform duration-200 ease-[cubic-bezier(.23,1,.32,1)] motion-reduce:transition-none",
@@ -120,12 +122,12 @@ export function SegmentToggle<T extends string>({
             onClick={(e) => change(opt.value, e.detail === 0 ? "keyboard" : "pointer")}
             onKeyDown={(e) => handleKeyDown(e, i)}
             className={cn(
-              "h-7 rounded-md px-2.5 text-[11px] transition-colors",
+              "h-7 rounded-md px-2.5 text-xs transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
               slide && "relative w-16 px-0",
               selected
-                ? cn(SELECTED_TOGGLE, slide && "bg-transparent")
-                : cn(UNSELECTED_TOGGLE, "hover:text-slate-900")
+                ? cn(SELECTED_TOGGLE, slide ? "bg-transparent" : "bg-primary-tint shadow-thumb")
+                : cn(UNSELECTED_TOGGLE, "text-slate-600 hover:text-slate-900")
             )}
           >
             {opt.label}

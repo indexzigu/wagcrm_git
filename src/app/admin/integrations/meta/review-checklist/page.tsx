@@ -19,7 +19,7 @@ export default async function MetaReviewChecklistPage() {
 
   return (
     <CrmShell>
-      <main className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
+      <main className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/70 bg-[rgba(255,255,255,0.62)] shadow-ambient backdrop-blur">
           {/* 제어 탑바 */}
           <div className="crm-topbar flex flex-col gap-4 border-b border-border/70 px-5 py-3 sm:flex-row sm:items-center sm:justify-between shrink-0 bg-white/40">

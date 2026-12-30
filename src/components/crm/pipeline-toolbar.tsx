@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { ViewMode } from "@/hooks/use-stage-filter";
 import type { ExecutionQuickFilter } from "@/lib/execution-quick-filters";
-import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
+import { SELECTED_FLAT, SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 import { cn } from "@/lib/utils";
 import { SegmentToggle, type SegmentChangeSource } from "./segment-toggle";
 
@@ -64,7 +64,7 @@ export function PipelineToolbar({
               variant="outline"
               size="sm"
               aria-pressed={selected}
-              className={cn(selected ? cn(SELECTED_TOGGLE, "border-transparent hover:text-primary") : UNSELECTED_TOGGLE)}
+              className={cn("h-9 rounded-lg text-xs", selected ? cn(SELECTED_TOGGLE, SELECTED_FLAT, "hover:text-primary") : cn(UNSELECTED_TOGGLE, "text-slate-700"))}
               onClick={() => onQuickFilterChange(filter.value)}
             >
               {filter.label} <span className="tabular-nums">{counts[filter.value]}</span>
@@ -76,6 +76,7 @@ export function PipelineToolbar({
         <Button
           variant={showSettled ? "secondary" : "outline"}
           size="sm"
+          className="h-9 rounded-lg text-xs"
           onClick={() => onShowSettledChange(!showSettled)}
         >
           {showSettled ? "진행 중인 캠페인 보기" : "정산 및 종료 캠페인 보기"}

@@ -81,6 +81,7 @@ import {
   hasNoNextCampaign,
   isDormantForReview,
 } from "@/lib/seller-segment";
+import { KEY_SURFACE } from "@/lib/depth-tone";
 import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 
 type SellerRow = SellerSummary;
@@ -452,7 +453,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
               ctx.onAnalyze(row.id);
             }}
             title="AI 분석 실행 (1~2분 소요)"
-            className="inline-flex items-center gap-1 rounded-md border border-input bg-transparent px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400"
+            className="inline-flex items-center gap-1 rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400"
           >
             {isAnalyzing ? (
               <>
@@ -875,9 +876,9 @@ export function SellersManagement({
 
   return (
     <CrmShell>
-      {/* overflow-clip(≠ hidden): 모양은 같게 잘라 내되 스크롤 컨테이너를 만들지 않는다 —
-          그래야 아래 비교 선택 바의 sticky bottom-0 이 CrmShell 의 실제 스크롤 영역에 붙는다. */}
-      <section className="flex min-h-0 flex-1 flex-col overflow-clip px-5 pb-5 pt-5 md:px-8">
+      {/* 이 구획에는 overflow 를 걸지 않는다 — hidden 이면 판 그림자가 잘리고, 스크롤 컨테이너가 생겨
+          아래 비교 선택 바의 sticky bottom-0 이 CrmShell 의 실제 스크롤 영역에 붙지 못한다. */}
+      <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
         {/* 1줄 통계 요약 바 (유리 박스 외부 상단 배치)
 
             플랫폼별 hue(인스타=emerald · 유튜브=red · X=sky · 총캠페인=amber)를 회수했다 —
@@ -892,7 +893,7 @@ export function SellersManagement({
             없고, ThemeProvider 도 classList 토글도 없다(globals.css 주석도 ".dark는 현재 미사용(확인됨)").
             회수한 줄을 새로 쓰면서 죽은 분기를 같이 저술할 이유가 없어 뺐다. 레포의 나머지 dark: 는
             이 작업 범위가 아니다 — 다크모드를 켜게 되면 그때 일괄로 다룰 일이다. */}
-        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs text-slate-600 shadow-soft-sm shrink-0">
+        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-transparent bg-card px-4 py-2.5 text-xs text-slate-600 shadow-soft-sm shrink-0">
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="font-medium">전체 셀러:</span>
             <span className="font-semibold text-slate-800">{sellers.length}명</span>
@@ -919,7 +920,7 @@ export function SellersManagement({
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-clip rounded-2xl border border-border bg-card shadow-ambient">
+        <div className="flex min-h-0 flex-1 flex-col overflow-clip rounded-2xl border border-transparent bg-card shadow-ambient">
           {dataSource === "mock" && dataSourceMessage ? (
             <div className="px-5 pt-5">
               <DataSourceBanner message={dataSourceMessage} />
@@ -940,7 +941,7 @@ export function SellersManagement({
                 { value: "dormant", label: "휴면" },
               ]}
             />
-            <InputGroup className="ml-auto w-48 shrink-0 border border-slate-200 bg-white h-9 rounded-lg shadow-soft-sm">
+            <InputGroup className="ml-auto w-48 shrink-0 border border-well-edge bg-well shadow-well h-9 rounded-lg">
               <InputGroupAddon>
                 {localQuery !== query ? (
                   <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-muted-foreground" />
@@ -968,7 +969,7 @@ export function SellersManagement({
                 placeholder="검색"
                 id="seller-list-search"
                 aria-label="셀러 검색"
-                className="h-full border-0 focus-visible:ring-0 text-xs"
+                className="h-full border-0 focus-visible:ring-0 text-xs md:text-xs"
               />
             </InputGroup>
             {/* 검색 상태 스크린리더 고지 (4.1.3) */}
@@ -1018,7 +1019,7 @@ export function SellersManagement({
                   "h-7 rounded-md border px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50",
                   noNextApplied
                     ? cn(SELECTED_TOGGLE, "border-primary/30")
-                    : cn(UNSELECTED_TOGGLE, "border-slate-200 bg-white hover:text-slate-900"),
+                    : cn(UNSELECTED_TOGGLE, KEY_SURFACE, "text-slate-700 hover:text-slate-900"),
                 )}
               >
                 다음 캠페인 없는 셀러만

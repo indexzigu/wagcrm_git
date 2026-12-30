@@ -637,9 +637,9 @@ export default function OutreachPage() {
         />
       ) : (
         <CrmShell>
-          <section className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
+          <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
           {loading ? (
-          <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+          <div className="flex h-64 items-center justify-center text-sm text-slate-600">
             로딩 중...
           </div>
         ) : (
@@ -731,7 +731,7 @@ export default function OutreachPage() {
             <RecampaignAlertsCard className="mb-4 shrink-0" />
 
             {/* 카드 컨테이너 */}
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-ambient">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-transparent bg-card shadow-ambient">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-3">
                 {/* Stage Filter Tabs */}
                 <div className="flex items-center gap-1.5">
@@ -783,7 +783,7 @@ export default function OutreachPage() {
                       placeholder="셀러, 판매 조건, 거래처 검색..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-9 h-9 w-full text-xs bg-white shadow-soft-sm"
+                      className="pl-9 h-9 w-full border-well-edge bg-well text-xs shadow-well placeholder:text-slate-600 md:text-xs"
                     />
                   </div>
                   <SegmentToggle
@@ -795,7 +795,7 @@ export default function OutreachPage() {
                   <Button
                     variant="default"
                     size="sm"
-                    className="rounded-lg bg-primary px-3.5 text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/95 h-9 text-xs"
+                    className="rounded-lg bg-primary px-3.5 text-primary-foreground hover:bg-primary/95 h-9 text-xs"
                     onClick={() => setCreateOpen(true)}
                   >
                     <Plus className="mr-1.5 size-4" />
@@ -806,7 +806,7 @@ export default function OutreachPage() {
 
             {/* Content Body */}
             {viewMode === "board" ? (
-              <div className="min-h-0 flex-1 overflow-x-auto bg-background p-4">
+              <div className="min-h-0 flex-1 overflow-x-auto bg-ground p-4">
                 <DndContext
                   // 안정적 id — dnd-kit의 aria-describedby 모듈 카운터가 SSR/클라 하이드레이션
                   // 미스매치를 내는 것을 방지(결정론화). ExecutionKanbanBoard와 동일.
@@ -834,7 +834,7 @@ export default function OutreachPage() {
                       <Button
                         onClick={() => setCreateOpen(true)}
                         variant="outline"
-                        className="w-full border-dashed border-border hover:border-primary/50 hover:bg-muted/60 hover:text-primary transition-colors flex items-center justify-center gap-1.5 h-10 rounded-xl"
+                        className="w-full border-dashed border-slate-300 bg-transparent bg-none shadow-none hover:border-primary/50 hover:bg-muted/60 hover:text-primary transition-colors flex items-center justify-center gap-1.5 h-10 rounded-xl"
                       >
                         <Plus className="size-4" />
                         <span className="text-xs font-semibold">테스크 추가</span>
@@ -1243,10 +1243,10 @@ function WorkspaceSection({
   return (
     <section
       className={cn(
-        "overflow-hidden rounded-2xl border shadow-soft-sm w-full min-w-0 flex flex-col h-full transition-colors",
+        "overflow-hidden rounded-2xl border w-full min-w-0 flex flex-col h-full transition-colors",
         isDropTarget
           ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
-          : "border-border bg-card",
+          : "border-transparent",
       )}
     >
       <div className={cn("px-5 py-4 shrink-0", !isCollapsed && "border-b border-border")}>
@@ -1580,7 +1580,7 @@ function SalesTaskDetailPanel({
         </p>
         
         <Tabs defaultValue={task.status === "TESTING" ? "testing" : task.status === "PROPOSED" ? "proposal" : "negotiation"} className="w-full">
-          <TabsList className="w-full grid grid-cols-3 h-8 bg-muted/40 p-0.5 rounded-lg mb-4">
+          <TabsList className="w-full grid grid-cols-3 h-8 p-0.5 rounded-lg mb-4">
             <TabsTrigger value="proposal" className="text-[10px] h-7 rounded-md data-[state=active]:shadow-soft-sm">제안 메시지</TabsTrigger>
             <TabsTrigger value="negotiation" className="text-[10px] h-7 rounded-md data-[state=active]:shadow-soft-sm">협의 메모</TabsTrigger>
             <TabsTrigger value="testing" className="text-[10px] h-7 rounded-md data-[state=active]:shadow-soft-sm">테스트 메모</TabsTrigger>

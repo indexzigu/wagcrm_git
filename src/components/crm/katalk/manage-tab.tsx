@@ -21,7 +21,7 @@ import { SearchableDropdown } from "@/components/crm/searchable-dropdown";
 import { roomId } from "@/lib/kakao/archive-types";
 import { ROOM_STATUS_LABELS } from "@/lib/kakao/room-status";
 import { formatDate, formatNumber } from "@/lib/format";
-import { SELECTED_TOGGLE } from "@/lib/selection-tone";
+import { SELECTED_FLAT, SELECTED_TOGGLE } from "@/lib/selection-tone";
 import { cn } from "@/lib/utils";
 import { buildMappingOptions } from "./mapping-options";
 import type { CampaignOption, CollectorType, ManageRoom, MappingOption, PartnerOption, SellerOption } from "./types";
@@ -268,7 +268,7 @@ export function KatalkManageTab() {
                       setConfirming(true);
                     }}
                   >
-                    <SelectTrigger aria-label={`${name} 수집 방법`} className={cn(CONTROL, "w-full border-border bg-background bg-clip-padding")}>
+                    <SelectTrigger aria-label={`${name} 수집 방법`} className={cn(CONTROL, "w-full")}>
                       <SelectValue placeholder={NO_VALUE} />
                     </SelectTrigger>
                     <SelectContent position="popper" align="start">
@@ -328,7 +328,7 @@ export function KatalkManageTab() {
                             className={cn(
                               CONTROL,
                               "w-14 px-0",
-                              on && cn(SELECTED_TOGGLE, "border-primary/30 hover:bg-primary/15 hover:text-primary"),
+                              on && cn(SELECTED_TOGGLE, SELECTED_FLAT, "hover:bg-primary/15 hover:text-primary"),
                             )}
                             disabled={isSaving || !room.mapped}
                             onClick={() => patchRoom(room, { status: on ? "ACTIVE" : status })}

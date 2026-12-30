@@ -530,7 +530,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
         ]}
       />
 
-      <div className="flex flex-col rounded-2xl border border-border bg-card shadow-ambient">
+      <div className="flex flex-col rounded-2xl border border-transparent bg-card shadow-ambient">
         <div className="flex min-h-12 shrink-0 flex-col gap-3 border-b border-border px-5 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             {/* 기간 단위 — 기간 이동(‹ ›)이 이 값을 읽어 단위를 정한다. 리뉴얼 전처럼 카드 도구줄 왼쪽 끝(페이지 머리 없음). */}
@@ -540,7 +540,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
               onValueChange={(value) => setFilter("viewType", value === "year" ? "year" : "month")}
               ariaLabel="기간 단위"
             />
-            <div className="flex h-9 min-w-48 items-center justify-between gap-2 rounded-lg border border-border/80 bg-white px-2 shadow-soft-sm">
+            <div className="flex h-9 min-w-48 items-center justify-between gap-2 rounded-lg border border-key-edge bg-card bg-(image:--face-key) px-2 shadow-key">
               <button
                 type="button"
                 onClick={() => {
@@ -576,7 +576,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <InputGroup className="h-9 w-full border border-slate-200 bg-white shadow-soft-sm sm:w-64">
+            <InputGroup className="h-9 w-full border border-well-edge bg-well shadow-well sm:w-64">
               <InputGroupAddon>
                 <Search className="size-4 text-muted-foreground" />
               </InputGroupAddon>
@@ -599,11 +599,11 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
                   const val = (e.target as HTMLInputElement).value;
                   debouncedSetFilter(val);
                 }}
-                className="h-full text-xs"
+                className="h-full text-xs md:text-xs"
               />
             </InputGroup>
             <AdminOnly>
-              <Button size="sm" variant="outline" onClick={() => setTaxFilingOpen(true)}>
+              <Button size="sm" variant="outline" className="h-9 rounded-lg text-xs" onClick={() => setTaxFilingOpen(true)}>
                 <FileText data-icon="inline-start" />
                 세무 처리
                 {taxPendingCount != null && taxPendingCount > 0 ? (
@@ -616,6 +616,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
             </AdminOnly>
             <Button
               size="sm"
+              className="h-9 rounded-lg text-xs"
               variant="outline"
               onClick={() => void handleRefresh()}
               disabled={loading}

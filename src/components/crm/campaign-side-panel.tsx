@@ -756,7 +756,7 @@ export function CampaignSidePanel({
                       if (result.data) onCampaignUpdated(result.data);
                     }}
                   >
-                    <SelectTrigger className="h-8 w-full border-transparent bg-transparent px-2 text-xs font-semibold text-slate-800 shadow-none focus:ring-0">
+                    <SelectTrigger className="h-8 w-full border-transparent bg-transparent bg-none px-2 text-xs font-semibold text-slate-800 shadow-none focus:ring-0">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

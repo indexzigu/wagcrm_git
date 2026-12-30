@@ -83,7 +83,7 @@ export default function CourierChoiceDialog({ groups, onCancel, onConfirm }: Cou
         <button
           type="button"
           onClick={onCancel}
-          className="px-5 py-2 text-sm text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 font-bold transition-colors"
+          className="px-5 py-2 text-sm text-slate-600 border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed rounded-lg hover:bg-slate-50 font-bold transition-colors"
         >
           취소
         </button>

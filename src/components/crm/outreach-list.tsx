@@ -182,7 +182,7 @@ export function OutreachCardContent({
   // 종전 amber/blue/indigo 3색은 globals.css 밖 hue 였고 종류를 색으로 갈라 무지개를 만들었다.
   const cardBorder = followUp
     ? "border-status-info/20 bg-card border-l-4 border-l-status-info shadow-soft-sm"
-    : "border-slate-200 bg-card shadow-soft-sm";
+    : "border-transparent bg-card shadow-soft-sm";
 
   return (
     <div

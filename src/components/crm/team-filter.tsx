@@ -33,7 +33,7 @@ export function TeamFilter({ teams, selectedTeamId, onSelect }: TeamFilterProps)
   if (teams.length === 0) {
     return (
       <Select disabled>
-        <SelectTrigger size="sm" className="rounded-lg border-slate-200 bg-white px-3">
+        <SelectTrigger size="sm" className="rounded-lg px-3">
           <SelectValue>
             <Users className="size-3.5" />
             <span className="truncate">전체 팀</span>
@@ -55,7 +55,7 @@ export function TeamFilter({ teams, selectedTeamId, onSelect }: TeamFilterProps)
       value={selectedTeamId ?? ALL_TEAMS_VALUE}
       onValueChange={handleValueChange}
     >
-      <SelectTrigger size="sm" className="rounded-lg border-slate-200 bg-white px-3">
+      <SelectTrigger size="sm" className="rounded-lg px-3">
         <SelectValue>
           {!selectedTeamId && <Users className="size-3.5" />}
           <span className="truncate">{label}</span>

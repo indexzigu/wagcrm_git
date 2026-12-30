@@ -754,7 +754,7 @@ export function SellerDetailContent({
                       href={url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex w-fit max-w-full items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                      className="inline-flex w-fit max-w-full items-center gap-1.5 rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                     >
                       <ExternalLink className="size-3 shrink-0" />
                       <span className="truncate">{url}</span>
