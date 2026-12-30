@@ -5,7 +5,7 @@ export default function OutreachLoading() {
   return (
     <CrmShell>
       <div className="flex min-h-[calc(100dvh+1px)] md:min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-transparent bg-card shadow-ambient">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-panel-edge bg-card shadow-ambient">
           {/* 도구줄: 단계 탭 · 검색 · 보기 전환 · 테스크 등록이 한 줄(페이지 머리 없음) */}
           <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-3">
             <Skeleton className="h-9 w-48 rounded-lg" />

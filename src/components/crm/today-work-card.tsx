@@ -154,7 +154,7 @@ export function TodayWorkCard({
   return (
     <div
       data-slot="card"
-      className="flex flex-1 flex-col rounded-2xl border border-transparent bg-card shadow-soft-sm overflow-hidden text-sm text-card-foreground"
+      className="flex flex-1 flex-col rounded-2xl border border-panel-edge bg-card shadow-soft-sm overflow-hidden text-sm text-card-foreground"
     >
       <div className="flex flex-1 flex-col">
         {/* 카드 헤더: 순수 <h2> 제목만 둔다 */}

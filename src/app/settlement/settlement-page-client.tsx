@@ -530,7 +530,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
         ]}
       />
 
-      <div className="flex flex-col rounded-2xl border border-transparent bg-card shadow-ambient">
+      <div className="flex flex-col rounded-2xl border border-panel-edge bg-card shadow-ambient">
         <div className="flex min-h-12 shrink-0 flex-col gap-3 border-b border-border px-5 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             {/* 기간 단위 — 기간 이동(‹ ›)이 이 값을 읽어 단위를 정한다. 리뉴얼 전처럼 카드 도구줄 왼쪽 끝(페이지 머리 없음). */}

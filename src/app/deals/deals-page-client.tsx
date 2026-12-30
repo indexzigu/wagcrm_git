@@ -250,7 +250,7 @@ export function DealsPageClient({
       <CrmShell>
         <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
           {/* 테이블 카드 컨테이너 */}
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-transparent bg-card shadow-ambient">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-panel-edge bg-card shadow-ambient">
             {/* 탭 & 조작 도구 인라인 배치 (CSV 제거) */}
             <section className="flex min-h-12 shrink-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border px-5 py-3">
               <Tabs value={activeTab} onValueChange={(v) => setFilter("tab", v)}>
@@ -306,7 +306,7 @@ export function DealsPageClient({
                     }}
                     placeholder="판매 조건 검색 (2글자 이상)"
                     aria-label="판매 조건 검색"
-                    className="h-full text-xs md:text-xs md:text-xs"
+                    className="h-full text-xs md:text-xs"
                   />
                 </InputGroup>
                 <FilterPopover

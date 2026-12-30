@@ -149,7 +149,7 @@ export function PartnersManagement({
   return (
     <CrmShell>
       <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-transparent bg-card shadow-ambient">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-panel-edge bg-card shadow-ambient">
           {dataSource === "mock" && dataSourceMessage ? (
             <div className="px-5 pt-5">
               <DataSourceBanner message={dataSourceMessage} />
@@ -184,7 +184,7 @@ export function PartnersManagement({
                 }}
                 placeholder="거래처 검색"
                 aria-label="거래처 검색"
-                className="h-full border-0 focus-visible:ring-0 text-xs md:text-xs md:text-xs"
+                className="h-full border-0 focus-visible:ring-0 text-xs md:text-xs"
               />
             </InputGroup>
             {/* 검색 상태 스크린리더 고지 (4.1.3) */}

@@ -24,7 +24,7 @@ function Tabs({
   )
 }
 
-// 비활성 탭 글자 = `text-slate-600` — 기본 변형의 회색 트레이(`bg-well`) 위 4.5:1 이상(depth-tone 계약이 잰다).
+// 비활성 탭 글자 = `text-slate-600` — 기본 변형의 회색 트레이(`bg-tray`) 위 4.5:1 이상(depth-tone 계약이 잰다).
 // 종전 `text-muted-foreground`(목록) 는 그 트레이 위 4.34:1 로 본문 기준 4.5 에 못 미쳤고,
 // 트리거의 `text-foreground/60` 은 알파로 흐린 글자라(4.55 — 트레이 색이 조금만 바뀌어도 미달)
 // 3차 글자 규칙(투명도 대신 토큰, `tertiary-text-contrast.contract.test.ts`)에 어긋났다.
@@ -35,7 +35,7 @@ const tabsListVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-well shadow-well",
+        default: "bg-tray shadow-well",
         line: "gap-1 bg-transparent",
       },
     },

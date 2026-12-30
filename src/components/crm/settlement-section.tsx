@@ -848,7 +848,7 @@ function InvoiceAttachButton({
   return (
     <label
       className={cn(
-        "flex items-center gap-1 cursor-pointer rounded-md bg-white border border-slate-200 px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-50 transition-colors shadow-soft-sm focus-within:ring-2 focus-within:ring-focus-ring",
+        "flex items-center gap-1 cursor-pointer rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-50 transition-colors focus-within:ring-2 focus-within:ring-focus-ring",
         isUploading && "opacity-50 cursor-wait",
       )}
     >

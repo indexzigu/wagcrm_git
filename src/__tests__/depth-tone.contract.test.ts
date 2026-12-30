@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { buttonVariants } from "@/components/ui/button";
 import { SELECTED_FLAT, SELECTED_TOGGLE } from "@/lib/selection-tone";
 import { cn } from "@/lib/utils";
-import { contrast } from "./palette-contrast.contract.test";
+import { contrast, readRootTokens } from "./contrast";
 
 // 누르는 맛 계약 (오너 선택 2026-12-30: 판 높이 1 + 버튼 깊이 3~4 사이).
 const css = readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8");
@@ -32,7 +32,18 @@ describe("누르는 맛 토큰", () => {
     const hex = (name: string) => desktop.match(new RegExp(`${name}: (#[0-9A-F]{6})`))![1];
     expect(contrast("#475569", hex("--well"))).toBeGreaterThanOrEqual(4.5);
     expect(contrast("#475569", hex("--ground"))).toBeGreaterThanOrEqual(4.5);
-    expect(contrast("#0F5F67", "#DDF0F1")).toBeGreaterThanOrEqual(4.5);
+const tokens = readRootTokens(css);
+    expect(contrast(tokens["--primary"], tokens["--primary-tint"])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("터치 기기에서도 판 테두리와 탭 트레이가 남는다(그림자가 없으므로)", () => {
+    const touch = css.slice(css.indexOf(":root {"), start);
+    expect(touch).toContain("--panel-edge: var(--border);");
+    expect(touch).toContain("--column: var(--card);");
+    expect(desktop).toContain("--panel-edge: transparent;");
+    // 기본 탭: 흰 활성 칸이 트레이와 같은 색이면 무엇이 선택됐는지 안 보인다.
+    const tokens = readRootTokens(css);
+    expect(tokens["--tray"].toUpperCase()).not.toBe(tokens["--card"].toUpperCase());
   });
 });
 

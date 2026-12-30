@@ -95,7 +95,7 @@ export function CashFlowClient({ data, initialTab }: { data: CashFlowPageData; i
         <Tabs
           value={tab}
           onValueChange={(next) => openTab(next as CashFlowTab)}
-          className="gap-0 rounded-2xl border border-transparent bg-card shadow-ambient"
+          className="gap-0 rounded-2xl border border-panel-edge bg-card shadow-ambient"
         >
           <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
             <TabsList className="h-9 bg-transparent p-0 shadow-none">

@@ -1550,7 +1550,7 @@ function SellerAssetSection({ sellerId }: { sellerId: string }) {
           </select>
         </div>
         <label
-          className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-input px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary ${
+          className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3 text-xs font-medium text-slate-600 transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary ${
             busy ? "pointer-events-none opacity-50" : ""
           }`}
         >

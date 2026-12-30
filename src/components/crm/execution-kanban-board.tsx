@@ -238,7 +238,7 @@ function ExecutionColumn({
         "crm-horizontal-accent flex w-[300px] flex-none shrink-0 flex-col overflow-hidden rounded-xl border transition-colors",
         droppable && isOver
           ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
-          : "border-transparent",
+          : "border-panel-edge bg-column",
       )}
     >
       <div className="px-4 py-3">

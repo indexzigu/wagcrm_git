@@ -651,7 +651,7 @@ export default function OutreachPage() {
             <div
               role="group"
               aria-label="오늘 할 일"
-              className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs text-slate-600 shadow-soft-sm shrink-0"
+              className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-panel-edge bg-card px-3 py-2 text-xs text-slate-600 shadow-soft-sm shrink-0"
             >
               <span className="px-1 font-medium text-slate-500">오늘 할 일</span>
               {OUTREACH_ATTENTION_ITEMS.map((item) => {
@@ -721,7 +721,7 @@ export default function OutreachPage() {
                 <OutreachMetricsPanel tasks={tasks} nowMs={attentionNowMs} />
               ) : (
                 // 조회에 실패한 채 계산하면 「끝난 건이 없다」고 말해 버린다(불러오는 중은 위에서 골격으로 갈린다).
-                <p role="status" className="text-xs text-muted-foreground">
+                <p role="status" className="text-xs text-slate-600">
                   영업 지표를 불러오지 못했습니다
                 </p>
               )}
@@ -731,7 +731,7 @@ export default function OutreachPage() {
             <RecampaignAlertsCard className="mb-4 shrink-0" />
 
             {/* 카드 컨테이너 */}
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-transparent bg-card shadow-ambient">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-ambient">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-3">
                 {/* Stage Filter Tabs */}
                 <div className="flex items-center gap-1.5">
@@ -1246,14 +1246,14 @@ function WorkspaceSection({
         "overflow-hidden rounded-2xl border w-full min-w-0 flex flex-col h-full transition-colors",
         isDropTarget
           ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
-          : "border-transparent",
+          : "border-panel-edge bg-column",
       )}
     >
       <div className={cn("px-5 py-4 shrink-0", !isCollapsed && "border-b border-border")}>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-xs font-semibold text-foreground truncate">{title}</h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground truncate">
+            <p className="mt-1 text-xs leading-5 text-slate-600 truncate">
               {description}
             </p>
           </div>
@@ -1261,19 +1261,19 @@ function WorkspaceSection({
             {onAdd && !isCollapsed ? (
               <button
                 onClick={onAdd}
-                className="flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+                className="flex h-6 w-6 items-center justify-center rounded-full border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed text-slate-600 transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
                 title="새 테스크 추가"
               >
                 <Plus className="size-3" />
               </button>
             ) : null}
-            <span className="rounded-full border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground">
+            <span className="rounded-full bg-muted px-2.5 py-1 text-xs tabular-nums text-slate-600">
               {count}
             </span>
             {onCollapse && (
               <button
                 onClick={onCollapse}
-                className="flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-slate-50 hover:text-foreground"
+                className="flex h-6 w-6 items-center justify-center rounded-full border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed text-slate-600 transition-colors hover:bg-slate-50 hover:text-foreground"
                 title={isCollapsed ? "단계 펼치기" : "단계 접기"}
               >
                 {isCollapsed ? (
@@ -1322,7 +1322,7 @@ function WorkspaceEmpty({
       <EmptyHeader>
         <EmptyMedia variant="icon">{icon}</EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{description}</EmptyDescription>
+        <EmptyDescription className="text-slate-600">{description}</EmptyDescription>
       </EmptyHeader>
     </Empty>
   );
@@ -1969,7 +1969,7 @@ function TaskAssetSection({ taskId }: { taskId: string }) {
           </select>
         </div>
         <label
-          className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-input px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary ${
+          className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3 text-xs font-medium text-slate-600 transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary ${
             busy ? "pointer-events-none opacity-50" : ""
           }`}
         >

@@ -494,7 +494,7 @@ export function CrmDashboard({
               ]}
             />
 
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-transparent bg-card shadow-ambient">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-ambient">
             {initialData.dataSource === "mock" && initialData.dataSourceMessage ? (
                <div className="px-5 pt-5">
                  <DataSourceBanner message={initialData.dataSourceMessage} />

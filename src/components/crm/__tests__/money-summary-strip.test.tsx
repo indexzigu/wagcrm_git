@@ -68,7 +68,7 @@ describe("MoneySummaryStrip", () => {
     expect(root.className).not.toContain("bg-white/");
     expect(root.className).toContain("bg-card");
     // 테두리 대신 접촉 그림자로 바탕에서 떨어진다(누르는 맛 · 판 높이 1)
-    expect(root.className).toContain("border-transparent");
+    expect(root.className).toContain("border-panel-edge");
     expect(root.className).toMatch(/(^| )shadow-/);
   });
 

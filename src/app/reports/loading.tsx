@@ -6,7 +6,7 @@ export default function ReportsLoading() {
     // /reports/pnl·/reports/inflow 공용 — 페이지 머리 없음(2026-10-21 오너 방침), 카드부터 그린다.
     <CrmShell>
       <div className="flex min-h-[calc(100dvh+1px)] md:min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-transparent bg-card shadow-ambient">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-panel-edge bg-card shadow-ambient">
           {/* Top Bar Skeleton */}
           <div className="crm-topbar flex flex-col gap-4 border-b border-border px-5 py-3 md:flex-row md:items-center md:justify-between shrink-0 bg-card">
             <div className="flex flex-1 items-center gap-3">

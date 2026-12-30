@@ -234,12 +234,12 @@ export default function ClaimList({ campaignNameFilter, orderIdsFilter, unmatche
                 aria-pressed={typeFilter === f.key}
                 title={f.hint}
                 className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
-                  typeFilter === f.key ? SELECTED_TOGGLE : cn(UNSELECTED_TOGGLE, "text-slate-600 hover:text-slate-900")
+                  typeFilter === f.key ? cn(SELECTED_TOGGLE, "bg-primary-tint shadow-thumb") : cn(UNSELECTED_TOGGLE, "text-slate-600 hover:text-slate-900")
                 }`}
               >
                 {f.label}
                 {f.count != null && (
-                  <span className={`ml-1 tabular-nums font-semibold ${typeFilter === f.key ? 'text-primary' : 'text-slate-500'}`}>
+                  <span className={`ml-1 tabular-nums font-semibold ${typeFilter === f.key ? 'text-primary' : 'text-slate-600'}`}>
                     {f.count}
                   </span>
                 )}
@@ -253,7 +253,7 @@ export default function ClaimList({ campaignNameFilter, orderIdsFilter, unmatche
                 onClick={() => setProgressFilter(f.key)}
                 aria-pressed={progressFilter === f.key}
                 className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
-                  progressFilter === f.key ? SELECTED_TOGGLE : cn(UNSELECTED_TOGGLE, "text-slate-600 hover:text-slate-900")
+                  progressFilter === f.key ? cn(SELECTED_TOGGLE, "bg-primary-tint shadow-thumb") : cn(UNSELECTED_TOGGLE, "text-slate-600 hover:text-slate-900")
                 }`}
               >
                 {f.label}
@@ -266,7 +266,7 @@ export default function ClaimList({ campaignNameFilter, orderIdsFilter, unmatche
             placeholder="상품명 검색..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="h-8 w-48 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-focus-ring"
+            className="h-8 w-48 rounded-lg border border-well-edge bg-well px-3 text-xs text-slate-700 shadow-well placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-focus-ring"
           />
         </div>
         <Button variant="outline" size="sm" className="h-8 rounded-lg px-2.5 text-xs" disabled={isLoading} onClick={() => fetchClaims()}>

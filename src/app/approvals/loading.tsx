@@ -10,7 +10,7 @@ export default function ApprovalsLoading() {
   return (
     <CrmShell>
       <div className="px-5 pb-5 pt-5 md:px-8">
-        <div className="flex flex-col rounded-2xl border border-transparent bg-card shadow-ambient">
+        <div className="flex flex-col rounded-2xl border border-panel-edge bg-card shadow-ambient">
           <HubSkeleton />
         </div>
       </div>

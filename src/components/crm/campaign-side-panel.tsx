@@ -2774,7 +2774,7 @@ function FinancialEditInput({
         {hint ? <HelpPopover ariaLabel={`${label} 설명`} text={hint} /> : null}
       </span>
       {mode ? (
-        <div className="inline-flex w-[84px] justify-self-end rounded-md bg-slate-100 p-0.5 text-[10px] font-semibold">
+        <div className="inline-flex w-[84px] justify-self-end rounded-md bg-tray p-0.5 text-[10px] font-semibold shadow-well">
           {(["자동", "수동"] as const).map((item) => {
             const blocked = item === "수동" && manualDisabled && mode !== "수동";
             return (
@@ -2786,7 +2786,7 @@ function FinancialEditInput({
                 aria-describedby={blocked ? manualDescribedBy : undefined}
                 className={cn(
                   "min-w-0 flex-1 whitespace-nowrap rounded px-1 py-0.5 transition-colors",
-                  mode === item ? "bg-white text-primary shadow-soft-sm" : "text-slate-500",
+                  mode === item ? "bg-primary-tint text-primary shadow-thumb" : "text-slate-600",
                   blocked && "cursor-not-allowed opacity-50",
                 )}
                 onClick={() => {

@@ -453,7 +453,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
               ctx.onAnalyze(row.id);
             }}
             title="AI 분석 실행 (1~2분 소요)"
-            className="inline-flex items-center gap-1 rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400"
+            className="inline-flex items-center gap-1 rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:bg-none disabled:shadow-none disabled:text-slate-400"
           >
             {isAnalyzing ? (
               <>
@@ -893,7 +893,7 @@ export function SellersManagement({
             없고, ThemeProvider 도 classList 토글도 없다(globals.css 주석도 ".dark는 현재 미사용(확인됨)").
             회수한 줄을 새로 쓰면서 죽은 분기를 같이 저술할 이유가 없어 뺐다. 레포의 나머지 dark: 는
             이 작업 범위가 아니다 — 다크모드를 켜게 되면 그때 일괄로 다룰 일이다. */}
-        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-transparent bg-card px-4 py-2.5 text-xs text-slate-600 shadow-soft-sm shrink-0">
+        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-panel-edge bg-card px-4 py-2.5 text-xs text-slate-600 shadow-soft-sm shrink-0">
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="font-medium">전체 셀러:</span>
             <span className="font-semibold text-slate-800">{sellers.length}명</span>
@@ -920,7 +920,7 @@ export function SellersManagement({
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-clip rounded-2xl border border-transparent bg-card shadow-ambient">
+        <div className="flex min-h-0 flex-1 flex-col overflow-clip rounded-2xl border border-panel-edge bg-card shadow-ambient">
           {dataSource === "mock" && dataSourceMessage ? (
             <div className="px-5 pt-5">
               <DataSourceBanner message={dataSourceMessage} />

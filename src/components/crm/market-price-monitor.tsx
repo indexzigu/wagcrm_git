@@ -502,7 +502,7 @@ export function MarketPriceMonitor({
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 rounded-lg px-3 text-xs shadow-soft-sm flex items-center gap-1.5 border-primary/30 bg-white text-primary hover:bg-primary-tint hover:text-primary transition-colors">
+        <Button variant="outline" size="sm" className="h-8 rounded-lg px-3 text-xs flex items-center gap-1.5 border-primary/30 text-primary hover:bg-primary-tint hover:text-primary transition-colors">
           <Search className="w-3.5 h-3.5" />
           {/* 「최저가 조회」 → 「가격조회」(오너 지시 2026-08-28) — 매출 상세 내역 헤더가
               한 줄에 들어가게 하는 폭 절감의 일부다. 다이얼로그 안 문구는 그대로 둔다

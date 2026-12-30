@@ -137,7 +137,7 @@ type ShippingOrderLine = {
 const CAUTION_HIT_AREA = 'relative before:absolute before:inset-x-0 before:-inset-y-px';
 // 주의 낱말 옆의 조작 버튼(「맞추기」「내역」). 상태 낱말은 누르는 요소가 아니다 — 조작은 이 버튼이
 // 따로 맡는다(상태 낱말 기준 ④, 오너 확정 2026-10-08). 색은 옆 낱말의 점이 이미 지므로 버튼은 무채색.
-const CAUTION_TRIGGER_CLASS = `inline-flex items-center gap-0.5 rounded-full border border-slate-200 bg-card px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-focus-ring focus:outline-none cursor-pointer whitespace-nowrap ${CAUTION_HIT_AREA}`;
+const CAUTION_TRIGGER_CLASS = `inline-flex items-center gap-0.5 rounded-full border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-focus-ring focus:outline-none cursor-pointer whitespace-nowrap ${CAUTION_HIT_AREA}`;
 
 function PendingOrdersPopover({ campName, orders, onClose }: { campName: string; orders: PendingOrderLine[]; onClose: () => void }) {
     // eslint-disable-next-line react-hooks/purity
@@ -1881,7 +1881,7 @@ export default function OrderDashboard() {
   return (
     <CrmShell variant="focus">
       <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-transparent bg-card shadow-ambient">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-panel-edge bg-card shadow-ambient">
           {/* 카드 도구줄 — 반품·교환 입구·동기화 안내·새로고침·캠페인 등록(리뉴얼 전 자리, 오른쪽 정렬).
               페이지 머리(제목·설명)는 두지 않는다(오너 방침 2026-10-21). */}
           <div className="flex flex-wrap items-center justify-end gap-2 border-b border-border px-5 py-2">

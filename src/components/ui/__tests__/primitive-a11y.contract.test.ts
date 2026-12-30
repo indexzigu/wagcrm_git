@@ -99,9 +99,9 @@ describe("공용 프리미티브 접근성 계약", () => {
       expect(ratio(SLATE_600, muted)).toBeGreaterThanOrEqual(4.5);
     });
 
-    it("tabs — 기본 트레이(bg-well)의 비활성 탭 글자는 slate-600 이고 알파로 흐리지 않는다", () => {
+    it("tabs — 기본 트레이(bg-tray)의 비활성 탭 글자는 slate-600 이고 알파로 흐리지 않는다", () => {
       const s = joined("src/components/ui/tabs.tsx");
-      expect(s).toContain("bg-well");
+      expect(s).toContain("bg-tray");
       expect(s).not.toMatch(/(^|\s)text-muted-foreground(\s|$)/m);
       expect(s).not.toMatch(/(^|\s)text-foreground\/\d+/m);
       expect(s).toMatch(/(^|\s)text-slate-600(\s|$)/m);
