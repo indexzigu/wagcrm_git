@@ -637,9 +637,9 @@ export default function OutreachPage() {
         />
       ) : (
         <CrmShell>
-          <section className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
+          <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
           {loading ? (
-          <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+          <div className="flex h-64 items-center justify-center text-sm text-slate-600">
             로딩 중...
           </div>
         ) : (
@@ -651,7 +651,7 @@ export default function OutreachPage() {
             <div
               role="group"
               aria-label="오늘 할 일"
-              className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs text-slate-600 shadow-soft-sm shrink-0"
+              className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-panel-edge bg-card px-3 py-2 text-xs text-slate-600 shadow-soft-sm shrink-0"
             >
               <span className="px-1 font-medium text-slate-500">오늘 할 일</span>
               {OUTREACH_ATTENTION_ITEMS.map((item) => {
@@ -721,7 +721,7 @@ export default function OutreachPage() {
                 <OutreachMetricsPanel tasks={tasks} nowMs={attentionNowMs} />
               ) : (
                 // 조회에 실패한 채 계산하면 「끝난 건이 없다」고 말해 버린다(불러오는 중은 위에서 골격으로 갈린다).
-                <p role="status" className="text-xs text-muted-foreground">
+                <p role="status" className="text-xs text-slate-600">
                   영업 지표를 불러오지 못했습니다
                 </p>
               )}
@@ -783,7 +783,7 @@ export default function OutreachPage() {
                       placeholder="셀러, 판매 조건, 거래처 검색..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-9 h-9 w-full text-xs bg-white shadow-soft-sm"
+                      className="pl-9 h-9 w-full border-well-edge bg-well text-xs shadow-well placeholder:text-slate-600 md:text-xs"
                     />
                   </div>
                   <SegmentToggle
@@ -795,7 +795,7 @@ export default function OutreachPage() {
                   <Button
                     variant="default"
                     size="sm"
-                    className="rounded-lg bg-primary px-3.5 text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/95 h-9 text-xs"
+                    className="rounded-lg bg-primary px-3.5 text-primary-foreground hover:bg-primary/95 h-9 text-xs"
                     onClick={() => setCreateOpen(true)}
                   >
                     <Plus className="mr-1.5 size-4" />
@@ -806,7 +806,7 @@ export default function OutreachPage() {
 
             {/* Content Body */}
             {viewMode === "board" ? (
-              <div className="min-h-0 flex-1 overflow-x-auto bg-background p-4">
+              <div className="min-h-0 flex-1 overflow-x-auto bg-ground p-4">
                 <DndContext
                   // 안정적 id — dnd-kit의 aria-describedby 모듈 카운터가 SSR/클라 하이드레이션
                   // 미스매치를 내는 것을 방지(결정론화). ExecutionKanbanBoard와 동일.
@@ -834,7 +834,7 @@ export default function OutreachPage() {
                       <Button
                         onClick={() => setCreateOpen(true)}
                         variant="outline"
-                        className="w-full border-dashed border-border hover:border-primary/50 hover:bg-muted/60 hover:text-primary transition-colors flex items-center justify-center gap-1.5 h-10 rounded-xl"
+                        className="w-full border-dashed border-slate-300 bg-transparent bg-none shadow-none hover:border-primary/50 hover:bg-muted/60 hover:text-primary transition-colors flex items-center justify-center gap-1.5 h-10 rounded-xl"
                       >
                         <Plus className="size-4" />
                         <span className="text-xs font-semibold">테스크 추가</span>
@@ -1243,17 +1243,17 @@ function WorkspaceSection({
   return (
     <section
       className={cn(
-        "overflow-hidden rounded-2xl border shadow-soft-sm w-full min-w-0 flex flex-col h-full transition-colors",
+        "overflow-hidden rounded-2xl border w-full min-w-0 flex flex-col h-full transition-colors",
         isDropTarget
           ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
-          : "border-border bg-card",
+          : "border-panel-edge bg-column",
       )}
     >
       <div className={cn("px-5 py-4 shrink-0", !isCollapsed && "border-b border-border")}>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-xs font-semibold text-foreground truncate">{title}</h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground truncate">
+            <p className="mt-1 text-xs leading-5 text-slate-600 truncate">
               {description}
             </p>
           </div>
@@ -1261,19 +1261,19 @@ function WorkspaceSection({
             {onAdd && !isCollapsed ? (
               <button
                 onClick={onAdd}
-                className="flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+                className="flex h-6 w-6 items-center justify-center rounded-full border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed text-slate-600 transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
                 title="새 테스크 추가"
               >
                 <Plus className="size-3" />
               </button>
             ) : null}
-            <span className="rounded-full border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground">
+            <span className="rounded-full bg-muted px-2.5 py-1 text-xs tabular-nums pointer-fine:bg-card text-slate-600">
               {count}
             </span>
             {onCollapse && (
               <button
                 onClick={onCollapse}
-                className="flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-slate-50 hover:text-foreground"
+                className="flex h-6 w-6 items-center justify-center rounded-full border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed text-slate-600 transition-colors hover:bg-slate-50 hover:text-foreground"
                 title={isCollapsed ? "단계 펼치기" : "단계 접기"}
               >
                 {isCollapsed ? (
@@ -1322,7 +1322,7 @@ function WorkspaceEmpty({
       <EmptyHeader>
         <EmptyMedia variant="icon">{icon}</EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{description}</EmptyDescription>
+        <EmptyDescription className="text-slate-600">{description}</EmptyDescription>
       </EmptyHeader>
     </Empty>
   );
@@ -1580,7 +1580,7 @@ function SalesTaskDetailPanel({
         </p>
         
         <Tabs defaultValue={task.status === "TESTING" ? "testing" : task.status === "PROPOSED" ? "proposal" : "negotiation"} className="w-full">
-          <TabsList className="w-full grid grid-cols-3 h-8 bg-muted/40 p-0.5 rounded-lg mb-4">
+          <TabsList className="w-full grid grid-cols-3 h-8 p-0.5 rounded-lg mb-4">
             <TabsTrigger value="proposal" className="text-[10px] h-7 rounded-md data-[state=active]:shadow-soft-sm">제안 메시지</TabsTrigger>
             <TabsTrigger value="negotiation" className="text-[10px] h-7 rounded-md data-[state=active]:shadow-soft-sm">협의 메모</TabsTrigger>
             <TabsTrigger value="testing" className="text-[10px] h-7 rounded-md data-[state=active]:shadow-soft-sm">테스트 메모</TabsTrigger>
@@ -1969,7 +1969,7 @@ function TaskAssetSection({ taskId }: { taskId: string }) {
           </select>
         </div>
         <label
-          className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-input px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary ${
+          className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3 text-xs font-medium text-slate-600 transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary ${
             busy ? "pointer-events-none opacity-50" : ""
           }`}
         >

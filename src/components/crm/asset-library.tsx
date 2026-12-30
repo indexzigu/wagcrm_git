@@ -52,6 +52,7 @@ import {
   type AssetSection,
   type DashboardData,
 } from "@/lib/crm-types";
+import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 import { formatBytes } from "@/lib/format";
 import { DataSourceBanner } from "./data-source-banner";
 import { displayLabel } from "@/lib/display-label";
@@ -824,9 +825,9 @@ export function AssetLibrary({
 
   return (
     <CrmShell>
-      <section className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
+      <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
         {/* 1줄 통계 요약 바 (유리 박스 외부 상단 배치) */}
-        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs text-slate-600 shadow-soft-sm shrink-0">
+        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-panel-edge bg-card px-4 py-2.5 text-xs text-slate-600 shadow-soft-sm shrink-0">
           <div className="flex items-center gap-1.5 shrink-0">
             <HardDrive className="size-3.5 text-slate-400" />
             <span className="font-medium">Supabase:</span>
@@ -856,12 +857,12 @@ export function AssetLibrary({
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-ambient">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-panel-edge bg-card shadow-ambient">
           {/* 탑바 (타 워크스페이스와 일관성 확보) */}
           {/* 카드 도구줄 — 검색·보관자료·캠페인·Drive 연결을 오른쪽에(페이지 머리 없음, 2026-10-21 오너; 빈 칸 없음, 높이 py-2). */}
           <section className="flex shrink-0 items-center justify-end border-b border-border px-5 py-2 bg-card gap-3">
             <div className="flex items-center gap-3">
-              <InputGroup className="w-48 shrink-0 border border-slate-200 bg-white h-9 rounded-lg shadow-soft-sm">
+              <InputGroup className="w-48 shrink-0 border border-well-edge bg-well shadow-well h-9 rounded-lg">
                 <InputGroupAddon>
                   <Search className="h-4 w-4 text-slate-400" />
                 </InputGroupAddon>
@@ -886,7 +887,7 @@ export function AssetLibrary({
                       setFilter("q", localQuery);
                     }
                   }}
-                  className="h-full text-xs"
+                  className="h-full text-xs md:text-xs"
                 />
               </InputGroup>
 
@@ -896,7 +897,7 @@ export function AssetLibrary({
                 className={`h-9 rounded-lg transition-[color,background-color,border-color,font-weight] text-xs shrink-0 ${
                   showArchived 
                     ? "bg-status-caution-bg text-status-caution-text border-status-caution/30 hover:bg-status-caution/10 hover:text-status-caution-text font-semibold" 
-                    : "bg-white text-slate-600 hover:text-slate-800 border-slate-200"
+                    : "text-slate-600 hover:text-slate-800"
                 }`}
                 onClick={() => setShowArchived(!showArchived)}
                 title={showArchived ? "활성 자료 보기" : "보관 자료 보기"}
@@ -907,7 +908,7 @@ export function AssetLibrary({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-9 rounded-lg border-slate-200 bg-white text-xs shrink-0"
+                className="h-9 rounded-lg text-xs shrink-0"
                 asChild
               >
                 <Link href="/">
@@ -918,7 +919,7 @@ export function AssetLibrary({
               {!isOperator && (
                 <Button
                   size="sm"
-                  className="h-9 rounded-lg bg-primary px-3.5 text-xs text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/95 shrink-0"
+                  className="h-9 rounded-lg bg-primary px-3.5 text-xs text-primary-foreground hover:bg-primary/95 shrink-0"
                   onClick={connectDrive}
                   disabled={busy}
                 >
@@ -956,7 +957,7 @@ export function AssetLibrary({
                   value={entityTypeFilter}
                   onValueChange={(value) => setFilter("entityTypeFilter", value)}
                 >
-                  <SelectTrigger className="w-full rounded-lg border-slate-200 bg-white h-9 md:w-36 text-xs shadow-soft-sm">
+                  <SelectTrigger className="w-full rounded-lg h-9! md:w-36 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -972,7 +973,7 @@ export function AssetLibrary({
                   value={sectionFilter}
                   onValueChange={(value) => setFilter("sectionFilter", value)}
                 >
-                  <SelectTrigger className="w-full rounded-lg border-slate-200 bg-white h-9 md:w-36 text-xs shadow-soft-sm">
+                  <SelectTrigger className="w-full rounded-lg h-9! md:w-36 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -989,14 +990,14 @@ export function AssetLibrary({
               {/* 오른쪽: 뷰 모드 조절 및 3/4열 조절 */}
               <div className="flex items-center gap-2.5 self-end md:self-auto shrink-0">
                 {viewMode === "gallery" && (
-                  <div className="flex gap-0.5 bg-slate-100 p-0.5 rounded-lg border border-slate-200/50">
+                  <div className="flex h-9 items-center gap-0.5 rounded-lg border border-well-edge bg-well p-1 shadow-well">
                     <Button
                       variant={galleryCols === 3 ? "secondary" : "ghost"}
                       size="sm"
-                      className={`px-2 py-0.5 text-[10px] font-medium rounded-md transition-[color,background-color,box-shadow] h-5.5 ${
+                      className={`px-2 py-0.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
                         galleryCols === 3
-                          ? "bg-white text-slate-800 shadow-soft-sm"
-                          : "text-slate-500 hover:text-slate-800"
+                          ? `${SELECTED_TOGGLE} bg-primary-tint shadow-thumb`
+                          : `${UNSELECTED_TOGGLE} text-slate-600 hover:text-slate-900`
                       }`}
                       onClick={() => changeGalleryCols(3)}
                     >
@@ -1005,10 +1006,10 @@ export function AssetLibrary({
                     <Button
                       variant={galleryCols === 4 ? "secondary" : "ghost"}
                       size="sm"
-                      className={`px-2 py-0.5 text-[10px] font-medium rounded-md transition-[color,background-color,box-shadow] h-5.5 ${
+                      className={`px-2 py-0.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
                         galleryCols === 4
-                          ? "bg-white text-slate-800 shadow-soft-sm"
-                          : "text-slate-500 hover:text-slate-800"
+                          ? `${SELECTED_TOGGLE} bg-primary-tint shadow-thumb`
+                          : `${UNSELECTED_TOGGLE} text-slate-600 hover:text-slate-900`
                       }`}
                       onClick={() => changeGalleryCols(4)}
                     >
@@ -1016,14 +1017,14 @@ export function AssetLibrary({
                     </Button>
                   </div>
                 )}
-                <div className="flex gap-1 shrink-0 bg-slate-100 p-1 rounded-lg border border-slate-200/50">
+                <div className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-well-edge bg-well p-1 shadow-well">
                   <Button
                     variant={viewMode === "gallery" ? "secondary" : "ghost"}
                     size="sm"
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-[color,background-color,box-shadow] h-7 ${
+                    className={`px-3 py-1.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
                       viewMode === "gallery"
-                        ? "bg-white text-slate-800 shadow-soft-sm"
-                        : "text-slate-500 hover:text-slate-800"
+                        ? `${SELECTED_TOGGLE} bg-primary-tint shadow-thumb`
+                        : `${UNSELECTED_TOGGLE} text-slate-600 hover:text-slate-900`
                     }`}
                     onClick={() => changeViewMode("gallery")}
                   >
@@ -1033,10 +1034,10 @@ export function AssetLibrary({
                   <Button
                     variant={viewMode === "list" ? "secondary" : "ghost"}
                     size="sm"
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-[color,background-color,box-shadow] h-7 ${
+                    className={`px-3 py-1.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
                       viewMode === "list"
-                        ? "bg-white text-slate-800 shadow-soft-sm"
-                        : "text-slate-500 hover:text-slate-800"
+                        ? `${SELECTED_TOGGLE} bg-primary-tint shadow-thumb`
+                        : `${UNSELECTED_TOGGLE} text-slate-600 hover:text-slate-900`
                     }`}
                     onClick={() => changeViewMode("list")}
                   >
@@ -1046,10 +1047,10 @@ export function AssetLibrary({
                   <Button
                     variant={viewMode === "tree" ? "secondary" : "ghost"}
                     size="sm"
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-[color,background-color,box-shadow] h-7 ${
+                    className={`px-3 py-1.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
                       viewMode === "tree"
-                        ? "bg-white text-slate-800 shadow-soft-sm"
-                        : "text-slate-500 hover:text-slate-800"
+                        ? `${SELECTED_TOGGLE} bg-primary-tint shadow-thumb`
+                        : `${UNSELECTED_TOGGLE} text-slate-600 hover:text-slate-900`
                     }`}
                     onClick={() => changeViewMode("tree")}
                   >

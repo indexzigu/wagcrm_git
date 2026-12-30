@@ -756,7 +756,7 @@ export function CampaignSidePanel({
                       if (result.data) onCampaignUpdated(result.data);
                     }}
                   >
-                    <SelectTrigger className="h-8 w-full border-transparent bg-transparent px-2 text-xs font-semibold text-slate-800 shadow-none focus:ring-0">
+                    <SelectTrigger className="h-8 w-full border-transparent bg-transparent bg-none px-2 text-xs font-semibold text-slate-800 shadow-none focus:ring-0">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -2347,7 +2347,7 @@ function SettlementFinancialSummary({
                 <Button
                   type="button"
                   size="xs"
-                  className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-soft-sm transition-colors hover:bg-primary/95 disabled:opacity-45"
+                  className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/95 disabled:opacity-45"
                   onClick={handleEdit}
                   // 칸이 56px 고정이라 글자는 바꾸지 않는다(「확인 중…」은 잘린다) — 잠금 + 이유는 title·aria-busy 로.
                   disabled={isFreshnessPending}
@@ -2774,7 +2774,7 @@ function FinancialEditInput({
         {hint ? <HelpPopover ariaLabel={`${label} 설명`} text={hint} /> : null}
       </span>
       {mode ? (
-        <div className="inline-flex w-[84px] justify-self-end rounded-md bg-slate-100 p-0.5 text-[10px] font-semibold">
+        <div className="inline-flex w-[84px] justify-self-end rounded-md bg-tray p-0.5 text-[10px] font-semibold shadow-well">
           {(["자동", "수동"] as const).map((item) => {
             const blocked = item === "수동" && manualDisabled && mode !== "수동";
             return (
@@ -2786,7 +2786,7 @@ function FinancialEditInput({
                 aria-describedby={blocked ? manualDescribedBy : undefined}
                 className={cn(
                   "min-w-0 flex-1 whitespace-nowrap rounded px-1 py-0.5 transition-colors",
-                  mode === item ? "bg-white text-primary shadow-soft-sm" : "text-slate-500",
+                  mode === item ? "bg-primary-tint text-primary shadow-thumb" : "text-slate-600",
                   blocked && "cursor-not-allowed opacity-50",
                 )}
                 onClick={() => {

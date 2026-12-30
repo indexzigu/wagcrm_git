@@ -148,8 +148,8 @@ export function PartnersManagement({
 
   return (
     <CrmShell>
-      <section className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-ambient">
+      <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-panel-edge bg-card shadow-ambient">
           {dataSource === "mock" && dataSourceMessage ? (
             <div className="px-5 pt-5">
               <DataSourceBanner message={dataSourceMessage} />
@@ -157,7 +157,7 @@ export function PartnersManagement({
           ) : null}
           {/* 카드 도구줄 — 검색 + 신규 거래처(페이지 머리 없음, 2026-10-21 오너). 찾기는 목록 위(왼쪽), 만들기는 오른쪽. */}
           <section className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-5 py-2">
-            <InputGroup className="w-54 shrink-0 border border-slate-200 bg-white h-9 rounded-lg shadow-soft-sm">
+            <InputGroup className="w-54 shrink-0 border border-well-edge bg-well shadow-well h-9 rounded-lg">
               <InputGroupAddon>
                 {localQuery !== query ? (
                   <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-muted-foreground" />

@@ -390,7 +390,7 @@ export function CrmDashboard({
     >
       <InputGroup
         className={cn(
-          "h-9 w-full rounded-lg border border-slate-200 bg-white shadow-soft-sm",
+          "h-9 w-full rounded-lg border border-well-edge bg-well shadow-well",
           isExecutionWorkspace ? "min-w-0 flex-1 md:max-w-64" : "md:w-64",
         )}
       >
@@ -402,7 +402,7 @@ export function CrmDashboard({
           onChange={(event) => setSearchQuery(event.target.value)}
           placeholder="캠페인, 셀러, 링크 검색"
           aria-label="캠페인 검색"
-          className="h-full border-0 text-xs focus-visible:ring-0"
+          className="h-full border-0 text-xs md:text-xs focus-visible:ring-0"
         />
         {/* 초기화는 검색칸 안에 둔다 — 밖에 두면 검색을 치는 순간 새 버튼이 생겨 줄이 밀린다. 빈 결과 안내는 각 보기의
             본문이 맡는다(칸반은 칸마다, 테이블·타임라인은 빈 안내). 여기 문구는 화면 낭독용이다. */}
@@ -443,7 +443,7 @@ export function CrmDashboard({
         <Button
           variant="default"
           size="sm"
-          className="h-9 rounded-lg bg-primary px-3.5 text-xs text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/95"
+          className="h-9 rounded-lg bg-primary px-3.5 text-xs text-primary-foreground hover:bg-primary/95"
           onClick={() => openCreationSheet(preferredCreateDefaultStatus)}
         >
           <PlusIcon className="mr-1 size-3.5" />
@@ -481,7 +481,7 @@ export function CrmDashboard({
           />
         ) : (
           // h-full: 화면 높이에 맞춰 안쪽만 스크롤한다 — 없으면 화면 전체가 밀려 열 제목·날짜 축이 고정되지 않는다.
-          <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
+          <section className="flex h-full min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
             <MoneySummaryStrip
               className="mb-4 shrink-0"
               groups={[
@@ -586,7 +586,7 @@ export function CrmDashboard({
             {/* Main content area: 칸반 · 테이블 · 타임라인 */}
             {/* 실행 보드는 빈 결과에도 열을 그대로 둔다(칸마다 「캠페인 없음」이 있다). 나머지는 빈 안내로 바꾼다. */}
             {listRows.length === 0 && isListNarrowed && !useExecutionKanban ? (
-              <div className="flex min-h-0 flex-1 flex-col items-center justify-center bg-background px-6">
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center bg-ground px-6">
                 <DataEmpty
                   title="필터 조건에 맞는 캠페인 없음"
                   bordered={false}
@@ -603,7 +603,7 @@ export function CrmDashboard({
                 </DataEmpty>
               </div>
             ) : !isListView ? (
-              <div className={cn("min-h-0 flex-1 overflow-auto bg-background p-4", viewEnter && VIEW_ENTER_CLASS)}>
+              <div className={cn("min-h-0 flex-1 overflow-auto bg-ground p-4", viewEnter && VIEW_ENTER_CLASS)}>
                 {useExecutionKanban ? (
                   <ExecutionKanbanBoard
                     campaigns={executionRows}

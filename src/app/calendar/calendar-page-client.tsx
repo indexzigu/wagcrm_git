@@ -423,7 +423,7 @@ export function CalendarPageClient({
       />
 
       {(monthPending || (loading && !loadError && filteredCampaigns.length === 0)) && (
-        <p role="status" className="text-center text-xs text-muted-foreground">
+        <p role="status" className="text-center text-xs text-slate-600">
           캠페인 불러오는 중
         </p>
       )}

@@ -83,7 +83,7 @@ export default function CourierChoiceDialog({ groups, onCancel, onConfirm }: Cou
         <button
           type="button"
           onClick={onCancel}
-          className="px-5 py-2 text-sm text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 font-bold transition-colors"
+          className="px-5 py-2 text-sm text-slate-600 border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed rounded-lg hover:bg-slate-50 font-bold transition-colors"
         >
           취소
         </button>
@@ -94,7 +94,7 @@ export default function CourierChoiceDialog({ groups, onCancel, onConfirm }: Cou
           onClick={() => {
             if (complete) onConfirm(choices);
           }}
-          className="px-5 py-2 text-sm text-primary-foreground bg-primary rounded-lg hover:bg-primary/95 font-bold shadow-soft-md transition-[background-color,opacity] disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-5 py-2 text-sm text-primary-foreground bg-primary rounded-lg hover:bg-primary/95 font-bold bg-(image:--face-key-primary) shadow-key-primary active:shadow-key-pressed transition-[background-color,opacity] disabled:opacity-50 disabled:cursor-not-allowed"
         >
           선택한 택배사로 등록
         </button>

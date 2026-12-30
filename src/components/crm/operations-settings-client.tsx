@@ -213,7 +213,7 @@ export function OperationsSettingsClient() {
                   <Button 
                     onClick={save} 
                     disabled={saving || !goals.schemaReady} 
-                    className="h-9 px-4 rounded-lg text-xs shadow-soft-sm"
+                    className="h-9 px-4 rounded-lg text-xs"
                   >
                     <Save className="mr-1.5 size-3.5" />
                     {saving ? "저장 중..." : "목표 저장"}
@@ -280,7 +280,7 @@ export function OperationsSettingsClient() {
                   variant="outline" 
                   onClick={saveReminders} 
                   disabled={savingSection === "reminders"}
-                  className="h-9 px-4 rounded-lg text-xs shadow-soft-sm hover:bg-slate-50"
+                  className="h-9 px-4 rounded-lg text-xs hover:bg-slate-50"
                 >
                   <Save className="mr-1.5 size-3.5" />
                   설정 저장
@@ -411,7 +411,7 @@ export function OperationsSettingsClient() {
                       variant="outline"
                       onClick={saveOrderSync}
                       disabled={savingSection === "order-sync"}
-                      className="h-9 px-4 rounded-lg text-xs shadow-soft-sm hover:bg-slate-50"
+                      className="h-9 px-4 rounded-lg text-xs hover:bg-slate-50"
                     >
                       <Save className="mr-1.5 size-3.5" />
                       설정 저장

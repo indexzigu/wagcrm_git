@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
+import { cn } from "@/lib/utils";
 import { useClaims, type ClaimWithCompanyName } from '@/hooks/useClaims';
 import { buildTrackingUrl, type ClaimType } from '@/lib/order-converter/claim-derive';
 import { RefreshCw, XIcon, Inbox } from 'lucide-react';
@@ -102,7 +103,7 @@ export function ClaimItemCard({ claim }: { claim: ClaimWithCompanyName }) {
             href={trackingUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-soft-sm transition-colors hover:bg-slate-50"
+            className="rounded-lg border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
           >
             배송조회
           </a>
@@ -225,7 +226,7 @@ export default function ClaimList({ campaignNameFilter, orderIdsFilter, unmatche
       )}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1">
+          <div className="flex items-center gap-1 rounded-lg border border-well-edge bg-well p-1 shadow-well">
             {typeFilters.map((f) => (
               <button
                 key={f.key}
@@ -233,26 +234,26 @@ export default function ClaimList({ campaignNameFilter, orderIdsFilter, unmatche
                 aria-pressed={typeFilter === f.key}
                 title={f.hint}
                 className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
-                  typeFilter === f.key ? SELECTED_TOGGLE : `${UNSELECTED_TOGGLE} hover:text-slate-700`
+                  typeFilter === f.key ? cn(SELECTED_TOGGLE, "bg-primary-tint shadow-thumb") : cn(UNSELECTED_TOGGLE, "text-slate-600 hover:text-slate-900")
                 }`}
               >
                 {f.label}
                 {f.count != null && (
-                  <span className={`ml-1 tabular-nums font-semibold ${typeFilter === f.key ? 'text-primary' : 'text-slate-500'}`}>
+                  <span className={`ml-1 tabular-nums font-semibold ${typeFilter === f.key ? 'text-primary' : 'text-slate-600'}`}>
                     {f.count}
                   </span>
                 )}
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1">
+          <div className="flex items-center gap-1 rounded-lg border border-well-edge bg-well p-1 shadow-well">
             {progressFilters.map((f) => (
               <button
                 key={f.key}
                 onClick={() => setProgressFilter(f.key)}
                 aria-pressed={progressFilter === f.key}
                 className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
-                  progressFilter === f.key ? SELECTED_TOGGLE : `${UNSELECTED_TOGGLE} hover:text-slate-700`
+                  progressFilter === f.key ? cn(SELECTED_TOGGLE, "bg-primary-tint shadow-thumb") : cn(UNSELECTED_TOGGLE, "text-slate-600 hover:text-slate-900")
                 }`}
               >
                 {f.label}
@@ -265,7 +266,7 @@ export default function ClaimList({ campaignNameFilter, orderIdsFilter, unmatche
             placeholder="상품명 검색..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="h-8 w-48 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-focus-ring"
+            className="h-8 w-48 rounded-lg border border-well-edge bg-well px-3 text-xs text-slate-700 shadow-well placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-focus-ring"
           />
         </div>
         <Button variant="outline" size="sm" className="h-8 rounded-lg px-2.5 text-xs" disabled={isLoading} onClick={() => fetchClaims()}>

@@ -234,7 +234,7 @@ function ConfirmAuto({ items }: { items: LedgerItem[] }) {
 
 // 표 안의 고르기 칸은 글자처럼 보이다가 올리면 테두리와 화살표가 생긴다.
 const SELECT_CLASS =
-  "-ml-1.5 h-7 w-[calc(100%+6px)] border-transparent px-1.5 py-0 text-xs hover:border-border hover:bg-card data-[state=open]:border-border data-[state=open]:bg-card [&>svg]:size-3.5 [&>svg]:opacity-0 hover:[&>svg]:opacity-100 focus-visible:[&>svg]:opacity-100 data-[state=open]:[&>svg]:opacity-100";
+  "-ml-1.5 h-7 w-[calc(100%+6px)] border-transparent bg-transparent bg-none px-1.5 shadow-none py-0 text-xs hover:border-border hover:bg-card data-[state=open]:border-border data-[state=open]:bg-card [&>svg]:size-3.5 [&>svg]:opacity-0 hover:[&>svg]:opacity-100 focus-visible:[&>svg]:opacity-100 data-[state=open]:[&>svg]:opacity-100";
 const NONE = "none";
 const CONFIRM = "confirm";
 

@@ -105,7 +105,7 @@ export function BulkContentCollectButton({ targets }: { targets: BulkCollectTarg
         type="button"
         disabled
         title="수집창(시작 7일 전~마감 1일 후) 안 활성 셀러가 없습니다"
-        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-400"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-400"
       >
         <Download className="h-3.5 w-3.5" />
         게시물+스토리 전체 수집
@@ -128,7 +128,7 @@ export function BulkContentCollectButton({ targets }: { targets: BulkCollectTarg
         <button
           type="button"
           title="수집창 안 활성 셀러 전원의 게시물(피드+릴스)을 새로 고치고 스토리를 일괄 수집합니다"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
         >
           <Download className="h-3.5 w-3.5" />
           게시물+스토리 전체 수집

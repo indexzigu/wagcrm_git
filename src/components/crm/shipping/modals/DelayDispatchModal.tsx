@@ -504,7 +504,7 @@ export default function DelayDispatchModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-5 py-2 text-sm text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 font-bold transition-colors"
+                className="px-5 py-2 text-sm text-slate-600 border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed rounded-lg hover:bg-slate-50 font-bold transition-colors"
               >
                 취소
               </button>
@@ -512,7 +512,7 @@ export default function DelayDispatchModal({
                 type="button"
                 disabled={!canProceed}
                 onClick={() => setStep('confirm')}
-                className="px-5 py-2 text-sm text-primary-foreground bg-primary rounded-lg hover:bg-primary/95 font-bold shadow-soft-md transition-[background-color,opacity] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-5 py-2 text-sm text-primary-foreground bg-primary rounded-lg hover:bg-primary/95 font-bold bg-(image:--face-key-primary) shadow-key-primary active:shadow-key-pressed transition-[background-color,opacity] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 다음
               </button>
@@ -567,7 +567,7 @@ export default function DelayDispatchModal({
               <button
                 type="button"
                 onClick={() => setStep('select')}
-                className="px-5 py-2 text-sm text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 font-bold transition-colors"
+                className="px-5 py-2 text-sm text-slate-600 border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed rounded-lg hover:bg-slate-50 font-bold transition-colors"
               >
                 이전
               </button>
@@ -575,7 +575,7 @@ export default function DelayDispatchModal({
                 type="button"
                 disabled={isBusy}
                 onClick={execute}
-                className="px-5 py-2 text-sm text-primary-foreground bg-primary rounded-lg hover:bg-primary/95 font-bold shadow-soft-md transition-[background-color,opacity] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-5 py-2 text-sm text-primary-foreground bg-primary rounded-lg hover:bg-primary/95 font-bold bg-(image:--face-key-primary) shadow-key-primary active:shadow-key-pressed transition-[background-color,opacity] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 지연 안내 {selectedRows.length.toLocaleString()}건 등록
               </button>
@@ -649,7 +649,7 @@ export default function DelayDispatchModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-5 py-2 text-sm text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 font-bold transition-colors"
+                className="px-5 py-2 text-sm text-slate-600 border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed rounded-lg hover:bg-slate-50 font-bold transition-colors"
               >
                 닫기
               </button>

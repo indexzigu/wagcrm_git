@@ -3,3 +3,5 @@
 // 옅은 바탕은 흰 바탕 대비 1.17:1 이라 색만으로는 약하다 — 굵기 차이가 색 외 단서다(WCAG 1.4.1).
 export const SELECTED_TOGGLE = "bg-primary/10 font-bold text-primary";
 export const UNSELECTED_TOGGLE = "font-medium text-slate-500";
+// 볼록한 버튼(<Button variant="outline">) 위에 선택 표기를 얹을 때 함께 쓴다 — 선택된 것은 평평하다(누를 것만 볼록).
+export const SELECTED_FLAT = "border-primary/25 bg-none shadow-none";

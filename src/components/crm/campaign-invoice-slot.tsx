@@ -297,7 +297,7 @@ function CandidateCard({
             type="button"
             disabled={busy}
             onClick={onDismiss}
-            className="h-7 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            className="h-7 rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2.5 text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-50"
           >
             이 메일이 아님
           </button>
@@ -306,7 +306,7 @@ function CandidateCard({
           type="button"
           disabled={busy || !mail.issueId || !mail.writtenDate}
           onClick={onConfirm}
-          className="h-7 rounded-md bg-primary px-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+          className="h-7 rounded-md bg-primary bg-(image:--face-key-primary) shadow-key-primary active:shadow-key-pressed px-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
           {confirmLabel}
         </button>
@@ -378,7 +378,7 @@ function ManualForm({
         ) : fromStatement ? (
           <span className="mr-auto text-[10px] text-muted-foreground">정산서 값입니다. 실제 계산서와 다르면 고쳐 주세요.</span>
         ) : null}
-        <button type="submit" disabled={busy || !writtenDate || isFuture} className="h-7 rounded-md bg-primary px-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-50">
+        <button type="submit" disabled={busy || !writtenDate || isFuture} className="h-7 rounded-md bg-primary bg-(image:--face-key-primary) shadow-key-primary active:shadow-key-pressed px-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-50">
           기록
         </button>
       </div>
@@ -732,7 +732,7 @@ function ReviewBlock({
             type="button"
             disabled={busy}
             onClick={() => void run({ action: "acknowledgeReview", fingerprint: mismatch.fingerprint })}
-            className="h-7 rounded-md bg-primary px-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            className="h-7 rounded-md bg-primary bg-(image:--face-key-primary) shadow-key-primary active:shadow-key-pressed px-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
           >
             확인함
           </button>
@@ -1004,7 +1004,7 @@ export function CampaignInvoiceSlot({
               setDialogOpen(true);
               requestScan("manual");
             }}
-            className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 shadow-soft-sm transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"
+            className="rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2 py-1 text-[10px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"
           >
             {scanLoading ? "조회 중" : "조회"}
           </button>

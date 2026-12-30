@@ -248,22 +248,22 @@ export function DealsPageClient({
   return (
     <>
       <CrmShell>
-        <section className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
+        <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
           {/* 테이블 카드 컨테이너 */}
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-ambient">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-panel-edge bg-card shadow-ambient">
             {/* 탭 & 조작 도구 인라인 배치 (CSV 제거) */}
             <section className="flex min-h-12 shrink-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border px-5 py-3">
               <Tabs value={activeTab} onValueChange={(v) => setFilter("tab", v)}>
-                <TabsList className="h-9 bg-transparent p-0">
+                <TabsList className="h-9 bg-transparent p-0 shadow-none">
                   <TabsTrigger
                     value="deals"
-                    className="h-9 rounded-none border-b-2 border-transparent bg-transparent px-3 text-xs text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
+                    className="h-9 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 text-xs text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none!"
                   >
                     판매 조건 목록
                   </TabsTrigger>
                   <TabsTrigger
                     value="profitability"
-                    className="h-9 rounded-none border-b-2 border-transparent bg-transparent px-3 text-xs text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
+                    className="h-9 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 text-xs text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none!"
                   >
                     수익성 분석
                   </TabsTrigger>
@@ -283,7 +283,7 @@ export function DealsPageClient({
                     className="shrink-0"
                   />
                 ) : null}
-                <InputGroup className="w-full sm:max-w-xs border border-slate-200 bg-white h-9 rounded-lg shadow-soft-sm">
+                <InputGroup className="w-full sm:max-w-xs border border-well-edge bg-well shadow-well h-9 rounded-lg">
                   <InputGroupAddon>
                     <SearchIcon className="h-4 w-4 text-muted-foreground" />
                   </InputGroupAddon>

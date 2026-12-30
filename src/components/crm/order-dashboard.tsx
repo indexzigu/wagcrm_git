@@ -137,7 +137,7 @@ type ShippingOrderLine = {
 const CAUTION_HIT_AREA = 'relative before:absolute before:inset-x-0 before:-inset-y-px';
 // 주의 낱말 옆의 조작 버튼(「맞추기」「내역」). 상태 낱말은 누르는 요소가 아니다 — 조작은 이 버튼이
 // 따로 맡는다(상태 낱말 기준 ④, 오너 확정 2026-10-08). 색은 옆 낱말의 점이 이미 지므로 버튼은 무채색.
-const CAUTION_TRIGGER_CLASS = `inline-flex items-center gap-0.5 rounded-full border border-slate-200 bg-card px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-focus-ring focus:outline-none cursor-pointer whitespace-nowrap ${CAUTION_HIT_AREA}`;
+const CAUTION_TRIGGER_CLASS = `inline-flex items-center gap-0.5 rounded-full border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-focus-ring focus:outline-none cursor-pointer whitespace-nowrap ${CAUTION_HIT_AREA}`;
 
 function PendingOrdersPopover({ campName, orders, onClose }: { campName: string; orders: PendingOrderLine[]; onClose: () => void }) {
     // eslint-disable-next-line react-hooks/purity
@@ -1781,7 +1781,7 @@ export default function OrderDashboard() {
                         downloadExcelBlob(previewInvoiceBuffer, previewInvoiceFileName);
                       }
                     }}
-                    className="flex items-center gap-1.5 bg-card hover:bg-slate-50 text-slate-700 border border-slate-200 px-4 py-2 rounded-lg font-bold text-sm shadow-soft-sm transition-colors"
+                    className="flex items-center gap-1.5 hover:bg-slate-50 text-slate-700 border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-4 py-2 rounded-lg font-bold text-sm transition-colors"
                   >
                     <svg className="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
                     저장
@@ -1880,8 +1880,8 @@ export default function OrderDashboard() {
     previewAnchorCampaignId === campaignId && dataPreviewPanel ? [dataPreviewPanel] : [];
   return (
     <CrmShell variant="focus">
-      <section className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-ambient">
+      <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-panel-edge bg-card shadow-ambient">
           {/* 카드 도구줄 — 반품·교환 입구·동기화 안내·새로고침·캠페인 등록(리뉴얼 전 자리, 오른쪽 정렬).
               페이지 머리(제목·설명)는 두지 않는다(오너 방침 2026-10-21). */}
           <div className="flex flex-wrap items-center justify-end gap-2 border-b border-border px-5 py-2">
@@ -1926,7 +1926,7 @@ export default function OrderDashboard() {
             <Button
               variant="default"
               size="sm"
-              className="rounded-lg bg-primary px-3.5 text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/95 h-9 text-xs"
+              className="rounded-lg bg-primary px-3.5 text-primary-foreground hover:bg-primary/95 h-9 text-xs"
               onClick={() => {
                 setIsSidebarOpen(true);
                 setIsCreating(false);
@@ -2537,19 +2537,19 @@ export default function OrderDashboard() {
 
                   {/* 3행: 실행 조작 버튼 (Action Buttons) */}
                   <div className="flex flex-wrap gap-2 items-center w-full" onClick={(e) => e.stopPropagation()}>
-                    <button onClick={() => handleDownloadExcel(camp.id)} disabled={isActionBusy(`confirmOrder:${camp.id}`)} className="flex items-center gap-1.5 text-xs bg-card text-slate-700 hover:bg-slate-50 font-bold py-1.5 px-3 rounded-lg transition-colors border border-slate-200 shadow-soft-sm relative overflow-hidden group disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-card">
+                    <button onClick={() => handleDownloadExcel(camp.id)} disabled={isActionBusy(`confirmOrder:${camp.id}`)} className="flex items-center gap-1.5 text-xs text-slate-700 hover:bg-slate-50 font-bold py-1.5 px-3 rounded-lg transition-colors border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed relative overflow-hidden group disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-card">
                       <div className="absolute inset-0 bg-slate-50 translate-y-full group-hover:translate-y-0 transition-transform"></div>
                       <span className="bg-status-success text-white text-[9px] px-1 rounded font-black leading-none py-0.5 relative z-10">N</span>
                       <span className="relative z-10">주문확인</span>
                     </button>
-                    <button onClick={() => openEmailModal(camp.id)} className="flex items-center gap-1.5 text-xs bg-card text-slate-700 hover:bg-slate-50 font-bold py-1.5 px-3 rounded-lg transition-colors border border-slate-200 shadow-soft-sm">
+                    <button onClick={() => openEmailModal(camp.id)} className="flex items-center gap-1.5 text-xs text-slate-700 hover:bg-slate-50 font-bold py-1.5 px-3 rounded-lg transition-colors border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed">
                       <svg className="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
                       발주요청
                     </button>
                     <button
                       onClick={() => handleFetchInvoice(camp)}
                       disabled={isActionBusy(`fetchInvoice:${camp.id}`)}
-                      className="flex items-center gap-1.5 text-xs bg-card text-slate-700 hover:bg-slate-50 font-bold py-1.5 px-3 rounded-lg transition-colors border border-slate-200 shadow-soft-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-card"
+                      className="flex items-center gap-1.5 text-xs text-slate-700 hover:bg-slate-50 font-bold py-1.5 px-3 rounded-lg transition-colors border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-card"
                     >
                       {isActionBusy(`fetchInvoice:${camp.id}`) ? (
                         <><RefreshCw className="w-3.5 h-3.5 text-slate-500 animate-spin" />조회 중…</>
@@ -2564,7 +2564,7 @@ export default function OrderDashboard() {
                       return (
                         <label
                           aria-disabled={uploadBusy}
-                          className={`flex items-center gap-1.5 text-xs bg-card text-slate-700 font-bold py-1.5 px-3 rounded-lg transition-colors border border-slate-200 shadow-soft-sm mb-0 relative overflow-hidden group focus-within:ring-2 focus-within:ring-focus-ring ${uploadBusy ? 'opacity-50 cursor-not-allowed pointer-events-none' : 'hover:bg-slate-50 cursor-pointer'}`}
+                          className={`flex items-center gap-1.5 text-xs bg-card bg-(image:--face-key) text-slate-700 font-bold py-1.5 px-3 rounded-lg transition-colors border border-key-edge shadow-key active:shadow-key-pressed mb-0 relative overflow-hidden group focus-within:ring-2 focus-within:ring-focus-ring ${uploadBusy ? 'opacity-50 cursor-not-allowed pointer-events-none' : 'hover:bg-slate-50 cursor-pointer'}`}
                         >
                           {!uploadBusy && <div className="absolute inset-0 bg-slate-50 translate-y-full group-hover:translate-y-0 transition-transform"></div>}
                           {uploadBusy ? (

@@ -67,7 +67,9 @@ describe("MoneySummaryStrip", () => {
     expect(root.className).not.toContain("backdrop-blur");
     expect(root.className).not.toContain("bg-white/");
     expect(root.className).toContain("bg-card");
-    expect(root.className).toContain("border-border");
+    // 테두리 대신 접촉 그림자로 바탕에서 떨어진다(누르는 맛 · 판 높이 1)
+    expect(root.className).toContain("border-panel-edge");
+    expect(root.className).toMatch(/(^| )shadow-/);
   });
 
   it("돈 흐름 네 칸은 총거래액 → 수수료매출 → 셀러지급액 → 매출총이익 순서", () => {

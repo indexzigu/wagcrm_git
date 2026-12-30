@@ -95,10 +95,10 @@ export function CashFlowClient({ data, initialTab }: { data: CashFlowPageData; i
         <Tabs
           value={tab}
           onValueChange={(next) => openTab(next as CashFlowTab)}
-          className="gap-0 rounded-2xl border border-border bg-card shadow-ambient"
+          className="gap-0 rounded-2xl border border-panel-edge bg-card shadow-ambient"
         >
           <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
-            <TabsList className="h-9 bg-transparent p-0">
+            <TabsList className="h-9 bg-transparent p-0 shadow-none">
               <TabsTrigger value="schedule" className={TAB_CLASS}>
                 지급일정
               </TabsTrigger>
@@ -366,7 +366,7 @@ function MonthNav({
     </button>
   );
   return (
-    <div role="group" aria-label="달 고르기" className="flex h-9 items-center rounded-lg border border-border/80 bg-white px-1 shadow-soft-sm">
+    <div role="group" aria-label="달 고르기" className="flex h-9 items-center rounded-lg border border-key-edge bg-card bg-(image:--face-key) px-1 shadow-key">
       {step("앞 달", ChevronLeftIcon, previous)}
       <MonthPicker
         month={month}
@@ -382,7 +382,7 @@ function MonthNav({
 
 function Search({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
-    <InputGroup className="h-9 rounded-lg border border-slate-200 bg-white shadow-soft-sm sm:w-64">
+    <InputGroup className="h-9 rounded-lg border border-well-edge bg-well shadow-well sm:w-64">
       <InputGroupAddon>
         <SearchIcon aria-hidden className="size-4 text-muted-foreground" />
       </InputGroupAddon>

@@ -430,7 +430,7 @@ export function InlineDataGrid<T extends { id: string }>({
                           value={String(rawValue ?? "")}
                           onValueChange={(value) => save(row, column.key, value)}
                         >
-                          <SelectTrigger className="h-8 w-full rounded-md border-transparent bg-transparent px-2 text-xs shadow-none hover:bg-slate-100 focus:ring-0">
+                          <SelectTrigger className="h-8 w-full rounded-md border-transparent bg-transparent bg-none px-2 text-xs shadow-none hover:bg-slate-100 focus:ring-0">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>

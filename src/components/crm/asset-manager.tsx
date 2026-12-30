@@ -1489,7 +1489,7 @@ export function AssetManager({
                               type="button"
                               disabled={busy}
                               onClick={() => void classifyStorySnapshot(story, "UNREVIEWED")}
-                              className="flex-1 rounded border border-border py-0.5 text-[10px] font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring hover:bg-muted/40 disabled:opacity-50"
+                              className="flex-1 rounded border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed py-0.5 text-[10px] font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring hover:bg-muted/40 disabled:opacity-50"
                               title="분류 되돌리기"
                             >
                               {isCampaign ? "✓ 홍보" : "무관"} · 되돌리기

@@ -564,7 +564,7 @@ export function CampaignDealsTable({
                 onClick={handleSaveClick}
                 disabled={saving || isFreshnessPending}
                 title={isFreshnessPending ? "최신 값을 확인하는 중입니다" : undefined}
-                className="h-8 rounded-lg px-4 text-xs font-semibold shadow-soft-sm bg-primary text-primary-foreground hover:bg-primary/95 transition-colors"
+                className="h-8 rounded-lg px-4 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/95 transition-colors"
               >
                 {saving && <Loader2 className="mr-1.5 size-3 animate-spin" />}
                 저장

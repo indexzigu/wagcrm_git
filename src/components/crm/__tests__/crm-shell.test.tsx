@@ -36,7 +36,7 @@ describe("CrmShell", () => {
       </CrmShell>,
     );
     const cls = (container.firstChild as HTMLElement).className;
-    expect(cls).toContain("bg-background");
+    expect(cls).toContain("bg-ground");
     expect(cls).not.toContain("#");
   });
 });

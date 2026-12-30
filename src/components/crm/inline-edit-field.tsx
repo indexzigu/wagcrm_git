@@ -267,7 +267,7 @@ export function InlineEditField({
               (트리거 자신을 가리키면 combobox 는 내용으로 이름을 만들지 않아 값이 빠진다 — jsdom 실측.) */}
           <SelectTrigger
             aria-labelledby={`${labelId} ${controlId}`}
-            className="h-7 w-auto min-w-[80px] max-w-[160px] rounded-md border-transparent bg-transparent pl-2 pr-0 text-xs font-medium text-foreground shadow-none hover:bg-transparent focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors"
+            className="h-7 w-auto min-w-[80px] max-w-[160px] rounded-md border-transparent bg-transparent bg-none pl-2 pr-0 text-xs font-medium text-foreground shadow-none hover:bg-transparent focus-visible:ring-2 focus-visible:ring-focus-ring transition-colors"
           >
             <SelectValue id={controlId}>
               {getOptionLabel(displayVal, options) ?? displayVal}

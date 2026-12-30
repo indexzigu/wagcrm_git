@@ -154,7 +154,7 @@ export function TodayWorkCard({
   return (
     <div
       data-slot="card"
-      className="flex flex-1 flex-col rounded-2xl border border-border bg-card shadow-soft-sm overflow-hidden text-sm text-card-foreground"
+      className="flex flex-1 flex-col rounded-2xl border border-panel-edge bg-card shadow-soft-sm overflow-hidden text-sm text-card-foreground"
     >
       <div className="flex flex-1 flex-col">
         {/* 카드 헤더: 순수 <h2> 제목만 둔다 */}
@@ -287,7 +287,7 @@ export function TodayWorkCard({
             <button
               type="button"
               onClick={onRetry}
-              className="crm-hit-area h-7 shrink-0 rounded-md border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              className="crm-hit-area h-7 shrink-0 rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
               다시 불러오기
             </button>

@@ -169,7 +169,7 @@ export function SellerAiAnalysis({ sellerId, snsType, current, onAutoApplied }: 
           onClick={runAnalyze}
           disabled={analyzing || !isInstagram}
           title={isInstagram ? "" : "현재 인스타그램 계정만 분석할 수 있습니다"}
-          className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {analyzing ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
           {profile ? "재분석" : "분석 시작"}

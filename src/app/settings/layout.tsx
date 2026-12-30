@@ -35,8 +35,8 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   return (
     <CrmShell>
       <TooltipProvider delayDuration={150}>
-        <section className="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-5 pt-5 md:px-8">
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-ambient">
+        <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-panel-edge bg-card shadow-ambient">
             {/* Top Navigation Bar */}
             <section className="flex min-h-12 shrink-0 border-b border-border bg-card px-5 py-2 overflow-x-auto">
               <nav className="flex items-center gap-1.5 min-w-max">
