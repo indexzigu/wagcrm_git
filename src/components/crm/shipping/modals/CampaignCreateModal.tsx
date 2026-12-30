@@ -265,7 +265,7 @@ export default function CampaignCreateModal({
             <div className="grid grid-cols-2 gap-5">
               <div className="col-span-2">
                 <label htmlFor="campaign-create-name" className="block text-xs font-bold text-slate-600 mb-1.5">캠페인(상품)명 (자동입력)</label>
-                <input id="campaign-create-name" required readOnly value={newName} className="w-full border border-slate-200 bg-slate-50 text-slate-900 rounded-xl p-3 text-sm font-medium focus:outline-none shadow-well" />
+                <input id="campaign-create-name" required readOnly value={newName} className="w-full border border-slate-200 bg-slate-50 text-slate-900 rounded-xl p-3 text-sm font-medium focus:outline-none" />
               </div>
               <div>
                 <label htmlFor="campaign-template-create" className="block text-xs font-bold text-slate-600 mb-1.5">거래처 양식</label>

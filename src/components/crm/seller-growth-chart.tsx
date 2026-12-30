@@ -400,10 +400,10 @@ export function SellerGrowthChart({ data }: GrowthTrendChartProps) {
               <button
                 key={t}
                 onClick={() => handleFilterChange(t)}
-                className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-medium transition-[color,background-color,box-shadow] duration-200 ${
+                className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] transition-[color,background-color,box-shadow] duration-200 ${
                   filter === t
                     ? "bg-primary-tint font-bold text-primary shadow-thumb"
-                    : "text-slate-600 hover:text-slate-900"
+                    : "font-medium text-slate-600 hover:text-slate-900"
                 }`}
               >
                 {t === "7D" ? "1주" : t === "1M" ? "1개월" : t === "3M" ? "3개월" : "전체"}

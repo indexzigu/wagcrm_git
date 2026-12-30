@@ -1590,7 +1590,7 @@ function SettlementItemEditRow({
         onChange={(event) =>
           onChange({ ...item, invoiceMode: event.target.value as SettlementInvoiceMode })
         }
-        className="h-6 w-[74px] shrink-0 rounded-md border border-key-edge bg-card px-1 text-[11px] text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring disabled:bg-slate-50 disabled:text-slate-400 bg-(image:--face-key) shadow-key"
+        className="h-6 w-[74px] shrink-0 rounded-md border border-key-edge bg-card px-1 text-[11px] text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring disabled:bg-slate-50 disabled:text-slate-400 bg-(image:--face-key) shadow-key disabled:bg-none disabled:shadow-none"
       >
         {SETTLEMENT_INVOICE_MODES.map((mode) => (
           <option key={mode} value={mode}>
@@ -2811,7 +2811,8 @@ function FinancialEditInput({
         aria-describedby={invalid ? errorId : undefined}
         onChange={(event) => onChange?.(event.target.value)}
         className={cn(
-          "h-7 w-full min-w-0 rounded-lg border px-2 text-right text-xs tabular-nums outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-focus-ring shadow-well",
+          "h-7 w-full min-w-0 rounded-lg border px-2 text-right text-xs tabular-nums outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-focus-ring",
+          !readOnly && "shadow-well",
           readOnly
             ? "border-slate-100 bg-slate-50 text-slate-500"
             : "border-slate-200 bg-white text-slate-800",
@@ -3060,7 +3061,7 @@ function SettlementInfo({
               value={campaign.sellerTaxType ?? ""}
               disabled={isSavingTaxType || (isOperator && isSettlementLocked(campaign.status))}
               onChange={(event) => void handleTaxTypeChange(event.target.value)}
-              className="h-6 w-full min-w-0 rounded-md border border-key-edge bg-card px-1.5 text-xs font-medium text-slate-700 outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-focus-ring disabled:opacity-60 bg-(image:--face-key) shadow-key"
+              className="h-6 w-full min-w-0 rounded-md border border-key-edge bg-card px-1.5 text-xs font-medium text-slate-700 outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-focus-ring disabled:opacity-60 bg-(image:--face-key) shadow-key disabled:bg-none disabled:shadow-none"
               aria-label="세무 유형"
             >
               <option value="" disabled>{taxTypeLabel}</option>
