@@ -146,6 +146,22 @@ describe("GET /api/cron/price-monitoring", () => {
     );
   });
 
+  it("성공 응답 최상위 targets 는 summary.total 과 같다(사고 정상화 증거용)", async () => {
+    const response = await GET(new Request("http://localhost/api/cron/price-monitoring"));
+    const body = await response.json();
+
+    expect(body.summary.total).toBeGreaterThan(0);
+    expect(body.targets).toBe(body.summary.total);
+  });
+
+  it("확인 대상이 0건이어도 targets: 0 을 싣는다", async () => {
+    prismaMock.campaignDeal.findMany.mockResolvedValue([]);
+    const body = await (await GET(new Request("http://localhost/api/cron/price-monitoring"))).json();
+
+    expect(body.summary.total).toBe(0);
+    expect(body.targets).toBe(0);
+  });
+
   it("소스 상태를 evidence.sourceStates에 저장하고 부분 수집을 summary에 집계한다", async () => {
     const response = await GET(new Request("http://localhost/api/cron/price-monitoring"));
     const body = await response.json();
