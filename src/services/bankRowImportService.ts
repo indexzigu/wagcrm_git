@@ -7,6 +7,12 @@ import { autoClassifyLedger } from "@/services/ledgerAutoClassifyService";
 const dayOf = (row: BankRow) => toKstYmd(row.occurredAt);
 const yearOf = (row: BankRow) => Number(dayOf(row).slice(0, 4));
 
+/** 가장 늦은 거래 시각. 내일보다 먼 날짜(시트 오타)는 최신으로 치지 않는다 — 치면 멈춘 연동이 정상으로 가려진다. */
+function latestPlausible(rows: BankRow[]): Date | null {
+  const limit = Date.now() + 24 * 60 * 60 * 1000;
+  return rows.reduce<Date | null>((max, row) => (row.occurredAt.getTime() > limit || (max && row.occurredAt <= max) ? max : row.occurredAt), null);
+}
+
 async function addAndClassify(rows: BankRow[], createdBy: string) {
   const added = await ledgerRepository.addNew(rows, createdBy);
   // 거래는 이미 들어갔다 — 분류를 못 해도 넣기는 성공이고, 다음에 넣을 때 다시 분류한다.
@@ -37,7 +43,7 @@ export async function importBankRows(text: string, createdBy: string) {
     tooOld: paste.rows.length - inYears.length,
     unreadable: paste.unreadable,
     /** 읽은 거래(건너뛴 것 포함) 중 가장 늦은 거래 시각 — 시트 연동이 멈췄는지 보는 단서. */
-    latestOccurredAt: paste.rows.reduce<Date | null>((max, row) => (!max || row.occurredAt > max ? row.occurredAt : max), null),
+    latestOccurredAt: latestPlausible(paste.rows),
   };
 }
 

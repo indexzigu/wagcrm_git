@@ -47,4 +47,10 @@ describe("시트의 두 탭 넣기", () => {
     expect(result?.latestOccurredAt).toEqual(new Date("2026-09-27T09:00:00+09:00"));
     expect(result).toMatchObject({ added: 1, overlapped: 2 });
   });
+
+  it("내일보다 먼 날짜(오타)의 거래는 최신 거래 시각으로 치지 않는다", async () => {
+    sourceEdges.mockResolvedValue({ firstBankDay: null, lastSheetDay: null });
+    const result = await importBankRows([bank("2026-09-27"), bank("2099-01-01")].join("\n"), "a");
+    expect(result?.latestOccurredAt).toEqual(new Date("2026-09-27T09:00:00+09:00"));
+  });
 });
