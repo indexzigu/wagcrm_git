@@ -143,8 +143,8 @@ export function buildTodayWorkRows(input: TodayWorkInput): TodayWorkRow[] {
       href: "/cash-flow",
       detail:
         input.ledgerFeedStall.kind === "no-arrival"
-          ? `통장 거래가 ${day} 이후 시트에서 오지 않았어요 — 시트 스크립트의 매일 예약이 살아 있는지 확인해 주세요`
-          : `시트는 매일 오지만 최신 거래가 ${day} 에 멈춰 있어요 — 은행DB 탭이 채워지고 있는지 확인해 주세요`,
+          ? `통장 거래가 ${day} 이후 시트에서 오지 않았어요. 시트 스크립트의 매일 예약이 살아 있는지 확인해 주세요`
+          : `시트는 매일 오지만 최신 거래가 ${day} 에 멈춰 있어요. 은행DB 탭이 채워지고 있는지 확인해 주세요`,
     });
   }
 
