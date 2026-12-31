@@ -36,6 +36,8 @@ export async function importBankRows(text: string, createdBy: string) {
     /** 장부를 만들지 않는 해의 거래 */
     tooOld: paste.rows.length - inYears.length,
     unreadable: paste.unreadable,
+    /** 읽은 거래(건너뛴 것 포함) 중 가장 늦은 거래 시각 — 시트 연동이 멈췄는지 보는 단서. */
+    latestOccurredAt: paste.rows.reduce<Date | null>((max, row) => (!max || row.occurredAt > max ? row.occurredAt : max), null),
   };
 }
 

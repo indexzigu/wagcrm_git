@@ -12,6 +12,7 @@
 // (`/api/system/incidents?status=waiting_owner` — 크론 자가 복구 2단계), 데이터 점검은 `computeDataIntegrityIssues`.
 // ⛔ 여기서 건수를 다시 세지 말 것 — 같은 판정의 두 번째 인코딩이 이 레포의 반복 사고다.
 
+import { toKstYmd } from "@/lib/date-utils";
 import { buildOrderWorkBuckets, type Bucket } from "@/lib/order-converter/order-work-buckets";
 import type { OrderSyncState } from "@/lib/order-converter/order-work-buckets";
 import type { OrderWorkSummary } from "@/lib/order-converter/order-work";
@@ -25,7 +26,11 @@ export type TodayWorkKey =
   | "settlement-delayed"
   | "approvals-pending"
   | "automation-waiting"
+  | "ledger-feed-stall"
   | "data-check";
+
+/** 시트 → 장부 연동 끊김 판정(`/api/ledger/sheet-feed`). `at` 은 no-arrival 이면 마지막 도착, stale-data 면 최신 거래 시각(ISO). */
+export type LedgerFeedStall = { kind: "no-arrival" | "stale-data"; at: string };
 
 export type TodayWorkTone = "neutral" | "caution" | "urgent" | "info";
 
@@ -54,6 +59,8 @@ export type TodayWorkInput = {
    * 만들지 않는다 — 0 으로 위장하지 않는다(실패는 홈이 「자동화 작업 조치대기」 실패 원천으로 알린다).
    */
   automationWaiting?: readonly AutomationIncident[];
+  /** 시트 연동 끊김 판정. 아직 없으면(로딩·실패) 줄을 만들지 않는다 — 실패는 홈이 「통장 시트 연동」 실패 원천으로 알린다. */
+  ledgerFeedStall?: LedgerFeedStall | null;
   dataCheck: number;
 };
 
@@ -122,6 +129,22 @@ export function buildTodayWorkRows(input: TodayWorkInput): TodayWorkRow[] {
       tone: "caution",
       href: "/settings/integrations#automation-status",
       detail: automation.detail,
+    });
+  }
+
+  // 시트 연동 끊김 — 건수가 아니라 「끊겼는가」 하나라 count 는 1 이다. 문구는 오너 확정(어디를 확인할지까지 말한다).
+  if (input.ledgerFeedStall) {
+    const day = toKstYmd(new Date(input.ledgerFeedStall.at)).slice(5);
+    rows.push({
+      key: "ledger-feed-stall",
+      label: "통장 연동",
+      count: 1,
+      tone: "caution",
+      href: "/cash-flow",
+      detail:
+        input.ledgerFeedStall.kind === "no-arrival"
+          ? `통장 거래가 ${day} 이후 시트에서 오지 않았어요 — 시트 스크립트의 매일 예약이 살아 있는지 확인해 주세요`
+          : `시트는 매일 오지만 최신 거래가 ${day} 에 멈춰 있어요 — 은행DB 탭이 채워지고 있는지 확인해 주세요`,
     });
   }
 

@@ -25,6 +25,7 @@ import { buildTodayWorkRows, DATA_CHECK_ANCHOR } from "@/lib/today-work";
 import { useOrderWorkSummary } from "@/hooks/useOrderWorkSummary";
 import { useApprovalInbox } from "@/hooks/useApprovalInbox";
 import { useWaitingAutomationIncidents } from "@/hooks/useAutomationIncidents";
+import { useLedgerSheetFeedStall } from "@/hooks/useLedgerSheetFeed";
 import type { DesktopDashboardData } from "@/lib/desktop-dashboard";
 import { formatCurrency, formatNumber } from "@/lib/format";
 import {
@@ -430,6 +431,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
   const orderWork = useOrderWorkSummary();
   const approvals = useApprovalInbox("PENDING_APPROVAL");
   const automationWaiting = useWaitingAutomationIncidents();
+  const sheetFeed = useLedgerSheetFeedStall();
 
   const todayRows = buildTodayWorkRows({
     orders: orderWork.data,
@@ -440,6 +442,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
     },
     approvalsPending: approvals.count,
     automationWaiting: automationWaiting.data,
+    ledgerFeedStall: sheetFeed.data,
     dataCheck: initialData.dataIntegrityIssues.length,
   });
 
@@ -448,6 +451,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
     agendaError ? "영업·정산" : null,
     approvals.isError ? "승인대기" : null,
     automationWaiting.isError ? "자동화 작업 조치대기" : null,
+    sheetFeed.isError ? "통장 시트 연동" : null,
   ].filter((name): name is string => name != null);
 
   const retryTodayWork = () => {
@@ -455,6 +459,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
     if (agendaError) void fetchAgenda();
     if (approvals.isError) void approvals.refetch();
     if (automationWaiting.isError) void automationWaiting.refetch();
+    if (sheetFeed.isError) void sheetFeed.refetch();
   };
 
   const orderSync = orderWork.data ? resolveOrderSyncState(orderWork.data, orderWork.dataUpdatedAt) : null;
@@ -908,7 +913,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
             <div className="flex min-w-0 flex-col">
               <TodayWorkCard
                 rows={todayRows}
-                loading={orderWork.isLoading || agendaLoading || approvals.isLoading || automationWaiting.isLoading}
+                loading={orderWork.isLoading || agendaLoading || approvals.isLoading || automationWaiting.isLoading || sheetFeed.isLoading}
                 failedSources={todayFailedSources}
                 onRetry={retryTodayWork}
                 orderSync={orderSync}

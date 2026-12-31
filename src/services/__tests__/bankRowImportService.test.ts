@@ -40,4 +40,11 @@ describe("시트의 두 탭 넣기", () => {
     expect(added()).toEqual(["2026-09-26"]);
     expect(result).toMatchObject({ added: 1, skipped: 0, overlapped: 1 });
   });
+
+  it("넣은 거래와 건너뛴 거래를 통틀어 가장 늦은 거래 시각을 돌려준다", async () => {
+    sourceEdges.mockResolvedValue({ firstBankDay: null, lastSheetDay: "2026-09-26" });
+    const result = await importBankRows([bank("2026-09-25"), bank("2026-09-27"), bank("2026-09-26")].join("\n"), "a");
+    expect(result?.latestOccurredAt).toEqual(new Date("2026-09-27T09:00:00+09:00"));
+    expect(result).toMatchObject({ added: 1, overlapped: 2 });
+  });
 });
