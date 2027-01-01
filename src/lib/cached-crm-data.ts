@@ -21,7 +21,7 @@ import {
   SUPABASE_FREE_STORAGE_LIMIT_BYTES,
   SUPABASE_STORAGE_WARNING_BYTES,
 } from "@/lib/asset-storage";
-import { buildPnlReportModel } from "@/lib/pnl-report";
+import { buildPnlReportModel, resolvePnlYears } from "@/lib/pnl-report";
 import { loadPriorYearTaxReference } from "@/lib/prior-year-tax-reference";
 
 type DashboardWorkspace = "pipeline" | "settlement";
@@ -373,18 +373,23 @@ export async function getCachedPnlReportData(year: number) {
 }
 
 /**
- * Cached current-year P&L report payload.
+ * 손익 리포트에서 고를 수 있는 연도(최신순)와 처음 보여 줄 연도.
+ * 해가 바뀌어도 지난해 기록이 사라져 보이지 않도록, 처음에는 기록이 있는 가장 최근 해를 연다.
  */
-export async function getCachedCurrentYearPnlReportData() {
+export async function getCachedPnlYears() {
   "use cache";
   cacheLife(CRM_CACHE_LIFE.report);
-  // dashboard 태그 제거(2026-07-10): P&L은 완료 캠페인 파생이라 reportsPnl(캠페인 쓰기)만으로
-  // 충분. 파트너명 변경 등은 report 티어(1h) 창에 수렴 — 리포트 표면에 허용되는 지연.
   cacheTag(CRM_CACHE_TAGS.reportsPnl);
 
-  const year = new Date().getFullYear();
+  const campaigns = await getPrisma().salesCampaign.findMany({
+    where: { status: "COMPLETED" },
+    select: { startDate: true },
+  });
 
-  return getCachedPnlReportData(year);
+  return resolvePnlYears(
+    campaigns.map((campaign) => campaign.startDate),
+    new Date(),
+  );
 }
 
 /**
