@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useUserRole } from "@/hooks/use-user-role";
 import { useFilterParams } from "@/hooks/use-filter-params";
 import {
@@ -9,7 +8,6 @@ import {
   ExternalLink,
   FileText,
   FolderOpen,
-  HardDrive,
   Link as LinkIcon,
   RefreshCcw,
   Search,
@@ -28,7 +26,7 @@ import {
   ArchiveRestore
 } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { CrmShell } from "./crm-shell";
+import { AssetSectionShell } from "@/components/crm/asset-section-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataEmpty } from "@/components/ui/empty";
@@ -824,133 +822,11 @@ export function AssetLibrary({
   };
 
   return (
-    <CrmShell>
+    <AssetSectionShell>
       <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
-        {/* 1줄 통계 요약 바 (유리 박스 외부 상단 배치) */}
-        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-panel-edge bg-card px-4 py-2.5 text-xs text-slate-600 shadow-soft-sm shrink-0">
-          <div className="flex items-center gap-1.5 shrink-0">
-            <HardDrive className="size-3.5 text-slate-400" />
-            <span className="font-medium">Supabase:</span>
-            <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
-              {formatBytes(initialData.storage.supabaseEstimatedBytes)}
-            </span>
-            <span className="text-[10px] text-slate-500">
-              / {formatBytes(initialData.storage.supabaseLimitBytes)}
-            </span>
-          </div>
-          <span className="hidden md:inline text-slate-200 dark:text-slate-800">|</span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <FolderOpen className="size-3.5 text-slate-400" />
-            <span className="font-medium">Google Drive:</span>
-            <span className={`font-semibold ${initialData.storage.googleDriveConnected ? "text-foreground" : "text-status-caution-text"}`}>
-              {initialData.storage.googleDriveConnected ? "연결됨" : "미연결"}
-            </span>
-            {initialData.storage.googleDriveAccount && (
-              <span className="text-[10px] text-slate-500 font-mono font-normal">({initialData.storage.googleDriveAccount})</span>
-            )}
-          </div>
-          <span className="hidden md:inline text-slate-200 dark:text-slate-800">|</span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <FileText className="size-3.5 text-slate-400" />
-            <span className="font-medium">등록 자료:</span>
-            <span className="font-semibold text-slate-800 dark:text-slate-200">{assets.length}건</span>
-          </div>
-        </div>
-
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-panel-edge bg-card shadow-ambient">
-          {/* 탑바 (타 워크스페이스와 일관성 확보) */}
-          {/* 카드 도구줄 — 검색·보관자료·캠페인·Drive 연결을 오른쪽에(페이지 머리 없음, 2026-10-21 오너; 빈 칸 없음, 높이 py-2). */}
-          <section className="flex shrink-0 items-center justify-end border-b border-border px-5 py-2 bg-card gap-3">
-            <div className="flex items-center gap-3">
-              <InputGroup className="w-48 shrink-0 border border-well-edge bg-well shadow-well h-9 rounded-lg">
-                <InputGroupAddon>
-                  <Search className="h-4 w-4 text-slate-400" />
-                </InputGroupAddon>
-                <InputGroupInput
-                  placeholder="파일명, 메모 검색..."
-                  value={localQuery}
-                  onChange={(event) => {
-                    const val = event.target.value;
-                    setLocalQuery(val);
-                    debouncedSetFilter(val);
-                  }}
-                  onCompositionStart={() => {
-                    isComposingRef.current = true;
-                  }}
-                  onCompositionEnd={(event) => {
-                    isComposingRef.current = false;
-                    setFilter("q", event.currentTarget.value);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !isComposingRef.current) {
-                      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-                      setFilter("q", localQuery);
-                    }
-                  }}
-                  className="h-full text-xs md:text-xs"
-                />
-              </InputGroup>
-
-              <Button
-                variant={showArchived ? "secondary" : "outline"}
-                size="sm"
-                className={`h-9 px-4 rounded-lg transition-[color,background-color,border-color,font-weight] text-xs shrink-0 ${
-                  showArchived 
-                    ? "bg-status-caution-bg text-status-caution-text border-status-caution/30 hover:bg-status-caution/10 hover:text-status-caution-text font-semibold" 
-                    : "text-slate-600 hover:text-slate-800"
-                }`}
-                onClick={() => setShowArchived(!showArchived)}
-                title={showArchived ? "활성 자료 보기" : "보관 자료 보기"}
-              >
-                <ArchiveRestore className="size-3.5 mr-1.5" />
-                보관자료 보기
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 px-4 rounded-lg text-xs shrink-0"
-                asChild
-              >
-                <Link href="/">
-                  <FolderOpen data-icon="inline-start" />
-                  캠페인
-                </Link>
-              </Button>
-              {!isOperator && (
-                <Button
-                  size="sm"
-                  className="h-9 rounded-lg bg-primary px-4 text-xs text-primary-foreground hover:bg-primary/95 shrink-0"
-                  onClick={connectDrive}
-                  disabled={busy}
-                >
-                  <RefreshCcw data-icon="inline-start" />
-                  Drive 연결
-                </Button>
-              )}
-            </div>
-          </section>
-          
-          {/* 본문 콘텐츠 스크롤 영역 */}
-          <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
-
-          {driveStatus === "connected" ? (
-            <DataSourceBanner
-              tone="success"
-              message="Google Drive 연결이 완료되었습니다. 이제 장기 보관 자료를 Drive로 올릴 수 있습니다."
-            />
-          ) : null}
-          {driveStatus === "error" ? (
-            <DataSourceBanner
-              tone="error"
-              message="Google Drive 연결이 완료되지 않았습니다. OAuth 승인 또는 callback 설정을 다시 확인하세요."
-            />
-          ) : null}
-          {initialData.dataSource === "mock" && initialData.dataSourceMessage ? (
-            <DataSourceBanner message={initialData.dataSourceMessage} />
-          ) : null}
-
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center justify-between border-b border-slate-100 pb-3">
+          {/* 도구줄 하나: 왼쪽은 거르기, 오른쪽은 보기 방식과 검색(자료 화면 공통 자리). */}
+          <section className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border bg-card px-5 py-2">
               {/* 왼쪽: 필터 셀렉트 박스 2개 */}
               <div className="flex items-center gap-2">
                 <Select
@@ -987,8 +863,9 @@ export function AssetLibrary({
                 </Select>
               </div>
 
+            <div className="ml-auto flex flex-wrap items-center gap-2">
               {/* 오른쪽: 뷰 모드 조절 및 3/4열 조절 */}
-              <div className="flex items-center gap-2.5 self-end md:self-auto shrink-0">
+              <div className="flex items-center gap-2.5 shrink-0">
                 {viewMode === "gallery" && (
                   <div className="flex h-9 items-center gap-0.5 rounded-lg border border-transparent bg-tray p-1">
                     <Button
@@ -1059,7 +936,83 @@ export function AssetLibrary({
                   </Button>
                 </div>
               </div>
+              <InputGroup className="w-48 shrink-0 border border-well-edge bg-well shadow-well h-9 rounded-lg">
+                <InputGroupAddon>
+                  <Search className="h-4 w-4 text-slate-400" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  placeholder="파일명, 메모 검색..."
+                  value={localQuery}
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    setLocalQuery(val);
+                    debouncedSetFilter(val);
+                  }}
+                  onCompositionStart={() => {
+                    isComposingRef.current = true;
+                  }}
+                  onCompositionEnd={(event) => {
+                    isComposingRef.current = false;
+                    setFilter("q", event.currentTarget.value);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !isComposingRef.current) {
+                      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+                      setFilter("q", localQuery);
+                    }
+                  }}
+                  className="h-full text-xs md:text-xs"
+                />
+              </InputGroup>
+
+              <Button
+                variant={showArchived ? "secondary" : "outline"}
+                size="sm"
+                className={`h-9 px-4 rounded-lg transition-[color,background-color,border-color,font-weight] text-xs shrink-0 ${
+                  showArchived 
+                    ? "bg-status-caution-bg text-status-caution-text border-status-caution/30 hover:bg-status-caution/10 hover:text-status-caution-text font-semibold" 
+                    : "text-slate-600 hover:text-slate-800"
+                }`}
+                onClick={() => setShowArchived(!showArchived)}
+                title={showArchived ? "활성 자료 보기" : "보관 자료 보기"}
+              >
+                <ArchiveRestore className="size-3.5 mr-1.5" />
+                보관자료 보기
+              </Button>
+              {!isOperator && (
+                <Button
+                  size="sm"
+                  className="h-9 rounded-lg bg-primary px-4 text-xs text-primary-foreground hover:bg-primary/95 shrink-0"
+                  onClick={connectDrive}
+                  disabled={busy}
+                >
+                  <RefreshCcw data-icon="inline-start" />
+                  Drive 연결
+                </Button>
+              )}
             </div>
+          </section>
+          
+          {/* 본문 콘텐츠 스크롤 영역 */}
+          <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
+
+          {driveStatus === "connected" ? (
+            <DataSourceBanner
+              tone="success"
+              message="Google Drive 연결이 완료되었습니다. 이제 장기 보관 자료를 Drive로 올릴 수 있습니다."
+            />
+          ) : null}
+          {driveStatus === "error" ? (
+            <DataSourceBanner
+              tone="error"
+              message="Google Drive 연결이 완료되지 않았습니다. OAuth 승인 또는 callback 설정을 다시 확인하세요."
+            />
+          ) : null}
+          {initialData.dataSource === "mock" && initialData.dataSourceMessage ? (
+            <DataSourceBanner message={initialData.dataSourceMessage} />
+          ) : null}
+
+          <div className="flex flex-col gap-4">
               {viewMode === "gallery" ? (
                 <div className={galleryCols === 3 
                   ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" 
@@ -1275,8 +1228,14 @@ export function AssetLibrary({
               )}
             </div>
           </div>
+          <p className="shrink-0 border-t border-border px-5 py-2 text-xs tabular-nums text-muted-foreground">
+            자료 {assets.length}건 · 저장 공간 {formatBytes(initialData.storage.supabaseEstimatedBytes)} /{" "}
+            {formatBytes(initialData.storage.supabaseLimitBytes)} · Google Drive{" "}
+            {initialData.storage.googleDriveConnected ? "연결됨" : "미연결"}
+            {initialData.storage.googleDriveAccount ? ` (${initialData.storage.googleDriveAccount})` : ""}
+          </p>
         </div>
       </section>
-    </CrmShell>
+    </AssetSectionShell>
   );
 }

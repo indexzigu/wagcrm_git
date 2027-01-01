@@ -4,7 +4,7 @@
 // 검수·정정 표면으로 남는다.
 import type { Metadata } from "next";
 import { getPrisma } from "@/lib/prisma";
-import { CrmShell } from "@/components/crm/crm-shell";
+import { AssetSectionShell } from "@/components/crm/asset-section-shell";
 import { StoryCollectButton } from "@/components/crm/story-collect-button";
 import { BulkContentCollectButton } from "@/components/crm/bulk-content-collect-button";
 import { listCaptureWindowSellers } from "@/lib/story-capture";
@@ -76,8 +76,8 @@ export default async function StoryInboxPage({
   return (
     // 페이지 머리(제목·설명) 없음 — 오너 디자인 방침(2026-10-21). 수집 버튼은 본문 맨 위 도구줄(분류 탭 줄)
     // 오른쪽 끝에 둔다. 세로 스크롤러는 CrmShell 이 소유한다.
-    <CrmShell>
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <AssetSectionShell>
+    <div className="px-5 py-5 md:px-8">
       <StoryInboxGrid
         filter={filter}
         counts={{ UNREVIEWED: countOf("UNREVIEWED"), CAMPAIGN: countOf("CAMPAIGN"), OTHER: countOf("OTHER") }}
@@ -92,6 +92,6 @@ export default async function StoryInboxPage({
         }
       />
     </div>
-    </CrmShell>
+    </AssetSectionShell>
   );
 }

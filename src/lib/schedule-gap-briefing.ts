@@ -1,6 +1,7 @@
 import { sellerDisplayName } from "@/lib/seller-display-name";
 import { getPrisma } from "@/lib/prisma";
 import { isCampaignPeriodUnset } from "@/lib/campaign-period";
+import { formatWeekRange } from "@/lib/week-label";
 
 // ── 기본 상수 (운영 설정에서 오버라이드 가능) ──────────────────
 export const DEFAULT_SCHEDULE_THRESHOLDS = {
@@ -22,7 +23,7 @@ export type BucketCampaign = {
 };
 
 export type ScheduleBucket = {
-  label: string;          // "6/3 ~ 6/16"
+  label: string;          // "12.28 ~ 1.3" (월요일 ~ 일요일)
   startDate: string;      // ISO
   endDate: string;        // ISO
   daysFromNow: number;
@@ -77,25 +78,6 @@ export type ScheduleGapBriefing = {
 // ── 헬퍼 ──────────────────────────────────────────────────────
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BUCKET_DAYS = 7;
-
-function getWeekOfMonthLabel(date: Date): string {
-  // ISO 8601 style week calculation
-  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 3 - (date.getUTCDay() || 7) + 1));
-  const month = d.getUTCMonth() + 1;
-  const year = d.getUTCFullYear();
-  
-  let firstThursday = 1;
-  while (new Date(Date.UTC(year, month - 1, firstThursday)).getUTCDay() !== 4) {
-    firstThursday++;
-  }
-  
-  const weekNumber = Math.floor((d.getUTCDate() - firstThursday) / 7) + 1;
-  return `${month}월 ${weekNumber}주차`;
-}
-
-function formatBucketLabel(start: Date): string {
-  return getWeekOfMonthLabel(start);
-}
 
 function classifyUrgency(
   daysFromNow: number,
@@ -359,7 +341,7 @@ export async function getScheduleGapBriefing(
     const urgency = classifyUrgency(daysFromNow, folded.length, thresholds);
 
     return {
-      label: formatBucketLabel(bucket.start),
+      label: formatWeekRange(bucket.start),
       startDate: bucket.start.toISOString(),
       endDate: bucket.end.toISOString(),
       daysFromNow,

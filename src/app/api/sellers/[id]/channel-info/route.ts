@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseChannelUrl } from "@/lib/channel-url";
+import { canCollectChannelInfo, parseChannelUrl } from "@/lib/channel-url";
+import type { SnsType } from "@/lib/crm-types";
 import { decodeExternalUrls, normalizeInstagramProfileMetrics, type InstagramProfileMetrics } from "@/lib/instagram-profile";
 import { getPrisma } from "@/lib/prisma";
 import { applyDbInstagramToken } from "@/lib/instagram-token";
@@ -15,7 +16,7 @@ type Context = {
 };
 
 type ChannelInfoResponse = {
-  snsType?: "INSTAGRAM" | "YOUTUBE" | "X";
+  snsType?: SnsType;
   snsHandle?: string;
   name?: string;
   currentFollowers?: number;
@@ -147,6 +148,10 @@ export async function GET(request: NextRequest, context: Context) {
   }
 
   const { snsType, snsHandle } = channelInfo;
+  // 자동 수집 경로가 없는 채널(블로그)은 쓰기 전에 끝낸다. 아래로 내려가면 수집하지 않은 값이 이력에 남는다.
+  if (!canCollectChannelInfo(snsType)) {
+    return NextResponse.json({ error: "이 채널은 팔로워 수를 자동으로 불러오지 않습니다." }, { status: 400 });
+  }
   const response: ChannelInfoResponse = { snsType, snsHandle };
   let profileMetrics: Omit<InstagramProfileMetrics, "followersCount"> = {};
   let snapshotSource = "INTERNAL";

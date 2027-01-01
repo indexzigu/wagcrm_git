@@ -3,17 +3,9 @@
 import { FormDialogActions } from "./form-dialog-frame";
 import { useState, useCallback, useEffect, useId } from "react";
 
-import { Badge } from "@/components/ui/badge";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@/components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -23,10 +15,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
+import { HelpTip } from "@/components/crm/help-tip";
 import { SNS_TYPES } from "@/lib/validations/seller";
 import { validateSellerCreation } from "@/lib/validations/partner-seller";
-import { parseChannelUrl } from "@/lib/channel-url";
+import { canCollectChannelInfo, parseSellerChannelInput } from "@/lib/channel-url";
+import { cn } from "@/lib/utils";
 import { type SnsType, snsTypeLabels, acquisitionChannelLabels, type SellerSummary } from "@/lib/crm-types";
 import { withMutationFeedback } from "@/lib/use-mutation-feedback";
 
@@ -73,6 +66,9 @@ export function SellerCreationForm({
   const [createForm, setCreateForm] = useState<CreateFormState>(INITIAL_CREATE_FORM);
   const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
   const [createSubmitting, setCreateSubmitting] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const urlFilled = createForm.channelUrl.trim().length > 0;
+  const parsedChannel = parseSellerChannelInput(createForm.channelUrl);
   // F3: 소개자 선택 옵션 — 소개 유입일 때만 필요하므로 REFERRAL 선택 시 지연 로드
   const [referrerOptions, setReferrerOptions] = useState<{ id: string; label: string }[]>([]);
   useEffect(() => {
@@ -96,48 +92,37 @@ export function SellerCreationForm({
   const handleCreateSubmit = useCallback(async () => {
     setCreateErrors({});
 
-    const validation = validateSellerCreation({
-      channelUrl: createForm.channelUrl.trim() || undefined,
-      name: createForm.name || undefined,
-      snsType: createForm.snsType || undefined,
-      snsHandle: createForm.snsHandle || undefined,
-    });
+    // 주소를 적었으면 주소가 정한다. 채널 종류와 아이디를 두 곳에서 받지 않는다.
+    if (urlFilled && !parsedChannel) {
+      setCreateErrors({ channelUrl: "계정이 들어 있는 채널 주소를 넣어주세요." });
+      return;
+    }
+    const snsType = parsedChannel?.snsType ?? createForm.snsType;
+    const snsHandle = parsedChannel?.snsHandle ?? createForm.snsHandle.trim();
+    const name = createForm.name.trim() || parsedChannel?.snsHandle;
 
+    const validation = validateSellerCreation({
+      name,
+      snsType: snsType || undefined,
+      snsHandle: snsHandle || undefined,
+    });
     if (!validation.valid) {
-      setCreateErrors(validation.errors);
+      setCreateErrors(
+        manualOpen
+          ? validation.errors
+          : { channelUrl: "채널 주소를 넣거나, 아래에서 직접 입력해주세요." },
+      );
       return;
     }
 
     setCreateSubmitting(true);
-      const body: Record<string, string | number | undefined> = {};
-      const normalizedChannelUrl = createForm.channelUrl.trim();
-      if (normalizedChannelUrl) body.channelUrl = normalizedChannelUrl;
-      if (createForm.name) body.name = createForm.name.trim();
-      if (createForm.alias) body.alias = createForm.alias.trim();
-      if (createForm.snsType) body.snsType = createForm.snsType;
-      if (createForm.snsHandle) body.snsHandle = createForm.snsHandle.trim();
+      const body: Record<string, string | number | undefined> = { name, snsType, snsHandle };
+      if (parsedChannel) body.channelUrl = parsedChannel.channelUrl;
+      if (createForm.alias.trim()) body.alias = createForm.alias.trim();
       if (createForm.acquisitionChannel) body.acquisitionChannel = createForm.acquisitionChannel;
       // 소개 유입일 때만 소개자를 함께 전송
       if (createForm.acquisitionChannel === "REFERRAL" && createForm.referredById) {
         body.referredById = createForm.referredById;
-      }
-
-      // URL-only create path: derive required fields from channel URL.
-      if (normalizedChannelUrl && (!body.name || !body.snsType || !body.snsHandle)) {
-        const parsedChannel = parseChannelUrl(normalizedChannelUrl);
-        if (!parsedChannel) {
-          setCreateErrors({
-            channelUrl:
-              "지원하지 않는 채널 URL 형식입니다. Instagram, YouTube 또는 X URL을 입력해주세요.",
-          });
-          // 제출 중 상태를 풀지 않고 빠지면 버튼이 「등록 중...」 비활성으로 멈춰 재시도할 수 없다.
-          setCreateSubmitting(false);
-          return;
-        }
-
-        if (!body.snsType) body.snsType = parsedChannel.snsType;
-        if (!body.snsHandle) body.snsHandle = parsedChannel.snsHandle;
-        if (!body.name) body.name = parsedChannel.snsHandle;
       }
 
       body.currentFollowers = 0;
@@ -154,7 +139,7 @@ export function SellerCreationForm({
               errorData?.error && typeof errorData.error === "string"
                 ? errorData.error
                 : "이미 존재하는 셀러입니다";
-            setCreateErrors({ snsHandle: message });
+            setCreateErrors(parsedChannel ? { channelUrl: message } : { snsHandle: message });
             throw new Error(message);
           }
           const message =
@@ -169,7 +154,8 @@ export function SellerCreationForm({
         // 각자 seller.name을 쓰는 경합 + 외부 스크랩 비용 2배 방지):
         // · 인스타 → 최초 AI 분석 자동 실행(오너 확정 2026-07-23). analyze 라우트가 채널 스크랩과
         //   객관 지표 반영(팔로워·bio·프로필 이미지·이름)을 channel-info와 동일 규약으로 포함한다.
-        // · 그 외(유튜브·X) → 기존 channel-info 강제 스크랩(분석 라우트가 비인스타를 400으로 거부).
+        // · 유튜브·X → 기존 channel-info 강제 스크랩(분석 라우트가 비인스타를 400으로 거부).
+        // · 블로그·기타 채널 → 불러올 경로가 없어 아무것도 쏘지 않는다.
         // fire-and-forget: 60~300초 걸리는 요청이라 등록 UX를 붙잡지 않고, 실패해도 등록은 유효
         // (목록의 "분석" 버튼·상세 갱신/재분석으로 언제든 수동 재시도 가능).
         const isInstagram = (created.snsType || "").toUpperCase() === "INSTAGRAM";
@@ -177,7 +163,7 @@ export function SellerCreationForm({
           void fetch(`/api/sellers/${created.id}/analyze`, { method: "POST" }).catch((e) =>
             console.warn("신규 셀러 최초 AI 분석 트리거 실패(수동 분석으로 대체 가능):", e)
           );
-        } else if (created.channelUrl) {
+        } else if (created.channelUrl && canCollectChannelInfo(created.snsType)) {
           void fetch(
             `/api/sellers/${created.id}/channel-info?force=true&url=${encodeURIComponent(created.channelUrl)}`
           ).catch((e) => console.error("신규 셀러 백그라운드 스크래핑 트리거 실패:", e));
@@ -205,211 +191,186 @@ export function SellerCreationForm({
       withMutationFeedback(promise).catch(() => {});
 
       await promise.catch(() => {});
-  }, [createForm, onCreated, onSuccess]);
+  }, [createForm, manualOpen, onCreated, onSuccess, parsedChannel, urlFilled]);
+
+  const set = (patch: Partial<CreateFormState>) => setCreateForm((prev) => ({ ...prev, ...patch }));
+  const recognized = parsedChannel
+    ? `${snsTypeLabels[parsedChannel.snsType]} · ${parsedChannel.snsHandle}`
+    : null;
 
   return (
-    <div className="flex flex-col gap-6">
-      <FieldGroup>
-      <FieldSet>
-        <FieldLegend>채널 URL로 등록</FieldLegend>
-        <FieldDescription>
-          채널 URL을 입력하면 SNS 정보가 자동으로 적용되고, 인스타그램 계정은 등록 직후 AI 분석이
-          자동 실행됩니다.
-        </FieldDescription>
+    <div className="flex flex-col gap-4">
+      <Field data-invalid={!!createErrors.channelUrl}>
+        <FieldLabel htmlFor={`${fid}-channelUrl`}>채널 주소</FieldLabel>
+        <Input
+          id={`${fid}-channelUrl`}
+          type="text"
+          inputMode="url"
+          autoComplete="off"
+          name="channelUrl"
+          placeholder="인스타그램, 유튜브, 블로그 등"
+          value={createForm.channelUrl}
+          onChange={(e) => {
+            set({ channelUrl: e.target.value });
+            setCreateErrors({});
+          }}
+          aria-invalid={!!createErrors.channelUrl}
+          aria-describedby={`${fid}-recognized`}
+        />
+        {/* 알아본 채널을 보여 주는 줄. 비어 있어도 자리를 남겨 창 높이가 움직이지 않는다. */}
+        <p
+          id={`${fid}-recognized`}
+          aria-live="polite"
+          className={cn("min-h-4 truncate text-xs", createErrors.channelUrl ? "text-destructive" : "text-muted-foreground")}
+        >
+          {createErrors.channelUrl ?? recognized}
+        </p>
+      </Field>
 
-        <Field data-invalid={!!createErrors.channelUrl}>
-          <FieldLabel htmlFor="channelUrl">
-            채널 URL
-          </FieldLabel>
-          <Input
-            id="channelUrl"
-            type="url"
-            name="channelUrl"
-            placeholder="https://instagram.com/handle"
-            value={createForm.channelUrl}
-            onChange={(e) => setCreateForm({ ...createForm, channelUrl: e.target.value })}
-            aria-invalid={!!createErrors.channelUrl}
-          />
-          <FieldError>{createErrors.channelUrl}</FieldError>
-        </Field>
-      </FieldSet>
+      <button
+        type="button"
+        aria-expanded={manualOpen}
+        aria-controls={`${fid}-manual`}
+        onClick={() => setManualOpen((prev) => !prev)}
+        className="flex w-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+      >
+        <span className="font-medium text-foreground">직접 입력</span>
+        <span className="truncate text-muted-foreground">이름, 별칭, 아이디, 유입 경로</span>
+        <ChevronDown aria-hidden="true" className={cn("ml-auto size-4 shrink-0 text-muted-foreground transition-transform", manualOpen && "rotate-180")} />
+      </button>
 
-      <Separator />
+      {manualOpen ? (
+        <FieldGroup id={`${fid}-manual`} className="grid grid-cols-2 gap-x-3 gap-y-4">
+          <Field data-invalid={!!createErrors.name}>
+            <FieldLabel className="h-5" htmlFor={`${fid}-name`}>이름</FieldLabel>
+            <Input
+              id={`${fid}-name`}
+              name="name"
+              value={createForm.name}
+              onChange={(e) => set({ name: e.target.value })}
+              placeholder={parsedChannel ? parsedChannel.snsHandle : undefined}
+              aria-invalid={!!createErrors.name}
+            />
+            <FieldError>{createErrors.name}</FieldError>
+          </Field>
 
-      <FieldSet>
-        <FieldLegend className="flex w-full items-center justify-between gap-3">
-          <span>직접 입력</span>
-          <Badge variant="secondary">별칭 우선 표시</Badge>
-        </FieldLegend>
-        <FieldDescription>
-          또는 이름 + SNS유형 + SNS핸들을 직접 입력하세요.
-        </FieldDescription>
+          <Field>
+            <div className="flex h-5 items-center gap-0.5">
+              <FieldLabel htmlFor={`${fid}-alias`}>별칭 (선택)</FieldLabel>
+              <HelpTip label="별칭" text="별칭이 있으면 목록과 캠페인명에 이름 대신 별칭이 보입니다." />
+            </div>
+            <Input
+              id={`${fid}-alias`}
+              name="alias"
+              value={createForm.alias}
+              onChange={(e) => set({ alias: e.target.value })}
+            />
+          </Field>
 
-        <Field data-invalid={!!createErrors.name}>
-          <FieldLabel htmlFor={`${fid}-name`}>
-            표시명
-          </FieldLabel>
-          <Input
-            id={`${fid}-name`}
-            name="name"
-            value={createForm.name}
-            onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
-            placeholder="셀러 이름"
-            aria-invalid={!!createErrors.name}
-          />
-          <FieldError>{createErrors.name}</FieldError>
-        </Field>
-
-        <Field>
-          <FieldLabel htmlFor={`${fid}-alias`}>
-            별칭 (선택)
-          </FieldLabel>
-          <Input
-            id={`${fid}-alias`}
-            name="alias"
-            value={createForm.alias}
-            onChange={(e) => setCreateForm({ ...createForm, alias: e.target.value })}
-            placeholder="목록에 표시할 별칭"
-          />
-          <FieldDescription>캠페인명과 목록에는 별칭이 있으면 실명보다 먼저 표시됩니다.</FieldDescription>
-        </Field>
-
-        <Field data-invalid={!!createErrors.snsType}>
-          <FieldLabel id={`${fid}-snsType-label`} htmlFor={`${fid}-snsType`}>
-            SNS 유형
-          </FieldLabel>
-          <Select
-            value={createForm.snsType}
-            onValueChange={(value) =>
-              setCreateForm({ ...createForm, snsType: value as SnsType })
-            }
-          >
-            <SelectTrigger
-              id={`${fid}-snsType`}
-              aria-labelledby={`${fid}-snsType-label ${fid}-snsType-value`}
-              className="w-full"
-              aria-invalid={!!createErrors.snsType}
+          {/* 주소를 적으면 채널 종류와 아이디는 주소에서 읽은 값으로 잠근다. */}
+          <Field data-invalid={!!createErrors.snsType} data-disabled={!!parsedChannel || undefined}>
+            <FieldLabel id={`${fid}-snsType-label`} htmlFor={`${fid}-snsType`}>채널 종류</FieldLabel>
+            <Select
+              value={parsedChannel?.snsType ?? createForm.snsType}
+              onValueChange={(value) => set({ snsType: value as SnsType })}
+              disabled={!!parsedChannel}
             >
-              <SelectValue id={`${fid}-snsType-value`} placeholder="SNS 유형 선택" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {SNS_TYPES.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {snsTypeLabels[type]}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <FieldError>{createErrors.snsType}</FieldError>
-        </Field>
+              <SelectTrigger
+                id={`${fid}-snsType`}
+                aria-labelledby={`${fid}-snsType-label ${fid}-snsType-value`}
+                className="w-full"
+                aria-invalid={!!createErrors.snsType}
+              >
+                <SelectValue id={`${fid}-snsType-value`} placeholder="고르기" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {SNS_TYPES.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {snsTypeLabels[type]}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <FieldError>{createErrors.snsType}</FieldError>
+          </Field>
 
-        <Field data-invalid={!!createErrors.snsHandle}>
-          <FieldLabel htmlFor={`${fid}-snsHandle`}>
-            SNS 핸들
-          </FieldLabel>
-          <Input
-            id={`${fid}-snsHandle`}
-            name="snsHandle"
-            value={createForm.snsHandle}
-            onChange={(e) => setCreateForm({ ...createForm, snsHandle: e.target.value })}
-            placeholder="@handle"
-            aria-invalid={!!createErrors.snsHandle}
-          />
-          <FieldError>{createErrors.snsHandle}</FieldError>
-        </Field>
+          <Field data-invalid={!!createErrors.snsHandle} data-disabled={!!parsedChannel || undefined}>
+            <FieldLabel htmlFor={`${fid}-snsHandle`}>아이디</FieldLabel>
+            <Input
+              id={`${fid}-snsHandle`}
+              name="snsHandle"
+              value={parsedChannel?.snsHandle ?? createForm.snsHandle}
+              onChange={(e) => set({ snsHandle: e.target.value })}
+              disabled={!!parsedChannel}
+              aria-invalid={!!createErrors.snsHandle}
+            />
+            <FieldError>{createErrors.snsHandle}</FieldError>
+          </Field>
 
-        <Field>
-          <FieldLabel id={`${fid}-acq-label`} htmlFor={`${fid}-acq`}>
-            유입 경로 (선택)
-          </FieldLabel>
-          <Select
-            value={createForm.acquisitionChannel}
-            onValueChange={(value) =>
-              setCreateForm({
-                ...createForm,
-                acquisitionChannel: value,
-                // 소개가 아니게 바뀌면 소개자 선택도 함께 해제 — 비활성 셀렉트에 낡은 값이 남지 않게
-                ...(value !== "REFERRAL" ? { referredById: "" } : {}),
-              })
-            }
-          >
-            <SelectTrigger id={`${fid}-acq`} aria-labelledby={`${fid}-acq-label ${fid}-acq-value`} className="w-full">
-              <SelectValue id={`${fid}-acq-value`} placeholder="유입 경로 선택" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {Object.entries(acquisitionChannelLabels).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
+          <Field>
+            <FieldLabel id={`${fid}-acq-label`} htmlFor={`${fid}-acq`}>유입 경로 (선택)</FieldLabel>
+            <Select
+              value={createForm.acquisitionChannel}
+              onValueChange={(value) =>
+                set({
+                  acquisitionChannel: value,
+                  // 소개가 아니게 바뀌면 소개자 선택도 함께 해제 — 비활성 셀렉트에 낡은 값이 남지 않게
+                  ...(value !== "REFERRAL" ? { referredById: "" } : {}),
+                })
+              }
+            >
+              <SelectTrigger id={`${fid}-acq`} aria-labelledby={`${fid}-acq-label ${fid}-acq-value`} className="w-full">
+                <SelectValue id={`${fid}-acq-value`} placeholder="고르기" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {Object.entries(acquisitionChannelLabels).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
 
-        {/* 소개자 필드는 조건부 마운트하지 않고 자리를 예약한다(상시 렌더 + 비활성) —
-            중앙 정렬 다이얼로그는 내용 높이가 바뀌면 전체가 재정렬되어 화면이 튄다(오너 지적 2026-07-23). */}
-        <Field data-disabled={createForm.acquisitionChannel !== "REFERRAL" || undefined}>
-          <FieldLabel id={`${fid}-referrer-label`} htmlFor={`${fid}-referrer`}>소개자 (선택)</FieldLabel>
-          <Select
-            value={createForm.referredById}
-            onValueChange={(value) => setCreateForm({ ...createForm, referredById: value })}
-            disabled={createForm.acquisitionChannel !== "REFERRAL"}
-          >
-            <SelectTrigger id={`${fid}-referrer`} aria-labelledby={`${fid}-referrer-label ${fid}-referrer-value`} className="w-full">
-              <SelectValue
-                id={`${fid}-referrer-value`}
-                placeholder={
-                  createForm.acquisitionChannel === "REFERRAL"
-                    ? "소개해준 셀러 선택"
-                    : "유입 경로가 '소개'일 때 지정"
-                }
-              />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {referrerOptions.map((opt) => (
-                  <SelectItem key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <FieldDescription>
-            소개자를 지정하면 소개 네트워크에 커넥터로 집계됩니다.
-          </FieldDescription>
-        </Field>
-      </FieldSet>
-
-      {/* 안내 각주 — 섹션 제목(FieldLegend)이 아니다: 입력할 것이 없는 순수 안내문이라
-          "채널 URL로 등록"·"직접 입력"과 같은 위계로 두면 빈 섹션처럼 읽힌다(오너 지적 2026-07-23). */}
-      <p className="rounded-md bg-muted/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-        팔로워·카테고리·연결 회사/대행사는 생성 후 상세 패널에서 보강합니다.
-      </p>
-      </FieldGroup>
+          {/* 소개자는 조건부 마운트하지 않고 자리를 예약한다(상시 렌더 + 비활성) —
+              중앙 정렬 다이얼로그는 내용 높이가 바뀌면 전체가 재정렬되어 화면이 튄다(오너 지적 2026-07-23). */}
+          <Field data-disabled={createForm.acquisitionChannel !== "REFERRAL" || undefined}>
+            <FieldLabel id={`${fid}-referrer-label`} htmlFor={`${fid}-referrer`}>소개자 (선택)</FieldLabel>
+            <Select
+              value={createForm.referredById}
+              onValueChange={(value) => set({ referredById: value })}
+              disabled={createForm.acquisitionChannel !== "REFERRAL"}
+            >
+              <SelectTrigger id={`${fid}-referrer`} aria-labelledby={`${fid}-referrer-label ${fid}-referrer-value`} className="w-full">
+                <SelectValue
+                  id={`${fid}-referrer-value`}
+                  placeholder={createForm.acquisitionChannel === "REFERRAL" ? "고르기" : "소개일 때만"}
+                />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {referrerOptions.map((opt) => (
+                    <SelectItem key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+        </FieldGroup>
+      ) : null}
 
       {/* 등록 버튼 — 창 안에서는 바닥에 붙는 띠(FormDialogActions) */}
       <FormDialogActions className="mt-1">
-        <span className="mr-auto text-xs text-muted-foreground">
-          채널 URL만 넣어도 등록됩니다.
-        </span>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onCancel?.()}
-          disabled={createSubmitting}
-        >
+        <Button variant="outline" size="sm" onClick={() => onCancel?.()} disabled={createSubmitting}>
           취소
         </Button>
-        <Button
-          size="sm"
-          onClick={() => void handleCreateSubmit()}
-          disabled={createSubmitting}
-        >
+        <Button size="sm" onClick={() => void handleCreateSubmit()} disabled={createSubmitting}>
           {createSubmitting ? "등록 중..." : "등록"}
         </Button>
       </FormDialogActions>

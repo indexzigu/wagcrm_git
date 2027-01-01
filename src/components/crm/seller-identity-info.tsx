@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { formatSnsHandle } from "@/lib/channel-url";
 import { cn } from "@/lib/utils";
 import { Globe } from "lucide-react";
 
@@ -121,9 +122,9 @@ export function SellerIdentityInfo({
             {!hideSns && snsHandle && (
               <span
                 className={`text-slate-500 font-mono leading-none ${isHeading ? "min-w-0 break-all" : "truncate"} ${handleSize}`}
-                title={isHeading ? undefined : `@${snsHandle}`}
+                title={isHeading ? undefined : formatSnsHandle(snsType, snsHandle)}
               >
-                @{snsHandle}
+                {formatSnsHandle(snsType, snsHandle)}
               </span>
             )}
           </div>

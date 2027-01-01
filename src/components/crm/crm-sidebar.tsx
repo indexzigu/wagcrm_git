@@ -121,6 +121,8 @@ export const navSections: {
     items: [
       { href: "/", label: "대시보드", icon: GaugeIcon, description: "세일즈 진행상황과 운영 리스크 요약" },
       { href: "/calendar", label: "캘린더", icon: CalendarDaysIcon, description: "캠페인 일정 및 입금/출금 예정일 캘린더" },
+      // 승인대기 점이 늘 보여야 해서 맨 위 묶음에 둔다 — 아래에 두면 낮은 화면에서 가려진다(오너 2027-01-01).
+      { href: "/approvals", label: "결재함", icon: InboxIcon, description: "봇·화면 기안 결재와 봇 조회 결과·작업 기록" },
     ],
   },
   {
@@ -159,12 +161,6 @@ export const navSections: {
           { href: "/admin/stories", label: "스토리 분류함" },
         ],
       },
-    ],
-  },
-  {
-    label: "도구",
-    items: [
-      { href: "/approvals", label: "결재함", icon: InboxIcon, description: "봇·화면 기안 결재와 봇 조회 결과·작업 기록" },
       { href: "/claim-check", label: "표현 검사", icon: ShieldCheckIcon, description: "브리프·셀러 콘텐츠의 광고 표현 법령 점검" },
     ],
   },
@@ -190,8 +186,8 @@ function isActivePath(pathname: string, href: string) {
  * 아이콘·라벨을 품는다. 둘 다 상수라 갈라질 수 없다.
  */
 const SIDEBAR_ROW_CLASS =
-  "h-10 gap-3 rounded-lg pl-[15px] pr-3 text-[13px] text-sidebar-foreground transition-[color,background-color,box-shadow,padding] duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground " +
-  "group-data-[collapsible=icon]:!w-full group-data-[collapsible=icon]:!h-10 group-data-[collapsible=icon]:!px-0 group-data-[collapsible=icon]:!pl-[15px] group-data-[collapsible=icon]:gap-0";
+  "h-9 gap-3 rounded-lg pl-[15px] pr-3 text-[13px] text-sidebar-foreground transition-[color,background-color,box-shadow,padding] duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground " +
+  "group-data-[collapsible=icon]:!w-full group-data-[collapsible=icon]:!h-9 group-data-[collapsible=icon]:!px-0 group-data-[collapsible=icon]:!pl-[15px] group-data-[collapsible=icon]:gap-0";
 
 /** active 오버라이드의 `!` 는 Tailwind v4 `:where()` 특이성 0 의 의도적 해법이다(P8 가드레일 5) — 지우지 말 것. */
 const SIDEBAR_ROW_ACTIVE_CLASS =

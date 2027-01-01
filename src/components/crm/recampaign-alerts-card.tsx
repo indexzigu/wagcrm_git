@@ -7,12 +7,14 @@
 // 대시보드에서 영업 관리(/outreach)로 이관되며 GET /api/recampaign-alerts에서 스스로 데이터를 조회한다.
 
 import * as React from "react";
-import { RotateCcw } from "lucide-react";
 import { toast } from "@/lib/toast";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { RecampaignAlert } from "@/lib/recampaign-timing";
+import { HelpTip } from "./help-tip";
 import { ProposalSlot } from "./match-candidate-row";
+
+const TIMING_HELP =
+  "셀러마다 지난 캠페인 시작 간격의 가운데 값으로 다음 제안 시기를 계산합니다. 시기가 지난 셀러는 기안을 올려 승인함으로 보낼 수 있습니다. 주기와 진행 횟수는 셀러에 마우스를 올리면 보입니다.";
 
 export function RecampaignAlertsCard({ className }: { className?: string }) {
   const [alerts, setAlerts] = React.useState<RecampaignAlert[]>([]);
@@ -51,9 +53,6 @@ export function RecampaignAlertsCard({ className }: { className?: string }) {
   }
   if (alerts.length === 0) return null;
 
-  const dueCount = alerts.filter((a) => a.state === "DUE").length;
-  const upcomingCount = alerts.filter((a) => a.state === "UPCOMING").length;
-
   const handlePropose = async (sellerId: string, sellerName: string) => {
     if (pendingId) return;
     setPendingId(sellerId);
@@ -82,74 +81,39 @@ export function RecampaignAlertsCard({ className }: { className?: string }) {
   };
 
   return (
-    <div className={cn("rounded-xl border border-border bg-card shadow-soft-sm", className)}>
-      <div className="px-4 py-5">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <RotateCcw className="size-4 shrink-0 text-[var(--primary)]" />
-            <p className="text-sm font-semibold tracking-wide text-[var(--primary)]">재캠페인 적기</p>
-            {dueCount > 0 && (
-              <Badge variant="outline" className="py-0.5 px-2 text-[10px] font-semibold bg-status-caution-bg text-status-caution-text border-status-caution/30">
-                도래 {dueCount}
-              </Badge>
+    <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-border bg-card px-4 py-2 shadow-soft-sm", className)}>
+      <span className="text-xs font-semibold text-foreground">재캠페인 적기</span>
+      <span className="text-xs tabular-nums text-muted-foreground">{alerts.length}</span>
+      <HelpTip label="재캠페인 적기" text={TIMING_HELP} className="-ml-1" />
+      <ul className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+        {alerts.slice(0, 8).map((alert) => (
+          <li
+            key={alert.sellerId}
+            // 주기·횟수·일정은 줄을 늘리지 않고 올렸을 때만 보인다(목록은 셀러 한 명에 한 줄).
+            title={[
+              `${alert.medianIntervalDays}일 주기 · ${alert.runCount}회 진행`,
+              alert.availabilityNote ? `일정: ${alert.availabilityNote}` : null,
+            ].filter(Boolean).join("\n")}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-muted/60 pl-3 pr-3 text-xs"
+          >
+            <span className="max-w-40 truncate font-medium text-foreground">{alert.sellerName}</span>
+            <span className={alert.state === "DUE" ? "font-semibold text-status-caution-text" : "text-slate-600"}>
+              {alert.state === "DUE" ? `${-alert.daysUntilDue}일 경과` : `${alert.daysUntilDue}일 후`}
+            </span>
+            {alert.state === "DUE" && (
+              <ProposalSlot
+                align="end"
+                proposed={proposed.has(alert.sellerId)}
+                pending={pendingId === alert.sellerId}
+                onPropose={() => handlePropose(alert.sellerId, alert.sellerName)}
+              />
             )}
-            {upcomingCount > 0 && (
-              <Badge variant="outline" className="py-0.5 px-2 text-[10px] font-semibold bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-950/20 dark:text-slate-400 dark:border-slate-800/40">
-                임박 {upcomingCount}
-              </Badge>
-            )}
-          </div>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-            셀러별 캠페인 시작 간격(중앙값) 기준 다음 제안 타이밍. 적기 도래 셀러는 &apos;기안&apos;으로 승인함에 올릴 수 있습니다. 가용 일정은 셀러에게 확인한 값만 표시됩니다.
-          </p>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {alerts.slice(0, 8).map((alert) => {
-            const isProposed = proposed.has(alert.sellerId);
-            return (
-              <div key={alert.sellerId} className="rounded-xl border border-border bg-background px-3.5 py-2.5 w-[240px] shrink-0">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-xs font-semibold text-foreground" title={alert.sellerName}>
-                    {alert.sellerName}
-                  </p>
-                  <span
-                    className={
-                      alert.state === "DUE"
-                        ? "shrink-0 text-[10px] font-semibold text-status-caution-text"
-                        : "shrink-0 text-[10px] font-semibold text-slate-500"
-                    }
-                  >
-                    {alert.state === "DUE" ? `${-alert.daysUntilDue}일 경과` : `${alert.daysUntilDue}일 후`}
-                  </span>
-                </div>
-                <p className="mt-1 text-[10px] text-slate-500">
-                  {alert.medianIntervalDays}일 주기 · {alert.runCount}회 진행
-                </p>
-                {alert.availabilityNote && (
-                  <p className="mt-0.5 truncate text-[10px] text-muted-foreground" title={alert.availabilityNote}>
-                    일정: {alert.availabilityNote}
-                  </p>
-                )}
-                {alert.state === "DUE" && (
-                  <div className="mt-2">
-                    <ProposalSlot
-                      align="start"
-                      proposed={isProposed}
-                      pending={pendingId === alert.sellerId}
-                      onPropose={() => handlePropose(alert.sellerId, alert.sellerName)}
-                    />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {alerts.length > 8 && (
-          <p className="mt-2 text-[10px] text-muted-foreground">
-            외 {alerts.length - 8}명: 셀러 목록에서 확인
-          </p>
-        )}
-      </div>
+          </li>
+        ))}
+      </ul>
+      {alerts.length > 8 && (
+        <span className="text-xs text-muted-foreground" title="나머지는 셀러 목록에서 볼 수 있습니다">외 {alerts.length - 8}명</span>
+      )}
     </div>
   );
 }

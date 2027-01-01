@@ -7,12 +7,11 @@ import { PriceSheetList } from "../price-sheet-list";
 const mockPush = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
+  usePathname: () => "/assets/price-sheets",
 }));
 
 vi.mock("next/link", () => ({
-  default: ({ children, href }: { children: React.ReactNode; href: string }) => (
-    <a href={href}>{children}</a>
-  ),
+  default: ({ children, ...props }: React.ComponentProps<"a">) => <a {...props}>{children}</a>,
 }));
 
 function getTrigger() {
@@ -60,17 +59,16 @@ describe("PriceSheetList — 거래처 선택 검색화 (UX1-D)", () => {
     expect(getTrigger()).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("페이지 머리가 없고 「캠페인 자료」 링크는 첫 카드 도구줄(거래처 선택 줄) 오른쪽 끝에 있다", async () => {
+  it("페이지 머리가 없고 자료 화면 탭 줄에서 지금 화면이 표시된다", async () => {
     render(<PriceSheetList />);
 
     await waitFor(() => {
       expect(getTrigger()).toBeInTheDocument();
     });
     const toolbar = screen.getByTestId("price-sheet-toolbar");
-    const link = screen.getByRole("link", { name: /캠페인 자료/ });
     expect(toolbar.contains(getTrigger())).toBe(true);
-    expect(toolbar.lastElementChild).toBe(link);
-    expect(link).toHaveAttribute("href", "/assets/archive");
+    expect(screen.getByRole("link", { name: "캠페인 자료" })).toHaveAttribute("href", "/assets/archive");
+    expect(screen.getByRole("link", { name: "가격표" })).toHaveAttribute("aria-current", "page");
     expect(document.querySelector("header, h1")).toBeNull();
   });
 

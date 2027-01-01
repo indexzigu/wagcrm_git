@@ -104,6 +104,7 @@ const SNS_LABEL: Record<string, string> = {
   TIKTOK: "틱톡",
   BLOG: "블로그",
   NAVER_BLOG: "네이버 블로그",
+  OTHER: "기타 채널",
 };
 
 /**

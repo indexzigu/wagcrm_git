@@ -6,10 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import type { SellerSummary } from "@/lib/crm-types";
+import { snsTypeLabels, type SellerSummary } from "@/lib/crm-types";
 import { formatNumber } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MobileTopBar } from "./mobile-top-bar";
+import { sellerChannelHref, formatSnsHandle } from "@/lib/channel-url";
+import { displayLabel } from "@/lib/display-label";
 
 type MobileSellersViewProps = {
   sellers: SellerSummary[];
@@ -26,19 +28,6 @@ type MobileSellersViewProps = {
   /** 슬랙 봇 링크의 「링크 조건」 줄 — 상단 안전 여백 안, 머리 바로 아래에 둔다. */
   linkFilterSlot?: ReactNode;
 };
-
-function resolveChannelUrl(seller: SellerSummary) {
-  if (seller.channelUrl) return seller.channelUrl;
-  if (seller.snsType === "YOUTUBE") {
-    return seller.snsHandle.startsWith("UC")
-      ? `https://www.youtube.com/channel/${seller.snsHandle}`
-      : `https://www.youtube.com/@${seller.snsHandle}`;
-  }
-  if (seller.snsType === "X") {
-    return `https://x.com/${seller.snsHandle}`;
-  }
-  return `https://www.instagram.com/${seller.snsHandle}`;
-}
 
 export function MobileSellersView({
   sellers,
@@ -142,11 +131,11 @@ export function MobileSellersView({
                       {seller.alias || seller.name}
                     </div>
                     <div className="mt-1 truncate text-xs text-muted-foreground">
-                      @{seller.snsHandle}
+                      {formatSnsHandle(seller.snsType, seller.snsHandle)}
                     </div>
                   </div>
                   <Badge variant="outline" className="shrink-0 text-[10px]">
-                    {seller.snsType}
+                    {displayLabel(snsTypeLabels, seller.snsType)}
                   </Badge>
                 </div>
 
@@ -157,14 +146,16 @@ export function MobileSellersView({
                 </div>
               </button>
 
-              <div className="mt-3">
-                <Button type="button" variant="outline" size="sm" className="h-11 w-full rounded-xl" asChild>
-                  <a href={resolveChannelUrl(seller)} target="_blank" rel="noreferrer">
-                    <ExternalLinkIcon data-icon="inline-start" />
-                    채널 열기
-                  </a>
-                </Button>
-              </div>
+              {sellerChannelHref(seller) ? (
+                <div className="mt-3">
+                  <Button type="button" variant="outline" size="sm" className="h-11 w-full rounded-xl" asChild>
+                    <a href={sellerChannelHref(seller) ?? undefined} target="_blank" rel="noreferrer">
+                      <ExternalLinkIcon data-icon="inline-start" />
+                      채널 열기
+                    </a>
+                  </Button>
+                </div>
+              ) : null}
             </article>
           ))
         )}

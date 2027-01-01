@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const SNS_TYPES = ["INSTAGRAM", "YOUTUBE", "X"] as const;
+export const SNS_TYPES = ["INSTAGRAM", "YOUTUBE", "X", "BLOG", "OTHER"] as const;
 export type SnsType = (typeof SNS_TYPES)[number];
 
 // F6 outcome 적립: 유입 경로 구분값 (GROWTH_FLYWHEEL_PLAN.md §F6)

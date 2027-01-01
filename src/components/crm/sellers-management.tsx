@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "@/lib/toast";
+import { formatSnsHandle, sellerChannelHref } from "@/lib/channel-url";
+import { SnsIcon } from "@/components/crm/seller-identity-info";
 import { cn } from "@/lib/utils";
 import {
   resolveSellerScoreBand,
@@ -249,20 +251,17 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
     label: "채널",
     width: 144,
     render: (row) => {
-      const targetUrl = row.channelUrl || (
-        row.snsType === "YOUTUBE"
-          ? (row.snsHandle.startsWith("UC") ? `https://www.youtube.com/channel/${row.snsHandle}` : `https://www.youtube.com/@${row.snsHandle}`)
-          : row.snsType === "X"
-          ? `https://x.com/${row.snsHandle}`
-          : `https://www.instagram.com/${row.snsHandle}`
-      );
+      const targetUrl = sellerChannelHref(row);
+      if (!targetUrl) {
+        return <span className="block truncate font-mono text-xs text-slate-600">{formatSnsHandle(row.snsType, row.snsHandle)}</span>;
+      }
       return (
         <a
           href={targetUrl}
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
-          title={`@${row.snsHandle}`}
+          title={formatSnsHandle(row.snsType, row.snsHandle)}
           className="inline-flex max-w-full items-center gap-1.5 text-xs text-slate-600 hover:text-primary hover:underline font-mono overflow-hidden"
         >
           {row.snsType === "INSTAGRAM" ? (
@@ -271,8 +270,10 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
             <YoutubeIcon className="size-3.5 text-muted-foreground shrink-0" />
           ) : row.snsType === "X" ? (
             <span className="text-[10px] font-bold text-slate-800 border border-slate-300 px-1 rounded bg-slate-50 mr-0.5 select-none shrink-0">X</span>
-          ) : null}
-          <span className="truncate">@{row.snsHandle}</span>
+          ) : (
+            <SnsIcon snsType={row.snsType} className="size-3.5" />
+          )}
+          <span className="truncate">{formatSnsHandle(row.snsType, row.snsHandle)}</span>
         </a>
       );
     }
@@ -717,7 +718,8 @@ export function SellersManagement({
       (sum, s) => sum + (s.campaignCount ?? s.campaigns?.length ?? 0),
       0
     );
-    return { instagramCount, youtubeCount, xCount, totalCampaigns };
+    const otherCount = sellers.length - instagramCount - youtubeCount - xCount;
+    return { instagramCount, youtubeCount, xCount, otherCount, totalCampaigns };
   }, [sellers]);
 
   // 집계가 실패해 신호가 하나도 없으면 토글을 막는다 — 걸면 이유 없이 0건이 된다.
@@ -913,6 +915,15 @@ export function SellersManagement({
             <span className="font-medium">X (Twitter):</span>
             <span className="font-semibold text-slate-800">{sellerStats.xCount}</span>
           </div>
+          {sellerStats.otherCount > 0 ? (
+            <>
+              <span className="hidden md:inline text-slate-200">|</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="font-medium">그 외 채널:</span>
+                <span className="font-semibold text-slate-800">{sellerStats.otherCount}</span>
+              </div>
+            </>
+          ) : null}
           <span className="hidden md:inline text-slate-200">|</span>
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="font-medium">총 캠페인:</span>

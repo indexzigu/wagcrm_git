@@ -1,5 +1,6 @@
 "use client";
 
+import { formatSnsHandle } from "@/lib/channel-url";
 import { useState } from "react";
 import { withMutationFeedback } from "@/lib/use-mutation-feedback";
 import { Button } from "@/components/ui/button";
@@ -115,7 +116,7 @@ export function CampaignDuplicator({
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">현재 셀러</span>
                 <span className="font-medium">
-                  {sourceCampaign.sellerName} @{sourceCampaign.snsHandle}
+                  {sourceCampaign.sellerName} {formatSnsHandle(sourceCampaign.snsType, sourceCampaign.snsHandle)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -144,7 +145,7 @@ export function CampaignDuplicator({
                 <SelectGroup>
                   {availableSellers.map((seller) => (
                     <SelectItem key={seller.id} value={seller.id}>
-                      {seller.name} @{seller.snsHandle}
+                      {seller.name} {formatSnsHandle(seller.snsType, seller.snsHandle)}
                     </SelectItem>
                   ))}
                 </SelectGroup>

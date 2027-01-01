@@ -325,7 +325,7 @@ describe("SellersPanel", () => {
         onCreated,
       });
 
-      fireEvent.change(screen.getByLabelText("채널 URL"), {
+      fireEvent.change(screen.getByLabelText("채널 주소"), {
         target: { value: "https://instagram.com/test_user" },
       });
       fireEvent.click(screen.getByRole("button", { name: "등록" }));
@@ -359,26 +359,44 @@ describe("SellersPanel", () => {
       });
     });
 
-    it("shows a field error for unsupported channel URL without posting", async () => {
+    it("shows a field error for an address without an account, without posting", async () => {
       const fetchMock = vi.fn();
       global.fetch = fetchMock;
+      renderSellersPanel({ seller: null, mode: "create" });
 
-      renderSellersPanel({
-        seller: null,
-        mode: "create",
-      });
-
-      fireEvent.change(screen.getByLabelText("채널 URL"), {
-        target: { value: "https://example.com/test_user" },
+      fireEvent.change(screen.getByLabelText("채널 주소"), {
+        target: { value: "https://instagram.com/" },
       });
       fireEvent.click(screen.getByRole("button", { name: "등록" }));
 
-      expect(
-        await screen.findByText(
-          "지원하지 않는 채널 URL 형식입니다. Instagram, YouTube 또는 X URL을 입력해주세요.",
-        ),
-      ).toBeInTheDocument();
+      expect(await screen.findByText("계정이 들어 있는 채널 주소를 넣어주세요.")).toBeInTheDocument();
       expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("registers a non-Instagram channel and does not request collection for it", async () => {
+      const fetchMock = vi.fn().mockImplementation((_url: string, options?: RequestInit) =>
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({ id: "seller-blog", currentFollowers: 0, ...JSON.parse(String(options?.body ?? "{}")) }),
+        }),
+      );
+      global.fetch = fetchMock;
+      const onCreated = vi.fn();
+      renderSellersPanel({ seller: null, mode: "create", onCreated });
+
+      fireEvent.change(screen.getByLabelText("채널 주소"), { target: { value: "blog.naver.com/demo_blog" } });
+      expect(screen.getByText("네이버 블로그 · demo_blog")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "등록" }));
+
+      await waitFor(() => expect(onCreated).toHaveBeenCalled());
+      const posts = fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/sellers"));
+      expect(posts).toHaveLength(1);
+      expect(JSON.parse(String(posts[0][1].body))).toMatchObject({
+        channelUrl: "https://blog.naver.com/demo_blog",
+        snsType: "BLOG",
+        snsHandle: "demo_blog",
+      });
     });
   });
 

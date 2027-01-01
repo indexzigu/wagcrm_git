@@ -19,6 +19,7 @@ import {
 } from "@/lib/crm-types";
 import { displayLabel, UNKNOWN_NAME } from "@/lib/display-label";
 import { formatDate } from "@/lib/format";
+import { formatSnsHandle } from "@/lib/channel-url";
 
 /**
  * 영문 상태 코드를 화면에 그대로 찍지 않는다 — 상태 칸이라 표에 없는 코드는 「알 수 없음」(P2 ③, 공용 규칙
@@ -246,24 +247,26 @@ const INITIAL_ORDER_LABEL: Record<LinkSearchDialogProps["entityType"], string> =
     task: "최근",
   };
 
-export function LinkSearchDialog({
-  open,
-  onOpenChange,
+const NO_IDS: string[] = [];
+
+/**
+ * 고르는 창(LinkSearchDialog)과 등록 창 안에서 바로 고르는 칸(InlineEntityPicker)이 함께 쓰는 검색 —
+ * 처음 목록(최근 20건)과 2글자부터의 전체 검색, 안내문을 한 곳에서 정한다.
+ */
+export function useEntitySearch({
+  active,
   entityType,
-  mode = "select",
-  currentId,
-  excludeIds = [],
+  excludeIds = NO_IDS,
   searchEndpoint,
   searchParams,
-  onSelect,
-  title,
-  placeholder,
-}: LinkSearchDialogProps) {
-  const copy = dialogCopy(entityType, mode);
+}: {
+  active: boolean;
+} & Pick<
+  LinkSearchDialogProps,
+  "entityType" | "excludeIds" | "searchEndpoint" | "searchParams"
+>) {
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<SearchResultItem[]>([]);
-  const [selectedItem, setSelectedItem] =
-    React.useState<SearchResultItem | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [hasSearched, setHasSearched] = React.useState(false);
@@ -282,14 +285,13 @@ export function LinkSearchDialog({
     [searchParams],
   );
 
-  const inputRef = React.useRef<HTMLInputElement>(null);
   const debounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = React.useRef<AbortController | null>(null);
+  const searchSeqRef = React.useRef(0);
 
   const resetState = React.useCallback(() => {
     setQuery("");
     setResults([]);
-    setSelectedItem(null);
     setLoading(false);
     setError(null);
     setHasSearched(false);
@@ -297,9 +299,9 @@ export function LinkSearchDialog({
     setInitialLoading(false);
   }, []);
 
-  // Fetch initial list (최근순) when dialog opens
+  // Fetch initial list (최근순) when the picker opens
   React.useEffect(() => {
-    if (!open) return;
+    if (!active) return;
 
     let cancelled = false;
     const controller = new AbortController();
@@ -344,14 +346,12 @@ export function LinkSearchDialog({
     }
 
     void fetchInitialList();
-    const timer = setTimeout(() => inputRef.current?.focus(), 100);
 
     return () => {
       cancelled = true;
       controller.abort();
-      clearTimeout(timer);
     };
-  }, [open, searchEndpoint, excludeIdsKey, entityType, searchParamEntries]);
+  }, [active, searchEndpoint, excludeIdsKey, entityType, searchParamEntries]);
 
   const triggerSearch = React.useCallback(
     (nextQuery: string) => {
@@ -362,6 +362,7 @@ export function LinkSearchDialog({
 
       if (nextQuery.length < 2) return;
 
+      const seq = ++searchSeqRef.current;
       debounceRef.current = setTimeout(async () => {
         setLoading(true);
         setError(null);
@@ -384,6 +385,8 @@ export function LinkSearchDialog({
           }
 
           const data = await response.json();
+          // 늦게 온 앞 검색의 답이 지금 결과를 덮지 않게 한다.
+          if (seq !== searchSeqRef.current) return;
           const items = normalizeSearchResults(
             entityType,
             ((data.results ?? []) as Array<Record<string, unknown>>).slice(
@@ -394,11 +397,12 @@ export function LinkSearchDialog({
           setResults(items);
           setHasSearched(true);
         } catch (err) {
+          if (seq !== searchSeqRef.current) return;
           setError(err instanceof Error ? err.message : "검색에 실패했습니다.");
           setResults([]);
           setHasSearched(true);
         } finally {
-          setLoading(false);
+          if (seq === searchSeqRef.current) setLoading(false);
         }
       }, 300);
 
@@ -412,15 +416,95 @@ export function LinkSearchDialog({
     [searchEndpoint, excludeIdsKey, entityType, searchParamEntries],
   );
 
-  // 닫을 때 비운다 — 부모가 open 을 제어하므로 「열릴 때」 분기는 닿지 않아, 확인 뒤 다시 열면
-  // 이전 선택·검색어가 남아 있었다(코드 리뷰 2026-10-16).
-  const close = () => {
+  const changeQuery = (nextValue: string) => {
+    setQuery(nextValue);
+    if (nextValue.length < 2) {
+      searchSeqRef.current += 1;
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+      setResults([]);
+      setHasSearched(false);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+    triggerSearch(nextValue);
+  };
+
+  const reset = () => {
     abortRef.current?.abort();
+    searchSeqRef.current += 1;
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
       debounceRef.current = null;
     }
     resetState();
+  };
+
+  const isBusy = loading || initialLoading;
+  const hint = isBusy
+    ? " "
+    : hasSearched
+      ? results.length === 0
+        ? "\u00a0" // 가운데 「검색 결과 없음」과 같은 말을 되풀이하지 않는다
+        : results.length >= INITIAL_LIMIT
+          ? `상위 ${INITIAL_LIMIT}건 · 더 좁혀 입력하면 정확해집니다`
+          : `검색 결과 ${results.length}건`
+      : `${INITIAL_ORDER_LABEL[entityType]} ${INITIAL_LIMIT}건 · 2글자 이상 입력하면 전체에서 찾습니다`;
+
+  return {
+    query,
+    changeQuery,
+    reset,
+    items: hasSearched ? results : initialResults,
+    loading,
+    isBusy,
+    error,
+    hasSearched,
+    hint,
+  };
+}
+
+export function LinkSearchDialog({
+  open,
+  onOpenChange,
+  entityType,
+  mode = "select",
+  currentId,
+  excludeIds,
+  searchEndpoint,
+  searchParams,
+  onSelect,
+  title,
+  placeholder,
+}: LinkSearchDialogProps) {
+  const copy = dialogCopy(entityType, mode);
+  const search = useEntitySearch({
+    active: open,
+    entityType,
+    excludeIds,
+    searchEndpoint,
+    searchParams,
+  });
+  const { query, isBusy, error, hasSearched, hint, loading } = search;
+  const displayItems = search.items;
+  const [selectedItem, setSelectedItem] =
+    React.useState<SearchResultItem | null>(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(() => inputRef.current?.focus(), 100);
+    return () => clearTimeout(timer);
+  }, [open]);
+
+  // 닫을 때 비운다 — 부모가 open 을 제어하므로 「열릴 때」 분기는 닿지 않아, 확인 뒤 다시 열면
+  // 이전 선택·검색어가 남아 있었다(코드 리뷰 2026-10-16).
+  const close = () => {
+    search.reset();
+    setSelectedItem(null);
     onOpenChange(false);
   };
 
@@ -432,9 +516,6 @@ export function LinkSearchDialog({
     close();
   };
 
-  // Determine which items to display
-  const displayItems = hasSearched ? results : initialResults;
-  const isBusy = loading || initialLoading;
   // 이미 연결된 항목을 다시 고르는 것은 아무것도 바꾸지 않는다 — 확인 버튼을 막아 「바뀐 줄」 착각을 없앤다.
   const selectedIsCurrent = !!selectedItem && selectedItem.id === currentId;
 
@@ -446,16 +527,112 @@ export function LinkSearchDialog({
     close();
   };
 
-  const hint = isBusy
-    ? " "
-    : hasSearched
-      ? results.length === 0
-        ? "\u00a0" // 가운데 「검색 결과 없음」과 같은 말을 되풀이하지 않는다
-        : results.length >= INITIAL_LIMIT
-          ? `상위 ${INITIAL_LIMIT}건 · 더 좁혀 입력하면 정확해집니다`
-          : `검색 결과 ${results.length}건`
-      : `${INITIAL_ORDER_LABEL[entityType]} ${INITIAL_LIMIT}건 · 2글자 이상 입력하면 전체에서 찾습니다`;
+  return (
+    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
+      <FormDialogFrame
+        title={title ?? copy.title}
+        aria-describedby={undefined}
+        heightClassName="h-[min(36rem,85vh)]"
+        bodyClassName="px-4 py-3"
+        toolbar={
+          <div className="flex flex-col gap-1.5">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                ref={inputRef}
+                value={query}
+                onChange={(e) => {
+                  setSelectedItem(null);
+                  search.changeQuery(e.target.value);
+                }}
+                placeholder={placeholder ?? copy.placeholder}
+                className="pl-8"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground" aria-live="polite">
+              {hint}
+            </p>
+          </div>
+        }
+        footer={
+          <>
+            <Button variant="outline" size="sm" onClick={close}>
+              취소
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleConfirm}
+              disabled={!selectedItem || selectedIsCurrent}
+            >
+              {copy.confirmLabel}
+            </Button>
+          </>
+        }
+      >
+        {/* 창 높이가 고정이라 불러오는 중·빈 목록·결과가 바뀌어도 중앙 정렬된 창이 움직이지 않는다
+            (P8 Layout Stability). 불러오는 중은 결과 행 모양의 뼈대로 보인다(styleseed 3). */}
+        {isBusy && (
+          <div
+            className="flex flex-col gap-1.5"
+            role="status"
+            aria-busy="true"
+            aria-label={loading ? "검색 중" : "불러오는 중"}
+          >
+            {Array.from({ length: 5 }, (_, i) => (
+              <Skeleton key={i} className="h-14 w-full rounded-lg" />
+            ))}
+          </div>
+        )}
 
+        {error && !isBusy && (
+          <div className="flex h-full flex-col items-center justify-center gap-2">
+            <AlertCircle className="size-5 text-destructive" />
+            <p className="text-sm text-destructive">{error}</p>
+          </div>
+        )}
+
+        {!isBusy && !error && displayItems.length === 0 && (
+          <div className="flex h-full items-center justify-center">
+            <p className="text-sm text-muted-foreground">
+              {hasSearched ? "검색 결과 없음" : "등록된 항목 없음"}
+            </p>
+          </div>
+        )}
+
+        {!isBusy && !error && displayItems.length > 0 && (
+          <TooltipProvider delayDuration={400}>
+            <div className="flex flex-col gap-1.5">
+              {displayItems.map((item) => (
+                <PickRow
+                  key={item.id}
+                  selected={selectedItem?.id === item.id}
+                  onPick={() => setSelectedItem(item)}
+                >
+                  <EntityRowContent
+                    item={item}
+                    entityType={entityType}
+                    currentId={currentId}
+                  />
+                </PickRow>
+              ))}
+            </div>
+          </TooltipProvider>
+        )}
+      </FormDialogFrame>
+    </Dialog>
+  );
+}
+
+/** 고르는 목록의 한 행 내용 — 이름 · 구별 보조 · 오른쪽 정렬값. */
+export function EntityRowContent({
+  item,
+  entityType,
+  currentId,
+}: {
+  item: SearchResultItem;
+  entityType: LinkSearchDialogProps["entityType"];
+  currentId?: string;
+}) {
   // 모든 행은 한 줄이다(P8 「고르는 창 행 표기 기준」 ①) — 이름(말줄임) · 구별 보조(흐린 글) · 오른쪽 끝 정렬 기준 값.
   // 상태 칩은 두지 않는다(③ — 고를 때 판단에 쓰이지 않는다, 오너 2026-10-16). 넘친 글의 전체는 행 툴팁(⑤ — PickRow).
   const renderOneLine = (
@@ -521,7 +698,7 @@ export function LinkSearchDialog({
           data-truncate
           className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
         >
-          @{item.metadata.snsHandle}
+          {formatSnsHandle(item.metadata.snsType, item.metadata.snsHandle)}
         </span>
       ) : null}
     </div>
@@ -567,123 +744,21 @@ export function LinkSearchDialog({
     currentChip: React.ReactNode,
   ) => renderOneLine(item, currentChip, null, createdAtOf(item));
 
-  const renderItem = (item: SearchResultItem) => {
-    // 「현재」는 이름 바로 옆 — 오른쪽 정렬값 열을 밀지 않는다.
-    const currentChip =
-      item.id === currentId ? <ResultChip>현재</ResultChip> : null;
-    switch (entityType) {
-      case "deal":
-        return renderDealItem(item, currentChip);
-      case "seller":
-        return renderSellerItem(item, currentChip);
-      case "partner":
-        return renderPartnerItem(item, currentChip);
-      case "campaign":
-        return renderCampaignItem(item, currentChip);
-      case "task":
-        return renderTaskItem(item, currentChip);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
-      <FormDialogFrame
-        title={title ?? copy.title}
-        aria-describedby={undefined}
-        heightClassName="h-[min(36rem,85vh)]"
-        bodyClassName="px-4 py-3"
-        toolbar={
-          <div className="flex flex-col gap-1.5">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                ref={inputRef}
-                value={query}
-                onChange={(e) => {
-                  const nextValue = e.target.value;
-                  setQuery(nextValue);
-                  setSelectedItem(null);
-                  if (nextValue.length < 2) {
-                    setResults([]);
-                    setHasSearched(false);
-                    setError(null);
-                    setLoading(false);
-                    return;
-                  }
-                  triggerSearch(nextValue);
-                }}
-                placeholder={placeholder ?? copy.placeholder}
-                className="pl-8"
-              />
-            </div>
-            <p className="text-xs text-muted-foreground" aria-live="polite">
-              {hint}
-            </p>
-          </div>
-        }
-        footer={
-          <>
-            <Button variant="outline" size="sm" onClick={close}>
-              취소
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleConfirm}
-              disabled={!selectedItem || selectedIsCurrent}
-            >
-              {copy.confirmLabel}
-            </Button>
-          </>
-        }
-      >
-        {/* 창 높이가 고정이라 불러오는 중·빈 목록·결과가 바뀌어도 중앙 정렬된 창이 움직이지 않는다
-            (P8 Layout Stability). 불러오는 중은 결과 행 모양의 뼈대로 보인다(styleseed 3). */}
-        {isBusy && (
-          <div
-            className="flex flex-col gap-1.5"
-            role="status"
-            aria-busy="true"
-            aria-label={loading ? "검색 중" : "불러오는 중"}
-          >
-            {Array.from({ length: 5 }, (_, i) => (
-              <Skeleton key={i} className="h-14 w-full rounded-lg" />
-            ))}
-          </div>
-        )}
-
-        {error && !isBusy && (
-          <div className="flex h-full flex-col items-center justify-center gap-2">
-            <AlertCircle className="size-5 text-destructive" />
-            <p className="text-sm text-destructive">{error}</p>
-          </div>
-        )}
-
-        {!isBusy && !error && displayItems.length === 0 && (
-          <div className="flex h-full items-center justify-center">
-            <p className="text-sm text-muted-foreground">
-              {hasSearched ? "검색 결과 없음" : "등록된 항목 없음"}
-            </p>
-          </div>
-        )}
-
-        {!isBusy && !error && displayItems.length > 0 && (
-          <TooltipProvider delayDuration={400}>
-            <div className="flex flex-col gap-1.5">
-              {displayItems.map((item) => (
-                <PickRow
-                  key={item.id}
-                  selected={selectedItem?.id === item.id}
-                  onPick={() => setSelectedItem(item)}
-                >
-                  {renderItem(item)}
-                </PickRow>
-              ))}
-            </div>
-          </TooltipProvider>
-        )}
-      </FormDialogFrame>
-    </Dialog>
-  );
+  // 「현재」는 이름 바로 옆 — 오른쪽 정렬값 열을 밀지 않는다.
+  const currentChip =
+    item.id === currentId ? <ResultChip>현재</ResultChip> : null;
+  switch (entityType) {
+    case "deal":
+      return renderDealItem(item, currentChip);
+    case "seller":
+      return renderSellerItem(item, currentChip);
+    case "partner":
+      return renderPartnerItem(item, currentChip);
+    case "campaign":
+      return renderCampaignItem(item, currentChip);
+    case "task":
+      return renderTaskItem(item, currentChip);
+  }
 }
 
 /**
@@ -691,12 +766,15 @@ export function LinkSearchDialog({
  * 마우스뿐 아니라 키보드 포커스로도 전체 글이 보인다(IBM Carbon · P8 기준 ⑤). 안 잘린 행에는 열지 않는다(모든
  * 행에 뜨면 소음). 잘림 판정은 Radix 가 열려고 하는 순간에 한다 — 마운트 시점 측정은 웹폰트가 늦게 실리면 틀린다.
  */
-function PickRow({
+export function PickRow({
   selected,
   onPick,
+  tabIndex,
   children,
 }: {
   selected: boolean;
+  /** 화살표로 오르내리는 목록은 -1 을 준다(Tab 한 번에 다음 칸으로 간다). */
+  tabIndex?: number;
   onPick: () => void;
   children: React.ReactNode;
 }) {
@@ -726,6 +804,7 @@ function PickRow({
           ref={ref}
           type="button"
           aria-pressed={selected}
+          tabIndex={tabIndex}
           onClick={onPick}
           className={cn(
             "flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors duration-150",

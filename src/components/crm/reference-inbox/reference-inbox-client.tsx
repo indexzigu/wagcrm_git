@@ -1,10 +1,8 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { toast } from "@/lib/toast";
 import {
-  ArrowLeftIcon,
   CheckIcon,
   ClapperboardIcon,
   ExternalLinkIcon,
@@ -17,7 +15,7 @@ import {
   UsersIcon,
   XIcon,
 } from "lucide-react";
-import { CrmShell } from "@/components/crm/crm-shell";
+import { AssetSectionShell } from "@/components/crm/asset-section-shell";
 import { Button } from "@/components/ui/button";
 import { DataEmpty } from "@/components/ui/empty";
 import { SearchableDropdown } from "@/components/crm/searchable-dropdown";
@@ -469,54 +467,27 @@ export function ReferenceInboxClient() {
 
   return (
     <TooltipProvider delayDuration={300}>
-      {/* 페이지 머리(제목·설명)는 두지 않는다 — 오너 디자인 방침(2026-10-21). 「캠페인 자료」로
-          돌아가는 링크는 첫 카드(링크 일괄 추가)의 제목줄 오른쪽 끝이 소유한다. */}
-      <CrmShell>
-        <div className="flex flex-col gap-6 p-6 md:p-8">
-          {/* 상단 일괄 추가 입력 */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-panel-edge bg-card p-5 shadow-soft-md">
-            <div data-testid="reference-inbox-toolbar" className="flex items-center gap-2">
-              <InboxIcon className="size-4 text-muted-foreground" />
-              <h2 className="text-sm font-semibold text-foreground">링크 일괄 추가</h2>
-              <Link
-                href="/assets/archive"
-                className="ml-auto inline-flex w-fit items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-              >
-                <ArrowLeftIcon className="size-3.5" />
-                캠페인 자료
-              </Link>
-            </div>
+      <AssetSectionShell>
+        <div className="flex flex-col gap-4 px-5 py-5 md:px-8">
+          <div data-testid="reference-inbox-toolbar" className="flex items-start gap-3">
+            <span className="flex h-9 shrink-0 items-center text-xs text-muted-foreground">{loading ? "" : `${items.length}건`}</span>
+            {/* 여러 줄을 붙여 넣으면 칸이 내용만큼 늘어난다. */}
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
-              rows={2}
-              placeholder="인스타/틱톡/유튜브 URL을 줄바꿈으로 여러 개 붙여넣기"
-              className="w-full resize-y rounded-lg border border-border/60 bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary/40 focus:ring-2 focus:ring-focus-ring shadow-well"
+              rows={Math.min(Math.max(text.split("\n").length, 1), 6)}
+              aria-label="추가할 링크"
+              title="자동으로 모인 링크 외에 직접 추가할 수 있습니다. 여러 개는 줄을 바꿔 적습니다."
+              placeholder="인스타, 틱톡, 유튜브 링크 붙여넣기"
+              className="ml-auto min-h-9 w-full max-w-md resize-none rounded-lg border border-well-edge bg-well px-3 py-2 text-xs text-foreground shadow-well outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             />
-            <div className="flex items-center justify-between">
-              <p className="text-xs text-muted-foreground">
-                자동 수집된 링크 외에 직접 추가할 수 있습니다.
-              </p>
-              <Button size="sm" onClick={() => void handleAdd()} disabled={adding}>
-                {adding ? (
-                  <span className="flex items-center gap-1">
-                    <Loader2Icon className="size-3.5 animate-spin" /> 추가 중
-                  </span>
-                ) : (
-                  "추가"
-                )}
-              </Button>
-            </div>
+            <Button className="h-9 shrink-0 px-4 text-xs" onClick={() => void handleAdd()} disabled={adding}>
+              {adding ? <Loader2Icon className="size-3.5 animate-spin" /> : null}
+              {adding ? "추가 중" : "링크 추가"}
+            </Button>
           </div>
 
-          {/* 그리드 피드 영역 */}
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-foreground">
-                수집된 레퍼런스 썸네일 피드 ({items.length}건)
-              </h2>
-            </div>
-
+          <div>
             {loading ? (
               <div className="stagger-fade-in grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {Array.from({ length: 5 }, (_, i) => (
@@ -684,7 +655,7 @@ export function ReferenceInboxClient() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </CrmShell>
+      </AssetSectionShell>
     </TooltipProvider>
   );
 }

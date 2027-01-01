@@ -5,7 +5,7 @@ import { CrmShell } from './crm-shell';
 import { useUserRole } from '@/hooks/use-user-role';
 import { Button } from '@/components/ui/button';
 import { DataEmpty } from '@/components/ui/empty';
-import { BarChart3, Clock, Lock, LockOpen, MoreVertical, PieChart, PlusIcon, RefreshCw, Settings } from 'lucide-react';
+import { BarChart3, ChevronDown, Clock, Lock, LockOpen, MoreVertical, PieChart, PlusIcon, RefreshCw, Settings } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,6 +51,7 @@ import { PoReadyLine } from './po-ready-line';
 import { StatusDot } from './status-dot';
 import { SegmentToggle } from './segment-toggle';
 import { cautionLabel, OrderListGroupHeader, OrderListHeader, OrderListLegend, OrderListRow } from './order-campaign-list';
+import { shortPeriod } from '@/lib/order-converter/short-period';
 import { resolveOrderListStage, sortForOrderList, type OrderListAction } from '@/lib/order-converter/order-list-stage';
 import { useOrderViewMode, type OrderViewMode } from '@/hooks/use-order-view-mode';
 import { useCampaigns } from '@/hooks/useCampaigns';
@@ -592,7 +593,7 @@ function SettledCampaignRow({ camp, isLoading, error, onExpand }: {
       >
         <div className="min-w-0 flex-1">
           <div className="font-bold text-sm text-slate-500 truncate">{camp.name}</div>
-          <div className="text-xs text-slate-500 mt-0.5">정산 완료 · {period}</div>
+          <div className="text-xs text-slate-500 mt-0.5" title={period}>정산 완료 · {shortPeriod(period, { withYear: true })}</div>
         </div>
         <div className="hidden sm:flex items-center gap-5 shrink-0 text-xs text-slate-500">
           {typeof orderCount === 'number' && (
@@ -615,6 +616,21 @@ function SettledCampaignRow({ camp, isLoading, error, onExpand }: {
         </div>
       )}
     </div>
+  );
+}
+
+/** 카드 보기에서 끝난 캠페인 묶음을 여닫는 줄. */
+function ClosedCampaignsToggle({ count, cautionCount, isOpen, onToggle }: { count: number; cautionCount: number; isOpen: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={isOpen}
+      onClick={onToggle}
+      className="flex h-9 items-center justify-between rounded-lg px-2 text-left text-sm font-semibold text-slate-700 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+    >
+      <span>끝난 캠페인 <span className="font-medium tabular-nums text-slate-500">{count}</span>{cautionCount > 0 ? <StatusDot tone="caution" label={`확인 필요 ${cautionCount}`} className="ml-2" /> : null}</span>
+      <ChevronDown className={`size-4 text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+    </button>
   );
 }
 
@@ -1011,8 +1027,18 @@ export default function OrderDashboard() {
   // 보기 전환 — 목록은 같은 캠페인을 묶음 순서로 세우고, 펼친 줄 아래에 기존 카드를 그대로 그린다.
   const [viewMode, setViewMode] = useOrderViewMode();
   const isListView = viewMode === 'list';
-  const orderedCampaigns = isListView ? sortForOrderList(campaigns) : campaigns;
+  // 카드 보기는 진행 중인 캠페인을 먼저 두고 끝난 것은 아래에 접는다(받은 순서는 묶음 안에서 지킨다).
+  const isClosedCampaign = (camp: CampaignPayload) => camp.isActive === false;
+  const orderedCampaigns = isListView
+    ? sortForOrderList(campaigns)
+    : [...campaigns.filter(c => !isClosedCampaign(c)), ...campaigns.filter(isClosedCampaign)];
+  const closedCount = campaigns.filter(isClosedCampaign).length;
+  // 접힌 묶음 안에 주의 표시가 있으면 줄에서 알린다.
+  const closedCautionCount = campaigns.filter(c => isClosedCampaign(c) && !isCollapsedCampaign(c) && rankCampaignCardCautions(c).length > 0).length;
+  // 진행 중인 캠페인이 하나도 없으면 접을 이유가 없다 — 빈 화면으로 보이지 않게 펼쳐 둔다.
+  const canFoldClosed = !isListView && closedCount > 0 && closedCount < campaigns.length;
   const [openListCampaignId, setOpenListCampaignId] = useState<string | null>(null);
+  const [isClosedOpen, setIsClosedOpen] = useState(false);
 
   // Accordion State
   const [expandedCampaignId, setExpandedCampaignId] = useState<string | null>(null);
@@ -2016,8 +2042,14 @@ export default function OrderDashboard() {
           {[...orderedCampaigns.flatMap((camp, index) => {
             // 정산까지 끝난 캠페인은 서버가 요약만 내려보낸다(초기 로딩에서 제외). 펼치기 전에는
             // 한 줄로 두고, 눌렀을 때 그 캠페인만 받아 아래 카드로 교체한다.
+            const foldSlot = canFoldClosed && index === campaigns.length - closedCount
+              ? [<ClosedCampaignsToggle key="closed-campaigns" count={closedCount} cautionCount={closedCautionCount} isOpen={isClosedOpen} onToggle={() => setIsClosedOpen(open => !open)} />]
+              : [];
+            // 접혀 있어도 방금 조회한 미리보기 표는 사라지지 않는다.
+            if (canFoldClosed && isClosedCampaign(camp) && !isClosedOpen) return [...foldSlot, ...anchorSlot(camp.id)];
             if (isCollapsedCampaign(camp)) {
               return [
+                ...foldSlot,
                 ...(isListView ? listSlot(camp, index) : [<SettledCampaignRow
                   key={camp.id}
                   camp={camp}
@@ -2033,6 +2065,7 @@ export default function OrderDashboard() {
               return [...listSlot(camp, index), ...anchorSlot(camp.id)];
             }
             return [
+            ...foldSlot,
             ...listSlot(camp, index),
             <div key={camp.id} style={isListView ? { margin: 16 } : undefined} className={`bg-card rounded-2xl shadow-soft-sm border border-border relative transition-opacity ${camp.isActive === false ? 'opacity-60 hover:opacity-100' : ''}`}>
               {/* 카드 상단 (헤더) */}
@@ -2124,7 +2157,7 @@ export default function OrderDashboard() {
                       </button>
                     </h3>
                     <span className="text-xs text-slate-500 font-medium">
-                      카테고리: {camp.category || "미지정"} · {camp.isActive === false ? "마감" : getProductStatusLabel(camp.productStatus)} · {camp.periodLabel || camp.salePeriod || "기간 정보 없음"}
+                      카테고리: {camp.category || "미지정"} · {camp.isActive === false ? "마감" : getProductStatusLabel(camp.productStatus)} · {shortPeriod(camp.periodLabel || camp.salePeriod || "기간 정보 없음", { withYear: camp.isActive === false })}
                     </span>
                     {/* 주의 배지는 소수일 때만 눈에 띈다 — 한 줄에 셋이 겹치면 전부 같은 무게로 읽혀 급한 것을
                         지나친다(T-175). 급한 순(`rankCampaignCardCautions`)으로 맨 앞 1개만 펼치고 나머지는

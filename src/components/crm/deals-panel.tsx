@@ -4,7 +4,8 @@ import { AdminOnly } from "@/components/crm/admin-only";
 import { useDealPanelData } from "@/hooks/useDealPanelData";
 import { DealAssetSection } from "./deal-asset-section";
 import { DealOptionsSection } from "./deal-options-section";
-import { SupplementaryInfoFields } from "./deal-supplementary-info";
+import { HelpTip } from "./help-tip";
+import { SupplementaryInfoFields, emptySupplementaryKeys } from "./deal-supplementary-info";
 import { useDealLinks } from "@/hooks/useDealLinks";
 import {
   formatCurrency,
@@ -20,13 +21,13 @@ import {
   Trash2,
   X,
   ExternalLink,
-  Building2,
+  ChevronDown,
   Link2,
+  Pencil,
 } from "lucide-react";
 
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -45,7 +46,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
 import {
   Sheet,
   SheetContent,
@@ -106,6 +107,61 @@ type DealsPanelProps = {
   onCreateOutreach?: (dealId: string, dealName: string) => void;
 };
 
+/** 비어 있으면 「비어 있는 칸」으로 접는 칸. 판매가와 공급가는 늘 보인다. */
+const FOLDABLE_FIELDS = [
+  "totalCommissionRate",
+  "listPrice",
+  "floorPrice",
+  "brandName",
+  "unit",
+  "unitQuantity",
+] as const satisfies readonly (keyof DealPanelData)[];
+
+/** 머리의 판매 조건 이름. 연필을 누르면 그 자리에서 고친다. */
+function DealNameEditor({
+  value,
+  onSave,
+  ...titleProps
+}: { value: string; onSave: (value: string) => void } & Omit<React.ComponentProps<"h2">, "children">) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    const next = draft?.trim();
+    if (next && next !== value) onSave(next);
+    setDraft(null);
+  };
+  return (
+    <h2 {...titleProps} className={cn("flex min-h-8 min-w-0 items-center gap-1", titleProps.className)}>
+      {draft === null ? (
+        <>
+          <span className="min-w-0 break-words">{value}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className="shrink-0 text-muted-foreground"
+            aria-label="판매 조건 이름 수정"
+            onClick={() => setDraft(value)}
+          >
+            <Pencil />
+          </Button>
+        </>
+      ) : (
+        <Input
+          autoFocus
+          aria-label="판매 조건 이름"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+          }}
+          className="h-8"
+        />
+      )}
+    </h2>
+  );
+}
+
 // --- Hooks ---
 
 function useDesktop() {
@@ -143,6 +199,7 @@ function DealsPanelContent({
   const [deleting, setDeleting] = useState(false);
   const [campaignLinkSearchOpen, setCampaignLinkSearchOpen] = useState(false);
   const [partnerLinkSearchOpen, setPartnerLinkSearchOpen] = useState(false);
+  const [emptyFieldsOpen, setEmptyFieldsOpen] = useState(false);
 
   const {
     linkedCampaigns,
@@ -325,10 +382,26 @@ function DealsPanelContent({
     }
   }
 
+  // 빈 칸 여부는 저장된 값으로 정한다. 입력하는 도중에 칸이 자리를 옮기면 누르던 곳이 어긋난다.
+  const isFieldEmpty = (key: keyof DealPanelData) => deal[key] == null || deal[key] === "";
+  const fieldShown = (key: keyof DealPanelData, empty: boolean) => isFieldEmpty(key) === empty;
+  const emptyFieldCount =
+    FOLDABLE_FIELDS.filter(isFieldEmpty).length +
+    emptySupplementaryKeys(deal.supplementaryInfo ?? "").length;
+
   const liveDiscountRate = computeDiscountRate(
     deal.listPrice,
     deal.sellingPrice,
   );
+
+  const partnerFacts = deal.partner
+    ? [
+        deal.partner.ceoName && `대표 ${deal.partner.ceoName}`,
+        deal.partner.businessNumber && `사업자번호 ${formatBusinessNumber(deal.partner.businessNumber)}`,
+        deal.partner.contactInfo && `연락처 ${deal.partner.contactInfo}`,
+        deal.partner.representativeEmail && `이메일 ${deal.partner.representativeEmail}`,
+      ].filter((fact): fact is string => Boolean(fact))
+    : [];
 
   const isInternalMigrationNote = (memo: string) =>
     /autofill-safe-|reconciled-to-/.test(memo);
@@ -340,200 +413,9 @@ function DealsPanelContent({
        h-full 스크롤러가 정상 해소된다(seller-detail-content 의 검증된 패턴). */
     <div className="h-full overflow-y-auto [scrollbar-gutter:stable]">
       <div className="space-y-6 overflow-hidden p-1 pr-3">
-        {/* Deal Details */}
-        <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-soft-sm relative">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold text-foreground">기본 정보</h3>
-            {hasPendingChanges && (
-              <Button
-                size="sm"
-                className="h-7 text-xs hover:bg-primary/95"
-                onClick={() => void saveNow()}
-                disabled={isDeferredSaving}
-              >
-                {isDeferredSaving ? "저장 중..." : "변경사항 저장"}
-              </Button>
-            )}
-          </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <InlineEditField
-              label="판매 조건 이름"
-              fieldType="text"
-              value={(getFieldValue("dealName") as string) ?? ""}
-              onSave={async (val) => {
-                await handleInlineFieldSave("dealName", val);
-              }}
-              prioritizeEditorWidth
-            />
-
-            <InlineEditField
-              label="브랜드"
-              fieldType="text"
-              value={(getFieldValue("brandName") as string) ?? ""}
-              onSave={async (val) => {
-                await handleInlineFieldSave("brandName", val);
-              }}
-            />
-
-            <InlineEditField
-              label="판매 단위"
-              description="단품 구성일 경우 단위를 입력하세요 (예: 박스, 통)"
-              descriptionAsTooltip
-              fieldType="text"
-              value={(getFieldValue("unit") as string) ?? ""}
-              onSave={async (val) => {
-                await handleInlineFieldSave("unit", val);
-              }}
-            />
-
-            <InlineEditField
-              label="기본 수량"
-              description="상위 판매 조건의 기본 수량입니다"
-              descriptionAsTooltip
-              fieldType="number"
-              value={
-                getFieldValue("unitQuantity") != null
-                  ? String(getFieldValue("unitQuantity"))
-                  : ""
-              }
-              onSave={async (val) => {
-                await handleInlineFieldSave("unitQuantity", val);
-              }}
-            />
-
-            <SupplementaryInfoFields
-              supplementaryInfoStr={
-                (getFieldValue("supplementaryInfo") as string) ?? ""
-              }
-              onSave={async (val) => {
-                await handleInlineFieldSave("supplementaryInfo", val);
-              }}
-              onForceSave={async () => {
-                await saveNow();
-              }}
-              dealName={(getFieldValue("dealName") as string) ?? ""}
-              brandName={(getFieldValue("brandName") as string) ?? ""}
-            />
-
-            <InlineEditField
-              label="정상가"
-              description="소비자가격"
-              descriptionAsTooltip
-              fieldType="number"
-              value={
-                getFieldValue("listPrice") != null
-                  ? String(getFieldValue("listPrice"))
-                  : ""
-              }
-              displayValue={
-                getFieldValue("listPrice") != null
-                  ? formatCurrency(Number(getFieldValue("listPrice")))
-                  : "-"
-              }
-              onSave={async (val) => {
-                await handleInlineFieldSave("listPrice", val);
-              }}
-            />
-
-            <InlineEditField
-              label="판매가"
-              description="공동구매 행사가격"
-              descriptionAsTooltip
-              fieldType="number"
-              value={String(getFieldValue("sellingPrice") ?? 0)}
-              displayValue={formatCurrency(
-                Number(getFieldValue("sellingPrice") ?? 0),
-              )}
-              badgeText={
-                liveDiscountRate && liveDiscountRate > 0
-                  ? formatDiscountRate(liveDiscountRate)
-                  : undefined
-              }
-              onSave={async (val) => {
-                await handleInlineFieldSave("sellingPrice", val);
-              }}
-            />
-
-            <InlineEditField
-              label="최저가"
-              description="행사가격 제외 모든 채널 기준 최저가격"
-              descriptionAsTooltip
-              fieldType="number"
-              value={
-                getFieldValue("floorPrice") != null
-                  ? String(getFieldValue("floorPrice"))
-                  : ""
-              }
-              displayValue={
-                getFieldValue("floorPrice") != null
-                  ? formatCurrency(Number(getFieldValue("floorPrice")))
-                  : "-"
-              }
-              prioritizeEditorWidth
-              onSave={async (val) => {
-                await handleInlineFieldSave("floorPrice", val);
-              }}
-            />
-
-            <InlineEditField
-              label="총수수료율"
-              description="판매가 대비 수수료율입니다. 공급가는 이 값으로 자동 계산됩니다"
-              descriptionAsTooltip
-              fieldType="number"
-              value={
-                getFieldValue("totalCommissionRate") != null
-                  ? String(getFieldValue("totalCommissionRate"))
-                  : ""
-              }
-              displayValue={
-                getFieldValue("totalCommissionRate") != null
-                  ? `${getFieldValue("totalCommissionRate")}%`
-                  : "-"
-              }
-              prioritizeEditorWidth
-              onSave={async (val) => {
-                await handleInlineFieldSave("totalCommissionRate", val);
-              }}
-            />
-
-            <InlineEditField
-              label="공급가"
-              description="판매가와 총수수료율로 자동 계산됩니다"
-              descriptionAsTooltip
-              fieldType="number"
-              value={String(
-                computeSupplyPrice(
-                  Number(getFieldValue("sellingPrice") ?? 0),
-                  getFieldValue("totalCommissionRate") == null
-                    ? null
-                    : Number(getFieldValue("totalCommissionRate")),
-                ) ??
-                  getFieldValue("supplyPrice") ??
-                  "",
-              )}
-              displayValue={(() => {
-                const computedSupplyPrice = computeSupplyPrice(
-                  Number(getFieldValue("sellingPrice") ?? 0),
-                  getFieldValue("totalCommissionRate") == null
-                    ? null
-                    : Number(getFieldValue("totalCommissionRate")),
-                );
-                const displaySupplyPrice =
-                  computedSupplyPrice ?? getFieldValue("supplyPrice");
-                return displaySupplyPrice != null
-                  ? formatCurrency(Number(displaySupplyPrice))
-                  : "-";
-              })()}
-              isComputed
-              onSave={async () => {}}
-            />
-
-            {/* 진행 상태 오픈형 스텝 바 */}
-            <div className="col-span-1 sm:col-span-2 flex flex-col gap-1.5 mt-2 pt-2 border-t border-slate-100">
-              <span className="text-xs font-medium text-muted-foreground">
-                진행 상태
-              </span>
-              <div className="flex items-center gap-2 bg-slate-50 p-1.5 rounded-lg border border-slate-200/60 w-full overflow-x-auto">
+        {/* 이름은 머리에만, 진행 상태와 값은 여기에만 쓴다(같은 내용을 두 번 보이지 않는다). */}
+            <div role="group" aria-label="진행 상태">
+              <div className="flex items-center gap-2 bg-tray p-1 rounded-lg w-full overflow-x-auto">
                 <div className="flex items-center gap-1 flex-1">
                   {[
                     { value: "SOURCING", label: "발굴" },
@@ -594,7 +476,312 @@ function DealsPanelContent({
                 </button>
               </div>
             </div>
+
+        <div className="space-y-2">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+            <InlineEditField
+              label="판매가"
+              description="공동구매 행사가격"
+              descriptionAsTooltip
+              fieldType="number"
+              value={String(getFieldValue("sellingPrice") ?? 0)}
+              displayValue={formatCurrency(
+                Number(getFieldValue("sellingPrice") ?? 0),
+              )}
+              badgeText={
+                liveDiscountRate && liveDiscountRate > 0
+                  ? formatDiscountRate(liveDiscountRate)
+                  : undefined
+              }
+              onSave={async (val) => {
+                await handleInlineFieldSave("sellingPrice", val);
+              }}
+            />
+            {fieldShown("totalCommissionRate", false) ? (
+              <InlineEditField
+                label="총수수료율"
+                description="판매가 대비 수수료율입니다. 공급가는 이 값으로 자동 계산됩니다"
+                descriptionAsTooltip
+                fieldType="number"
+                value={
+                  getFieldValue("totalCommissionRate") != null
+                    ? String(getFieldValue("totalCommissionRate"))
+                    : ""
+                }
+                displayValue={
+                  getFieldValue("totalCommissionRate") != null
+                    ? `${getFieldValue("totalCommissionRate")}%`
+                    : "-"
+                }
+                prioritizeEditorWidth
+                onSave={async (val) => {
+                  await handleInlineFieldSave("totalCommissionRate", val);
+                }}
+              />
+            ) : null}
+            <InlineEditField
+              label="공급가"
+              description="판매가와 총수수료율로 자동 계산됩니다"
+              descriptionAsTooltip
+              fieldType="number"
+              value={String(
+                computeSupplyPrice(
+                  Number(getFieldValue("sellingPrice") ?? 0),
+                  getFieldValue("totalCommissionRate") == null
+                    ? null
+                    : Number(getFieldValue("totalCommissionRate")),
+                ) ??
+                  getFieldValue("supplyPrice") ??
+                  "",
+              )}
+              displayValue={(() => {
+                const computedSupplyPrice = computeSupplyPrice(
+                  Number(getFieldValue("sellingPrice") ?? 0),
+                  getFieldValue("totalCommissionRate") == null
+                    ? null
+                    : Number(getFieldValue("totalCommissionRate")),
+                );
+                const displaySupplyPrice =
+                  computedSupplyPrice ?? getFieldValue("supplyPrice");
+                return displaySupplyPrice != null
+                  ? formatCurrency(Number(displaySupplyPrice))
+                  : "-";
+              })()}
+              isComputed
+              onSave={async () => {}}
+            />
+            {fieldShown("listPrice", false) ? (
+              <InlineEditField
+                label="정상가"
+                description="소비자가격"
+                descriptionAsTooltip
+                fieldType="number"
+                value={
+                  getFieldValue("listPrice") != null
+                    ? String(getFieldValue("listPrice"))
+                    : ""
+                }
+                displayValue={
+                  getFieldValue("listPrice") != null
+                    ? formatCurrency(Number(getFieldValue("listPrice")))
+                    : "-"
+                }
+                onSave={async (val) => {
+                  await handleInlineFieldSave("listPrice", val);
+                }}
+              />
+            ) : null}
+            {fieldShown("floorPrice", false) ? (
+              <InlineEditField
+                label="최저가"
+                description="행사가격 제외 모든 채널 기준 최저가격"
+                descriptionAsTooltip
+                fieldType="number"
+                value={
+                  getFieldValue("floorPrice") != null
+                    ? String(getFieldValue("floorPrice"))
+                    : ""
+                }
+                displayValue={
+                  getFieldValue("floorPrice") != null
+                    ? formatCurrency(Number(getFieldValue("floorPrice")))
+                    : "-"
+                }
+                prioritizeEditorWidth
+                onSave={async (val) => {
+                  await handleInlineFieldSave("floorPrice", val);
+                }}
+              />
+            ) : null}
+            {fieldShown("brandName", false) ? (
+              <InlineEditField
+                label="브랜드"
+                fieldType="text"
+                value={(getFieldValue("brandName") as string) ?? ""}
+                onSave={async (val) => {
+                  await handleInlineFieldSave("brandName", val);
+                }}
+              />
+            ) : null}
+            {fieldShown("unit", false) ? (
+              <InlineEditField
+                label="판매 단위"
+                description="단품 구성일 경우 단위를 입력하세요 (예: 박스, 통)"
+                descriptionAsTooltip
+                fieldType="text"
+                value={(getFieldValue("unit") as string) ?? ""}
+                onSave={async (val) => {
+                  await handleInlineFieldSave("unit", val);
+                }}
+              />
+            ) : null}
+            {fieldShown("unitQuantity", false) ? (
+              <InlineEditField
+                label="기본 수량"
+                description="상위 판매 조건의 기본 수량입니다"
+                descriptionAsTooltip
+                fieldType="number"
+                value={
+                  getFieldValue("unitQuantity") != null
+                    ? String(getFieldValue("unitQuantity"))
+                    : ""
+                }
+                onSave={async (val) => {
+                  await handleInlineFieldSave("unitQuantity", val);
+                }}
+              />
+            ) : null}
+            <SupplementaryInfoFields
+              show="filled"
+              savedInfoStr={deal.supplementaryInfo ?? ""}
+              supplementaryInfoStr={
+                (getFieldValue("supplementaryInfo") as string) ?? ""
+              }
+              onSave={async (val) => {
+                await handleInlineFieldSave("supplementaryInfo", val);
+              }}
+              onForceSave={async () => {
+                await saveNow();
+              }}
+              dealName={(getFieldValue("dealName") as string) ?? ""}
+              brandName={(getFieldValue("brandName") as string) ?? ""}
+            />
           </div>
+          {emptyFieldCount > 0 ? (
+            <div>
+              <button
+                type="button"
+                aria-expanded={emptyFieldsOpen}
+                onClick={() => setEmptyFieldsOpen((prev) => !prev)}
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              >
+                비어 있는 칸 {emptyFieldCount}
+                <ChevronDown aria-hidden="true" className={cn("size-3.5 transition-transform", emptyFieldsOpen && "rotate-180")} />
+              </button>
+              {emptyFieldsOpen ? (
+                <div className="mt-1 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+                {fieldShown("brandName", true) ? (
+                  <InlineEditField
+                    label="브랜드"
+                    fieldType="text"
+                    value={(getFieldValue("brandName") as string) ?? ""}
+                    onSave={async (val) => {
+                      await handleInlineFieldSave("brandName", val);
+                    }}
+                  />
+                ) : null}
+                {fieldShown("unit", true) ? (
+                  <InlineEditField
+                    label="판매 단위"
+                    description="단품 구성일 경우 단위를 입력하세요 (예: 박스, 통)"
+                    descriptionAsTooltip
+                    fieldType="text"
+                    value={(getFieldValue("unit") as string) ?? ""}
+                    onSave={async (val) => {
+                      await handleInlineFieldSave("unit", val);
+                    }}
+                  />
+                ) : null}
+                {fieldShown("unitQuantity", true) ? (
+                  <InlineEditField
+                    label="기본 수량"
+                    description="상위 판매 조건의 기본 수량입니다"
+                    descriptionAsTooltip
+                    fieldType="number"
+                    value={
+                      getFieldValue("unitQuantity") != null
+                        ? String(getFieldValue("unitQuantity"))
+                        : ""
+                    }
+                    onSave={async (val) => {
+                      await handleInlineFieldSave("unitQuantity", val);
+                    }}
+                  />
+                ) : null}
+                {fieldShown("listPrice", true) ? (
+                  <InlineEditField
+                    label="정상가"
+                    description="소비자가격"
+                    descriptionAsTooltip
+                    fieldType="number"
+                    value={
+                      getFieldValue("listPrice") != null
+                        ? String(getFieldValue("listPrice"))
+                        : ""
+                    }
+                    displayValue={
+                      getFieldValue("listPrice") != null
+                        ? formatCurrency(Number(getFieldValue("listPrice")))
+                        : "-"
+                    }
+                    onSave={async (val) => {
+                      await handleInlineFieldSave("listPrice", val);
+                    }}
+                  />
+                ) : null}
+                {fieldShown("floorPrice", true) ? (
+                  <InlineEditField
+                    label="최저가"
+                    description="행사가격 제외 모든 채널 기준 최저가격"
+                    descriptionAsTooltip
+                    fieldType="number"
+                    value={
+                      getFieldValue("floorPrice") != null
+                        ? String(getFieldValue("floorPrice"))
+                        : ""
+                    }
+                    displayValue={
+                      getFieldValue("floorPrice") != null
+                        ? formatCurrency(Number(getFieldValue("floorPrice")))
+                        : "-"
+                    }
+                    prioritizeEditorWidth
+                    onSave={async (val) => {
+                      await handleInlineFieldSave("floorPrice", val);
+                    }}
+                  />
+                ) : null}
+                {fieldShown("totalCommissionRate", true) ? (
+                  <InlineEditField
+                    label="총수수료율"
+                    description="판매가 대비 수수료율입니다. 공급가는 이 값으로 자동 계산됩니다"
+                    descriptionAsTooltip
+                    fieldType="number"
+                    value={
+                      getFieldValue("totalCommissionRate") != null
+                        ? String(getFieldValue("totalCommissionRate"))
+                        : ""
+                    }
+                    displayValue={
+                      getFieldValue("totalCommissionRate") != null
+                        ? `${getFieldValue("totalCommissionRate")}%`
+                        : "-"
+                    }
+                    prioritizeEditorWidth
+                    onSave={async (val) => {
+                      await handleInlineFieldSave("totalCommissionRate", val);
+                    }}
+                  />
+                ) : null}
+                <SupplementaryInfoFields
+                  show="empty"
+                  savedInfoStr={deal.supplementaryInfo ?? ""}
+                  supplementaryInfoStr={
+                    (getFieldValue("supplementaryInfo") as string) ?? ""
+                  }
+                  onSave={async (val) => {
+                    await handleInlineFieldSave("supplementaryInfo", val);
+                  }}
+                  onForceSave={async () => {
+                    await saveNow();
+                  }}
+                  dealName={(getFieldValue("dealName") as string) ?? ""}
+                  brandName={(getFieldValue("brandName") as string) ?? ""}
+                />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           {deal.sourcingMemo && !isInternalMigrationNote(deal.sourcingMemo) ? (
             <div className="rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-xs text-foreground">
               {deal.sourcingMemo}
@@ -633,88 +820,37 @@ function DealsPanelContent({
               <span>연결</span>
             </Button>
           </div>
-          <Separator />
-
           {deal.partnerId && deal.partner ? (
-            <div className="border border-border/60 bg-muted/10 rounded-lg p-3 h-[74px] flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <Building2 className="size-3.5 text-muted-foreground shrink-0" />
-                  <span className="text-xs font-bold text-foreground truncate">
-                    {deal.partner.name}
-                  </span>
-                  {deal.partner.type && (
-                    <Badge
-                      variant="outline"
-                      className="border-primary/20 bg-primary/10 text-primary font-semibold text-[9px] px-1 py-0.2 rounded hover:bg-primary/10 leading-none shrink-0"
-                    >
-                      {displayLabel(partnerTypeLabels, deal.partner.type)}
-                    </Badge>
-                  )}
-                </div>
-                <a
-                  href={`/partners?selectedPartner=${deal.partnerId}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                  title="거래처 상세 페이지로 이동"
-                >
-                  <ExternalLink className="size-3" />
-                </a>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 text-[10px] w-full">
-                <div className="flex items-center gap-1 min-w-0">
-                  <span className="border border-border/80 bg-muted/30 px-1 py-0.5 rounded text-[9px] text-muted-foreground font-medium shrink-0 leading-none">
-                    대표
-                  </span>
-                  <span className="text-[10px] text-foreground font-medium truncate">
-                    {deal.partner.ceoName || "—"}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 min-w-0">
-                  <span className="border border-border/80 bg-muted/30 px-1 py-0.5 rounded text-[9px] text-muted-foreground font-medium shrink-0 leading-none">
-                    사업자번호
-                  </span>
-                  <span className="text-[10px] text-foreground font-mono truncate">
-                    {deal.partner.businessNumber
-                      ? formatBusinessNumber(deal.partner.businessNumber)
-                      : "—"}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 min-w-0">
-                  <span className="border border-border/80 bg-muted/30 px-1 py-0.5 rounded text-[9px] text-muted-foreground font-medium shrink-0 leading-none">
-                    연락처
-                  </span>
-                  <span className="text-[10px] text-foreground truncate">
-                    {deal.partner.contactInfo || "—"}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 min-w-0">
-                  <span className="border border-border/80 bg-muted/30 px-1 py-0.5 rounded text-[9px] text-muted-foreground font-medium shrink-0 leading-none">
-                    이메일
-                  </span>
-                  <span
-                    className="text-[10px] text-foreground truncate"
-                    title={deal.partner.representativeEmail || ""}
-                  >
-                    {deal.partner.representativeEmail || "—"}
-                  </span>
-                </div>
-              </div>
+            <div className="flex min-h-7 items-center gap-1.5 text-xs">
+              <span className="min-w-0 truncate font-semibold text-foreground">{deal.partner.name}</span>
+              {deal.partner.type ? (
+                <span className="shrink-0 text-muted-foreground">
+                  {displayLabel(partnerTypeLabels, deal.partner.type)}
+                </span>
+              ) : null}
+              {partnerFacts.length > 0 ? (
+                <HelpTip label={`${deal.partner.name} 정보`} text={partnerFacts.join("\n")} />
+              ) : null}
+              <a
+                href={`/partners?selectedPartner=${deal.partnerId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ml-auto shrink-0 rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground"
+                aria-label="거래처 상세 열기"
+                title="거래처 상세 열기"
+              >
+                <ExternalLink className="size-3.5" />
+              </a>
             </div>
           ) : (
-            <div className="border border-border/60 bg-muted/5 rounded-lg p-3 h-[74px] flex items-center justify-center text-center">
-              <p className="text-xs text-muted-foreground">
-                연결된 거래처 없음
-              </p>
-            </div>
+            <p className="text-xs text-muted-foreground">연결된 거래처 없음</p>
           )}
         </div>
 
         {/* 연결된 캠페인 섹션 */}
         <div className="rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
           <LinkedCampaignsList
+            hideDeal
             campaigns={linkedCampaigns.map((c) => ({
               id: c.id,
               dealId: deal.id,
@@ -893,11 +1029,14 @@ function DealsPanelContent({
         style={{ width: "min(640px, 96vw)", maxWidth: "min(640px, 96vw)" }}
         className="flex flex-col overflow-hidden border-l border-border bg-card p-0"
       >
-        <SheetHeader className="shrink-0 border-b border-border px-6 py-5">
-          <SheetTitle>판매 조건 상세</SheetTitle>
-          <SheetDescription>
-            판매 조건 정보 및 수수료 정책을 확인하고 수정합니다.
-          </SheetDescription>
+        <SheetHeader className="shrink-0 border-b border-border px-6 py-4 pr-14">
+          <SheetTitle asChild>
+            <DealNameEditor
+              value={(getFieldValue("dealName") as string) ?? ""}
+              onSave={(value) => void handleInlineFieldSave("dealName", value)}
+            />
+          </SheetTitle>
+          <SheetDescription className="sr-only">판매 조건 상세</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-hidden px-6 py-5">{body}</div>
       </SheetContent>
@@ -907,10 +1046,13 @@ function DealsPanelContent({
       <DrawerContent className="max-h-[88vh] px-5 pb-5 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]">
         <DrawerHeader className="flex-row items-center justify-between px-0">
           <div>
-            <DrawerTitle>판매 조건 상세</DrawerTitle>
-            <DrawerDescription>
-              판매 조건 정보 및 수수료 정책을 관리합니다.
-            </DrawerDescription>
+            <DrawerTitle asChild>
+              <DealNameEditor
+              value={(getFieldValue("dealName") as string) ?? ""}
+              onSave={(value) => void handleInlineFieldSave("dealName", value)}
+            />
+            </DrawerTitle>
+            <DrawerDescription className="sr-only">판매 조건 상세</DrawerDescription>
           </div>
           <Button
             variant="ghost"

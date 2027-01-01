@@ -10,12 +10,11 @@ import { navSections, operatorSections } from "../crm-sidebar";
  * (렌더 없이) 단언한다. `/assistant` 라우트는 결재함으로 리다이렉트만 하므로
  * (`src/app/assistant/page.tsx`) 이 파일은 사이드바 항목 배열만 본다.
  */
-describe("CrmSidebar 도구 섹션 — 결재함 교체", () => {
+describe("CrmSidebar — 결재함 자리", () => {
   const allItems = navSections.flatMap((section) => section.items);
-  const toolsSection = navSections.find((section) => section.label === "도구");
 
-  it("도구 섹션에 결재함 항목이 있다", () => {
-    const approvals = toolsSection?.items.find((item) => item.href === "/approvals");
+  it("결재함은 맨 위 묶음에 있다(낮은 화면에서도 스크롤 없이 보인다)", () => {
+    const approvals = navSections[0].items.find((item) => item.href === "/approvals");
     expect(approvals?.label).toBe("결재함");
   });
 

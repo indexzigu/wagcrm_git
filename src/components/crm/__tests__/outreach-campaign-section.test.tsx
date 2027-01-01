@@ -203,11 +203,14 @@ describe("Integration: Sales task workspace", () => {
     fireEvent.click(screen.getAllByText("미나")[0]);
 
     await waitFor(() => {
-      expect(screen.getByText("영업 테스크 상세 페이지")).toBeInTheDocument();
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
 
-    expect(screen.getByText("리마인드 이력")).toBeInTheDocument();
-    expect(screen.getByText("메모")).toBeInTheDocument();
+    const detail = within(screen.getByRole("dialog"));
+    // 셀러 이름은 머리에만 한 번 나온다(아래에 같은 이름을 되풀이하지 않는다).
+    expect(detail.getAllByText("미나")).toHaveLength(1);
+    expect(detail.getByText("진행 날짜")).toBeInTheDocument();
+    expect(detail.getByLabelText("총수수료율 (%)")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "제안 메시지" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "협의 메모" })).toBeInTheDocument();
     expect(screen.getByDisplayValue("제안 메시지")).toBeInTheDocument();
@@ -226,11 +229,11 @@ describe("Integration: Sales task workspace", () => {
     // Open detail panel for task-3 (지수) which is PENDING_APPROVAL
     fireEvent.click(screen.getAllByText("지수")[0]);
     await waitFor(() => {
-      expect(screen.getByText("영업 테스크 상세 페이지")).toBeInTheDocument();
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
 
     const detailDialog = screen.getByRole("dialog");
-    const createCampaignButton = within(detailDialog).getByRole("button", { name: "캠페인 생성 (승인)" });
+    const createCampaignButton = within(detailDialog).getByRole("button", { name: "승인하고 캠페인 생성" });
     fireEvent.click(createCampaignButton);
 
     await waitFor(() => {

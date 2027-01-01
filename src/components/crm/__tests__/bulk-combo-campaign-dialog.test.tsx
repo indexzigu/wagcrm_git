@@ -3,33 +3,26 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DashboardData } from "@/lib/crm-types";
 
-// LinkSearchDialog는 실검색 fetch에 의존하므로, 열렸을 때 셀러 1명을 즉시 선택하는 목으로 대체.
-vi.mock("../link-search-dialog", () => ({
-  LinkSearchDialog: ({
-    open,
+// 검색칸은 실검색 fetch 에 의존하므로, 누르면 셀러 1명을 바로 고르는 목으로 대체.
+vi.mock("../inline-entity-picker", () => ({
+  InlineEntityPicker: ({
     onSelect,
   }: {
-    open: boolean;
-    onSelect: (entity: {
-      id: string;
-      label: string;
-      metadata?: Record<string, string>;
-    }) => void;
-  }) =>
-    open ? (
-      <button
-        type="button"
-        onClick={() =>
-          onSelect({
-            id: "seller-1",
-            label: "가온",
-            metadata: { alias: "가온", snsType: "INSTAGRAM", snsHandle: "gaon" },
-          })
-        }
-      >
-        MOCK_PICK_SELLER
-      </button>
-    ) : null,
+    onSelect: (entity: { id: string; label: string; metadata?: Record<string, string> }) => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() =>
+        onSelect({
+          id: "seller-1",
+          label: "가온",
+          metadata: { alias: "가온", snsType: "INSTAGRAM", snsHandle: "gaon" },
+        })
+      }
+    >
+      MOCK_PICK_SELLER
+    </button>
+  ),
 }));
 
 const toastSuccess = vi.fn();
@@ -88,7 +81,6 @@ describe("BulkComboCampaignDialog — 검증 게이트", () => {
     render(
       <BulkComboCampaignDialog data={makeData()} open onOpenChange={noop} onCreated={noop} />,
     );
-    fireEvent.click(screen.getByText("셀러 선택"));
     fireEvent.click(screen.getByText("MOCK_PICK_SELLER"));
 
     // 셀러 선택 → 딜 체크박스 노출
@@ -121,7 +113,6 @@ describe("BulkComboCampaignDialog — 검증 게이트", () => {
         onCreated={onCreated}
       />,
     );
-    fireEvent.click(screen.getByText("셀러 선택"));
     fireEvent.click(screen.getByText("MOCK_PICK_SELLER"));
 
     const checkboxes = screen.getAllByRole("checkbox");

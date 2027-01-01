@@ -1,5 +1,6 @@
 "use client";
 
+import { formatSnsHandle } from "@/lib/channel-url";
 import { AdminOnly } from "@/components/crm/admin-only";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Building2, Copy, DollarSign, ExternalLink, FileText, ImageDown, Info, Link2, MessageSquareTextIcon, MoreHorizontal, Pencil, SendHorizonal, Trash2, TrendingUp, UserRound, X } from "lucide-react";
@@ -751,7 +752,7 @@ export function CampaignSidePanel({
   ) : null;
   const headerSeller = (
     <p className="mt-0.5 truncate text-xs text-muted-foreground">
-      {[campaign.sellerName, campaign.snsHandle ? `@${campaign.snsHandle}` : null].filter(Boolean).join(" ") || "셀러 없음"}
+      {[campaign.sellerName, campaign.snsHandle ? formatSnsHandle(campaign.snsType, campaign.snsHandle) : null].filter(Boolean).join(" ") || "셀러 없음"}
     </p>
   );
   const headerMenu =

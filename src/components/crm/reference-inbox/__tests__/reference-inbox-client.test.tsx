@@ -155,16 +155,14 @@ beforeEach(() => {
 });
 
 describe("ReferenceInboxClient — 페이지 머리 없음(오너 디자인 방침 2026-10-21)", () => {
-  it("「캠페인 자료」 링크는 첫 카드(링크 일괄 추가) 제목줄 오른쪽 끝에 있고 h1 페이지 제목은 없다", async () => {
+  it("링크 추가 줄이 맨 위에 있고 h1 페이지 제목은 없다", async () => {
     await renderInbox();
 
     const toolbar = screen.getByTestId("reference-inbox-toolbar");
-    const link = screen.getByRole("link", { name: /캠페인 자료/ });
-    expect(toolbar.contains(screen.getByRole("heading", { name: "링크 일괄 추가" }))).toBe(true);
-    expect(toolbar.lastElementChild).toBe(link);
-    expect(link).toHaveAttribute("href", "/assets/archive");
+    expect(toolbar.contains(screen.getByRole("textbox", { name: "추가할 링크" }))).toBe(true);
+    expect(toolbar.contains(screen.getByRole("button", { name: "링크 추가" }))).toBe(true);
+    expect(screen.getByRole("link", { name: "캠페인 자료" })).toHaveAttribute("href", "/assets/archive");
     expect(document.querySelector("header, h1")).toBeNull();
-    expect(screen.queryByText("미분류 레퍼런스")).toBeNull();
   });
 });
 

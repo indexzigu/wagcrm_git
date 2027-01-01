@@ -38,7 +38,7 @@ function normalizeUrl(token: string): string {
   return /^https?:\/\//i.test(token) ? token : `https://${token}`;
 }
 
-function channelUrlFor(snsType: SnsType, handle: string): string {
+function channelUrlFor(snsType: Exclude<SnsType, "OTHER">, handle: string): string {
   switch (snsType) {
     case "INSTAGRAM":
       return `https://www.instagram.com/${handle}`;
@@ -48,6 +48,8 @@ function channelUrlFor(snsType: SnsType, handle: string): string {
         : `https://www.youtube.com/@${handle}`;
     case "X":
       return `https://x.com/${handle}`;
+    case "BLOG":
+      return `https://blog.naver.com/${handle}`;
   }
 }
 
