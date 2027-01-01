@@ -903,6 +903,7 @@ export function SellerDetailContent({
                 <ChannelUrlField
                   initialUrl={seller.channelUrl ?? ""}
                   sellerId={seller.id}
+                  snsType={seller.snsType}
                   onSync={handleManualSync}
                   syncing={syncing}
                   onInfoApplied={(info) => {
