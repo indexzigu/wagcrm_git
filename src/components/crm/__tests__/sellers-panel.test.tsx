@@ -218,6 +218,14 @@ describe("SellersPanel", () => {
       expect(labels.length).toBe(0);
     });
 
+    it("이름 아래 @아이디를 누르면 채널이 새 창으로 열린다", () => {
+      renderSellersPanel();
+
+      const link = screen.getByRole("link", { name: "@minsu_beauty" });
+      expect(link).toHaveAttribute("href", "https://instagram.com/minsu_beauty");
+      expect(link).toHaveAttribute("target", "_blank");
+    });
+
     it("팔로워 성장률을 팔로워 수 옆에 보인다", async () => {
       const base = createDefaultFetchMock();
       const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
