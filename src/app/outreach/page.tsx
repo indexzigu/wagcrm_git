@@ -12,13 +12,11 @@ import {
   Plus,
   Search,
   Megaphone,
-  ListTodo,
-  CircleCheckBig,
   XCircle,
   BellRing,
   Check,
+  Pencil,
   Upload,
-  Link2,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -27,13 +25,12 @@ import { CrmShell } from "@/components/crm/crm-shell";
 import { SegmentToggle } from "@/components/crm/segment-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { EntityIdentity } from "@/components/crm/entity-identity";
+import { DefinitionRow } from "@/components/crm/definition-row";
+import { HelpTip } from "@/components/crm/help-tip";
 import { needsAcquisitionPrompt } from "@/lib/acquisition-prompt";
 import { AcquisitionChannelPrompt } from "@/components/crm/acquisition-channel-prompt";
 import { SellerIdentityInfo } from "@/components/crm/seller-identity-info";
-import { getDealIdentityParts } from "@/lib/deal-display";
 import {
   getDaysInStatus,
   OutreachList,
@@ -87,13 +84,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Empty,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-  EmptyDescription,
-} from "@/components/ui/empty";
 import { formatDate } from "@/lib/format";
 import { formatBytes } from "@/lib/format";
 import type { OutreachStatus } from "@/lib/validations/outreach";
@@ -851,11 +841,7 @@ export default function OutreachPage() {
                           draggable
                         />
                       ) : (
-                        <WorkspaceEmpty
-                          icon={<Megaphone className="size-4" />}
-                          title="제안 대기열"
-                          description="제안중인 셀러 없음"
-                        />
+                        <WorkspaceEmpty />
                       )}
                     </div>
                   </WorkspaceSection>
@@ -879,11 +865,7 @@ export default function OutreachPage() {
                         draggable
                       />
                     ) : (
-                      <WorkspaceEmpty
-                        icon={<ListTodo className="size-4" />}
-                        title="협의중 테스크 없음"
-                        description="응답이 온 셀러와 협의를 진행합니다."
-                      />
+                      <WorkspaceEmpty />
                     )}
                   </WorkspaceSection>
                   </DroppableColumn>
@@ -906,11 +888,7 @@ export default function OutreachPage() {
                         draggable
                       />
                     ) : (
-                      <WorkspaceEmpty
-                        icon={<ListTodo className="size-4" />}
-                        title="테스트중인 셀러 없음"
-                        description="협의 완료 후 테스트를 시작합니다."
-                      />
+                      <WorkspaceEmpty />
                     )}
                   </WorkspaceSection>
                   </DroppableColumn>
@@ -934,11 +912,7 @@ export default function OutreachPage() {
                         draggable
                       />
                     ) : (
-                      <WorkspaceEmpty
-                        icon={<CircleCheckBig className="size-4" />}
-                        title="승인대기 테스크 없음"
-                        description="모든 조건이 완료되면 이관합니다."
-                      />
+                      <WorkspaceEmpty />
                     )}
                   </WorkspaceSection>
                   </DroppableColumn>
@@ -963,11 +937,7 @@ export default function OutreachPage() {
                           onSelectTask={setSelectedTask}
                         />
                       ) : (
-                        <WorkspaceEmpty
-                          icon={<CircleCheckBig className="size-4" />}
-                          title="전환완료 이력 없음"
-                          description="캠페인 승인 후 자동 전환됩니다."
-                        />
+                        <WorkspaceEmpty />
                       )}
                     </WorkspaceSection>
                   </DroppableColumn>
@@ -1080,25 +1050,15 @@ export default function OutreachPage() {
           className="flex flex-col overflow-hidden border-l border-border bg-card p-0"
         >
           {selectedTask ? (
-            <>
-              <SheetHeader className="shrink-0 border-b border-border px-6 py-5">
-                <SheetTitle>영업 테스크 상세 페이지</SheetTitle>
-                <SheetDescription>
-                  셀러 제안·협의·테스트 진행 현황을 확인하고 관리합니다.
-                </SheetDescription>
-              </SheetHeader>
-              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-                <SalesTaskDetailPanel
-                  task={selectedTask}
-                  onStatusChange={handleStatusChange}
-                  onReminderSent={handleReminderSent}
-                  onCreateCampaign={handleCreateCampaign}
-                  onDropTask={handleDropTask}
-                  onSaveField={handleTaskFieldSave}
-                  savingMemoField={savingMemoField}
-                />
-              </div>
-            </>
+            <SalesTaskDetailPanel
+              task={selectedTask}
+              onStatusChange={handleStatusChange}
+              onReminderSent={handleReminderSent}
+              onCreateCampaign={handleCreateCampaign}
+              onDropTask={handleDropTask}
+              onSaveField={handleTaskFieldSave}
+              savingMemoField={savingMemoField}
+            />
           ) : null}
         </SheetContent>
       </Sheet>
@@ -1253,10 +1213,7 @@ function WorkspaceSection({
       <div className={cn("px-5 py-4 shrink-0", !isCollapsed && "border-b border-border")}>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-xs font-semibold text-foreground truncate">{title}</h2>
-            <p className="mt-1 text-xs leading-5 text-slate-600 truncate">
-              {description}
-            </p>
+            <h2 className="text-xs font-semibold text-foreground truncate" title={description}>{title}</h2>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             {onAdd && !isCollapsed ? (
@@ -1309,24 +1266,8 @@ function WorkspaceSection({
 
 
 
-function WorkspaceEmpty({
-  icon,
-  title,
-  description,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-}) {
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">{icon}</EmptyMedia>
-        <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription className="text-slate-600">{description}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  );
+function WorkspaceEmpty() {
+  return <p className="px-1 py-2 text-xs text-slate-600">없음</p>;
 }
 
 function SalesTaskDetailPanel({
@@ -1365,6 +1306,14 @@ function SalesTaskDetailPanel({
   const [isSellerSearchOpen, setIsSellerSearchOpen] = useState(false);
   const [isDealSearchOpen, setIsDealSearchOpen] = useState(false);
 
+  // 셀러와 판매 조건은 머리에만 쓴다. 판매 조건 이름에 브랜드가 들어 있으면 브랜드를 따로 적지 않는다.
+  const brandLabel =
+    task.brandName && !task.dealName.includes(task.brandName) ? task.brandName : null;
+  const sellerFacts = [
+    task.sellerFollowers != null ? `팔로워 ${task.sellerFollowers.toLocaleString()}` : null,
+    task.sellerCategory,
+  ].filter(Boolean);
+
   const timeline = [
     {
       label: "제안 발송",
@@ -1399,197 +1348,100 @@ function SalesTaskDetailPanel({
   const showDropReason = task.status === "DROPPED" || Boolean(task.dropReason);
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <div>
-              <div className="text-[10px] text-muted-foreground font-medium mb-1">연결된 셀러</div>
-              <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+    <>
+      <SheetHeader className="shrink-0 gap-1 border-b border-border px-6 py-4 pr-14">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-1">
+            <SheetTitle asChild>
+              <div className="min-w-0">
                 <SellerIdentityInfo
-                   sellerName={task.sellerName}
-                   snsType={task.snsType}
-                   snsHandle={task.snsHandle}
-                   variant="compact"
-                   hideSns={false}
+                  sellerName={task.sellerName}
+                  snsType={task.snsType}
+                  snsHandle={task.snsHandle}
+                  variant="heading"
                 />
-                {task.sellerFollowers != null && (
-                  <Badge variant="secondary" className="h-5 px-1.5 text-[9px] bg-slate-50 border-slate-200 text-slate-500 font-medium whitespace-nowrap">
-                    팔로워 {task.sellerFollowers.toLocaleString()}
-                  </Badge>
-                )}
               </div>
-            </div>
-            <Button
-              size="xs"
-              variant="outline"
-              className="h-6 text-[10px] gap-1 shrink-0 text-slate-600 font-medium"
-              onClick={() => setIsSellerSearchOpen(true)}
-            >
-              <Link2 className="size-3" />
-              연결
-            </Button>
+            </SheetTitle>
+            <ChangeLinkButton label="셀러 바꾸기" onClick={() => setIsSellerSearchOpen(true)} />
           </div>
-          <div className="flex items-center justify-between gap-2 pt-2">
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] text-muted-foreground font-medium mb-1">연결된 판매 조건</div>
-              <EntityIdentity
-                parts={getDealIdentityParts({
-                  dealName: task.dealName,
-                  brandName: task.brandName,
-                  partnerName: task.partnerName,
-                })}
-                variant="compact"
-                className="w-full flex-wrap gap-x-2 gap-y-1"
-              />
-            </div>
-            <Button
-              size="xs"
-              variant="outline"
-              className="h-6 text-[10px] gap-1 shrink-0 text-slate-600 font-medium"
-              onClick={() => setIsDealSearchOpen(true)}
-            >
-              <Link2 className="size-3" />
-              연결
-            </Button>
-          </div>
-        </div>
-        <div className="mt-3.5 flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
-          <span className="rounded-full border border-border bg-background px-2.5 py-0.5 text-[10px]">
-            채널 {task.contactChannel ?? "DM"}
-          </span>
-          {task.sellerCategory ? (
-            <span className="rounded-full border border-border bg-background px-2.5 py-0.5 text-[10px]">
-              {task.sellerCategory}
-            </span>
-          ) : null}
-          <span className="rounded-full border border-border bg-background px-2.5 py-0.5 text-[10px]">
-            제안일 {formatDate(task.proposedAt)}
-          </span>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
           {task.status === "PROPOSED" ? (
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => void onReminderSent(task.id)}
-            >
-              <BellRing className="size-3" />
+            <Button size="sm" className="shrink-0" onClick={() => void onReminderSent(task.id)}>
+              <BellRing />
               리마인드 발송
             </Button>
           ) : null}
           {task.status === "PENDING_APPROVAL" && !task.linkedCampaignId ? (
-            <Button
-              size="xs"
-              variant="outline"
-              className="gap-1 font-medium"
-              onClick={() => void onCreateCampaign(task.id)}
-            >
-              <Megaphone className="size-3 text-slate-500" />
-              캠페인 생성 (승인)
+            <Button size="sm" className="shrink-0" onClick={() => void onCreateCampaign(task.id)}>
+              <Megaphone />
+              승인하고 캠페인 생성
             </Button>
           ) : null}
         </div>
-      </section>
-
-      {/* 영업 단계 스테퍼 */}
-      <OutreachStageStepper
-        task={task}
-        onStatusChange={onStatusChange}
-      />
-
-      {/* 수수료 협의 */}
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-xs font-semibold text-foreground">수수료 협의</h3>
-          <Badge variant="secondary" className="h-5 px-1.5 text-[9px] bg-primary/10 text-primary border border-primary/20">캠페인 연동</Badge>
+        <div className="flex min-w-0 items-center gap-1">
+          <SheetDescription className="min-w-0 break-words text-xs">
+            {[brandLabel, task.dealName].filter(Boolean).join(" · ")}
+          </SheetDescription>
+          <ChangeLinkButton label="판매 조건 바꾸기" onClick={() => setIsDealSearchOpen(true)} />
         </div>
-        <div className="space-y-4">
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-muted-foreground">총수수료율 (%)</span>
-            <div className="w-16">
-              <Input
-                type="number"
-                className="h-7 text-right text-xs font-semibold"
-                value={totalMarginRate}
-                onChange={(e) => setTotalMarginRate(e.target.value)}
-                onBlur={() => void onSaveField(task.id, "totalMarginRate", totalMarginRate)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.currentTarget.blur();
-                  }
-                }}
+      </SheetHeader>
+
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5 [scrollbar-gutter:stable]">
+      <OutreachStageStepper task={task} onStatusChange={onStatusChange} />
+
+      <div className="divide-y divide-border rounded-xl border border-border">
+        <DefinitionRow label="수수료율">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <RateInput
+              label="총"
+              name="총수수료율"
+              value={totalMarginRate}
+              onChange={setTotalMarginRate}
+              onCommit={() => void onSaveField(task.id, "totalMarginRate", totalMarginRate)}
+            />
+            <RateInput
+              label="셀러"
+              name="셀러수수료율"
+              value={sellerMarginRate}
+              onChange={setSellerMarginRate}
+              onCommit={() => void onSaveField(task.id, "sellerMarginRate", sellerMarginRate)}
+            />
+            <span className="inline-flex items-center gap-1.5">
+              <span className="text-muted-foreground">순수</span>
+              <span className="font-semibold tabular-nums">{expectedProfitRate}%</span>
+              <HelpTip
+                label="수수료율"
+                text="순수수수료율은 총수수료율에서 셀러수수료율을 뺀 값입니다. 여기 적은 수수료율은 캠페인을 생성할 때 그대로 들어갑니다."
               />
-            </div>
-          </div>
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-muted-foreground">셀러수수료율 (%)</span>
-            <div className="w-16">
-              <Input
-                type="number"
-                className="h-7 text-right text-xs font-semibold"
-                value={sellerMarginRate}
-                onChange={(e) => setSellerMarginRate(e.target.value)}
-                onBlur={() => void onSaveField(task.id, "sellerMarginRate", sellerMarginRate)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.currentTarget.blur();
-                  }
-                }}
-              />
-            </div>
-          </div>
-          <div className="flex items-center justify-between text-[11px] border-t border-slate-100 pt-3">
-            <span className="text-muted-foreground">예상 순수수료율</span>
-            <span className="font-bold text-foreground text-xs">
-              {expectedProfitRate}%
             </span>
           </div>
-        </div>
-        <p className="mt-4 text-[9px] text-muted-foreground leading-relaxed">
-          영업 협의 단계에서 조율된 수수료율을 입력합니다. 입력된 수수료율은 캠페인 생성 승인 시점에 자동으로 반영됩니다.
-        </p>
-      </section>
+        </DefinitionRow>
+        {sellerFacts.length > 0 ? (
+          <DefinitionRow label="셀러 정보">{sellerFacts.join(" · ")}</DefinitionRow>
+        ) : null}
+        <DefinitionRow label="연락 수단">{CONTACT_CHANNEL_LABELS[task.contactChannel ?? "DM"] ?? task.contactChannel}</DefinitionRow>
+        {timeline.length > 0 ? (
+          <DefinitionRow label="진행 날짜">
+            <dl className="flex flex-wrap gap-x-4 gap-y-1">
+              {timeline.map((item) => (
+                <div key={item.label} className="flex gap-1.5">
+                  <dt className="text-muted-foreground">{item.label}</dt>
+                  <dd className="tabular-nums">{formatDate(item.value!)}</dd>
+                </div>
+              ))}
+            </dl>
+          </DefinitionRow>
+        ) : null}
+      </div>
 
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
-        <h3 className="text-xs font-semibold text-foreground">리마인드 이력</h3>
-        <div className="mt-3 space-y-2">
-          {timeline.length > 0 ? (
-            timeline.map((item) => (
-              <div
-                key={item.label}
-                className="flex items-center justify-between gap-4 rounded-lg border border-border/60 bg-background px-3 py-2 text-xs"
-              >
-                <span className="text-muted-foreground">{item.label}</span>
-                <span className="font-medium text-foreground">
-                  {formatDate(item.value!)}
-                </span>
-              </div>
-            ))
-          ) : (
-            <div className="text-xs text-muted-foreground">
-              기록된 일정 없음
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
-        <h3 className="text-xs font-semibold text-foreground">메모</h3>
-        <p className="mt-1 mb-4 text-[11px] leading-5 text-muted-foreground">
-          제안, 협의, 테스트 메모를 한 영역에서 단계별로 관리합니다.
-        </p>
-        
+      <section aria-label="메모">
         <Tabs defaultValue={task.status === "TESTING" ? "testing" : task.status === "PROPOSED" ? "proposal" : "negotiation"} className="w-full">
-          <TabsList className="w-full grid grid-cols-3 h-8 p-0.5 rounded-lg mb-4">
-            <TabsTrigger value="proposal" className="text-[10px] h-7 rounded-md data-[state=active]:shadow-soft-sm">제안 메시지</TabsTrigger>
-            <TabsTrigger value="negotiation" className="text-[10px] h-7 rounded-md data-[state=active]:shadow-soft-sm">협의 메모</TabsTrigger>
-            <TabsTrigger value="testing" className="text-[10px] h-7 rounded-md data-[state=active]:shadow-soft-sm">테스트 메모</TabsTrigger>
+          <TabsList className="mb-2 grid w-full grid-cols-3">
+            <TabsTrigger value="proposal" className="h-full text-xs">제안 메시지</TabsTrigger>
+            <TabsTrigger value="negotiation" className="h-full text-xs">협의 메모</TabsTrigger>
+            <TabsTrigger value="testing" className="h-full text-xs">테스트 메모</TabsTrigger>
           </TabsList>
           <TabsContent value="proposal" className="mt-0 outline-none">
             <TaskMemoSection
-              title=""
-              description="처음 발송한 제안 내용을 유지하거나 수정합니다."
               value={proposalDraft}
               initialValue={task.proposalMessage ?? ""}
               onChange={setProposalDraft}
@@ -1599,8 +1451,6 @@ function SalesTaskDetailPanel({
           </TabsContent>
           <TabsContent value="negotiation" className="mt-0 outline-none">
             <TaskMemoSection
-              title=""
-              description="러프 조건, 일정 가능 범위, 기본 합의 내용을 기록합니다."
               value={negotiationDraft}
               initialValue={task.negotiationMemo ?? ""}
               onChange={setNegotiationDraft}
@@ -1610,8 +1460,6 @@ function SalesTaskDetailPanel({
           </TabsContent>
           <TabsContent value="testing" className="mt-0 outline-none">
             <TaskMemoSection
-              title=""
-              description="테스트 대상 적합성, 스크리닝 결과, 테스트 피드백을 기록합니다."
               value={testingDraft}
               initialValue={task.testingMemo ?? ""}
               onChange={setTestingDraft}
@@ -1625,7 +1473,6 @@ function SalesTaskDetailPanel({
           <div className="mt-4 pt-4 border-t border-border/50">
             <TaskMemoSection
               title="종료 사유"
-              description="드랍된 경우 종료 배경을 수정하거나 보완합니다."
               value={dropDraft}
               initialValue={task.dropReason ?? ""}
               onChange={setDropDraft}
@@ -1660,8 +1507,9 @@ function SalesTaskDetailPanel({
 
       {task.status !== "DROPPED" && (
         <Button
-          variant="destructive"
-          className="w-full h-10 px-5 shadow-soft-sm"
+          variant="outline"
+          size="sm"
+          className="text-status-urgent-text hover:bg-status-urgent-bg hover:text-status-urgent-text"
           onClick={() => {
             const dropReason =
               task.status === "PROPOSED"
@@ -1674,25 +1522,80 @@ function SalesTaskDetailPanel({
             void onDropTask(task.id, dropReason);
           }}
         >
-          <XCircle className="size-4 mr-1.5" />
-          영업 테스크 보류 (드랍)
+          <XCircle className="size-3.5" />
+          드랍
         </Button>
       )}
-    </div>
+      </div>
+    </>
+  );
+}
+
+const CONTACT_CHANNEL_LABELS: Record<string, string> = {
+  DM: "DM",
+  EMAIL: "이메일",
+  KAKAO: "카카오톡",
+  PHONE: "전화",
+};
+
+function ChangeLinkButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-xs"
+      className="shrink-0 text-muted-foreground"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      <Pencil />
+    </Button>
+  );
+}
+
+function RateInput({
+  label,
+  name,
+  value,
+  onChange,
+  onCommit,
+}: {
+  label: string;
+  name: string;
+  value: string;
+  onChange: (value: string) => void;
+  onCommit: () => void;
+}) {
+  return (
+    <label className="inline-flex items-center gap-1.5">
+      <span className="text-muted-foreground">{label}</span>
+      <Input
+        type="number"
+        aria-label={`${name} (%)`}
+        className="h-7 w-16 text-right text-xs font-semibold md:text-xs"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onCommit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+        }}
+      />
+      <span className="text-muted-foreground">%</span>
+    </label>
   );
 }
 
 function TaskMemoSection({
   title,
-  description,
   value,
   initialValue,
   onChange,
   onSave,
   saving,
 }: {
-  title: string;
-  description: string;
+  /** 탭 이름이 이미 제목인 칸은 비운다. */
+  title?: string;
   value: string;
   initialValue: string;
   onChange: (val: string) => void;
@@ -1702,29 +1605,23 @@ function TaskMemoSection({
   const dirty = value !== initialValue;
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          {title && <h3 className="text-[11px] font-semibold text-foreground mb-1">{title}</h3>}
-          <p className="text-[10px] leading-relaxed text-muted-foreground">
-            {description}
-          </p>
-        </div>
-        <Button
-          size="xs"
-          variant="outline"
-          className="h-6 text-[10px]"
-          onClick={onSave}
-          disabled={saving || !dirty}
-        >
-          {saving ? "저장 중..." : dirty ? "저장" : "저장됨"}
-        </Button>
-      </div>
+      {title ? <h3 className="text-xs font-semibold text-foreground">{title}</h3> : null}
       <Textarea
-        className="mt-1 min-h-[120px] text-[11px] resize-none focus-visible:ring-1 focus-visible:ring-offset-0 bg-slate-50/50"
+        className="min-h-[120px] resize-none text-xs leading-relaxed md:text-xs"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        placeholder={title ? `${title} 입력` : "내용을 입력하세요"}
+        aria-label={title ?? "메모"}
+        placeholder="내용을 입력하세요"
       />
+      <Button
+        size="sm"
+        variant="outline"
+        className="self-end"
+        onClick={onSave}
+        disabled={saving || !dirty}
+      >
+        {saving ? "저장 중..." : "저장"}
+      </Button>
     </div>
   );
 }
@@ -1785,39 +1682,11 @@ function OutreachStageStepper({
 
   return (
     <>
-      <div className="space-y-2 rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-xs font-semibold text-foreground">영업 단계</h3>
-          {isDropped && (
-            <button
-              type="button"
-              className="text-xs text-muted-foreground underline-offset-2 hover:underline"
-              onClick={() => void handleMove("PROPOSED")}
-              disabled={isLoading}
-            >
-              제안중으로 재시작
-            </button>
-          )}
-        </div>
-
-        {/* 드랍 배너 */}
-        {isDropped ? (
-          <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5">
-            <XCircle className="size-4 text-status-urgent-text shrink-0" />
-            <span className="text-xs font-medium text-status-urgent-text">드랍됨</span>
-            {task.dropReason ? (
-              <span className="ml-1 text-xs text-muted-foreground">· {task.dropReason}</span>
-            ) : null}
-          </div>
-        ) : null}
-
-        {/* 단계 버튼 목록 */}
-        <div className="flex w-full gap-1.5">
+      <div className="space-y-2">
+        <div role="group" aria-label="영업 단계" className="flex w-full gap-1 rounded-lg bg-tray p-1">
           {OUTREACH_STAGE_ORDER.map((stage, index) => {
             const isCurrent = stage === task.status;
-            const isPast = !isDropped && currentIndex !== -1 && index < currentIndex;
-            const isFuture = isDropped || currentIndex === -1 || index > currentIndex;
-
+            const isPast = currentIndex !== -1 && index < currentIndex;
             return (
               <button
                 key={stage}
@@ -1825,31 +1694,32 @@ function OutreachStageStepper({
                 disabled={isCurrent || isLoading || isDropped || stage === "CONVERTED"}
                 onClick={() => handleStepClick(stage)}
                 className={cn(
-                  "relative flex flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2.5 text-xs font-medium transition-[color,background-color,box-shadow] min-w-0 flex-1",
-                  isCurrent &&
-                    "bg-primary text-primary-foreground shadow-soft-sm cursor-default",
-                  isPast &&
-                    "bg-primary/10 text-primary hover:bg-primary/20 cursor-pointer",
-                  isFuture &&
-                    !isDropped &&
-                    // hover 시 불투명 bg-muted(#F1F5F9) 위 muted-foreground 는 4.34:1 — 회색 칩 하한 slate-600(6.92).
-                    "bg-muted/60 text-slate-600 hover:bg-muted cursor-pointer",
-                  isDropped && !isCurrent && "bg-muted/40 text-muted-foreground/50 cursor-default",
-                  isLoading && "opacity-60 cursor-not-allowed",
+                  "flex h-7 min-w-0 flex-1 items-center justify-center gap-0.5 rounded-md px-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
+                  isCurrent
+                    ? cn(SELECTED_TOGGLE, "bg-primary-tint")
+                    : cn(UNSELECTED_TOGGLE, "text-slate-600 enabled:hover:text-foreground"),
+                  isLoading && "opacity-60",
                 )}
                 aria-current={isCurrent ? "step" : undefined}
               >
-                <span className="flex items-center gap-0.5">
-                  {isPast && <Check className="size-3 shrink-0" />}
-                  <span className="truncate">{OUTREACH_STAGE_LABELS[stage]}</span>
-                </span>
-                {isCurrent && (
-                  <span className="absolute -bottom-px left-1/2 -translate-x-1/2 h-0.5 w-4 rounded-full bg-primary-foreground/60" />
-                )}
+                {isPast ? <Check className="size-3 shrink-0" aria-hidden="true" /> : null}
+                <span className="truncate">{OUTREACH_STAGE_LABELS[stage]}</span>
               </button>
             );
           })}
         </div>
+        {/* 드랍 사유는 아래 「종료 사유」 칸에만 쓴다. */}
+        {isDropped ? (
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1 font-medium text-status-urgent-text">
+              <XCircle className="size-3.5" aria-hidden="true" />
+              드랍됨
+            </span>
+            <Button size="sm" variant="outline" onClick={() => void handleMove("PROPOSED")} disabled={isLoading}>
+              제안중으로 재시작
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       {/* 이전 단계 이동 확인 다이얼로그 */}
@@ -1953,11 +1823,10 @@ function TaskAssetSection({ taskId }: { taskId: string }) {
   const visibleAssets = assets.filter((a) => !a.archivedAt);
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
+    <section>
       <h3 className="text-xs font-semibold text-foreground">첨부 자료</h3>
-      <p className="mt-1 text-xs text-muted-foreground">제안서, 가격표, 계약서 등 테스크 관련 파일을 첨부합니다.</p>
 
-      <div className="mt-3 flex gap-2">
+      <div className="mt-2 flex gap-2">
         <div className="flex-1">
           <select
             value={section}
@@ -2029,9 +1898,7 @@ function TaskAssetSection({ taskId }: { taskId: string }) {
           ))}
         </ul>
       ) : (
-        <div className="mt-3 rounded-xl border border-dashed border-border/60 bg-slate-50/60 py-4 text-center text-xs text-muted-foreground">
-          첨부된 파일 없음
-        </div>
+        <p className="mt-2 text-xs text-muted-foreground">첨부된 파일 없음</p>
       )}
     </section>
   );

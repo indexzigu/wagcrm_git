@@ -2,7 +2,7 @@ import type { SettlementItemRow } from "./settlement-items";
 import type { SellerSalesSpan } from "./seller-sales-track";
 
 export type PartnerType = "BRAND" | "VENDOR" | "AGENCY" | "AGENT" | "SELLER";
-export type SnsType = "INSTAGRAM" | "YOUTUBE" | "X";
+export type SnsType = "INSTAGRAM" | "YOUTUBE" | "X" | "BLOG" | "OTHER";
 export type DealStatus =
   | "SOURCING"
   | "NEGOTIATING"
@@ -776,6 +776,8 @@ export const snsTypeLabels: Record<SnsType, string> = {
   INSTAGRAM: "Instagram",
   YOUTUBE: "YouTube",
   X: "X(Twitter)",
+  BLOG: "네이버 블로그",
+  OTHER: "기타 채널",
 };
 
 /**

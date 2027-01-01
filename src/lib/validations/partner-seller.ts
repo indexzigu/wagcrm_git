@@ -74,7 +74,7 @@ export function validatePartnerCreation(input: {
 /**
  * 셀러 생성 유효성 검증
  * - 조합 A: channelUrl이 유효한 URL (http:// 또는 https://로 시작)
- * - 조합 B: name(1자 이상) + snsType(INSTAGRAM/YOUTUBE) + snsHandle(1자 이상)
+ * - 조합 B: name(1자 이상) + snsType(SNS_TYPES) + snsHandle(1자 이상)
  * - 최소 하나의 조합을 만족해야 유효
  */
 export function validateSellerCreation(input: {
@@ -108,10 +108,10 @@ export function validateSellerCreation(input: {
       errors.name = "이름을 입력해주세요.";
     }
     if (!hasValidSnsType) {
-      errors.snsType = "SNS 유형을 선택해주세요. (INSTAGRAM, YOUTUBE 또는 X)";
+      errors.snsType = "채널 종류를 선택해주세요.";
     }
     if (!hasSnsHandle) {
-      errors.snsHandle = "SNS 핸들을 입력해주세요.";
+      errors.snsHandle = "아이디를 입력해주세요.";
     }
 
     // If no channelUrl was provided at all, add a general hint

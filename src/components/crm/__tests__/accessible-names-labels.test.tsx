@@ -124,10 +124,12 @@ describe("CSVImportDialog — 매핑 셀렉트가 CSV 열 이름으로 읽힌다
 describe("등록 폼 — placeholder 대신 라벨이 이름이 된다", () => {
   it("SellerCreationForm 입력·셀렉트가 보이는 라벨로 읽힌다", () => {
     render(<SellerCreationForm />);
-    expect(screen.getByLabelText("표시명")).toHaveAttribute("name", "name");
+    expect(screen.getByLabelText("채널 주소")).toHaveAttribute("name", "channelUrl");
+    fireEvent.click(screen.getByRole("button", { name: /^직접 입력/ }));
+    expect(screen.getByLabelText("이름")).toHaveAttribute("name", "name");
     expect(screen.getByLabelText("별칭 (선택)")).toHaveAttribute("name", "alias");
-    expect(screen.getByLabelText("SNS 핸들")).toHaveAttribute("name", "snsHandle");
-    expect(screen.getByRole("combobox", { name: /^SNS 유형/ })).toBeInTheDocument();
+    expect(screen.getByLabelText("아이디")).toHaveAttribute("name", "snsHandle");
+    expect(screen.getByRole("combobox", { name: /^채널 종류/ })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: /^유입 경로 \(선택\)/ })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: /^소개자 \(선택\)/ })).toBeInTheDocument();
   });

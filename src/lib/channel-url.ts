@@ -1,7 +1,12 @@
 export type ParsedChannelInfo = {
-  snsType: "INSTAGRAM" | "YOUTUBE" | "X";
+  snsType: "INSTAGRAM" | "YOUTUBE" | "X" | "BLOG";
   snsHandle: string;
 };
+
+/** 팔로워·이름을 자동으로 불러올 수 있는 채널. 블로그와 기타 채널은 직접 적는다. */
+export function canCollectChannelInfo(snsType: string): boolean {
+  return snsType === "INSTAGRAM" || snsType === "YOUTUBE" || snsType === "X";
+}
 
 /**
  * Parse a channel URL and extract minimal seller identifiers.
@@ -62,7 +67,8 @@ export function parseChannelUrl(url: string): ParsedChannelInfo | null {
     };
   }
 
-  if (hostname.includes("x.com") || hostname.includes("twitter.com")) {
+  // 부분 일치로 보면 wix.com 같은 남의 주소가 X 로 읽힌다.
+  if (/(^|\.)(x|twitter)\.com$/.test(hostname)) {
     const pathSegments = parsed.pathname
       .split("/")
       .filter((segment) => segment.length > 0);
@@ -77,7 +83,49 @@ export function parseChannelUrl(url: string): ParsedChannelInfo | null {
     };
   }
 
+  if (hostname === "blog.naver.com" || hostname === "m.blog.naver.com") {
+    // blog.naver.com/아이디 와 blog.naver.com/PostList.naver?blogId=아이디 두 꼴이 있다.
+    const firstSegment = parsed.pathname.split("/").find((segment) => segment.length > 0);
+    const snsHandle =
+      parsed.searchParams.get("blogId") ??
+      (firstSegment && !/\.(naver|nhn)$/i.test(firstSegment) ? firstSegment : null);
+    return snsHandle ? { snsType: "BLOG", snsHandle } : null;
+  }
+
   return null;
+}
+
+/**
+ * 셀러 등록 창에 적은 주소를 읽는다. `https://` 를 빼고 적어도 받고, 아는 채널이 아니면
+ * 「기타 채널」로 등록할 수 있게 주소에서 호스트와 경로를 아이디로 쓴다. 주소가 아니면 null.
+ */
+export function parseSellerChannelInput(
+  input: string,
+): { channelUrl: string; snsType: ParsedChannelInfo["snsType"] | "OTHER"; snsHandle: string } | null {
+  const trimmed = input.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+  const channelUrl = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let url: URL;
+  try {
+    url = new URL(channelUrl);
+  } catch {
+    return null;
+  }
+  if (!/\.[a-z]{2,}$/i.test(url.hostname)) return null;
+  const known = parseChannelUrl(channelUrl);
+  if (known) return { channelUrl, ...known };
+  const host = url.hostname.toLowerCase().replace(/^(www|m)\./, "");
+  // 아는 채널의 첫 화면 주소(계정이 없는 주소)는 기타 채널로 넘기지 않는다.
+  if (/(^|\.)(instagram\.com|youtube\.com|youtu\.be|twitter\.com|blog\.naver\.com)$/.test(host) || host === "x.com") {
+    return null;
+  }
+  const path = url.pathname.replace(/\/+$/, "");
+  return { channelUrl, snsType: "OTHER", snsHandle: `${host}${path}` };
+}
+
+/** 채널 아이디 표기. 기타 채널의 아이디는 주소라서 `@` 를 붙이지 않는다. */
+export function formatSnsHandle(snsType: string | null | undefined, snsHandle: string): string {
+  return snsType === "OTHER" ? snsHandle : `@${snsHandle}`;
 }
 
 /**
@@ -100,5 +148,6 @@ export function sellerChannelHref(seller: {
       ? `https://www.youtube.com/channel/${encodeURIComponent(handle)}`
       : `https://www.youtube.com/@${encodeURIComponent(handle)}`;
   }
+  if (seller.snsType === "BLOG") return `https://blog.naver.com/${encodeURIComponent(handle)}`;
   return null;
 }

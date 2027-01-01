@@ -1,5 +1,6 @@
 "use client";
 
+import { formatWeekRange } from "@/lib/week-label";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts";
@@ -511,15 +512,9 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
   const nextWeekMonday = new Date(thisWeekMonday);
   nextWeekMonday.setDate(thisWeekMonday.getDate() + 7);
 
-  const getWeekOfMonthLabel = (date: Date) => {
-    const m = date.getMonth() + 1;
-    const d = date.getDate();
-    const week = Math.ceil(d / 7);
-    return `${m}월 ${week}주차`;
-  };
-
-  const thisWeekLabel = getWeekOfMonthLabel(thisWeekMonday);
-  const nextWeekLabel = getWeekOfMonthLabel(nextWeekMonday);
+  const toUtcDate = (date: Date) => new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const thisWeekLabel = formatWeekRange(toUtcDate(thisWeekMonday));
+  const nextWeekLabel = formatWeekRange(toUtcDate(nextWeekMonday));
 
   // 스파크라인 적자 달 체크
   const focusPoints = initialData.trend.slice(-SPARK_FOCUS_MONTHS).map((t) => t.expectedMargin);

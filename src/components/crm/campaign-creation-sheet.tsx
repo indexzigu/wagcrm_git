@@ -7,10 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Field,
-  FieldDescription,
   FieldGroup,
   FieldLabel,
-  FieldLegend,
   FieldSet,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -23,9 +21,8 @@ import {
   type SnsType,
 } from "@/lib/crm-types";
 import { EntityIdentity } from "./entity-identity";
-import { EntityLinkSelectField } from "./entity-link-select-field";
 import { FormDialogFrame } from "./form-dialog-frame";
-import { LinkSearchDialog } from "./link-search-dialog";
+import { InlineEntityPicker } from "./inline-entity-picker";
 import { SellerIdentityInfo } from "./seller-identity-info";
 import { AcquisitionChannelPrompt } from "./acquisition-channel-prompt";
 import { needsAcquisitionPrompt } from "@/lib/acquisition-prompt";
@@ -84,8 +81,6 @@ export function CampaignCreationSheet({
   const [isManualMargin, setIsManualMargin] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isDealSearchOpen, setIsDealSearchOpen] = useState(false);
-  const [isSellerSearchOpen, setIsSellerSearchOpen] = useState(false);
   const [localDeals, setLocalDeals] = useState(data.deals);
   const [localSellers, setLocalSellers] = useState(data.sellers);
   // 유입 경로가 빈 셀러에게 한 번 묻는다 — 채널을 아는 셀러(서버 요약 목록)만 대상이다.
@@ -107,8 +102,6 @@ export function CampaignCreationSheet({
       setNetMarginRate(0);
       setIsManualMargin(false);
       setError(null);
-      setIsDealSearchOpen(false);
-      setIsSellerSearchOpen(false);
       setLocalDeals(data.deals);
       setLocalSellers(data.sellers);
     }
@@ -183,8 +176,10 @@ export function CampaignCreationSheet({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <FormDialogFrame
+          // 목록이 펼쳐져도 가운데 정렬된 창이 움직이지 않게 높이를 고정한다.
+          heightClassName="h-[min(44rem,88vh)]"
           title="신규 캠페인 등록"
-          description="영업 테스크 승인 전 예외적으로 캠페인을 직접 생성합니다."
+          aria-describedby={undefined}
           error={
             error ? (
               <Alert variant="destructive">
@@ -210,16 +205,11 @@ export function CampaignCreationSheet({
         >
           <FieldGroup className="gap-7">
             <FieldSet>
-              <FieldLegend>판매 조건과 셀러</FieldLegend>
-              <EntityLinkSelectField
+              <InlineEntityPicker
                 label="판매 조건"
-                required
-                selected={!!selectedDeal}
-                emptyText="선택된 판매 조건 없음"
-                actionLabel="판매 조건 선택"
-                changeLabel="판매 조건 변경"
+                entityType="deal"
+                selectedId={dealId || undefined}
                 disabled={!!lockedDealId}
-                onOpen={() => setIsDealSearchOpen(true)}
                 selectedContent={
                   <EntityIdentity
                     variant="heading"
@@ -231,16 +221,36 @@ export function CampaignCreationSheet({
                     ]}
                   />
                 }
+                onSelect={(deal) => {
+                  setDealId(deal.id);
+                  if (!localDeals.some((item) => item.id === deal.id)) {
+                    const partnerName = deal.identityParts?.find((part) => part.label === "거래처")?.value ?? null;
+                    setLocalDeals((prev) => [
+                      ...prev,
+                      {
+                        id: deal.id,
+                        dealName: deal.label,
+                        costPrice: 0,
+                        sellingPrice: 0,
+                        status: "SOURCING" as const,
+                        partner: partnerName
+                          ? {
+                              id: "",
+                              name: partnerName,
+                              type: "BRAND",
+                            }
+                          : null,
+                        baseMarginPolicy: { byChannel: {} },
+                      },
+                    ]);
+                  }
+                }}
               />
 
-              <EntityLinkSelectField
+              <InlineEntityPicker
                 label="셀러"
-                required
-                selected={!!selectedSeller}
-                emptyText="선택된 셀러 없음"
-                actionLabel="셀러 선택"
-                changeLabel="셀러 변경"
-                onOpen={() => setIsSellerSearchOpen(true)}
+                entityType="seller"
+                selectedId={sellerId || undefined}
                 selectedContent={
                   <SellerIdentityInfo
                     sellerName={selectedSeller?.alias || selectedSeller?.name || "불러오는 중"}
@@ -249,6 +259,22 @@ export function CampaignCreationSheet({
                     variant="heading"
                   />
                 }
+                onSelect={(seller) => {
+                  setSellerId(seller.id);
+                  if (!localSellers.some((item) => item.id === seller.id)) {
+                    setLocalSellers((prev) => [
+                      ...prev,
+                      {
+                        id: seller.id,
+                        name: seller.label,
+                        alias: seller.metadata?.alias ?? null,
+                        snsType: (seller.metadata?.snsType || "INSTAGRAM") as SnsType,
+                        snsHandle: seller.metadata?.snsHandle ?? "",
+                        currentFollowers: 0,
+                      },
+                    ]);
+                  }
+                }}
               />
               {acquisitionPromptSeller &&
                 !acquisitionPromptDone.has(sellerId) &&
@@ -271,14 +297,10 @@ export function CampaignCreationSheet({
                   placeholder="판매 조건과 셀러를 고르면 자동으로 조합됩니다."
                   className="cursor-not-allowed bg-slate-50"
                 />
-                <FieldDescription>
-                  셀러 별칭이 있으면 캠페인명에도 별칭을 우선 사용합니다.
-                </FieldDescription>
               </Field>
             </FieldSet>
 
             <FieldSet>
-              <FieldLegend>운영 기간</FieldLegend>
               <div className="grid grid-cols-2 gap-3">
                 <Field>
                   <FieldLabel>시작일</FieldLabel>
@@ -301,60 +323,6 @@ export function CampaignCreationSheet({
           </FieldGroup>
         </FormDialogFrame>
       </Dialog>
-    <LinkSearchDialog
-      open={isDealSearchOpen}
-      onOpenChange={setIsDealSearchOpen}
-      entityType="deal"
-      searchEndpoint="/api/search/deals"
-      onSelect={(deal) => {
-        setDealId(deal.id);
-        if (!localDeals.some((item) => item.id === deal.id)) {
-          const partnerName = deal.identityParts?.find((part) => part.label === "거래처")?.value ?? null;
-          setLocalDeals((prev) => [
-            ...prev,
-            {
-              id: deal.id,
-              dealName: deal.label,
-              costPrice: 0,
-              sellingPrice: 0,
-              status: "SOURCING" as const,
-              partner: partnerName
-                ? {
-                    id: "",
-                    name: partnerName,
-                    type: "BRAND",
-                  }
-                : null,
-              baseMarginPolicy: { byChannel: {} },
-            },
-          ]);
-        }
-      }}
-      currentId={dealId || undefined}
-    />
-    <LinkSearchDialog
-      open={isSellerSearchOpen}
-      onOpenChange={setIsSellerSearchOpen}
-      entityType="seller"
-      searchEndpoint="/api/search/sellers"
-      onSelect={(seller) => {
-        setSellerId(seller.id);
-        if (!localSellers.some((item) => item.id === seller.id)) {
-          setLocalSellers((prev) => [
-            ...prev,
-            {
-              id: seller.id,
-              name: seller.label,
-              alias: seller.metadata?.alias ?? null,
-              snsType: (seller.metadata?.snsType || "INSTAGRAM") as SnsType,
-              snsHandle: seller.metadata?.snsHandle ?? "",
-              currentFollowers: 0,
-            },
-          ]);
-        }
-      }}
-      currentId={sellerId || undefined}
-    />
     </>
   );
 }

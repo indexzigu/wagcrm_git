@@ -28,7 +28,7 @@ const isSettled = (type: string) => type.includes("완료");
 const moneyTone = (type: string) =>
   isSettled(type) ? "var(--status-success)" : "var(--status-caution-text)";
 
-// 타임라인 레일 + 활성일 카드(본문만). thisWeekLabel/nextWeekLabel 은 상단 주차 앵커.
+// 타임라인 레일 + 활성일 카드(본문만). thisWeekLabel/nextWeekLabel 은 상단 주 날짜 앵커.
 export function UpcomingScheduleBody({
   events,
   thisWeekLabel,
@@ -60,8 +60,8 @@ export function UpcomingScheduleBody({
     <div>
       {/* 상단 시간축 레일 — 위치감 전용(이벤트 상세는 아래 활성일 카드). 오늘·주 경계·주말만 표시 */}
       <div className="relative h-[30px]">
-        <span className="absolute left-[3%] top-0 text-[10px] font-semibold text-muted-foreground">이번 주 · {thisWeekLabel}</span>
-        <span className="absolute top-0 text-[10px] font-semibold text-muted-foreground" style={{ left: `${xPct(7)}%` }}>다음 주 · {nextWeekLabel}</span>
+        <span className="absolute left-[3%] top-0 text-[10px] font-semibold text-muted-foreground">이번 주 {thisWeekLabel}</span>
+        <span className="absolute top-0 text-[10px] font-semibold text-muted-foreground" style={{ left: `${xPct(7)}%` }}>다음 주 {nextWeekLabel}</span>
         <div className="absolute left-0 right-0 top-[22px] h-px bg-slate-200" />
         {Array.from({ length: 15 }, (_, i) => i).map((i) => {
           const dow = (todayDow + i) % 7;

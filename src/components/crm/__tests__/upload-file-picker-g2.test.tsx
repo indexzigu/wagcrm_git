@@ -10,7 +10,7 @@ import { KatalkUploadTab } from "../katalk/upload-tab";
 // 키보드로는 파일을 올릴 길이 없었다. 드롭존 안의 실제 「파일 선택」 버튼이 그 경로다.
 // 드래그·드롭존 클릭(포인터 경로)은 그대로 둔다.
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/assets/price-sheets" }));
 vi.mock("next/link", () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>

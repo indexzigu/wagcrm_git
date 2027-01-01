@@ -8,6 +8,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { formatMonthDay } from "@/lib/week-label";
 import type { ScheduleGapBriefing, BucketUrgency, ScheduleBucket } from "@/lib/schedule-gap-briefing";
 
 // ── 스타일 매핑 ─────────────────────────────────────────────
@@ -302,10 +303,6 @@ function getTileClass(count: number): string {
   return "bg-primary text-white border border-transparent";
 }
 
-function formatShortWeek(label: string): string {
-  return label.replace("월 ", "/").replace("주차", "").trim();
-}
-
 /**
  * 일정 커버리지 히트맵 (확정안 Option B)
  * 향후 12주 캠페인 밀도를 1줄 그리드 타일 스트립으로 렌더한다.
@@ -322,13 +319,14 @@ export function ScheduleCoverageHeatmap({ data }: { data: ScheduleGapBriefing })
 
   const emptyBuckets = buckets.filter((b) => b.confirmedCount === 0);
   const emptyCount = emptyBuckets.length;
-  const emptyWeekLabels = emptyBuckets.map((b) => formatShortWeek(b.label));
+  const emptyWeekLabels = emptyBuckets.map((b) => formatMonthDay(new Date(b.startDate)));
 
   return (
     <div className="flex flex-col">
-      <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5" aria-label="향후 12주 주차별 캠페인 밀도">
+      <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5" aria-label="향후 12주 주별 캠페인 밀도">
         {buckets.map((bucket) => {
-          const shortLabel = formatShortWeek(bucket.label);
+          // 칸 아래 글자는 그 주 월요일의 실제 날짜다.
+          const shortLabel = formatMonthDay(new Date(bucket.startDate));
           const isEmpty = bucket.confirmedCount === 0;
 
           return (
@@ -369,7 +367,7 @@ export function ScheduleCoverageHeatmap({ data }: { data: ScheduleGapBriefing })
           향후 12주 중{" "}
           {emptyCount > 0 ? (
             <strong className="text-status-urgent-text font-semibold">
-              {emptyCount}개 구간 공백
+              {emptyCount}주 비어 있음
             </strong>
           ) : (
             <strong className="text-foreground font-semibold">전 구간 확보</strong>

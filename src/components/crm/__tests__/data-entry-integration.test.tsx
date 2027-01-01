@@ -123,7 +123,7 @@ const emptyStorage: StorageSummary = {
 
 /**
  * 새 캠페인 창은 딜·셀러를 미리 고르지 않는다(2026-10-16 — 목록 첫 항목 자동 선택을 오너가
- * 「추천」으로 읽었다). 검색 창에서 직접 고르는 흐름을 그대로 밟는다.
+ * 「추천」으로 읽었다). 등록 창 안의 검색칸에서 직접 고르는 흐름을 그대로 밟는다.
  */
 const SEARCH_RESULTS: Record<string, unknown[]> = {
   "/api/search/deals": [{ id: "deal-1", dealName: "테스트 판매 조건", partnerName: "테스트 파트너", status: "CONFIRMED" }],
@@ -136,18 +136,18 @@ function searchResponse(url: string) {
   return Promise.resolve({ ok: true, json: () => Promise.resolve({ results: SEARCH_RESULTS[path] }) });
 }
 
-async function pickFromSearch(triggerName: string, rowText: string) {
-  fireEvent.click(screen.getByRole("button", { name: triggerName }));
+async function pickFromSearch(label: string, rowText: string) {
+  const input = screen.getByRole("textbox", { name: new RegExp(`^${label}`) });
+  fireEvent.focus(input);
   const row = await screen.findByRole("button", { name: new RegExp(rowText) });
   fireEvent.click(row);
-  fireEvent.click(screen.getByRole("button", { name: "선택" }));
-  await waitFor(() => expect(screen.queryByRole("button", { name: "선택" })).not.toBeInTheDocument());
+  await screen.findByRole("button", { name: `${label} 바꾸기` });
 }
 
 async function pickDealAndSeller() {
   expect(screen.getByRole("button", { name: "등록" })).toBeDisabled();
-  await pickFromSearch("판매 조건 선택", "테스트 판매 조건");
-  await pickFromSearch("셀러 선택", "테스트 셀러");
+  await pickFromSearch("판매 조건", "테스트 판매 조건");
+  await pickFromSearch("셀러", "테스트 셀러");
 }
 
 describe("Integration: Campaign creation flow (form submit → API → kanban update)", () => {

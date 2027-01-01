@@ -6,7 +6,7 @@
  * 이지 권한 경계가 아니다 — 경계는 `middleware-role-gate.test.ts` 가 담당한다.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ROLE_COOKIE } from "@/lib/auth-roles";
 
@@ -71,18 +71,15 @@ describe("KatalkPage — admin", () => {
     expect(screen.getByText("캠페인 자료")).toBeTruthy();
   });
 
-  it("「캠페인 자료」 링크는 탭줄(첫 도구줄) 오른쪽에 있고 페이지 머리는 없다", async () => {
+  it("자료 화면 탭 줄로 다른 자료에 가고 페이지 머리는 없다", async () => {
     setRoleCookie("admin");
     renderPage();
 
     const toolbar = await screen.findByTestId("katalk-toolbar");
-    const link = screen.getByRole("link", { name: /캠페인 자료/ });
-    expect(toolbar.contains(link)).toBe(true);
-    expect(toolbar.contains(screen.getByText("방 관리"))).toBe(true);
-    expect(toolbar.lastElementChild).toBe(link);
+    const link = within(screen.getByRole("navigation", { name: "자료 종류" })).getByRole("link", { name: "캠페인 자료" });
     expect(link.getAttribute("href")).toBe("/assets/archive");
+    expect(toolbar.contains(screen.getByText("방 관리"))).toBe(true);
     expect(document.querySelector("header, h1")).toBeNull();
-    expect(screen.queryByText("카톡 기록")).toBeNull();
   });
 
   it("역할 쿠키가 없어도 기존 화면 그대로다 (미들웨어를 못 거친 경로 폴백)", async () => {

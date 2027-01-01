@@ -36,6 +36,7 @@ import { ActivityTimeline } from "./activity-timeline";
 import { SellerDealCandidates } from "./seller-deal-candidates";
 import { CategoryTagInput, type CategoryTag } from "./category-tag-input";
 import { ChannelUrlField } from "./channel-url-field";
+import { canCollectChannelInfo } from "@/lib/channel-url";
 import { InlineEditField } from "./inline-edit-field";
 // 마스킹 규칙은 원천징수 리포트와 공유한다 — 같은 값이 두 화면에서 다르게 가려지면 안 된다.
 import { maskResidentNumber } from "@/lib/withholding-report";
@@ -277,6 +278,10 @@ export function SellerDetailContent({
   }, [seller]);
 
   const handleManualSync = async () => {
+    if (!canCollectChannelInfo(seller.snsType)) {
+      toast.info("이 채널은 팔로워 수를 자동으로 불러오지 않습니다.");
+      return;
+    }
     const targetUrl = seller.channelUrl || (
       seller.snsHandle
         ? (seller.snsType === "YOUTUBE"

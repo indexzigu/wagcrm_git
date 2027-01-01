@@ -74,7 +74,7 @@ export const SELLER_SEGMENT_LABELS: Record<SellerSegment, string> = {
   unanalyzed: "미분석",
   dormant: "휴면",
 };
-const SNS_TYPES: readonly SnsType[] = ["INSTAGRAM", "YOUTUBE", "X"];
+const SNS_TYPES: readonly SnsType[] = ["INSTAGRAM", "YOUTUBE", "X", "BLOG", "OTHER"];
 const CATEGORY_MAX_LENGTH = 30;
 const NON_NEGATIVE_INT = /^\d{1,10}$/;
 /** 0 초과 100 이하, 소수 둘째 자리까지 */

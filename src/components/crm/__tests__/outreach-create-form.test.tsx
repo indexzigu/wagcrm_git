@@ -10,14 +10,6 @@ vi.mock("sonner", () => ({
   },
 }));
 
-vi.mock("@/components/crm/link-search-dialog", async () => {
-  const actual = await vi.importActual<typeof import("../link-search-dialog")>("../link-search-dialog");
-  return {
-    ...actual,
-    LinkSearchDialog: () => null,
-  };
-});
-
 describe("OutreachCreateForm", () => {
   beforeEach(() => {
     vi.clearAllMocks();

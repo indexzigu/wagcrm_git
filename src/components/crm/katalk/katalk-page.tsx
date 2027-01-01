@@ -1,10 +1,9 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftIcon, SearchIcon } from "lucide-react";
-import { CrmShell } from "@/components/crm/crm-shell";
+import { SearchIcon } from "lucide-react";
+import { AssetSectionShell } from "@/components/crm/asset-section-shell";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { KatalkArchiveTab, type ArchiveSpot } from "./archive-tab";
@@ -57,21 +56,9 @@ export function KatalkPage() {
 
   const searchTab: SearchTab | null = tab === "talk" || tab === "files" ? tab : null;
 
-  // 페이지 머리(제목·설명)는 두지 않는다 — 오너 디자인 방침(2026-10-21). 「캠페인 자료」로 돌아가는
-  // 링크는 탭줄 오른쪽 끝이 소유한다(탭이 이 화면의 첫 도구줄이다).
-  const backLink = (
-    <Link
-      href="/assets/archive"
-      className="inline-flex w-fit shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-    >
-      <ArrowLeftIcon className="size-3.5" />
-      캠페인 자료
-    </Link>
-  );
-
   return (
-    <CrmShell>
-      <div className="flex h-full min-h-[32rem] w-full flex-col px-5 pb-5 pt-5 md:px-8">
+    <AssetSectionShell fill>
+      <div className="flex min-h-[32rem] w-full flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
         <Tabs value={tab} onValueChange={changeTab} className="min-h-0 flex-1 gap-0 rounded-2xl border border-panel-edge bg-card shadow-ambient">
           <div data-testid="katalk-toolbar" className="flex min-h-12 shrink-0 flex-wrap items-center gap-4 border-b border-border px-5 py-3">
             <TabsList className="mr-auto h-9 bg-transparent p-0 shadow-none">
@@ -97,7 +84,6 @@ export function KatalkPage() {
                 />
               </InputGroup>
             )}
-            {backLink}
           </div>
           <TabsContent value="talk" className="flex min-h-0 flex-col">
             <KatalkArchiveTab query={query.talk} initial={spot} />
@@ -116,6 +102,6 @@ export function KatalkPage() {
           )}
         </Tabs>
       </div>
-    </CrmShell>
+    </AssetSectionShell>
   );
 }

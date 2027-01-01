@@ -1,5 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import { CrmShell } from "@/components/crm/crm-shell";
+import { AssetSectionShell } from "@/components/crm/asset-section-shell";
 
 /**
  * /assets/{price-sheets,katalk,inbox} 공용 로딩 — 하위 화면이 전부 「카드 하나 + 목록」이라 그 꼴만
@@ -8,7 +8,7 @@ import { CrmShell } from "@/components/crm/crm-shell";
  */
 export default function AssetsSectionLoading() {
   return (
-    <CrmShell>
+    <AssetSectionShell>
       <div className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-panel-edge bg-card shadow-ambient">
           <div className="flex shrink-0 items-center justify-end border-b border-border bg-card px-5 py-2">
@@ -25,6 +25,6 @@ export default function AssetsSectionLoading() {
           </div>
         </div>
       </div>
-    </CrmShell>
+    </AssetSectionShell>
   );
 }

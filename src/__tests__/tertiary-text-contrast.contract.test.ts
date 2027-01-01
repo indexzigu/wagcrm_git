@@ -45,7 +45,6 @@ const DARK_400 = "어두운 표면(slate-900·설치 게이트 #080B11) 위라 s
  */
 const EXEMPTIONS: Exemption[] = [
   { file: "app/settings/layout.tsx", token: "text-muted-foreground/70", count: 1, reason: ICON },
-  { file: "app/outreach/page.tsx", token: "text-muted-foreground/50", count: 1, reason: DISABLED },
   { file: "components/ui/empty.tsx", token: "text-muted-foreground/60", count: 1, reason: ICON },
   { file: "components/crm/asset-manager.tsx", token: "text-muted-foreground/50", count: 1, reason: ICON },
   { file: "components/crm/reference-inbox/reference-inbox-client.tsx", token: "text-muted-foreground/50", count: 1, reason: ICON },

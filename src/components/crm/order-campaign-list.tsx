@@ -11,6 +11,7 @@ import {
   type OrderListAction,
   type OrderListGroup,
 } from '@/lib/order-converter/order-list-stage';
+import { shortPeriod } from '@/lib/order-converter/short-period';
 import { StatusDot } from './status-dot';
 
 /**
@@ -145,7 +146,7 @@ export function OrderListRow({ camp, isCollapsed, isOpen, isLoading, isActionBus
             </span>
           )}
         </div>
-        <span className="truncate tabular-nums text-slate-500" title={period}>{period}</span>
+        <span className="truncate tabular-nums text-slate-500" title={period}>{shortPeriod(period, { withYear: camp.isActive === false })}</span>
         {bar}
         <span className="truncate whitespace-nowrap tabular-nums" title={progress?.message}>
           {progress ? progress.message : isCollapsed ? '정산완료' : stage.status ? (

@@ -62,7 +62,7 @@ export function LinkedTasksList({
           </div>
           {task.dueDate && (
             <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
-              마감일: {new Date(task.dueDate).toLocaleDateString()}
+              제안일 {new Date(task.dueDate).toLocaleDateString()}
             </p>
           )}
         </div>

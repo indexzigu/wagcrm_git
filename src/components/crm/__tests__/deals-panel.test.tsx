@@ -73,7 +73,14 @@ function renderDealsPanel(props: Partial<React.ComponentProps<typeof DealsPanel>
   return render(<DealsPanel {...defaultProps} {...props} />);
 }
 
+/** 비어 있는 칸은 접혀 있다. 그 칸을 다루는 검사는 먼저 펼친다. */
+function openEmptyFields() {
+  const toggle = screen.queryByRole("button", { name: /^비어 있는 칸/ });
+  if (toggle?.getAttribute("aria-expanded") === "false") fireEvent.click(toggle);
+}
+
 function getInlineEditInput(label: string) {
+  if (!screen.queryByRole("button", { name: `${label} 수정` })) openEmptyFields();
   const button = screen.getByRole("button", { name: `${label} 수정` });
   fireEvent.click(button);
   const labelSpan = screen.getByText(label);
@@ -158,6 +165,9 @@ describe("DealsPanel", () => {
         deal: { ...baseDeal, listPrice: null },
       });
 
+      expect(screen.queryByText("정상가")).not.toBeInTheDocument();
+      openEmptyFields();
+      expect(screen.getByText("정상가")).toBeInTheDocument();
       expect(screen.getAllByText("-").length).toBeGreaterThanOrEqual(1);
     });
 
@@ -457,6 +467,7 @@ describe("DealsPanel", () => {
         },
       });
 
+      openEmptyFields();
       expect(screen.getByText("모델명")).toBeInTheDocument();
       // modelName 필드가 없어도 크래시 없이 렌더링되고, 편집 모드 진입 시 빈 입력값이다.
       fireEvent.click(screen.getByRole("button", { name: "모델명 수정" }));
@@ -518,6 +529,7 @@ describe("DealsPanel", () => {
         },
       });
 
+      openEmptyFields();
       fireEvent.click(screen.getByRole("button", { name: /키워드 추출/ }));
 
       await waitFor(() => {
@@ -1410,7 +1422,10 @@ describe("DealsPanel", () => {
       }
       render(<StatefulPanel />);
 
-      const nameInput = getInlineEditInput("판매 조건 이름");
+      // 이름은 머리에 한 번만 나온다. 거기서 바로 고친다.
+      expect(screen.getAllByText(baseDeal.dealName)).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "판매 조건 이름 수정" }));
+      const nameInput = screen.getByRole("textbox", { name: "판매 조건 이름" });
       fireEvent.change(nameInput, { target: { value: "바뀐 이름" } });
       fireEvent.blur(nameInput);
       fireEvent.click(screen.getByRole("button", { name: "협의" }));

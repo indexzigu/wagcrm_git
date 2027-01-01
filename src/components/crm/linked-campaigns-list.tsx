@@ -33,6 +33,8 @@ type LinkedCampaignsListProps = Omit<
   campaigns: LinkedCampaign[];
   onLinkCampaign?: (campaignId: string) => Promise<void>;
   excludeDealId?: string;
+  /** 판매 조건 화면 안에서는 그 판매 조건 이름과 브랜드를 줄마다 되풀이하지 않는다. */
+  hideDeal?: boolean;
 };
 
 // --- Component ---
@@ -42,6 +44,7 @@ export function LinkedCampaignsList({
   title,
   onLinkCampaign,
   excludeDealId,
+  hideDeal = false,
   onLinkClick,
   ...props
 }: LinkedCampaignsListProps) {
@@ -50,16 +53,16 @@ export function LinkedCampaignsList({
   const linkedCampaignItems: LinkedEntityItem[] = campaigns.map((campaign) => {
     return {
       id: campaign.id,
-      primaryLabel: `${campaign.dealName} - ${campaign.sellerName}`,
+      primaryLabel: hideDeal ? campaign.sellerName : `${campaign.dealName} - ${campaign.sellerName}`,
       secondaryLabels: [],
       customNode: (
         <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-0.5">
           <div className="flex w-full items-center gap-x-2 text-[11px] truncate">
             {/* 캠페인명은 라벨 없이 딜명+셀러명으로 강하게 표시 */}
             <span className="font-semibold text-foreground truncate">
-              {campaign.dealName} - {campaign.sellerName}
+              {hideDeal ? campaign.sellerName : `${campaign.dealName} - ${campaign.sellerName}`}
             </span>
-            {campaign.brandName && (
+            {!hideDeal && campaign.brandName && (
               <div className="flex shrink-0 items-center gap-1.5 border-l border-border pl-2">
                 <Badge variant="outline" className="h-4 px-1 text-[9px] font-normal text-muted-foreground whitespace-nowrap">
                   브랜드

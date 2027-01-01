@@ -34,9 +34,8 @@ import {
   type SalesChannel,
   type SnsType,
 } from "@/lib/crm-types";
-import { EntityLinkSelectField } from "./entity-link-select-field";
 import { FormDialogFrame } from "./form-dialog-frame";
-import { LinkSearchDialog } from "./link-search-dialog";
+import { InlineEntityPicker } from "./inline-entity-picker";
 import { SellerIdentityInfo } from "./seller-identity-info";
 
 /**
@@ -104,7 +103,6 @@ export function BulkComboCampaignDialog({
   const [dealFilter, setDealFilter] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isSellerSearchOpen, setIsSellerSearchOpen] = useState(false);
   const [localSellers, setLocalSellers] = useState<SellerOption[]>(() =>
     data.sellers.map((seller) => ({
       id: seller.id,
@@ -126,7 +124,6 @@ export function BulkComboCampaignDialog({
     setDealFilter("");
     setSaving(false);
     setError(null);
-    setIsSellerSearchOpen(false);
     setLocalSellers(
       data.sellers.map((seller) => ({
         id: seller.id,
@@ -278,14 +275,10 @@ export function BulkComboCampaignDialog({
           <FieldGroup className="flex-1 gap-6">
               {/* [S1] 셀러(단일) */}
               <div className="flex shrink-0 flex-col gap-2">
-                <EntityLinkSelectField
+                <InlineEntityPicker
                   label="셀러"
-                  required
-                  selected={!!selectedSeller}
-                  emptyText="선택된 셀러 없음"
-                  actionLabel="셀러 선택"
-                  changeLabel="셀러 변경"
-                  onOpen={() => setIsSellerSearchOpen(true)}
+                  entityType="seller"
+                  selectedId={sellerId || undefined}
                   selectedContent={
                     <SellerIdentityInfo
                       sellerName={sellerLabel || "불러오는 중"}
@@ -294,6 +287,22 @@ export function BulkComboCampaignDialog({
                       variant="heading"
                     />
                   }
+                  onSelect={(seller) => {
+                    setSellerId(seller.id);
+                    setSelectedDealIds(new Set());
+                    if (!localSellers.some((item) => item.id === seller.id)) {
+                      setLocalSellers((prev) => [
+                        ...prev,
+                        {
+                          id: seller.id,
+                          name: seller.label,
+                          alias: seller.metadata?.alias ?? null,
+                          snsType: (seller.metadata?.snsType || "INSTAGRAM") as SnsType,
+                          snsHandle: seller.metadata?.snsHandle ?? "",
+                        },
+                      ]);
+                    }
+                  }}
                 />
                 <FieldDescription className="text-xs">
                   이 셀러의 판매 조건만 아래에서 고를 수 있습니다.
@@ -498,29 +507,6 @@ export function BulkComboCampaignDialog({
           </FieldGroup>
         </FormDialogFrame>
       </Dialog>
-
-      <LinkSearchDialog
-        open={isSellerSearchOpen}
-        onOpenChange={setIsSellerSearchOpen}
-        entityType="seller"
-        searchEndpoint="/api/search/sellers"
-        onSelect={(seller) => {
-          setSellerId(seller.id);
-          setSelectedDealIds(new Set());
-          if (!localSellers.some((item) => item.id === seller.id)) {
-            setLocalSellers((prev) => [
-              ...prev,
-              {
-                id: seller.id,
-                name: seller.label,
-                alias: seller.metadata?.alias ?? null,
-                snsType: (seller.metadata?.snsType || "INSTAGRAM") as SnsType,
-                snsHandle: seller.metadata?.snsHandle ?? "",
-              },
-            ]);
-          }
-        }}
-      />
     </>
   );
 }

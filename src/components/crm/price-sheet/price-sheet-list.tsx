@@ -3,14 +3,15 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CrmShell } from "@/components/crm/crm-shell";
+import { AssetSectionShell } from "@/components/crm/asset-section-shell";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { DataLoadError } from "@/components/ui/empty";
 import { SearchableDropdown } from "@/components/crm/searchable-dropdown";
 import { PriceSheetStatusBadge } from "./status-badge";
-import { UploadCloudIcon, FileSpreadsheetIcon, ImageIcon, FileTextIcon, PresentationIcon, PaperclipIcon } from "lucide-react";
+import { PaperclipIcon, FileSpreadsheetIcon, ImageIcon, FileTextIcon, PresentationIcon } from "lucide-react";
 import { ListSkeleton } from "@/components/crm/list-skeleton";
+import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 const NONE_PARTNER_OPTION = { id: "__none__", name: "지정 안 함" };
 
@@ -33,6 +34,14 @@ const FORMAT_ICON: Record<string, React.ElementType> = {
   PPTX: PresentationIcon,
   PDF: FileTextIcon,
   IMAGE: ImageIcon,
+};
+
+const FORMAT_LABEL: Record<string, string> = {
+  XLSX: "엑셀",
+  CSV: "CSV",
+  PPTX: "PPT",
+  PDF: "PDF",
+  IMAGE: "이미지",
 };
 
 const ACCEPTED_EXTENSIONS = ".xlsx,.xls,.csv,.pptx,.pdf,.png,.jpg,.jpeg,.webp";
@@ -113,85 +122,66 @@ export function PriceSheetList() {
   );
 
   return (
-    // 페이지 머리(제목·설명)는 두지 않는다 — 오너 디자인 방침(2026-10-21). 「캠페인 자료」로
-    // 돌아가는 링크는 첫 카드의 도구줄(거래처 선택 줄) 오른쪽 끝이 소유한다.
-    <CrmShell>
-      <div className="flex flex-col gap-6 p-6 md:p-8">
-        <Card className="p-6">
-          <div className="flex flex-col gap-4">
-            <div data-testid="price-sheet-toolbar" className="flex items-center gap-3">
-              <span className="text-sm font-medium text-foreground">거래처 (선택)</span>
-              <div className="w-64">
-                <SearchableDropdown
-                  items={[NONE_PARTNER_OPTION, ...partners]}
-                  value={selectedPartnerId}
-                  onValueChange={setSelectedPartnerId}
-                  getSearchableText={(partner) => partner.name}
-                  getLabel={(partner) => partner.name}
-                  getValue={(partner) => partner.id}
-                  placeholder="거래처 선택 (미지정 가능)"
-                  emptyMessage="검색 결과 없음"
-                />
-              </div>
-              <Link
-                href="/assets/archive"
-                className="ml-auto inline-flex w-fit items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-              >
-                ← 캠페인 자료
-              </Link>
-            </div>
-
-            <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragActive(true);
-              }}
-              onDragLeave={() => setDragActive(false)}
-              onDrop={onDrop}
-              onClick={() => fileInputRef.current?.click()}
-              className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-10 text-center transition-colors ${
-                dragActive ? "border-primary bg-primary/5" : "border-border/60 bg-muted/20"
-              }`}
-            >
-              <UploadCloudIcon className="size-8 text-muted-foreground" />
-              <p className="text-sm font-medium text-foreground">
-                {uploading ? "업로드 중..." : "파일을 드래그하거나 클릭해서 업로드"}
-              </p>
-              <p className="text-xs text-muted-foreground">xlsx, csv, pptx, pdf, png, jpg (최대 20MB)</p>
-              {/* 드롭존 클릭·드래그는 포인터 경로다 — 키보드로는 이 버튼이 유일한 업로드 경로다
-                  (interfaces 점검 묶음 G2). stopPropagation —
-                  드롭존 onClick 이 파일 창을 한 번 더 부르지 않게. */}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={uploading}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  fileInputRef.current?.click();
-                }}
-              >
-                <PaperclipIcon aria-hidden />
-                파일 선택
-              </Button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept={ACCEPTED_EXTENSIONS}
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) handleUpload(file);
-                  e.target.value = "";
-                }}
+    <AssetSectionShell>
+      <div className="px-5 py-5 md:px-8">
+        {/* 카드 어디에 파일을 놓아도 올라간다. 놓는 자리를 따로 크게 두지 않는다. */}
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragActive(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragActive(false);
+          }}
+          onDrop={onDrop}
+          className={cn(
+            "overflow-clip rounded-2xl border bg-card shadow-ambient transition-colors",
+            dragActive ? "border-primary ring-2 ring-primary/20" : "border-panel-edge",
+          )}
+        >
+          <div data-testid="price-sheet-toolbar" className="flex min-h-12 flex-wrap items-center justify-end gap-2 border-b border-border px-5 py-2">
+            <span className="mr-auto text-xs text-muted-foreground" aria-live="polite">
+              {uploading ? "업로드 중..." : dragActive ? "여기에 놓으면 올라갑니다" : loading || loadFailed ? "" : `${sheets.length}건`}
+            </span>
+            <span className="text-xs text-muted-foreground">올릴 거래처</span>
+            <div className="w-48">
+              <SearchableDropdown
+                items={[NONE_PARTNER_OPTION, ...partners]}
+                value={selectedPartnerId}
+                onValueChange={setSelectedPartnerId}
+                getSearchableText={(partner) => partner.name}
+                getLabel={(partner) => partner.name}
+                getValue={(partner) => partner.id}
+                placeholder="거래처 선택 (미지정 가능)"
+                emptyMessage="검색 결과 없음"
+                triggerClassName="h-9 py-0 text-xs"
               />
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            <Button
+              type="button"
+              className="h-9 px-4 text-xs"
+              disabled={uploading}
+              title="엑셀, CSV, PPT, PDF, 이미지 (최대 20MB). 파일을 이 화면에 끌어다 놓아도 됩니다."
+              onClick={() => {
+                fileInputRef.current?.click();
+              }}
+            >
+              <PaperclipIcon aria-hidden />
+              파일 선택
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={ACCEPTED_EXTENSIONS}
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleUpload(file);
+                e.target.value = "";
+              }}
+            />
           </div>
-        </Card>
-
-        <div className="flex flex-col gap-3">
-          <h2 className="text-sm font-semibold text-foreground">업로드 목록</h2>
+          {error && <p className="border-b border-border px-5 py-2 text-xs text-destructive">{error}</p>}
           {loadFailed ? (
             <DataLoadError
               title="가격표 목록을 불러오지 못했습니다."
@@ -199,35 +189,43 @@ export function PriceSheetList() {
               retrying={loading}
             />
           ) : loading ? (
-            <ListSkeleton label="가격표 목록 불러오는 중" rows={4} rowClassName="h-14" />
+            <div className="p-5">
+              <ListSkeleton label="가격표 목록 불러오는 중" rows={6} rowClassName="h-10" />
+            </div>
           ) : sheets.length === 0 ? (
-            <p className="text-sm text-muted-foreground">업로드된 가격표 없음</p>
+            <p className="px-5 py-10 text-center text-xs text-muted-foreground">업로드된 가격표 없음</p>
           ) : (
-            <div className="flex flex-col gap-2">
+            <ul className="divide-y divide-border/60">
               {sheets.map((sheet) => {
                 const Icon = FORMAT_ICON[sheet.sourceFormat] ?? FileTextIcon;
                 return (
-                  <Link key={sheet.id} href={`/assets/price-sheets/${sheet.id}`}>
-                    <Card className="flex flex-row items-center gap-4 p-4 transition-colors hover:bg-muted/30">
-                      <Icon className="size-5 shrink-0 text-muted-foreground" />
-                      <div className="flex flex-1 flex-col gap-0.5">
-                        <span className="text-sm font-medium text-foreground">
-                          {sheet.partner?.name ?? "거래처 미지정"} · {sheet.sourceFormat}
-                          {sheet.detectedTables > 1 ? ` · 표 ${sheet.detectedTables}개` : ""}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {new Date(sheet.createdAt).toLocaleString("ko-KR")} · 경로 {sheet.extractPath}
-                        </span>
-                      </div>
-                      <PriceSheetStatusBadge status={sheet.status} />
-                    </Card>
-                  </Link>
+                  <li key={sheet.id}>
+                    <Link
+                      href={`/assets/price-sheets/${sheet.id}`}
+                      className="flex h-11 items-center gap-3 px-5 text-xs transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring"
+                    >
+                      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                        {sheet.partner?.name ?? "거래처 미지정"}
+                      </span>
+                      <span className="w-16 shrink-0 text-muted-foreground">{FORMAT_LABEL[sheet.sourceFormat] ?? "파일"}</span>
+                      <span className="w-16 shrink-0 text-right tabular-nums text-muted-foreground">
+                        표 {sheet.detectedTables}개
+                      </span>
+                      <span className="w-24 shrink-0 text-right tabular-nums text-muted-foreground">
+                        {formatDate(sheet.createdAt)}
+                      </span>
+                      <span className="flex w-24 shrink-0 justify-end">
+                        <PriceSheetStatusBadge status={sheet.status} />
+                      </span>
+                    </Link>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
         </div>
       </div>
-    </CrmShell>
+    </AssetSectionShell>
   );
 }

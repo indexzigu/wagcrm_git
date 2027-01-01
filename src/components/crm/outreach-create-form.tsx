@@ -5,7 +5,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -20,8 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "@/lib/toast";
-import { LinkSearchDialog } from "@/components/crm/link-search-dialog";
-import { EntityLinkSelectField } from "@/components/crm/entity-link-select-field";
+import { InlineEntityPicker } from "@/components/crm/inline-entity-picker";
 import {
   EntityIdentity,
   type EntityIdentityPart,
@@ -49,9 +47,6 @@ export function OutreachCreateForm({
   const [sellerName, setSellerName] = useState("");
   const [sellerSnsHandle, setSellerSnsHandle] = useState("");
   const [sellerSnsType, setSellerSnsType] = useState<string | null>(null);
-
-  const [isDealSearchOpen, setIsDealSearchOpen] = useState(false);
-  const [isSellerSearchOpen, setIsSellerSearchOpen] = useState(false);
 
   const [contactChannel, setContactChannel] = useState("DM");
   const [proposalMessage, setProposalMessage] = useState("");
@@ -138,15 +133,11 @@ export function OutreachCreateForm({
     <>
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         <FieldGroup>
-          <EntityLinkSelectField
+          <InlineEntityPicker
             label="판매 조건"
-            required
-            selected={!!selectedDealId}
-            emptyText="선택된 판매 조건 없음"
-            actionLabel="판매 조건 선택"
-            changeLabel="판매 조건 변경"
+            entityType="deal"
+            selectedId={selectedDealId || undefined}
             disabled={!!dealId}
-            onOpen={() => setIsDealSearchOpen(true)}
             selectedContent={
               <EntityIdentity
                 variant="heading"
@@ -156,17 +147,20 @@ export function OutreachCreateForm({
                 ]}
               />
             }
+            onSelect={(deal) => {
+              setSelectedDealId(deal.id);
+              setSelectedDealName(deal.label);
+              setSelectedDealContext(
+                deal.identityParts?.filter((part) => part.label !== "판매 조건") ?? [],
+              );
+            }}
           />
 
-          <EntityLinkSelectField
+          <InlineEntityPicker
             label="셀러"
-            required
-            selected={!!sellerId}
-            emptyText="선택된 셀러 없음"
-            actionLabel="셀러 선택"
-            changeLabel="셀러 변경"
+            entityType="seller"
+            selectedId={sellerId || undefined}
             disabled={!!preSelectedSellerId}
-            onOpen={() => setIsSellerSearchOpen(true)}
             selectedContent={
               <SellerIdentityInfo
                 sellerName={sellerName || "불러오는 중"}
@@ -175,6 +169,12 @@ export function OutreachCreateForm({
                 variant="heading"
               />
             }
+            onSelect={(seller) => {
+              setSellerId(seller.id);
+              setSellerName(seller.label);
+              setSellerSnsHandle(seller.metadata?.snsHandle ?? "");
+              setSellerSnsType(seller.metadata?.snsType || null);
+            }}
           />
 
           <Field>
@@ -192,7 +192,6 @@ export function OutreachCreateForm({
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <FieldDescription className="text-xs">최초 제안 채널을 남겨 후속 리마인드 기준으로 사용합니다.</FieldDescription>
           </Field>
 
           <Field>
@@ -231,34 +230,6 @@ export function OutreachCreateForm({
           {loading ? "생성 중..." : "영업 테스크 생성"}
         </Button>
       </form>
-
-      <LinkSearchDialog
-        open={isDealSearchOpen}
-        onOpenChange={setIsDealSearchOpen}
-        entityType="deal"
-        searchEndpoint="/api/search/deals"
-        onSelect={(deal) => {
-          setSelectedDealId(deal.id);
-          setSelectedDealName(deal.label);
-          setSelectedDealContext(
-            deal.identityParts?.filter((part) => part.label !== "판매 조건") ?? [],
-          );
-        }}
-      />
-
-      <LinkSearchDialog
-        open={isSellerSearchOpen}
-        onOpenChange={setIsSellerSearchOpen}
-        entityType="seller"
-        searchEndpoint="/api/search/sellers"
-        onSelect={(item) => {
-          setSellerId(item.id);
-          setSellerName(item.label);
-          setSellerSnsHandle(item.metadata?.snsHandle || item.sublabel?.split(" · ")[1] || "");
-          setSellerSnsType(item.metadata?.snsType || item.sublabel?.split(" · ")[0] || null);
-          setIsSellerSearchOpen(false);
-        }}
-      />
     </>
   );
 }
