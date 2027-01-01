@@ -132,7 +132,7 @@ export function buildTodayWorkRows(input: TodayWorkInput): TodayWorkRow[] {
     });
   }
 
-  // 시트 연동 끊김 — 건수가 아니라 「끊겼는가」 하나라 count 는 1 이다. 문구는 오너 확정(어디를 확인할지까지 말한다).
+  // 시트 연동 끊김 — 건수가 아니라 「끊겼는가」 하나라 count 는 1 이다. 문구는 어디를 확인할지까지 말한다.
   if (input.ledgerFeedStall) {
     const day = toKstYmd(new Date(input.ledgerFeedStall.at)).slice(5);
     rows.push({

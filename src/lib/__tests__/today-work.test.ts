@@ -255,7 +255,7 @@ describe("시트 연동 끊김 줄", () => {
     expect(row(undefined)).toBeUndefined();
   });
 
-  it("도착이 끊기면 마지막 도착일(KST)을 넣은 확정 문구를 낸다", () => {
+  it("도착이 끊기면 마지막 도착일(KST)을 넣은 안내 문구를 낸다", () => {
     expect(row({ kind: "no-arrival", at: "2026-12-17T16:30:00.000Z" })).toMatchObject({
       count: 1,
       tone: "caution",
@@ -263,7 +263,7 @@ describe("시트 연동 끊김 줄", () => {
     });
   });
 
-  it("거래가 멈추면 최신 거래일을 넣은 확정 문구를 낸다", () => {
+  it("거래가 멈추면 최신 거래일을 넣은 안내 문구를 낸다", () => {
     expect(row({ kind: "stale-data", at: "2026-12-10T01:00:00.000Z" })?.detail).toBe(
       "시트는 매일 오지만 최신 거래가 12-10 에 멈춰 있어요. 은행DB 탭이 채워지고 있는지 확인해 주세요",
     );
