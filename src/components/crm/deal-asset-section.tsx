@@ -91,7 +91,7 @@ export function DealAssetSection({ dealId }: { dealId: string }) {
           <select
             value={section}
             onChange={(e) => setSection(e.target.value as AssetSection)}
-            className="h-8 w-full rounded-lg border border-key-edge bg-card px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring bg-(image:--face-key) shadow-key"
+            className="h-8 w-full rounded-lg border border-key-edge bg-card px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring shadow-key"
           >
             {DEAL_ASSET_SECTIONS.map((s) => (
               <option key={s.value} value={s.value}>
@@ -101,7 +101,7 @@ export function DealAssetSection({ dealId }: { dealId: string }) {
           </select>
         </div>
         <label
-          className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3 text-xs font-medium text-slate-600 transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary ${
+          className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-key-edge bg-card shadow-key active:shadow-key-pressed px-3.5 text-xs font-medium text-slate-600 transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary ${
             busy ? "pointer-events-none opacity-50" : ""
           }`}
         >
@@ -150,7 +150,7 @@ export function DealAssetSection({ dealId }: { dealId: string }) {
           type="button"
           onClick={() => void handleAddLink()}
           disabled={linkBusy || !linkUrl.trim()}
-          className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary disabled:pointer-events-none disabled:opacity-50"
+          className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-key-edge bg-card shadow-key active:shadow-key-pressed px-3.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary disabled:pointer-events-none disabled:opacity-50"
         >
           <Link2 className="size-3.5" />
           {linkBusy ? "추가 중..." : "링크 추가"}
@@ -312,7 +312,7 @@ export function DealAssetSection({ dealId }: { dealId: string }) {
                 <button
                   type="button"
                   onClick={() => void drawSketches(dealId, guideKind)}
-                  className="flex h-6 items-center rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2 text-[10px] font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary"
+                  className="flex h-6 items-center rounded-md border border-key-edge bg-card shadow-key active:shadow-key-pressed px-2 text-[10px] font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary"
                 >
                   시안 다시 그리기
                 </button>
@@ -320,7 +320,7 @@ export function DealAssetSection({ dealId }: { dealId: string }) {
               <button
                 type="button"
                 onClick={() => void handleCopyGuide()}
-                className="flex h-6 items-center rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2 text-[10px] font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary"
+                className="flex h-6 items-center rounded-md border border-key-edge bg-card shadow-key active:shadow-key-pressed px-2 text-[10px] font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary"
               >
                 {guideCopied ? "복사됨" : "복사"}
               </button>
@@ -333,7 +333,7 @@ export function DealAssetSection({ dealId }: { dealId: string }) {
                   type="button"
                   onClick={() => void handleMarkGuideSent()}
                   disabled={guideSaving}
-                  className="flex h-6 items-center rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2 text-[10px] font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary disabled:opacity-50"
+                  className="flex h-6 items-center rounded-md border border-key-edge bg-card shadow-key active:shadow-key-pressed px-2 text-[10px] font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary disabled:opacity-50"
                 >
                   {guideSaving
                     ? "저장 중"

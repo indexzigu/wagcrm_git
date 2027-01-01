@@ -218,7 +218,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
                   <span className="flex h-4.5 min-w-0 flex-wrap content-start items-center gap-x-1.5 gap-y-2 overflow-hidden">
                     <span className="font-semibold text-slate-900 truncate block max-w-full">{displayName}</span>
                     {row.alias && (
-                      <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-normal truncate max-w-[80px]">
+                      <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-normal truncate max-w-[80px]">
                         {row.name}
                       </span>
                     )}
@@ -228,7 +228,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
                   {isRecentlyRegistered(row.createdAt, Date.now()) && (
                     <span
                       title={`등록 ${NEW_SELLER_WINDOW_DAYS}일 이내`}
-                      className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded font-semibold shrink-0"
+                      className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded font-semibold shrink-0"
                     >
                       신규
                     </span>
@@ -349,7 +349,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
           ) : badge ? (
             <span
               className={cn(
-                "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold shrink-0",
+                "inline-flex items-center rounded px-2 py-0.5 text-[10px] font-semibold shrink-0",
                 rhythm.dormantLabel
                   ? "bg-status-caution-bg text-status-caution"
                   : "border border-slate-200 bg-slate-100 text-slate-600",
@@ -418,7 +418,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
       };
 
       return (
-        <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold ${badgeColors[fit] ?? badgeColors.미진행} shrink-0`}>
+        <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold ${badgeColors[fit] ?? badgeColors.미진행} shrink-0`}>
           {fit}
         </span>
       );
@@ -453,7 +453,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
               ctx.onAnalyze(row.id);
             }}
             title="AI 분석 실행 (1~2분 소요)"
-            className="inline-flex items-center gap-1 rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:bg-none disabled:shadow-none disabled:text-slate-400"
+            className="inline-flex items-center gap-1 rounded-md border border-key-edge bg-card shadow-key active:shadow-key-pressed px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:bg-none disabled:shadow-none disabled:text-slate-400"
           >
             {isAnalyzing ? (
               <>
@@ -980,7 +980,7 @@ export function SellersManagement({
             <Button
               size="sm"
               variant="outline"
-              className="shrink-0 rounded-lg h-9 text-xs"
+              className="shrink-0 rounded-lg h-9 px-4 text-xs"
               onClick={() => setReferralOpen(true)}
             >
               소개 네트워크
@@ -988,14 +988,14 @@ export function SellersManagement({
             <Button
               size="sm"
               variant="outline"
-              className="shrink-0 rounded-lg h-9 text-xs"
+              className="shrink-0 rounded-lg h-9 px-4 text-xs"
               onClick={() => setBulkOpen(true)}
             >
               발굴 대량등록
             </Button>
             <Button
               size="sm"
-              className="shrink-0 rounded-lg h-9 text-xs"
+              className="shrink-0 rounded-lg h-9 px-4 text-xs"
               onClick={() => {
                 setSelectedSeller(null);
                 setSellerPanelMode("create");

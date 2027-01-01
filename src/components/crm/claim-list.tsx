@@ -104,7 +104,7 @@ export function ClaimItemCard({ claim }: { claim: ClaimWithCompanyName }) {
             href={trackingUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
+            className="rounded-lg border border-key-edge bg-card shadow-key active:shadow-key-pressed px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
           >
             배송조회
           </a>
@@ -227,7 +227,7 @@ export default function ClaimList({ campaignNameFilter, orderIdsFilter, unmatche
       )}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-lg border border-well-edge bg-well p-1 shadow-well">
+          <div className="flex items-center gap-1 rounded-lg border border-transparent bg-tray p-1">
             {typeFilters.map((f) => (
               <button
                 key={f.key}
@@ -235,7 +235,7 @@ export default function ClaimList({ campaignNameFilter, orderIdsFilter, unmatche
                 aria-pressed={typeFilter === f.key}
                 title={f.hint}
                 className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
-                  typeFilter === f.key ? cn(SELECTED_TOGGLE, "bg-primary-tint shadow-thumb") : cn(UNSELECTED_TOGGLE, "text-slate-600 hover:text-slate-900")
+                  typeFilter === f.key ? cn(SELECTED_TOGGLE, "bg-primary-tint") : cn(UNSELECTED_TOGGLE, "text-slate-600 hover:text-slate-900")
                 }`}
               >
                 {f.label}
@@ -247,14 +247,14 @@ export default function ClaimList({ campaignNameFilter, orderIdsFilter, unmatche
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-1 rounded-lg border border-well-edge bg-well p-1 shadow-well">
+          <div className="flex items-center gap-1 rounded-lg border border-transparent bg-tray p-1">
             {progressFilters.map((f) => (
               <button
                 key={f.key}
                 onClick={() => setProgressFilter(f.key)}
                 aria-pressed={progressFilter === f.key}
                 className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
-                  progressFilter === f.key ? cn(SELECTED_TOGGLE, "bg-primary-tint shadow-thumb") : cn(UNSELECTED_TOGGLE, "text-slate-600 hover:text-slate-900")
+                  progressFilter === f.key ? cn(SELECTED_TOGGLE, "bg-primary-tint") : cn(UNSELECTED_TOGGLE, "text-slate-600 hover:text-slate-900")
                 }`}
               >
                 {f.label}
@@ -270,7 +270,7 @@ export default function ClaimList({ campaignNameFilter, orderIdsFilter, unmatche
             className="h-8 w-48 rounded-lg border border-well-edge bg-well px-3 text-xs text-slate-700 shadow-well placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-focus-ring"
           />
         </div>
-        <Button variant="outline" size="sm" className="h-8 rounded-lg px-2.5 text-xs" disabled={isLoading} onClick={() => fetchClaims()}>
+        <Button variant="outline" size="sm" className="h-8 rounded-lg px-3.5 text-xs" disabled={isLoading} onClick={() => fetchClaims()}>
           <RefreshCw className={`size-3.5 ${isLoading ? 'animate-spin' : ''}`} />
           <span className="sr-only">새로고침</span>
         </Button>

@@ -61,7 +61,7 @@ export function StatusBadge({ status, className }: { status: CampaignStatus; cla
     <Badge
       variant="outline"
       className={cn(
-        "rounded-2xl px-2.5 font-medium shadow-none",
+        "rounded-2xl font-medium shadow-none",
         statusClassName[status],
         className,
       )}

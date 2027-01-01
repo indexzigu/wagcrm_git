@@ -318,7 +318,7 @@ export function DealsPageClient({
                 />
                 <Button
                   size="sm"
-                  className="rounded-lg h-9 text-xs"
+                  className="rounded-lg h-9 px-4 text-xs"
                   onClick={() => setNewDealDialogOpen(true)}
                 >
                   <PlusIcon className="h-3.5 w-3.5 mr-1" />

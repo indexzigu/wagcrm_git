@@ -431,7 +431,7 @@ export function CrmDashboard({
         <Button
           variant="outline"
           size="sm"
-          className="h-9 rounded-lg border-primary/30 px-3.5 text-xs text-primary hover:bg-primary/5"
+          className="h-9 rounded-lg border-primary/30 px-4 text-xs text-primary hover:bg-primary/5"
           onClick={() => setComboOpen(true)}
           title="한 셀러에게 여러 판매 조건을 같은 기간으로 한 번에 올립니다."
         >
@@ -443,7 +443,7 @@ export function CrmDashboard({
         <Button
           variant="default"
           size="sm"
-          className="h-9 rounded-lg bg-primary px-3.5 text-xs text-primary-foreground hover:bg-primary/95"
+          className="h-9 rounded-lg bg-primary px-4 text-xs text-primary-foreground hover:bg-primary/95"
           onClick={() => openCreationSheet(preferredCreateDefaultStatus)}
         >
           <PlusIcon className="mr-1 size-3.5" />
@@ -544,7 +544,7 @@ export function CrmDashboard({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-7 rounded-lg px-2 text-xs text-muted-foreground"
+                    className="h-7 rounded-lg text-xs text-muted-foreground"
                     onClick={resetPipelineFilters}
                   >
                     전체 필터 초기화

@@ -1138,7 +1138,7 @@ export function SellerDetailContent({
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-7 text-[11px] px-2.5 gap-1 hover:bg-slate-50 transition-colors font-semibold"
+                        className="h-7 text-[11px] gap-1 hover:bg-slate-50 transition-colors font-semibold"
                         onClick={() => setShowAddHistory(!showAddHistory)}
                       >
                         {showAddHistory ? (
@@ -1199,7 +1199,7 @@ export function SellerDetailContent({
                               type="button"
                               variant="ghost"
                               size="sm"
-                              className="text-xs h-8 text-muted-foreground hover:text-foreground hover:bg-slate-100"
+                              className="text-xs h-8 px-3.5 text-muted-foreground hover:text-foreground hover:bg-slate-100"
                               onClick={() => {
                                 setShowAddHistory(false);
                                 setNewSnapshotDate("");
@@ -1209,7 +1209,7 @@ export function SellerDetailContent({
                             >
                               취소
                             </Button>
-                            <Button type="submit" size="sm" className="text-xs h-8 font-semibold" disabled={addingHistory}>
+                            <Button type="submit" size="sm" className="text-xs h-8 px-3.5 font-semibold" disabled={addingHistory}>
                               {addingHistory && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
                               저장
                             </Button>
@@ -1555,7 +1555,7 @@ function SellerAssetSection({ sellerId }: { sellerId: string }) {
           <select
             value={section}
             onChange={(e) => setSection(e.target.value as AssetSection)}
-            className="h-8 w-full rounded-lg border border-key-edge bg-card px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring bg-(image:--face-key) shadow-key"
+            className="h-8 w-full rounded-lg border border-key-edge bg-card px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring shadow-key"
           >
             {SELLER_ASSET_SECTIONS.map((s) => (
               <option key={s.value} value={s.value}>{s.label}</option>
@@ -1563,7 +1563,7 @@ function SellerAssetSection({ sellerId }: { sellerId: string }) {
           </select>
         </div>
         <label
-          className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3 text-xs font-medium text-slate-600 transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary ${
+          className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-key-edge bg-card shadow-key active:shadow-key-pressed px-3.5 text-xs font-medium text-slate-600 transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary ${
             busy ? "pointer-events-none opacity-50" : ""
           }`}
         >

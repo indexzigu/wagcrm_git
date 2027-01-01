@@ -199,7 +199,7 @@ export function AccountManagementTable({ currentUserId }: { currentUserId: strin
                     <span className="block truncate text-muted-foreground">{account.email}</span>
                   </TableCell>
                   <TableCell className="h-14 px-3">
-                    <Badge variant={STATUS_BADGE_VARIANT[account.status]} className="rounded-2xl px-2.5 font-medium shadow-none">
+                    <Badge variant={STATUS_BADGE_VARIANT[account.status]} className="rounded-2xl font-medium shadow-none">
                       {STATUS_LABEL[account.status]}
                     </Badge>
                   </TableCell>

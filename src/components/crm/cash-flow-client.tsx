@@ -366,7 +366,7 @@ function MonthNav({
     </button>
   );
   return (
-    <div role="group" aria-label="달 고르기" className="flex h-9 items-center rounded-lg border border-key-edge bg-card bg-(image:--face-key) px-1 shadow-key">
+    <div role="group" aria-label="달 고르기" className="flex h-9 items-center rounded-lg border border-key-edge bg-card px-1 shadow-key">
       {step("앞 달", ChevronLeftIcon, previous)}
       <MonthPicker
         month={month}
@@ -405,7 +405,7 @@ function BookDownload({ data: { ledger } }: { data: CashFlowPageData }) {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button type="button" variant="outline" aria-disabled className="h-9 text-xs aria-disabled:cursor-default aria-disabled:opacity-50">
+          <Button type="button" variant="outline" aria-disabled className="h-9 px-4 text-xs aria-disabled:cursor-default aria-disabled:opacity-50">
             장부 내려받기
           </Button>
         </TooltipTrigger>
@@ -416,7 +416,7 @@ function BookDownload({ data: { ledger } }: { data: CashFlowPageData }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button asChild variant="outline" className="h-9 text-xs">
+        <Button asChild variant="outline" className="h-9 px-4 text-xs">
           <a href={`/api/ledger/export?year=${year}`} download>
             장부 내려받기
           </a>

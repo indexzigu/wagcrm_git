@@ -437,7 +437,7 @@ export function CampaignGroupSection({
                 />
                 <Button
                   size="sm"
-                  className="h-8 shrink-0 text-xs"
+                  className="h-8 px-3.5 shrink-0 text-xs"
                   disabled={savingName}
                   onClick={() => void handleSaveName()}
                 >

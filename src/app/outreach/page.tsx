@@ -739,10 +739,10 @@ export default function OutreachPage() {
                     aria-pressed={stageFilter === "ALL"}
                     size="sm"
                     onClick={() => selectStage("ALL")}
-                    className={cn("rounded-lg h-8", stageFilter === "ALL" ? cn(SELECTED_TOGGLE, "hover:bg-primary/10 hover:text-primary") : UNSELECTED_TOGGLE)}
+                    className={cn("rounded-lg h-8 px-3.5", stageFilter === "ALL" ? cn(SELECTED_TOGGLE, "hover:bg-primary/10 hover:text-primary") : UNSELECTED_TOGGLE)}
                   >
                     전체
-                    <span className={cn("ml-1 inline-flex items-center justify-center rounded-md px-1.5 text-xs tabular-nums", stageFilter === "ALL" ? "bg-primary/10 text-primary" : "bg-muted text-slate-600")}>
+                    <span className={cn("ml-1 inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-xs leading-none tabular-nums", stageFilter === "ALL" ? "bg-primary/10 text-primary" : "bg-muted text-slate-600")}>
                       {tasks.length}
                     </span>
                   </Button>
@@ -751,10 +751,10 @@ export default function OutreachPage() {
                     aria-pressed={stageFilter === "IN_PROGRESS"}
                     size="sm"
                     onClick={() => selectStage("IN_PROGRESS")}
-                    className={cn("rounded-lg h-8", stageFilter === "IN_PROGRESS" ? cn(SELECTED_TOGGLE, "hover:bg-primary/10 hover:text-primary") : UNSELECTED_TOGGLE)}
+                    className={cn("rounded-lg h-8 px-3.5", stageFilter === "IN_PROGRESS" ? cn(SELECTED_TOGGLE, "hover:bg-primary/10 hover:text-primary") : UNSELECTED_TOGGLE)}
                   >
                     진행중
-                    <span className={cn("ml-1 inline-flex items-center justify-center rounded-md px-1.5 text-xs tabular-nums", stageFilter === "IN_PROGRESS" ? "bg-primary/10 text-primary" : "bg-muted text-slate-600")}>
+                    <span className={cn("ml-1 inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-xs leading-none tabular-nums", stageFilter === "IN_PROGRESS" ? "bg-primary/10 text-primary" : "bg-muted text-slate-600")}>
                       {tasks.filter(t => ["PROPOSED", "NEGOTIATION", "TESTING", "PENDING_APPROVAL"].includes(t.status)).length}
                     </span>
                   </Button>
@@ -763,10 +763,10 @@ export default function OutreachPage() {
                     aria-pressed={stageFilter === "CLOSED"}
                     size="sm"
                     onClick={() => selectStage("CLOSED")}
-                    className={cn("rounded-lg h-8", stageFilter === "CLOSED" ? cn(SELECTED_TOGGLE, "hover:bg-primary/10 hover:text-primary") : UNSELECTED_TOGGLE)}
+                    className={cn("rounded-lg h-8 px-3.5", stageFilter === "CLOSED" ? cn(SELECTED_TOGGLE, "hover:bg-primary/10 hover:text-primary") : UNSELECTED_TOGGLE)}
                   >
                     종료됨
-                    <span className={cn("ml-1 inline-flex items-center justify-center rounded-md px-1.5 text-xs tabular-nums", stageFilter === "CLOSED" ? "bg-primary/10 text-primary" : "bg-muted text-slate-600")}>
+                    <span className={cn("ml-1 inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-xs leading-none tabular-nums", stageFilter === "CLOSED" ? "bg-primary/10 text-primary" : "bg-muted text-slate-600")}>
                       {tasks.filter(t => ["CONVERTED", "DROPPED"].includes(t.status)).length}
                     </span>
                   </Button>
@@ -794,7 +794,7 @@ export default function OutreachPage() {
                   <Button
                     variant="default"
                     size="sm"
-                    className="rounded-lg bg-primary px-3.5 text-primary-foreground hover:bg-primary/95 h-9 text-xs"
+                    className="rounded-lg bg-primary px-4 text-primary-foreground hover:bg-primary/95 h-9 text-xs"
                     onClick={() => setCreateOpen(true)}
                   >
                     <Plus className="mr-1.5 size-4" />
@@ -833,7 +833,7 @@ export default function OutreachPage() {
                       <Button
                         onClick={() => setCreateOpen(true)}
                         variant="outline"
-                        className="w-full border-dashed border-slate-300 bg-transparent bg-none shadow-none hover:border-primary/50 hover:bg-muted/60 hover:text-primary transition-colors flex items-center justify-center gap-1.5 h-10 rounded-xl"
+                        className="w-full border-dashed border-slate-300 bg-transparent bg-none shadow-none hover:border-primary/50 hover:bg-muted/60 hover:text-primary transition-colors flex items-center justify-center gap-1.5 h-10 px-5 rounded-xl"
                       >
                         <Plus className="size-4" />
                         <span className="text-xs font-semibold">테스크 추가</span>
@@ -1260,7 +1260,7 @@ function WorkspaceSection({
             {onAdd && !isCollapsed ? (
               <button
                 onClick={onAdd}
-                className="flex h-6 w-6 items-center justify-center rounded-full border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed text-slate-600 transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+                className="flex h-6 w-6 items-center justify-center rounded-full border border-key-edge bg-card shadow-key active:shadow-key-pressed text-slate-600 transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
                 title="새 테스크 추가"
               >
                 <Plus className="size-3" />
@@ -1272,7 +1272,7 @@ function WorkspaceSection({
             {onCollapse && (
               <button
                 onClick={onCollapse}
-                className="flex h-6 w-6 items-center justify-center rounded-full border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed text-slate-600 transition-colors hover:bg-slate-50 hover:text-foreground"
+                className="flex h-6 w-6 items-center justify-center rounded-full border border-key-edge bg-card shadow-key active:shadow-key-pressed text-slate-600 transition-colors hover:bg-slate-50 hover:text-foreground"
                 title={isCollapsed ? "단계 펼치기" : "단계 접기"}
               >
                 {isCollapsed ? (
@@ -1421,7 +1421,7 @@ function SalesTaskDetailPanel({
             <Button
               size="xs"
               variant="outline"
-              className="h-6 px-2 text-[10px] gap-1 shrink-0 text-slate-600 font-medium"
+              className="h-6 text-[10px] gap-1 shrink-0 text-slate-600 font-medium"
               onClick={() => setIsSellerSearchOpen(true)}
             >
               <Link2 className="size-3" />
@@ -1444,7 +1444,7 @@ function SalesTaskDetailPanel({
             <Button
               size="xs"
               variant="outline"
-              className="h-6 px-2 text-[10px] gap-1 shrink-0 text-slate-600 font-medium"
+              className="h-6 text-[10px] gap-1 shrink-0 text-slate-600 font-medium"
               onClick={() => setIsDealSearchOpen(true)}
             >
               <Link2 className="size-3" />
@@ -1659,7 +1659,7 @@ function SalesTaskDetailPanel({
       {task.status !== "DROPPED" && (
         <Button
           variant="destructive"
-          className="w-full h-10 shadow-soft-sm"
+          className="w-full h-10 px-5 shadow-soft-sm"
           onClick={() => {
             const dropReason =
               task.status === "PROPOSED"
@@ -1710,7 +1710,7 @@ function TaskMemoSection({
         <Button
           size="xs"
           variant="outline"
-          className="h-6 text-[10px] px-2.5"
+          className="h-6 text-[10px]"
           onClick={onSave}
           disabled={saving || !dirty}
         >
@@ -1960,7 +1960,7 @@ function TaskAssetSection({ taskId }: { taskId: string }) {
           <select
             value={section}
             onChange={(e) => setSection(e.target.value as AssetSection)}
-            className="h-8 w-full rounded-lg border border-key-edge bg-card px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring bg-(image:--face-key) shadow-key"
+            className="h-8 w-full rounded-lg border border-key-edge bg-card px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring shadow-key"
           >
             {TASK_ASSET_SECTIONS.map((s) => (
               <option key={s.value} value={s.value}>{s.label}</option>
@@ -1968,7 +1968,7 @@ function TaskAssetSection({ taskId }: { taskId: string }) {
           </select>
         </div>
         <label
-          className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3 text-xs font-medium text-slate-600 transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary ${
+          className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-key-edge bg-card shadow-key active:shadow-key-pressed px-3.5 text-xs font-medium text-slate-600 transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary ${
             busy ? "pointer-events-none opacity-50" : ""
           }`}
         >

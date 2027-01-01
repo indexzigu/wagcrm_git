@@ -148,14 +148,14 @@ function PartnerDetail({
     <section aria-label={`${partner.name} 상세`} className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
       <div className="flex h-9 items-center gap-2">
         <h2 className="min-w-0 truncate text-base font-semibold text-slate-800">{partner.name}</h2>
-        <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+        <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-slate-600">
           {displayLabel(partnerTypeLabels, partner.type)}
         </span>
         {status && status !== "거래중" ? (
           <StatusDot tone={status === "거래중단" ? "urgent" : status === "거래보류" ? "caution" : "neutral"} label={status} className="shrink-0 text-xs" />
         ) : null}
         {abnormalCompany ? <StatusDot tone="urgent" label={abnormalCompany} className="shrink-0 text-xs" /> : null}
-        <Button variant="outline" size="sm" className="ml-auto h-8 shrink-0 text-xs" onClick={onEdit}>수정</Button>
+        <Button variant="outline" size="sm" className="ml-auto h-8 px-3.5 shrink-0 text-xs" onClick={onEdit}>수정</Button>
       </div>
 
       <dl className="mt-3">

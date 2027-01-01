@@ -169,7 +169,7 @@ export function OrderListRow({ camp, isCollapsed, isOpen, isLoading, isActionBus
               aria-disabled={isActionBusy}
               aria-label={`${camp.name} ${ACTION_LABELS[stage.action]}`}
               onClick={(e) => { e.stopPropagation(); if (!isActionBusy && stage.action) onAction(stage.action); }}
-              className="flex h-8 w-full items-center justify-center rounded-lg border border-primary/30 bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed text-xs font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              className="flex h-8 w-full items-center justify-center rounded-lg border border-primary/30 bg-card shadow-key active:shadow-key-pressed text-xs font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             >
               {isActionBusy ? <RefreshCw className="size-3.5 animate-spin" aria-hidden="true" /> : ACTION_LABELS[stage.action]}
             </button>

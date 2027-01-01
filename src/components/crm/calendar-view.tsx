@@ -389,7 +389,7 @@ function CampaignPopoverContent({
               {member.dealName}
             </h4>
             {member.roundNumber && member.roundNumber > 1 ? (
-              <span className="h-4 shrink-0 rounded bg-slate-100 px-1 text-[9px] font-semibold leading-4 text-slate-600">
+              <span className="h-4 shrink-0 rounded bg-slate-100 px-1.5 text-[9px] font-semibold leading-4 text-slate-600">
                 {member.roundNumber}차
               </span>
             ) : null}
@@ -439,7 +439,7 @@ function CampaignPopoverContent({
       <Link
         href="/pipeline"
         onClick={() => onCampaignClick?.(member.id)}
-        className="flex items-center justify-center gap-1.5 rounded-lg border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed py-1.5 text-xs font-medium text-primary hover:bg-muted"
+        className="flex items-center justify-center gap-1.5 rounded-lg border border-key-edge bg-card shadow-key active:shadow-key-pressed py-1.5 text-xs font-medium text-primary hover:bg-muted"
       >
         판매 관리에서 열기
         <ExternalLink className="size-3" aria-hidden="true" />
