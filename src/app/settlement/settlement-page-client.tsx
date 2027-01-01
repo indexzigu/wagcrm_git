@@ -15,6 +15,7 @@ import {
 import { MobileSettlementView } from "@/components/mobile/mobile-settlement-view";
 import { MobileCampaignDetailSheet, campaignRowToDetailData } from "@/components/mobile/mobile-campaign-detail-sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useStoredView } from "@/hooks/use-stored-view";
 import { useUserRole } from "@/hooks/use-user-role";
 import { AdminOnly } from "@/components/crm/admin-only";
 import { CampaignSidePanel } from "@/components/crm/campaign-side-panel";
@@ -51,6 +52,7 @@ const VIEW_TYPE_OPTIONS = [
   { value: "month", label: "월별" },
   { value: "year", label: "연도별" },
 ] as const;
+const SETTLEMENT_VIEWS = ["month", "year"] as const;
 
 interface SettlementPageClientProps {
   initialData: DashboardData;
@@ -64,9 +66,13 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
   const [data, setData] = useState<DashboardData>(initialData);
   const [loading, setLoading] = useState(false);
   
-  const viewType = (filters.viewType as "month" | "year") || "month";
+  const [storedViewType, setStoredViewType] = useStoredView("wag-crm:settlement:view-type", SETTLEMENT_VIEWS);
+  // 주소가 먼저다 — 달을 지정한 주소는 연도별로 기억돼 있어도 그 달을 연다.
+  const viewType =
+    SETTLEMENT_VIEWS.find((view) => view === filters.viewType) ?? (filters.month ? "month" : storedViewType);
   const selectedMonth = filters.month || defaultMonth || getCurrentMonth();
-  const selectedYear = filters.year || String(new Date().getFullYear());
+  // 연도별로 바로 열려도 정산할 건이 있는 달의 해를 보인다 — 오늘의 해로 두면 1월에 지난해 12월 건이 빠진다.
+  const selectedYear = filters.year || selectedMonth.slice(0, 4);
   const searchQuery = filters.q || "";
 
   const [localQuery, setLocalQuery] = useState(searchQuery);
@@ -536,7 +542,10 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
             <SegmentToggle
               options={VIEW_TYPE_OPTIONS}
               value={viewType === "year" ? "year" : "month"}
-              onValueChange={(value) => setFilter("viewType", value === "year" ? "year" : "month")}
+              onValueChange={(value) => {
+                setStoredViewType(value);
+                setFilter("viewType", value);
+              }}
               ariaLabel="기간 단위"
             />
             <div className="flex h-9 min-w-48 items-center justify-between gap-2 rounded-lg border border-key-edge bg-card px-2 shadow-key">

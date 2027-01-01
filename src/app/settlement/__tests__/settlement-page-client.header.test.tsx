@@ -88,6 +88,7 @@ const INITIAL_DATA = {
 } as unknown as DashboardData;
 
 beforeEach(() => {
+  window.localStorage.clear();
   nav.set("");
   vi.stubGlobal(
     "fetch",
@@ -149,6 +150,26 @@ describe("정산 카드 도구줄 — 페이지 머리 없음", () => {
       expect(within(toolbar()).getByRole("radio", { name: "연도별" })).toHaveAttribute("aria-checked", "true"),
     );
     expect(screen.getByText(/^\d{4}년$/)).toBeInTheDocument();
+  });
+
+  it("연도별을 고르고 나갔다 오면 연도별로 열리고, 달을 지정한 주소는 그 달을 연다", async () => {
+    const first = render(<SettlementPageClient initialData={INITIAL_DATA} defaultMonth="2026-08" />);
+    fireEvent.click(within(toolbar()).getByRole("radio", { name: "연도별" }));
+    first.unmount();
+
+    nav.set("");
+    const second = render(<SettlementPageClient initialData={INITIAL_DATA} defaultMonth="2026-08" />);
+    expect(within(toolbar()).getByRole("radio", { name: "연도별" })).toHaveAttribute("aria-checked", "true");
+    // 기본 달의 해로 연다(오늘의 해가 아니다) — 1월에 열어도 지난해 12월 정산이 보인다.
+    expect(screen.getByText("2026년")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("settlement?year=2026"))).toBe(true),
+    );
+    second.unmount();
+
+    nav.set("month=2026-07");
+    render(<SettlementPageClient initialData={INITIAL_DATA} defaultMonth="2026-08" />);
+    expect(within(toolbar()).getByRole("radio", { name: "월별" })).toHaveAttribute("aria-checked", "true");
   });
 
   it("세무 처리·새로고침은 도구줄 오른쪽 검색칸 옆에 있고 미처리 배지를 유지한다", async () => {

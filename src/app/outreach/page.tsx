@@ -56,6 +56,7 @@ import { buildKanbanDndAccessibility } from "@/components/crm/kanban-dnd-a11y";
 import { InlineDataGrid, type GridColumn } from "@/components/crm/inline-data-grid";
 import { MobileOutreachView } from "@/components/mobile/mobile-outreach-view";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useStoredView } from "@/hooks/use-stored-view";
 import {
   Sheet,
   SheetContent,
@@ -164,6 +165,7 @@ const OUTREACH_VIEW_OPTIONS = [
   { value: "board", label: "칸반" },
   { value: "table", label: "목록" },
 ] as const;
+const OUTREACH_VIEWS = ["board", "table"] as const;
 
 export default function OutreachPage() {
   const isMobile = useIsMobile();
@@ -181,7 +183,7 @@ export default function OutreachPage() {
   const [savingMemoField, setSavingMemoField] = useState<string | null>(null);
 
   // View state
-  const [viewMode, setViewMode] = useState<"board" | "table">("board");
+  const [viewMode, setViewMode] = useStoredView("wag-crm:outreach:view-mode", OUTREACH_VIEWS);
   const [searchQuery, setSearchQuery] = useState("");
   type OutreachStageFilter = "ALL" | "IN_PROGRESS" | "CLOSED";
   const [stageFilter, setStageFilter] = useState<OutreachStageFilter>("IN_PROGRESS");
