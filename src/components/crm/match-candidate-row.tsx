@@ -30,7 +30,7 @@ export function MatchReasonBadge({ reason }: { reason: MatchReason }) {
 /** D3 — 쌍 매출이 문턱 이상. 정렬 상단 + 이 배지까지가 전부다(필터 아님). */
 export function PriorityBadge() {
   return (
-    <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold bg-status-caution-bg text-status-caution shrink-0">
+    <span className="inline-flex items-center rounded px-2 py-0.5 text-[10px] font-semibold bg-status-caution-bg text-status-caution shrink-0">
       우선검토
     </span>
   );
@@ -112,7 +112,7 @@ export function DormancyBadge({ verdict }: { verdict: DormancyVerdict }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold shrink-0",
+        "inline-flex items-center rounded px-2 py-0.5 text-[10px] font-semibold shrink-0",
         verdict.tier === "DORMANT"
           ? "bg-status-caution-bg text-status-caution"
           : "border border-slate-200 bg-slate-100 text-slate-600",

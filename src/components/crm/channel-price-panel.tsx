@@ -161,7 +161,7 @@ export function ChannelPricePanel({
       <div className="mt-2 flex flex-wrap gap-1.5">
         {SALES_CHANNELS.map((item) =>
           item.searchUrl ? (
-            <Button key={item.key} asChild size="sm" variant="outline" className="h-8 px-2.5 text-xs">
+            <Button key={item.key} asChild size="sm" variant="outline" className="h-8 px-3.5 text-xs">
               <a
                 href={item.searchUrl(searchQuery)}
                 target="_blank"
@@ -212,7 +212,7 @@ export function ChannelPricePanel({
           <label htmlFor={`${id}-url`} className={LABEL_CLASS}>상품 주소 (선택)</label>
           <input id={`${id}-url`} type="url" value={form.url} onChange={setField("url")} className={INPUT_CLASS} />
         </div>
-        <Button type="submit" size="sm" className="h-8 px-4 text-xs">가격 저장</Button>
+        <Button type="submit" size="sm" className="h-8 px-3.5 text-xs">가격 저장</Button>
         </fieldset>
       </form>
 
@@ -274,7 +274,7 @@ export function ChannelPricePanel({
                           onClick={() => void run(async () => {
                             await send("/api/price-monitoring/channel-prices", "DELETE", { dealId, id: record.id });
                           })}
-                          className="h-6 px-1.5 text-xs text-slate-600"
+                          className="h-6 text-xs text-slate-600"
                         >
                           지우기
                         </Button>
@@ -315,7 +315,7 @@ export function ChannelPricePanel({
               onClick={() => void run(async () => {
                 await send("/api/price-monitoring/official-mall", "DELETE", { dealId });
               })}
-              className="h-6 px-1.5 text-xs text-slate-600"
+              className="h-6 text-xs text-slate-600"
             >
               연결 해제
             </Button>
@@ -335,7 +335,7 @@ export function ChannelPricePanel({
               className={INPUT_CLASS}
             />
           </div>
-          <Button type="submit" size="sm" variant="secondary" disabled={isBusy} className="h-8 px-3 text-xs">
+          <Button type="submit" size="sm" variant="secondary" disabled={isBusy} className="h-8 px-3.5 text-xs">
             자동 확인 연결
           </Button>
         </form>

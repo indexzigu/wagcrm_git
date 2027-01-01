@@ -5,16 +5,16 @@ import { Slot } from "radix-ui"
 import { cn } from "@/lib/utils"
 
 export const badgeSizeClassName = {
-  compact: "h-4 rounded-md px-1.5 py-0 text-[10px] font-medium leading-none",
+  compact: "h-4 rounded-md px-[5px] py-0 text-[10px] font-medium leading-none",
   count: "h-4 min-w-4 rounded-full px-1 py-0 text-[10px] font-bold leading-none tabular-nums",
 } as const
 
 const badgeVariants = cva(
-  "group/badge inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden border border-transparent whitespace-nowrap transition-[color,background-color,border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-focus-ring has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3!",
+  "group/badge inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden border border-transparent whitespace-nowrap transition-[color,background-color,border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-focus-ring aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3!",
   {
     variants: {
       size: {
-        default: "h-5 rounded-2xl px-2 py-0.5 text-xs font-medium",
+        default: "h-5 rounded-2xl px-[7px] py-0.5 text-xs font-medium",
         compact: badgeSizeClassName.compact,
         count: badgeSizeClassName.count,
       },

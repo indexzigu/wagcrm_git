@@ -120,7 +120,7 @@ export function SellerContentCollectButton({
     <Button
       size="sm"
       variant="outline"
-      className="h-7 px-2.5 text-[11px]"
+      className="h-7 text-[11px]"
       disabled={busy || !isInstagram}
       title={
         busy

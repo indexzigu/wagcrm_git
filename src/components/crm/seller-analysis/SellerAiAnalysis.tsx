@@ -168,7 +168,7 @@ export function SellerAiAnalysis({ sellerId, snsType, current, onAutoApplied }: 
           onClick={runAnalyze}
           disabled={analyzing || !isInstagram}
           title={isInstagram ? "" : "현재 인스타그램 계정만 분석할 수 있습니다"}
-          className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded border border-key-edge bg-card shadow-key active:shadow-key-pressed text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {analyzing ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
           {profile ? "재분석" : "분석 시작"}
@@ -289,7 +289,7 @@ export function SellerAiAnalysis({ sellerId, snsType, current, onAutoApplied }: 
           {/* T3 전체 분석 리포트 (딥다이브·피드 프리뷰) */}
           <a
             href={`/sellers/${sellerId}`}
-            className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-primary border border-primary/30 bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed rounded-lg py-2 hover:bg-primary-tint"
+            className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-primary border border-primary/30 bg-card shadow-key active:shadow-key-pressed rounded-lg py-2 hover:bg-primary-tint"
           >
             <ExternalLink className="size-3" />
             전체 분석 리포트 열기

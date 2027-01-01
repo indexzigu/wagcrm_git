@@ -224,7 +224,7 @@ export function PriceDefenseBody({ data, loading, error, refetch }: PriceOvervie
         <button
           type="button"
           onClick={refetch}
-          className="rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+          className="rounded-md border border-key-edge bg-card shadow-key active:shadow-key-pressed px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
         >
           다시 시도
         </button>

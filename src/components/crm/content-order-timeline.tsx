@@ -453,7 +453,7 @@ export function ContentOrderTimeline({ campaignId }: { campaignId: string }) {
           {/* 그룹은 여러 회차를 합산한 값이다 — 회차 하나로 오독하면 과대집계로 보인다.
               브랜드 네이비 틴트는 상태 hue가 아닌 중립 태그 캐리어다(P8 §4). */}
           {scope?.kind === "group" && (
-            <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+            <span className="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
               그룹 통합 {scope.campaignCount}건
             </span>
           )}

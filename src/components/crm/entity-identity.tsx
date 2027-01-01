@@ -21,7 +21,7 @@ export function EntityIdentity({ parts, className, variant = "default" }: Entity
   const badgeClass = isHeading
     ? "h-5 rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground bg-slate-50"
     : isCompact
-      ? "h-4 rounded-sm px-1 py-0 text-[9px] font-medium text-muted-foreground"
+      ? "h-4 rounded-sm px-1.5 py-0 text-[9px] font-medium text-muted-foreground"
       : "h-5 rounded-md px-1.5 py-0 text-[9px] font-medium text-muted-foreground bg-slate-50";
 
   // 말줄임 정책: 헤딩(폼에서 선택한 대상의 요약 머리)은 줄바꿈해 전체를 보인다 — 자동 조합

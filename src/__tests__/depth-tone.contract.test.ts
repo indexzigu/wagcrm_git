@@ -6,11 +6,11 @@ import { SELECTED_FLAT, SELECTED_TOGGLE } from "@/lib/selection-tone";
 import { cn } from "@/lib/utils";
 import { contrast, readRootTokens } from "./contrast";
 
-// 누르는 맛 계약 (오너 선택 2026-12-30: 판 높이 1 + 버튼 깊이 3~4 사이).
+// 누르는 맛 계약 (오너 선택 2026-12-30 판 높이 1, 2027-01-01 버튼은 「그림자 한 겹」).
 const css = readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8");
 const start = css.indexOf("@media (hover: hover) and (pointer: fine) {\n  :root {");
 const desktop = css.slice(start, css.indexOf("\n}", start));
-const SHADOWS = ["key", "key-primary", "key-pressed", "well", "thumb"];
+const SHADOWS = ["key", "key-primary", "key-pressed", "well"];
 
 describe("누르는 맛 토큰", () => {
   it("터치 기기 기본값은 평평하고 데스크톱 값은 마우스 미디어 블록에만 있다", () => {
@@ -22,10 +22,19 @@ describe("누르는 맛 토큰", () => {
     }
   });
 
-  it("그림자 한 겹은 8% 를 넘지 않는다(흰 하이라이트 제외)", () => {
+  it("그림자 한 겹은 8% 를 넘지 않는다", () => {
     const alphas = [...desktop.matchAll(/rgba\(15, 35, 42, ([\d.]+)\)/g)].map((m) => Number(m[1]));
-    expect(alphas.length).toBeGreaterThan(10);
+    expect(alphas.length).toBeGreaterThan(4);
     expect(Math.max(...alphas)).toBeLessThanOrEqual(0.08);
+  });
+
+  it("버튼은 그림자 한 겹뿐이다 — 면 그라디언트·하이라이트를 되살리지 않는다", () => {
+    for (const name of ["key", "key-primary"]) {
+      const value = desktop.match(new RegExp(`--shadow-${name}: ([^;]+);`))![1];
+      expect(value.match(/rgba\(/g), name).toHaveLength(1);
+      expect(value, name).not.toContain("inset");
+    }
+    expect(css).not.toContain("--face-key");
   });
 
   it("오목한 자리와 바탕 위 글자(slate-600)·선택 글자가 4.5:1 이상", () => {
@@ -53,7 +62,6 @@ describe("누를 것만 볼록하다", () => {
     expect(classes).toContain("shadow-none");
     expect(classes).toContain("bg-none");
     expect(classes).not.toContain("shadow-key");
-    expect(classes).not.toContain("bg-(image:--face-key)");
   });
 
   it("고스트·링크 버튼은 볼록하지 않다", () => {

@@ -691,7 +691,7 @@ export function PartnersPanel({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-9 shrink-0 text-xs"
+                    className="h-9 px-4 shrink-0 text-xs"
                     disabled={createForm.businessNumber.length !== 10 || bizPreviewing}
                     aria-label={bizPreviewing ? "사업자 정보 조회 중" : undefined}
                     onClick={async () => {
@@ -1738,7 +1738,7 @@ function PartnerAssetSection({ partnerId }: { partnerId: string }) {
           <select
             value={section}
             onChange={(e) => setSection(e.target.value as AssetSection)}
-            className="h-8 w-full rounded-lg border border-key-edge bg-card px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring bg-(image:--face-key) shadow-key"
+            className="h-8 w-full rounded-lg border border-key-edge bg-card px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-focus-ring shadow-key"
           >
             {PARTNER_ASSET_SECTIONS.map((s) => (
               <option key={s.value} value={s.value}>{s.label}</option>
@@ -1746,7 +1746,7 @@ function PartnerAssetSection({ partnerId }: { partnerId: string }) {
           </select>
         </div>
         <label
-          className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3 text-xs font-medium text-slate-600 transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary ${
+          className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-key-edge bg-card shadow-key active:shadow-key-pressed px-3.5 text-xs font-medium text-slate-600 transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary ${
             busy ? "pointer-events-none opacity-50" : ""
           }`}
         >

@@ -285,7 +285,7 @@ export function CampaignLaunchReadinessSection({
                 <Link
                   href={row.action.href}
                   aria-label={`${row.label} ${row.action.label}`}
-                  className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-24")}
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-28")}
                 >
                   {row.action.label}
                 </Link>

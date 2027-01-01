@@ -250,7 +250,7 @@ export function DealOfferDiagnosticSection({ dealId }: { dealId: string }) {
                     </span>
                     <span
                       className={cn(
-                        "rounded px-1.5 py-0.5 text-[11px] font-medium",
+                        "rounded px-2 py-0.5 text-[11px] font-medium",
                         meta.badge,
                       )}
                     >

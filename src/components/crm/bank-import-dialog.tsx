@@ -63,7 +63,7 @@ export function BankImportDialog({ month }: { month: string }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" className="h-9 text-xs">
+        <Button type="button" variant="outline" className="h-9 px-4 text-xs">
           통장 내역 넣기
         </Button>
       </DialogTrigger>

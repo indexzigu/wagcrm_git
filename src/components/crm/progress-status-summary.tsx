@@ -31,7 +31,7 @@ export function ProgressStatusSummary({ deals }: ProgressStatusSummaryProps) {
           <Badge
             key={status}
             variant="secondary"
-            className="rounded-2xl px-2.5 font-medium shadow-none"
+            className="rounded-2xl font-medium shadow-none"
           >
             {label} {count}
           </Badge>

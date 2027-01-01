@@ -193,7 +193,7 @@ export function PartnersManagement({
             </span>
             <Button
               size="sm"
-              className="shrink-0 rounded-lg h-9 text-xs"
+              className="shrink-0 rounded-lg h-9 px-4 text-xs"
               onClick={() => {
                 setSelectedPartner(null);
                 setPartnerPanelMode("create");

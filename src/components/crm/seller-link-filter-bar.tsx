@@ -51,7 +51,7 @@ export function SellerLinkFilterBar({ chips, unreadable, count, onClear, classNa
         </p>
       ) : null}
       <span className="ml-auto text-xs text-slate-600 tabular-nums">셀러 {count}건</span>
-      <Button size="sm" variant="outline" className="h-8 rounded-lg text-xs" onClick={onClear}>
+      <Button size="sm" variant="outline" className="h-8 px-3.5 rounded-lg text-xs" onClick={onClear}>
         조건 지우기
       </Button>
     </section>

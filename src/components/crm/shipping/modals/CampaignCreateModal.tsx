@@ -252,8 +252,8 @@ export default function CampaignCreateModal({
                 {/* 카테고리·판매기간 칩은 필드 이름표라 상태 의미가 없다 — 회색 칩(slate-100 위 slate-600, 6.90)으로 둔다
                     (P8 §4). 종전 blue·indigo 두 색은 같은 역할에 서로 다른 hue 였다. */}
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700 mt-2 bg-card p-2 rounded-md">
-                  <span className="flex items-center gap-1 font-medium"><span className="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-600 font-bold">카테고리</span> {newCategory}</span>
-                  <span className="flex items-center gap-1 font-medium"><span className="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-600 font-bold">판매기간</span> {newSalePeriod}</span>
+                  <span className="flex items-center gap-1 font-medium"><span className="text-[10px] bg-slate-100 px-2 py-0.5 rounded text-slate-600 font-bold">카테고리</span> {newCategory}</span>
+                  <span className="flex items-center gap-1 font-medium"><span className="text-[10px] bg-slate-100 px-2 py-0.5 rounded text-slate-600 font-bold">판매기간</span> {newSalePeriod}</span>
                   <span className="flex items-center gap-1 font-medium">
                     <Package className="size-3.5 text-slate-500" aria-hidden="true" />
                     재고: <b>{stockQuantity.toLocaleString()}개</b>
@@ -269,7 +269,7 @@ export default function CampaignCreateModal({
               </div>
               <div>
                 <label htmlFor="campaign-template-create" className="block text-xs font-bold text-slate-600 mb-1.5">거래처 양식</label>
-                <select id="campaign-template-create" value={newTemplate} onChange={e => handleBrandChange(e.target.value)} className="w-full border border-key-edge rounded-xl p-3 text-sm bg-card text-slate-900 focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] bg-(image:--face-key) shadow-key">
+                <select id="campaign-template-create" value={newTemplate} onChange={e => handleBrandChange(e.target.value)} className="w-full border border-key-edge rounded-xl p-3 text-sm bg-card text-slate-900 focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] shadow-key">
                   <option value="" disabled={templateOptions.length > 0}>
                     {templateOptions.length === 0
                       ? (brandLoadError ? '목록을 불러오지 못했습니다. 새로고침' : '발주 브랜드 없음 (거래처에서 수신 이메일 설정)')

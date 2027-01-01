@@ -87,7 +87,7 @@ export function PurchaseOrderPreview({
                         {row.missing.map((m) => (
                           <span
                             key={m}
-                            className="rounded-md border border-status-caution px-1.5 py-0.5 text-[10px] font-semibold text-status-caution-text"
+                            className="rounded-md border border-status-caution px-2 py-0.5 text-[10px] font-semibold text-status-caution-text"
                           >
                             {MISSING_LABEL[m]}
                           </span>

@@ -7,7 +7,7 @@ const twMerge = extendTailwindMerge({
     theme: {
       shadow: [
         "soft-sm", "soft-md", "soft-lg", "soft-hover", "ambient", "overlay",
-        "key", "key-primary", "key-pressed", "well", "thumb",
+        "key", "key-primary", "key-pressed", "well",
       ],
     },
   },

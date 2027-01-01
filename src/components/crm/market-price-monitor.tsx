@@ -502,7 +502,7 @@ export function MarketPriceMonitor({
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 rounded-lg px-3 text-xs flex items-center gap-1.5 border-primary/30 text-primary hover:bg-primary-tint hover:text-primary transition-colors">
+        <Button variant="outline" size="sm" className="h-8 rounded-lg px-3.5 text-xs flex items-center gap-1.5 border-primary/30 text-primary hover:bg-primary-tint hover:text-primary transition-colors">
           <Search className="w-3.5 h-3.5" />
           {/* 「최저가 조회」 → 「가격조회」(오너 지시 2026-08-28) — 매출 상세 내역 헤더가
               한 줄에 들어가게 하는 폭 절감의 일부다. 다이얼로그 안 문구는 그대로 둔다
@@ -776,7 +776,7 @@ export function MarketPriceMonitor({
                         variant="secondary"
                         onClick={() => fetchSingleItem(item, res?.searchedQuery ?? item.searchQuery)} 
                         disabled={isLoading}
-                        className="h-8 text-[11px] px-3"
+                        className="h-8 text-[11px] px-3.5"
                       >
                         {isLoading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <RefreshCw className="w-3 h-3 mr-1"/>} 재조회
                       </Button>
@@ -808,7 +808,7 @@ export function MarketPriceMonitor({
                           variant="secondary"
                           onClick={() => saveAliases(item)}
                           disabled={aliasDraft === undefined || savingAliasRoot === root}
-                          className="h-8 text-[11px] px-3"
+                          className="h-8 text-[11px] px-3.5"
                         >
                           {savingAliasRoot === root ? <Loader2 className="w-3 h-3 animate-spin" /> : "저장"}
                         </Button>
@@ -830,7 +830,7 @@ export function MarketPriceMonitor({
                                 onClick={() => saveAliases(item, suggestion.name)}
                                 disabled={savingAliasRoot === root}
                                 aria-label={`같은 회사로 볼 이름에 「${suggestion.name}」 추가`}
-                                className="h-7 px-2 text-xs"
+                                className="h-7 text-xs"
                               >
                                 {savingAliasRoot === root ? "저장 중" : `「${suggestion.name}」 추가`}
                               </Button>
@@ -948,7 +948,7 @@ export function MarketPriceMonitor({
                                         disabled={labelBusy}
                                         onClick={() => removeLabel(item, fetchedItem)}
                                         title="이 판매 조건의 모든 옵션에서 표시를 지웁니다"
-                                        className="h-6 px-1.5 text-[10px] text-slate-600"
+                                        className="h-6 text-[10px] text-slate-600"
                                       >
                                         표시 취소
                                       </Button>
@@ -961,7 +961,7 @@ export function MarketPriceMonitor({
                                           onClick={() => submitLabel(item, fetchedItem, "SAME", res?.fetchedQuery ?? item.searchQuery)}
                                           aria-label={`${fetchedItem.productName}: 우리 상품과 같은 상품으로 표시`}
                                           title="우리 상품과 같은 상품"
-                                          className={`h-6 px-1.5 text-[10px] ${isExcluded ? "text-slate-500" : ""}`}
+                                          className={`h-6 text-[10px] ${isExcluded ? "text-slate-500" : ""}`}
                                         >
                                           같은 상품
                                         </Button>
@@ -972,7 +972,7 @@ export function MarketPriceMonitor({
                                           onClick={() => submitLabel(item, fetchedItem, "DIFFERENT", res?.fetchedQuery ?? item.searchQuery)}
                                           aria-label={`${fetchedItem.productName}: 우리 상품과 다른 상품으로 표시`}
                                           title="우리 상품과 다른 상품"
-                                          className={`h-6 px-1.5 text-[10px] ${isExcluded ? "text-slate-500" : ""}`}
+                                          className={`h-6 text-[10px] ${isExcluded ? "text-slate-500" : ""}`}
                                         >
                                           다른 상품
                                         </Button>

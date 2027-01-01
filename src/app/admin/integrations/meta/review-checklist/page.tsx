@@ -31,7 +31,7 @@ export default async function MetaReviewChecklistPage() {
                 Meta App Review 체크리스트
               </h1>
             </div>
-            <Button variant="outline" size="sm" className="h-8 rounded-lg text-xs" asChild>
+            <Button variant="outline" size="sm" className="h-8 px-3.5 rounded-lg text-xs" asChild>
               <Link href="/privacy">
                 <ArrowUpRightIcon className="mr-1 size-3.5 text-muted-foreground" />
                 Privacy page

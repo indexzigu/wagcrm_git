@@ -29,7 +29,7 @@ export function SubStageBadge({ status, size = "default", className }: SubStageB
         // `border-border` 를 이 클래스가 눌러 전 상태를 투명으로 맞춘다.
         // ⚠️ 색이 안 변하는 회귀라 눈에 안 띈다: 이 클래스를 빼면 8개 전부에 헤어라인이
         // 생기고 tsc·기존 테스트는 그대로 통과한다. 계약 테스트가 대신 잡는다.
-        size === "default" && "rounded-2xl px-2.5",
+        size === "default" && "rounded-2xl",
         "border-transparent font-medium shadow-none",
         config.bg,
         config.text,
