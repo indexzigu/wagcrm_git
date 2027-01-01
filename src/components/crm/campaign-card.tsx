@@ -186,8 +186,8 @@ const renderSnsIcon = (snsType?: string) => {
  * Campaign card for the StageKanbanBoard.
  *
  * Layout:
- * 1. 셀러명 (truncate, 1줄)
- * 2. 딜명 (truncate, 1줄)
+ * 1. 딜명 (최대 2줄)
+ * 2. 셀러명 · 차수 · 그룹 (1줄)
  * 3. SubStageBadge (세부 상태)
  * 4. 기간 정보 ("MM.DD ~ MM.DD" or "일정 미정", urgency color)
  *
@@ -280,9 +280,10 @@ export function CampaignCard({
       }}
     >
       <div className="px-2.5 pb-2.5 pt-2.5">
-        {/* Header: campaign name with round badge + context menu */}
-        <div className="flex min-w-0 items-center justify-between gap-1 pb-1.5">
-          <div className="flex min-w-0 flex-1 items-center gap-1 text-[12px] font-semibold leading-snug text-foreground">
+        {/* 머리 — 상품명이 한 줄을 다 쓰고(길면 두 줄), 셀러·차수·그룹은 그다음 줄이다.
+            한 줄에 몰면 둘 다 잘려 어느 상품인지 알 수 없었다(오너 승인 2027-01-01). */}
+        <div className="flex min-w-0 items-start justify-between gap-1">
+          <div className="flex min-w-0 flex-1 items-start gap-1.5 text-[13px] font-semibold leading-5 text-foreground">
             {/* 라이브 도트의 초록은 **오너 확정 예외다(2026-07-16) — 토큰으로 정렬하지 말 것.**
                 정본의 ACTIVE 는 청록(--status-active #0F5F67)라 얼핏 "리터럴이 정본에서 갈라진 것"
                 처럼 보이지만 아니다: 이 도트가 말하는 건 생애주기 등급이 아니라 **"지금 살아 움직인다"**
@@ -290,42 +291,12 @@ export function CampaignCard({
                 같은 색이 되어 도트가 배지의 중복이 된다. 심각도 배지 리터럴 정렬(2026-07-16)에서 이 2줄만
                 의도적으로 제외했다 — "일관성"을 이유로 회수하지 말 것. */}
             {campaign.status === "ACTIVE" && (
-              <span className="relative flex h-2 w-2 shrink-0">
+              <span className="relative mt-1.5 flex h-2 w-2 shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
             )}
-            <span className="truncate" title={campaign.dealName}>{campaign.dealName}</span>
-            {campaign.snsType && renderSnsIcon(campaign.snsType)}
-            <span className="truncate text-muted-foreground max-w-[80px]" title={campaign.sellerName}>
-              {campaign.sellerName}
-            </span>
-            {campaign.roundNumber ? (
-              <Badge variant="secondary" size="compact" className="font-semibold bg-slate-100 text-slate-600 border-none shrink-0">
-                {campaign.roundNumber}차
-              </Badge>
-            ) : null}
-            {/* CG-1 그룹 배지(ⓓ): 네이비 틴트 + Boxes. 비인터랙티브 인디케이터(카드 전체가 이미 button). */}
-            {campaign.groupId != null ? (
-              <span
-                title={
-                  typeof campaign.groupMemberCount === "number"
-                    ? `이 셀러의 조합 그룹 · ${campaign.groupMemberCount}건`
-                    : "이 셀러의 조합 그룹"
-                }
-                className={`inline-flex shrink-0 items-center gap-0.5 ${badgeSizeClassName.compact} font-semibold bg-primary/10 text-primary`}
-              >
-                <Boxes className="size-2.5 shrink-0" aria-hidden="true" />
-                {typeof campaign.groupMemberCount === "number"
-                  ? campaign.groupMemberCount
-                  : null}
-                <span className="sr-only">
-                  {typeof campaign.groupMemberCount === "number"
-                    ? `조합 그룹 ${campaign.groupMemberCount}건 소속`
-                    : "조합 그룹 소속"}
-                </span>
-              </span>
-            ) : null}
+            <span className="line-clamp-2 min-w-0 break-keep" title={campaign.dealName}>{campaign.dealName}</span>
           </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -390,6 +361,39 @@ export function CampaignCard({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+
+        <div className="mt-0.5 flex min-w-0 items-center gap-1 text-xs font-medium text-muted-foreground">
+          {campaign.snsType && renderSnsIcon(campaign.snsType)}
+          <span className="min-w-0 truncate" title={campaign.sellerName}>
+            {campaign.sellerName}
+          </span>
+          {campaign.roundNumber ? (
+            <Badge variant="secondary" size="compact" className="font-semibold bg-slate-100 text-slate-600 border-none shrink-0">
+              {campaign.roundNumber}차
+            </Badge>
+          ) : null}
+          {/* CG-1 그룹 배지(ⓓ): 네이비 틴트 + Boxes. 비인터랙티브 인디케이터(카드 전체가 이미 button). */}
+          {campaign.groupId != null ? (
+            <span
+              title={
+                typeof campaign.groupMemberCount === "number"
+                  ? `이 셀러의 조합 그룹 · ${campaign.groupMemberCount}건`
+                  : "이 셀러의 조합 그룹"
+              }
+              className={`inline-flex shrink-0 items-center gap-0.5 ${badgeSizeClassName.compact} font-semibold bg-primary/10 text-primary`}
+            >
+              <Boxes className="size-2.5 shrink-0" aria-hidden="true" />
+              {typeof campaign.groupMemberCount === "number"
+                ? campaign.groupMemberCount
+                : null}
+              <span className="sr-only">
+                {typeof campaign.groupMemberCount === "number"
+                  ? `조합 그룹 ${campaign.groupMemberCount}건 소속`
+                  : "조합 그룹 소속"}
+              </span>
+            </span>
+          ) : null}
+        </div>
 
         {/* Date range & Channel Badge */}
         <div className="flex items-center gap-1.5 mt-2">

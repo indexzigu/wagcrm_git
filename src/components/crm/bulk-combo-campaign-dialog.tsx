@@ -288,7 +288,7 @@ export function BulkComboCampaignDialog({
                   onOpen={() => setIsSellerSearchOpen(true)}
                   selectedContent={
                     <SellerIdentityInfo
-                      sellerName={sellerLabel || "로딩 중..."}
+                      sellerName={sellerLabel || "불러오는 중"}
                       snsHandle={selectedSeller?.snsHandle ?? null}
                       snsType={selectedSeller?.snsType ?? null}
                       variant="heading"

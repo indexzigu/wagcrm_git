@@ -594,16 +594,23 @@ describe("CalendarView 바 색 — 끝난 판매는 물러난다 (2026-12-28 시
     );
   }
 
-  it("판매중은 진한 채움, 끝난 네 상태는 흰 글자를 쓰지 않는 옅은 채움이다", () => {
+  it("예정은 점선, 판매중은 옅은 청록, 끝난 네 상태는 같은 회색이다 — 흰 글자는 쓰지 않는다", () => {
     const bars = renderAll();
-    expect([...bars.get("ACTIVE")!.classList]).toEqual(
-      expect.arrayContaining(["bg-status-active", "text-white"]),
-    );
+    expect([...bars.get("ACTIVE")!.classList]).toContain("bg-status-active/15");
+    expect([...bars.get("PROPOSAL")!.classList]).toContain("border-dashed");
+    expect(toneClasses(bars.get("PREPARATION")!)).toEqual(toneClasses(bars.get("PROPOSAL")!));
     for (const status of FINISHED) {
-      const classes = [...bars.get(status)!.classList];
-      expect(classes, status).not.toContain("text-white");
-      expect(classes, status).toContain("border");
+      expect(toneClasses(bars.get(status)!), status).toEqual(toneClasses(bars.get("CLOSED")!));
     }
+    // 드랍은 끝난 판매와 같은 회색 채움이 아니다 — 취소선이 가른다.
+    expect([...bars.get("DROPPED")!.classList]).toContain("line-through");
+    for (const status of statuses) expect([...bars.get(status)!.classList], status).not.toContain("text-white");
+  });
+
+  it("판매중인 바만 끝나는 주에 「마감」을 단다", () => {
+    const bars = renderAll();
+    expect(bars.get("ACTIVE")).toHaveTextContent(/마감$/);
+    expect(bars.get("PREPARATION")).not.toHaveTextContent(/마감$/);
   });
 
   it("겹친 일정의 테는 끝난 판매에서만 얇다", () => {
@@ -614,13 +621,14 @@ describe("CalendarView 바 색 — 끝난 판매는 물러난다 (2026-12-28 시
     }
   });
 
-  it("범례 표식은 여덟 상태 모두 바와 같은 채움·테두리다", () => {
-    const bars = renderAll();
-    for (const status of statuses) {
-      const swatch = [...document.querySelectorAll("span.inline-flex")]
-        .find((el) => el.textContent === campaignStatusLabels[status])!
-        .querySelector("span")!;
-      expect(toneClasses(swatch), status).toEqual(toneClasses(bars.get(status)!));
-    }
+  it("자료를 기다리는 동안에는 앞 달 바를 남기지 않는다", () => {
+    render(
+      <CalendarView
+        month="2026-07"
+        loading
+        campaigns={[campaign({ id: "x", startDate: "2026-07-06T00:00:00.000Z", endDate: "2026-07-08T00:00:00.000Z" })]}
+      />,
+    );
+    expect(screen.queryByTitle(/\(.+\)$/)).toBeNull();
   });
 });

@@ -8,6 +8,7 @@ import { buildTrackingUrl, type ClaimType } from '@/lib/order-converter/claim-de
 import { RefreshCw, XIcon, Inbox } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DataEmpty } from '@/components/ui/empty';
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 // order-dashboard.tsx:389-406 getProductStatusBadge와 동일한 클래스 팔레트를 재사용한다.
 // (baseClass + bg/text/border 조합, shadcn Badge 미사용 관례를 그대로 따름)
@@ -282,7 +283,7 @@ export default function ClaimList({ campaignNameFilter, orderIdsFilter, unmatche
       </div>
 
       {isLoading && claims.length === 0 ? (
-        <div className="p-8 text-center text-sm text-slate-500">불러오는 중...</div>
+        <ListSkeleton label="반품·교환 불러오는 중" rows={3} rowClassName="h-24 rounded-xl" />
       ) : filteredClaims.length === 0 ? (
         <DataEmpty icon={Inbox} title="해당 조건의 반품·교환 건 없음" bordered={false} className="py-8" />
       ) : (

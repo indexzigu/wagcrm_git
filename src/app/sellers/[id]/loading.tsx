@@ -1,10 +1,9 @@
-import { Loader2 } from "lucide-react";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 export default function Loading() {
   return (
-    <div className="flex h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
-      <Loader2 className="size-4 animate-spin" />
-      분석 리포트 불러오는 중…
+    <div className="mx-auto w-full max-w-5xl p-6">
+      <ListSkeleton label="분석 리포트 불러오는 중" rows={5} rowClassName="h-20 rounded-xl" />
     </div>
   );
 }

@@ -185,7 +185,7 @@ export function DealCreationForm({ onSuccess, onCancel }: DealCreationFormProps)
               <EntityIdentity
                 variant="heading"
                 parts={[
-                  { label: "거래처", value: partnerName || "로딩 중..." },
+                  { label: "거래처", value: partnerName || "불러오는 중" },
                   ...(partnerType ? [{ label: "유형", value: partnerType }] : []),
                 ]}
               />

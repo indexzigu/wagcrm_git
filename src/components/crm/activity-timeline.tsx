@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CommentInput } from "./comment-input";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 // --- Types ---
 
@@ -219,7 +220,7 @@ export function ActivityTimeline({
   const isEmpty = timelineItems.length === 0;
 
   if (loading && isEmpty) {
-    return <p className="text-xs text-muted-foreground">불러오는 중...</p>;
+    return <ListSkeleton label="활동 기록 불러오는 중" rows={3} />;
   }
 
   return (

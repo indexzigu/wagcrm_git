@@ -10,6 +10,7 @@ import { DataLoadError } from "@/components/ui/empty";
 import { SearchableDropdown } from "@/components/crm/searchable-dropdown";
 import { PriceSheetStatusBadge } from "./status-badge";
 import { UploadCloudIcon, FileSpreadsheetIcon, ImageIcon, FileTextIcon, PresentationIcon, PaperclipIcon } from "lucide-react";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 const NONE_PARTNER_OPTION = { id: "__none__", name: "지정 안 함" };
 
@@ -198,7 +199,7 @@ export function PriceSheetList() {
               retrying={loading}
             />
           ) : loading ? (
-            <p className="text-sm text-muted-foreground">불러오는 중...</p>
+            <ListSkeleton label="가격표 목록 불러오는 중" rows={4} rowClassName="h-14" />
           ) : sheets.length === 0 ? (
             <p className="text-sm text-muted-foreground">업로드된 가격표 없음</p>
           ) : (

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { SellersPanel, type SellerPanelData } from "../sellers-panel";
 
 // --- Mocks ---
@@ -159,6 +160,14 @@ function renderSellersPanel(
   return render(<SellersPanel {...defaultProps} {...props} />);
 }
 
+// 팔로워 수는 맨 위 숫자로 보이고, 고치는 칸은 더보기 메뉴에서 연다.
+async function openFollowersField() {
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+  await user.click(screen.getByRole("button", { name: "셀러 메뉴 더보기" }));
+  await user.click(await screen.findByRole("menuitem", { name: "팔로워 수 고치기" }));
+  await screen.findByRole("spinbutton");
+}
+
 describe("SellersPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -174,8 +183,7 @@ describe("SellersPanel", () => {
       renderSellersPanel();
 
       expect(screen.getByText("이름")).toBeInTheDocument();
-      expect(screen.getByText("SNS 유형")).toBeInTheDocument();
-      expect(screen.getByText("SNS 핸들")).toBeInTheDocument();
+      expect(screen.getByText("Instagram 계정")).toBeInTheDocument();
       expect(screen.getByText("팔로워")).toBeInTheDocument();
       expect(screen.getByText("카테고리")).toBeInTheDocument();
     });
@@ -191,7 +199,7 @@ describe("SellersPanel", () => {
     it("displays campaignCount as read-only computed field", () => {
       renderSellersPanel();
 
-      const labels = screen.getAllByText("캠페인 수");
+      const labels = screen.getAllByText("캠페인");
       expect(labels.length).toBeGreaterThanOrEqual(1);
     });
 
@@ -210,19 +218,31 @@ describe("SellersPanel", () => {
       expect(labels.length).toBe(0);
     });
 
-    it("displays followerGrowthRate as read-only computed field", () => {
+    it("팔로워 성장률을 팔로워 수 옆에 보인다", async () => {
+      const base = createDefaultFetchMock();
+      const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+      global.fetch = (
+        vi.fn().mockImplementation((url: string) =>
+          url.includes("/history")
+            ? Promise.resolve({
+                ok: true,
+                json: () =>
+                  Promise.resolve({
+                    snapshots: [
+                      { id: "s1", snapshotDate: daysAgo(20), followersCount: 100000 },
+                      { id: "s2", snapshotDate: daysAgo(1), followersCount: 150000 },
+                    ],
+                  }),
+              })
+            : base(url),
+        )
+      );
       renderSellersPanel();
 
-      const labels = screen.getAllByText("팔로워 성장률");
-      expect(labels.length).toBeGreaterThanOrEqual(1);
+      const followers = screen.getByText("팔로워").closest("div")!;
+      await waitFor(() => expect(followers).toHaveTextContent(/150,000\s*\+50/));
     });
 
-    it("renders snsType field as select dropdown (Requirement 6.10)", () => {
-      renderSellersPanel();
-
-      const instagramLabels = screen.getAllByText("Instagram");
-      expect(instagramLabels.length).toBeGreaterThanOrEqual(1);
-    });
   });
 
   describe("Edit mode transitions (Requirement 6.5)", () => {
@@ -238,12 +258,10 @@ describe("SellersPanel", () => {
       expect(input).toHaveValue("minsu_beauty");
     });
 
-    it("switches to edit mode for numeric field (currentFollowers)", () => {
+    it("switches to edit mode for numeric field (currentFollowers)", async () => {
       renderSellersPanel();
 
-      const followersButton = screen.getByText("150,000").closest("button");
-      expect(followersButton).toBeInTheDocument();
-      fireEvent.click(followersButton!);
+      await openFollowersField();
 
       const input = screen.getByRole("spinbutton");
       expect(input).toBeInTheDocument();
@@ -485,8 +503,7 @@ describe("SellersPanel", () => {
 
       renderSellersPanel();
 
-      const followersButton = screen.getByText("150,000").closest("button");
-      fireEvent.click(followersButton!);
+      await openFollowersField();
 
       const input = screen.getByRole("spinbutton");
       fireEvent.change(input, { target: { value: "200000" } });

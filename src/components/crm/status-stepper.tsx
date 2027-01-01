@@ -104,8 +104,6 @@ export type StatusStepperProps = {
   currentStatus: CampaignStatus;
   campaignId: string;
   onStatusChanged: (updated: CampaignRow) => void;
-  onDrop?: () => void;
-  showDropButton?: boolean;
   visibleStatuses?: CampaignStatus[];
 };
 
@@ -117,8 +115,6 @@ export function StatusStepper({
   currentStatus,
   campaignId,
   onStatusChanged,
-  onDrop,
-  showDropButton = false,
   visibleStatuses,
 }: StatusStepperProps) {
   const [isLoading, setIsLoading] = useState(false);
@@ -194,7 +190,9 @@ export function StatusStepper({
               "relative flex flex-col items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-colors min-w-0 flex-1",
               // Active step
               step.state === "active" &&
-                "bg-primary text-primary-foreground",
+                (step.status === "DROPPED"
+                  ? "bg-status-urgent-bg text-status-urgent-text"
+                  : "bg-primary text-primary-foreground"),
               // Completed step
               step.state === "completed" &&
                 step.isInteractive &&
@@ -225,26 +223,6 @@ export function StatusStepper({
             </span>
           </button>
         ))}
-
-        {/* 드랍 처리 — 8번째 단계로 스테퍼 끝에 배치 */}
-        {showDropButton && onDrop ? (
-          currentStatus === "DROPPED" ? (
-            <div
-              className="relative flex flex-col items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium min-w-0 flex-1 bg-status-urgent text-white"
-            >
-              <span className="truncate">드랍</span>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onDrop}
-              className="relative flex flex-col items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-colors min-w-0 flex-1 bg-status-urgent-bg text-status-urgent-text border border-status-urgent/20 hover:border-status-urgent/40 cursor-pointer"
-              aria-label="드랍 처리 (8/8)"
-            >
-              <span className="truncate">드랍</span>
-            </button>
-          )
-        ) : null}
       </div>
 
       {/* Backward navigation confirmation dialog */}

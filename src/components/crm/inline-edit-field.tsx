@@ -72,6 +72,8 @@ export type InlineEditFieldProps = {
    * (`주민등록번호`) 좁은 칸에서 함께 깨지므로, 호출부는 전체폭 레이아웃을 함께 써야 한다.
    */
   preserveValueText?: boolean;
+  /** 처음 나타날 때 바로 입력 상태로 연다 — 「빈 항목 추가」 버튼이 이 칸을 불러냈을 때. */
+  autoEdit?: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -94,8 +96,9 @@ export function InlineEditField({
   badgeText,
   actionButton,
   preserveValueText = false,
+  autoEdit = false,
 }: InlineEditFieldProps) {
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(autoEdit && (fieldType === "text" || fieldType === "number"));
   const [draft, setDraft] = useState(value);
   const [optimisticValue, setOptimisticValue] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -262,6 +265,7 @@ export function InlineEditField({
           value={displayVal}
           onValueChange={(newVal) => handleSave(newVal)}
           disabled={isSaving}
+          defaultOpen={autoEdit}
         >
           {/* 이름 = 「필드 제목 + 현재 값」 — 값 표시(span)를 함께 가리켜 보이는 값도 이름에 남긴다.
               (트리거 자신을 가리키면 combobox 는 내용으로 이름을 만들지 않아 값이 빠진다 — jsdom 실측.) */}
@@ -297,6 +301,7 @@ export function InlineEditField({
         onSave={handleSave}
         isSaving={isSaving}
         className={className}
+        autoOpen={autoEdit}
       />
     );
   }
@@ -355,7 +360,7 @@ export function InlineEditField({
           disabled={isSaving}
           aria-label={`${label} 수정`}
           title={shownText}
-          className="flex w-full min-w-0 items-center justify-end gap-1.5 rounded px-0 py-0.5 text-xs text-foreground transition-colors hover:bg-transparent"
+          className="flex min-h-6 w-full min-w-0 items-center justify-end gap-1.5 rounded px-0 py-0.5 text-xs text-foreground transition-colors hover:bg-transparent"
         >
           <Pencil className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover/field:opacity-100 transition-opacity" />
           {badgeText && (
@@ -390,6 +395,7 @@ type SearchableSelectFieldProps = {
   onSave: (value: string) => Promise<void>;
   isSaving: boolean;
   className?: string;
+  autoOpen?: boolean;
 };
 
 function SearchableSelectField({
@@ -399,8 +405,9 @@ function SearchableSelectField({
   onSave,
   isSaving,
   className,
+  autoOpen = false,
 }: SearchableSelectFieldProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpen);
   const [search, setSearch] = useState("");
   const labelId = useId();
   const triggerId = useId();

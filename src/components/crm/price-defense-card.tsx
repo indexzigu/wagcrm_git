@@ -195,6 +195,14 @@ export function PriceDefenseLegend({ counts }: { counts: PriceOverview["counts"]
   );
 }
 
+/**
+ * 위반이 0건이어도 그대로 믿을 수 없는가 — 가격 소스 경고·못 한 점검·검토 대기.
+ * 「비교불가」(비교할 가격이 원래 없는 상품)는 늘 있는 상태라 넣지 않는다.
+ */
+export function isPriceCheckUnsettled(data: PriceOverview | null): boolean {
+  return Boolean(data && (sourceWarning(data.sourceHealth) || (data.staleCount ?? 0) > 0 || data.counts.review > 0));
+}
+
 // bare 표현부 — Card·제목 없이 로딩/위반목록/안심문구/오류만. 탭 패널이 직접 소비한다.
 export function PriceDefenseBody({ data, loading, error, refetch }: PriceOverviewState) {
   if (loading) {

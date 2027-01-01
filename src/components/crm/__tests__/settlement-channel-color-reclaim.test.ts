@@ -85,7 +85,7 @@ describe("D2 후속 — 정산 패널: 인디고 회수", () => {
   });
 
   it("회차 배지는 무채색이고 자매 표면(campaign-card)과 같은 Badge 컴포넌트를 쓴다", () => {
-    const badge = slice(SIDE_PANEL, "{campaign.roundNumber ? (", ") : null}");
+    const badge = slice(SIDE_PANEL, "const headerRound = campaign.roundNumber ? (", ") : null}");
     expect(badge).toContain("<Badge");
     expect(badge).toContain("bg-slate-100");
     expect(badge).toContain("text-slate-600");

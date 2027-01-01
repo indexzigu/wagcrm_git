@@ -1,18 +1,14 @@
 "use client";
 
-import {
-  AlertTriangle,
-  ArrowRight,
-  CalendarClock,
-  CheckCircle2,
-} from "lucide-react";
+import { AlertTriangle, CalendarClock } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { ScheduleGapBriefing } from "@/lib/schedule-gap-briefing";
 
 /**
- * 매출 공백(확정 캠페인이 하루도 없는 구간) 요약 스트립.
- * 오늘부터 롤링 윈도우 신호라 월 이동과 무관 — 그리드 밖 헤더 영역에 상시 노출한다.
- * 가장 임박한 공백 1건을 클릭하면 그 구간이 속한 달로 점프한다.
+ * 매출 공백(확정 캠페인이 하루도 없는 구간) 표시 — 달력 도구줄 안의 작은 버튼 하나.
+ * 오늘부터 이어지는 신호라 월 이동과 무관하고, 누르면 가장 임박한 공백이 있는 달로 간다.
+ * 공백이 없으면 아무것도 그리지 않는다(정상은 조용히). 자세한 내용은 설명창이 말한다.
  */
 export function ScheduleGapSummaryStrip({
   briefing,
@@ -22,50 +18,42 @@ export function ScheduleGapSummaryStrip({
   onJumpToMonth: (month: string) => void;
 }) {
   const { gaps, summary } = briefing;
-
-  if (summary.gapCount === 0) {
-    return (
-      <div className="flex items-center gap-2 rounded-xl border border-status-success/20 bg-status-success-bg px-3.5 py-2.5 text-xs text-status-success">
-        <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-        <span className="font-semibold">향후 일정에 매출 공백 없음</span>
-        <span className="opacity-85">모든 기간에 확정 캠페인이 있습니다.</span>
-      </div>
-    );
-  }
+  if (summary.gapCount === 0) return null;
 
   const worst = gaps[0];
   const isRisky = summary.riskyGapCount > 0;
+  const [, month, day] = worst.startDate.slice(0, 10).split("-").map(Number);
+  const startLabel = worst.daysFromNow <= 0 ? "오늘부터 매출 공백" : `${month}/${day}부터 매출 공백`;
+  const Icon = isRisky ? AlertTriangle : CalendarClock;
 
   return (
-    <button
-      type="button"
-      onClick={() => onJumpToMonth(worst.startDate.slice(0, 7))}
-      className={cn(
-        "flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border px-3.5 py-2.5 text-left text-xs transition-colors",
-        isRisky
-          ? "border-status-urgent/25 bg-status-urgent-bg text-status-urgent-text hover:bg-status-urgent-bg/70"
-          : "border-status-caution/25 bg-status-caution-bg text-status-caution hover:bg-status-caution-bg/70",
-      )}
-    >
-      {isRisky ? (
-        <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-      ) : (
-        <CalendarClock className="size-4 shrink-0" aria-hidden="true" />
-      )}
-      <span className="font-semibold">
-        매출 공백 {summary.gapCount}건
-        {isRisky ? ` · 긴급 ${summary.riskyGapCount}건` : ""}
-      </span>
-      <span className="opacity-85">
-        가장 임박 {worst.label} (
-        {worst.daysFromNow <= 0 ? "오늘" : `${worst.daysFromNow}일 후`})
-      </span>
-      {worst.actionLabel && (
-        <span className="ml-auto flex shrink-0 items-center gap-1 font-semibold">
-          {worst.actionLabel}
-          <ArrowRight className="size-3" aria-hidden="true" />
-        </span>
-      )}
-    </button>
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            onClick={() => onJumpToMonth(worst.startDate.slice(0, 7))}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
+              isRisky
+                ? "bg-status-urgent-bg text-status-urgent-text hover:bg-status-urgent-bg/70"
+                : "bg-status-caution-bg text-status-caution-text hover:bg-status-caution-bg/70",
+            )}
+          >
+            <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+            {startLabel}
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">
+          <p>
+            가장 임박 {worst.label} ({worst.daysFromNow <= 0 ? "오늘" : `${worst.daysFromNow}일 후`})
+          </p>
+          <p>
+            매출 공백 {summary.gapCount}건{isRisky ? `, 긴급 ${summary.riskyGapCount}건` : ""}
+          </p>
+          {worst.actionLabel ? <p>{worst.actionLabel}</p> : null}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
