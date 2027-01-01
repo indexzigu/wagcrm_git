@@ -493,7 +493,7 @@ export function CampaignDealsTable({
               disabled={loadingOptions}
             >
               <option value="" disabled>
-                {loadingOptions ? "판매 조건 목록 로딩 중..." : "+ 옵션 품목 추가"}
+                {loadingOptions ? "판매 조건 불러오는 중" : "+ 옵션 품목 추가"}
               </option>
               {availableOptionGroups.length > 1
                 ? availableOptionGroups.map((group) => (

@@ -2,7 +2,7 @@
 
 // ---------------------------------------------------------------------------
 import { Button } from "@/components/ui/button";
-import { Link2 } from "lucide-react";
+import { DefinitionRow } from "./definition-row";
 import { SellerIdentityInfo } from "./seller-identity-info";
 
 // ---------------------------------------------------------------------------
@@ -32,53 +32,18 @@ export function SellerLinkSection({
   fitLevel,
   onLinkSeller,
 }: SellerLinkSectionProps) {
-  // Empty state when no seller is linked
-  if (!sellerId) {
-    return (
-      <div className="space-y-2 rounded-2xl border border-border bg-card p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <h3 className="text-xs font-semibold text-foreground">연결된 셀러</h3>
-          </div>
-          {onLinkSeller && (
-            <Button
-              variant="outline"
-              className="h-6 text-[10px] px-2 py-0 gap-0.5 rounded-md border-border/70 text-muted-foreground inline-flex items-center"
-              onClick={onLinkSeller}
-            >
-              <Link2 className="size-2.5" />
-              <span>연결</span>
-            </Button>
-          )}
-        </div>
-        <div className="flex items-center justify-center rounded-lg border border-dashed border-border/70 p-6">
-          <p className="text-xs text-muted-foreground">
-            연결된 셀러 없음
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-2 rounded-2xl border border-border bg-card p-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h3 className="text-xs font-semibold text-foreground">연결된 셀러</h3>
-        </div>
-        {onLinkSeller && (
-          <Button
-            variant="outline"
-            className="h-6 text-[10px] px-2 py-0 gap-0.5 rounded-md border-border/70 text-muted-foreground inline-flex items-center"
-            onClick={onLinkSeller}
-          >
-            <Link2 className="size-2.5" />
-            <span>연결</span>
+    <DefinitionRow
+      label="셀러"
+      action={
+        onLinkSeller ? (
+          <Button variant="ghost" size="sm" aria-label={sellerId ? "셀러 바꾸기" : "셀러 연결"} onClick={onLinkSeller}>
+            {sellerId ? "바꾸기" : "연결"}
           </Button>
-        )}
-      </div>
-
-      <div className="flex items-center justify-between rounded-xl border border-border/50 bg-white hover:bg-slate-50/50 transition-colors p-3">
+        ) : null
+      }
+    >
+      {sellerId ? (
         <SellerIdentityInfo
           sellerName={sellerName}
           snsType={snsType}
@@ -87,7 +52,9 @@ export function SellerLinkSection({
           fitLevel={fitLevel}
           variant="compact"
         />
-      </div>
-    </div>
+      ) : (
+        <span className="text-muted-foreground">없음</span>
+      )}
+    </DefinitionRow>
   );
 }

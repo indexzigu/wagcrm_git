@@ -27,6 +27,7 @@ import {
   type DealGroupOverride,
   type PartnerOption,
 } from "@/lib/price-sheet/grouping";
+import { ListPageSkeleton } from "@/components/crm/list-skeleton";
 
 export type PriceSheetData = {
   id: string;
@@ -253,11 +254,7 @@ export function PriceSheetDetail({ priceSheetId }: { priceSheetId: string }) {
   };
 
   if (loading) {
-    return (
-      <CrmShell>
-        <p className="p-8 text-sm text-muted-foreground">불러오는 중...</p>
-      </CrmShell>
-    );
+    return <ListPageSkeleton label="가격표 불러오는 중" />;
   }
 
   if (!sheet) {

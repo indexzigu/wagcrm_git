@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, FileSpreadsheet, Loader2 } from "lucide-react";
+import { Check, FileSpreadsheet } from "lucide-react";
 import { DataEmpty } from "@/components/ui/empty";
 import {
   settlementCheckboxCol,
@@ -17,6 +17,7 @@ import {
   resolveSlotBadgeText,
 } from "@/lib/tax-filing-board";
 import { getSettlementProgress } from "@/lib/settlement-progress";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 
 /**
@@ -167,10 +168,12 @@ export function SettlementTable({
     <div className="relative flex min-h-[120px] flex-col">
 
       {loading ? (
-        <div className="flex flex-1 items-center justify-center py-16 text-sm text-muted-foreground">
-          <Loader2 className="mr-2 size-5 animate-spin text-primary" />
-          정산 목록 로딩 중...
-        </div>
+        <ListSkeleton
+          label="정산 목록 불러오는 중"
+          rows={4}
+          rowClassName="h-10"
+          className="rounded-xl border border-border bg-card p-4"
+        />
       ) : campaigns.length === 0 ? (
         <div className="flex flex-1 items-center justify-center py-16">
           <DataEmpty icon={FileSpreadsheet} title="정산중 캠페인 없음" bordered={false} />

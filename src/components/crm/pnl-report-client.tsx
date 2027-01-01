@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { InfoIcon } from "lucide-react";
+import { ChevronDown, InfoIcon } from "lucide-react";
 
 import { CrmShell } from "./crm-shell";
 import { PnlWaterfallCard } from "./pnl-waterfall";
@@ -20,6 +20,7 @@ import {
   AlertTitle,
 } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { HelpTip } from "./help-tip";
 import { resolveProfitTone, PROFIT_TONE_TEXT_DENSE } from "@/lib/profit-tone";
 import { salesChannelLabels } from "@/lib/crm-types";
 import {
@@ -114,6 +115,17 @@ function channelLabel(channel: string): string {
   return displayLabel(salesChannelLabels, channel);
 }
 
+const TAX_BASIS_HELP =
+  "세금은 CRM의 영업이익만으로 넉넉하게 잡은 예상 충당금입니다. 다른 소득, 필요경비, 소득공제, 세액공제는 넣지 않았고, 2025년 실제 신고 내용도 세율에 반영하지 않았습니다.";
+
+/** 안 드는 달이 많은 비용 칸 — 그 해 모든 캠페인이 0 이면 칸을 접고 접었다는 사실을 머리에 적는다. */
+const OPTIONAL_COST_COLUMNS = [
+  { key: "sellerPayout", label: "셀러지급액" },
+  { key: "deductedTax", label: "공제세액" },
+  { key: "operatingExpense", label: "운영비" },
+  { key: "miscExpense", label: "기타비용" },
+] as const;
+
 /**
  * 계산 근거 시트의 한 줄.
  *
@@ -205,6 +217,19 @@ export function PnlReportClient({ report, years }: PnlReportClientProps) {
     return Array.from(grouped.values()).sort((a, b) => b.month.localeCompare(a.month));
   }, [report.campaigns]);
 
+  // 접은 달 — 기본은 모두 펼침. 접어도 월 합계는 머리 줄에 남는다.
+  const [collapsedMonths, setCollapsedMonths] = useState<ReadonlySet<string>>(new Set());
+  const toggleMonth = (month: string) =>
+    setCollapsedMonths((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(month)) next.add(month);
+      return next;
+    });
+  const isAllZero = (key: (typeof OPTIONAL_COST_COLUMNS)[number]["key"]) =>
+    report.campaigns.every((row) => Math.round(row[key]) === 0);
+  const shownCosts = OPTIONAL_COST_COLUMNS.filter((column) => !isAllZero(column.key));
+  const hiddenCosts = OPTIONAL_COST_COLUMNS.filter((column) => isAllZero(column.key));
+
   const maxChartValue = Math.max(
     0,
     ...report.monthly.map((row) => Math.abs(row.preTaxOperatingProfit)),
@@ -244,7 +269,10 @@ export function PnlReportClient({ report, years }: PnlReportClientProps) {
               </Badge>
             </div>
             <div className="flex flex-col items-start gap-1 text-xs text-muted-foreground md:items-end">
-              <span>{report.taxRules.label}</span>
+              <span className="flex items-center gap-0.5">
+                {report.taxRules.label}
+                <HelpTip label="세금 계산 기준" text={TAX_BASIS_HELP} />
+              </span>
               <span>
                 귀속 {report.taxRules.incomeYear}년 · 신고 {report.taxRules.filingYear}년
               </span>
@@ -258,18 +286,6 @@ export function PnlReportClient({ report, years }: PnlReportClientProps) {
           >
             <div className="flex flex-col gap-5">
               <PnlWaterfallCard totals={totals} effectiveTaxRate={taxEstimate.effectiveTaxRate} />
-
-              <Alert>
-                <InfoIcon />
-                <AlertTitle>세금 계산 기준</AlertTitle>
-                <AlertDescription>
-                  과세표준은 CRM상 영업이익을 보수적으로 사용합니다. 외부
-                  소득, 필요경비, 소득공제, 세액공제는 반영하지 않은 예상
-                  충당금입니다. 2025 실제 신고와 부가세 구조는 검토했지만, 상반기
-                  영업 비중이 낮아 현재 추정 세율을 직접 보정하는 기준으로는
-                  반영하지 않았습니다.
-                </AlertDescription>
-              </Alert>
 
               <Card className="rounded-lg">
                 <CardHeader>
@@ -333,119 +349,143 @@ export function PnlReportClient({ report, years }: PnlReportClientProps) {
                 </CardContent>
               </Card>
 
-              <Card className="rounded-lg">
-                <CardHeader>
+              <Card className="gap-0 overflow-hidden rounded-lg p-0">
+                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
                   <CardTitle>캠페인별 손익</CardTitle>
-                  <CardDescription>
-                    진행 월별로 구분했습니다. 행을 선택하면 계산 근거를 확인합니다.
-                  </CardDescription>
+                  {report.campaigns.length > 0 && hiddenCosts.length > 0 ? (
+                    <span className="text-xs text-muted-foreground">
+                      모두 0원이라 숨긴 칸: {hiddenCosts.map((column) => column.label).join(", ")}
+                    </span>
+                  ) : null}
                 </CardHeader>
-                <CardContent>
-                  <div className="flex flex-col gap-4">
-                    {campaignsByMonth.map((monthGroup) => (
-                      <div key={monthGroup.month} className="overflow-hidden rounded-lg border">
-                        <div className="flex flex-col gap-2 border-b bg-muted/30 px-4 py-3 md:flex-row md:items-center md:justify-between">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold text-foreground">
-                              {monthGroup.month.replace("-", "년 ")}월
-                            </span>
-                            <Badge variant="outline">{monthGroup.rows.length}건</Badge>
-                          </div>
-                          <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-                            <span>세전 {formatKRW(monthGroup.preTaxOperatingProfit)}원</span>
-                            <span>세후 {formatKRW(monthGroup.afterTaxOperatingProfit)}원</span>
-                          </div>
-                        </div>
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead className="min-w-[220px]">캠페인명</TableHead>
-                              <TableHead>기간</TableHead>
-                              <TableHead className="text-right">총거래액</TableHead>
-                              <TableHead className="text-right">수수료매출</TableHead>
-                              <TableHead className="text-right">셀러지급액</TableHead>
-                              <TableHead className="text-right">공제세액</TableHead>
-                              <TableHead className="text-right">운영비</TableHead>
-                              <TableHead className="text-right">기타비용</TableHead>
-                              {/* 결과 블록 시작 — 구성요소(매출·비용)와 결론(순이익·이익률)을
-                                  헤어라인 하나로 가른다. 열이 9개라 경계가 없으면 눈이 "어디까지가
-                                  재료이고 어디부터가 답인가"를 매 행 다시 찾는다. */}
-                              <TableHead className="border-l text-right">영업이익</TableHead>
-                              <TableHead className="text-right">당기순이익(추정)</TableHead>
-                              <TableHead className="text-right">이익률</TableHead>
+                <CardContent className="p-0">
+                  {campaignsByMonth.length === 0 ? (
+                    <p className="px-4 py-10 text-center text-sm text-muted-foreground">완료된 캠페인 없음</p>
+                  ) : (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="min-w-[220px] pl-4">캠페인명</TableHead>
+                          <TableHead>기간</TableHead>
+                          <TableHead className="text-right">총거래액</TableHead>
+                          <TableHead className="text-right">수수료매출</TableHead>
+                          {shownCosts.map((column) => (
+                            <TableHead key={column.key} className="text-right">
+                              {column.label}
+                            </TableHead>
+                          ))}
+                          {/* 결과 블록 시작 — 구성요소(매출·비용)와 결론(순이익·이익률)을
+                              헤어라인 하나로 가른다. 경계가 없으면 눈이 "어디까지가 재료이고
+                              어디부터가 답인가"를 매 행 다시 찾는다. */}
+                          <TableHead className="border-l text-right">영업이익</TableHead>
+                          <TableHead className="text-right">당기순이익(추정)</TableHead>
+                          <TableHead className="pr-4 text-right">이익률</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      {campaignsByMonth.map((monthGroup) => {
+                        const open = !collapsedMonths.has(monthGroup.month);
+                        const monthPreTone = resolveProfitTone(monthGroup.preTaxOperatingProfit);
+                        const monthAfterTone = resolveProfitTone(monthGroup.afterTaxOperatingProfit);
+                        return (
+                          <TableBody key={monthGroup.month} className="border-b last:border-b-0">
+                            <TableRow className="bg-muted/40 hover:bg-muted/40">
+                              <TableHead scope="rowgroup" colSpan={4 + shownCosts.length} className="h-10 pl-2">
+                                <button
+                                  type="button"
+                                  aria-expanded={open}
+                                  onClick={() => toggleMonth(monthGroup.month)}
+                                  className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                                >
+                                  <ChevronDown
+                                    aria-hidden="true"
+                                    className={cn(
+                                      "size-4 text-muted-foreground transition-transform motion-reduce:transition-none",
+                                      !open && "-rotate-90",
+                                    )}
+                                  />
+                                  {monthGroup.month.replace("-", "년 ")}월
+                                  <span className="text-xs font-normal text-muted-foreground">
+                                    {monthGroup.rows.length}건
+                                  </span>
+                                </button>
+                              </TableHead>
+                              <TableCell className={cn("border-l text-right font-semibold tabular-nums", monthPreTone && PROFIT_TONE_TEXT_DENSE[monthPreTone])}>
+                                {formatKRW(monthGroup.preTaxOperatingProfit)}
+                              </TableCell>
+                              <TableCell className={cn("text-right font-semibold tabular-nums", monthAfterTone && PROFIT_TONE_TEXT_DENSE[monthAfterTone])}>
+                                {formatKRW(monthGroup.afterTaxOperatingProfit)}
+                              </TableCell>
+                              <TableCell />
                             </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {monthGroup.rows.map((row) => {
-                              const preTaxTone = resolveProfitTone(row.preTaxOperatingProfit);
-                              const afterTaxTone = resolveProfitTone(row.afterTaxOperatingProfit);
-                              return (
-                              <TableRow
-                                key={row.id}
-                                className="cursor-pointer"
-                                tabIndex={0}
-                                onClick={() => setSelectedCampaign(row)}
-                                onKeyDown={(event) => {
-                                  if (event.key === "Enter" || event.key === " ") {
-                                    event.preventDefault();
-                                    setSelectedCampaign(row);
-                                  }
-                                }}
-                              >
-                                {/* 손익 리포트의 초점은 숫자다 — 이름 칸은 배지 없이 한 줄로 둔다.
-                                    걷어낸 둘:
-                                    ① "비용 미입력" — 운영비·기타비용은 원래 안 드는 캠페인이 많아
-                                       전 행에 떴다. 발화율 100% 인 경고는 신호가 0 이고(습관화),
-                                       0 원 계산 사실은 행을 열면 상세 시트가 항목까지 말한다.
-                                    ② 채널 — 좋고 나쁨이 없는 범주다(P8 색 원칙 4). 이 표가 돕는
-                                       판단은 "어느 캠페인이 얼마 남겼나"라서 채널은 그 판단에
-                                       참여하지 않는다. 역시 상세 시트가 보유한다.
-                                    남긴 배지는 "적자" 하나뿐 — 소수 행에만 뜨는 예외라 표에서 색을
-                                    받을 자격이 있는 유일한 항목이다(P8 "표=주의가 필요한 소수만").
-                                    status-urgent 로 정렬 — shadcn 범용 destructive 는 별개 토큰
-                                    계열이라 같은 "적자"가 모바일(캠페인 카드)과 다른 빨강으로
-                                    떴다. 이 variant 는 --status-urgent-text 를 쓰므로 옆의
-                                    손익 숫자와 같은 hex 가 되어 한 색으로 읽힌다. */}
-                                <TableCell className="max-w-[280px]">
-                                  <div className="flex items-center gap-2">
-                                    <span className="truncate font-medium">
-                                      {row.campaignName}
-                                    </span>
-                                    {row.preTaxOperatingProfit < 0 ? (
-                                      <Badge variant="status-urgent">적자</Badge>
-                                    ) : null}
-                                  </div>
-                                </TableCell>
-                                <TableCell>{formatDateRange(row)}</TableCell>
-                                <AmountCell value={row.grossSales} />
-                                <AmountCell value={row.commissionRevenue} />
-                                <AmountCell value={row.sellerPayout} />
-                                <AmountCell value={row.deductedTax} />
-                                <AmountCell value={row.operatingExpense} />
-                                <AmountCell value={row.miscExpense} />
-                                {/* 손익 3열은 부호를 따르되 **밀집 강도**다(profit-tone SSOT):
-                                    적자만 색을 받고 흑자는 본문 색을 상속한다. 이 표는 대부분의
-                                    행이 흑자라 초점 강도를 쓰면 열 전체가 초록이 되고, 그러면
-                                    색이 값의 함수이기를 멈춘다 — 같은 회차에 걷어낸 "전 행에
-                                    뜨는 비용 미입력 배지"와 구조가 같은 습관화다(P8 §2·§3).
-                                    비용 열들은 그대로 무채색: 라벨이 이미 비용이라고 말한다. */}
-                                <TableCell className={cn("border-l text-right font-semibold tabular-nums", preTaxTone && PROFIT_TONE_TEXT_DENSE[preTaxTone])}>
-                                  {formatKRW(row.preTaxOperatingProfit)}
-                                </TableCell>
-                                <TableCell className={cn("text-right font-semibold tabular-nums", afterTaxTone && PROFIT_TONE_TEXT_DENSE[afterTaxTone])}>
-                                  {formatKRW(row.afterTaxOperatingProfit)}
-                                </TableCell>
-                                <TableCell className={cn("text-right font-semibold tabular-nums", afterTaxTone && PROFIT_TONE_TEXT_DENSE[afterTaxTone])}>
-                                  {formatPercent(row.afterTaxProfitRate)}
-                                </TableCell>
-                              </TableRow>
-                              );
-                            })}
+                      {open && monthGroup.rows.map((row) => {
+                        const preTaxTone = resolveProfitTone(row.preTaxOperatingProfit);
+                        const afterTaxTone = resolveProfitTone(row.afterTaxOperatingProfit);
+                        return (
+                        <TableRow
+                          key={row.id}
+                          className="cursor-pointer"
+                          tabIndex={0}
+                          onClick={() => setSelectedCampaign(row)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              setSelectedCampaign(row);
+                            }
+                          }}
+                        >
+                          {/* 손익 리포트의 초점은 숫자다 — 이름 칸은 배지 없이 한 줄로 둔다.
+                              걷어낸 둘:
+                              ① "비용 미입력" — 운영비·기타비용은 원래 안 드는 캠페인이 많아
+                                 전 행에 떴다. 발화율 100% 인 경고는 신호가 0 이고(습관화),
+                                 0 원 계산 사실은 행을 열면 상세 시트가 항목까지 말한다.
+                              ② 채널 — 좋고 나쁨이 없는 범주다(P8 색 원칙 4). 이 표가 돕는
+                                 판단은 "어느 캠페인이 얼마 남겼나"라서 채널은 그 판단에
+                                 참여하지 않는다. 역시 상세 시트가 보유한다.
+                              남긴 배지는 "적자" 하나뿐 — 소수 행에만 뜨는 예외라 표에서 색을
+                              받을 자격이 있는 유일한 항목이다(P8 "표=주의가 필요한 소수만").
+                              status-urgent 로 정렬 — shadcn 범용 destructive 는 별개 토큰
+                              계열이라 같은 "적자"가 모바일(캠페인 카드)과 다른 빨강으로
+                              떴다. 이 variant 는 --status-urgent-text 를 쓰므로 옆의
+                              손익 숫자와 같은 hex 가 되어 한 색으로 읽힌다. */}
+                          <TableCell className="max-w-[320px] pl-9">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate font-medium" title={row.campaignName}>
+                                {row.campaignName}
+                              </span>
+                              {row.preTaxOperatingProfit < 0 ? (
+                                <Badge variant="status-urgent">적자</Badge>
+                              ) : null}
+                            </div>
+                          </TableCell>
+                          <TableCell>{formatDateRange(row)}</TableCell>
+                          <AmountCell value={row.grossSales} />
+                          <AmountCell value={row.commissionRevenue} />
+                          {shownCosts.map((column) => (
+                            <AmountCell key={column.key} value={row[column.key]} />
+                          ))}
+                          {/* 손익 3열은 부호를 따르되 **밀집 강도**다(profit-tone SSOT):
+                              적자만 색을 받고 흑자는 본문 색을 상속한다. 이 표는 대부분의
+                              행이 흑자라 초점 강도를 쓰면 열 전체가 초록이 되고, 그러면
+                              색이 값의 함수이기를 멈춘다 — 같은 회차에 걷어낸 "전 행에
+                              뜨는 비용 미입력 배지"와 구조가 같은 습관화다(P8 §2·§3).
+                              비용 열들은 그대로 무채색: 라벨이 이미 비용이라고 말한다. */}
+                          <TableCell className={cn("border-l text-right font-semibold tabular-nums", preTaxTone && PROFIT_TONE_TEXT_DENSE[preTaxTone])}>
+                            {formatKRW(row.preTaxOperatingProfit)}
+                          </TableCell>
+                          <TableCell className={cn("text-right font-semibold tabular-nums", afterTaxTone && PROFIT_TONE_TEXT_DENSE[afterTaxTone])}>
+                            {formatKRW(row.afterTaxOperatingProfit)}
+                          </TableCell>
+                          <TableCell className={cn("pr-4 text-right font-semibold tabular-nums", afterTaxTone && PROFIT_TONE_TEXT_DENSE[afterTaxTone])}>
+                            {formatPercent(row.afterTaxProfitRate)}
+                          </TableCell>
+                        </TableRow>
+                        );
+                      })}
                           </TableBody>
-                        </Table>
-                      </div>
-                    ))}
-                  </div>
+                        );
+                      })}
+                    </Table>
+                  )}
                 </CardContent>
               </Card>
             </div>

@@ -303,7 +303,7 @@ describe("DashboardHome", () => {
     expect(screen.queryByText(/오늘 할 일이 모두 완료/)).not.toBeInTheDocument();
   });
 
-  it("원천을 모아 행으로 — 지연된 정산 한 건은 그 캠페인 상세로, 데이터 점검은 아래 탭으로 간다", async () => {
+  it("원천을 모아 행으로 — 지연된 정산 한 건은 그 캠페인 상세로, 데이터 점검은 그 자리에서 펼쳐진다", async () => {
     hookState.orders = orderSummary({ awaitingPo: { lines: 4, campaigns: 2, delayedLines: 0 }, total: 4 });
     hookState.approvalsCount = 2;
     vi.stubGlobal(
@@ -327,9 +327,10 @@ describe("DashboardHome", () => {
     expect(screen.getByText("영업 팔로업").closest("a")).toHaveAttribute("href", "/outreach");
     expect(screen.getByText("승인대기").closest("a")).toHaveAttribute("href", "/approvals");
     expect(screen.getByText("발주 대기").closest("a")).toHaveAttribute("href", "/order-converter");
-    const check = container.querySelector('a[data-row="data-check"]')!;
-    expect(check).toHaveAttribute("href", "/#data-check");
-    expect(container.querySelector("#data-check")).not.toBeNull();
+    // 데이터 점검은 링크가 아니라 펼침 행이고, 기본으로 열려 캠페인 이름까지 보인다.
+    const check = container.querySelector("#data-check")!;
+    expect(check.querySelector("button")).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: "점검캠페인" })).toHaveAttribute("href", "/settlement?campaign=c-1");
   });
 
   // 크론 자가 복구 2단계(2026-10-18): 오너 조치를 기다리는 자동화 작업.
@@ -429,32 +430,30 @@ describe("DashboardHome", () => {
     expect(container.querySelectorAll(".shadow-soft-lg")).toHaveLength(1);
   });
 
-  it("밴드 순서 — 목표 판·지표 → 차트·오늘 처리할 일 → 일정·점검 → 과세기준·영업 전환", () => {
+  it("밴드 순서 — 목표 판·지표 → 차트·오늘 처리할 일 → 일정 → 과세기준·영업 전환", () => {
     const { container } = render(<DashboardHome initialData={data()} />);
     const stack = container.querySelector("main > div.space-y-6")!;
     const bands = [...stack.querySelectorAll(":scope > [data-band]")].map((el) => el.getAttribute("data-band"));
-    expect(bands).toEqual(["kpi-strip", "ops-core", "schedule-checks", "aux-metrics"]);
+    expect(bands).toEqual(["kpi-strip", "ops-core", "schedule-row", "aux-metrics"]);
     // 2줄: 거래액 차트 + 오늘 처리할 일 (일정 커버리지는 3줄로 옮겼다)
     const opsCore = stack.querySelector('[data-band="ops-core"]')!;
     expect(opsCore.querySelector('[data-band="sales-chart"]')).not.toBeNull();
     expect(opsCore.contains(screen.getByRole("heading", { name: "오늘 처리할 일" }))).toBe(true);
     expect(opsCore.contains(screen.getByRole("heading", { name: "일정 커버리지" }))).toBe(false);
-    // 3줄: 일정 커버리지 → 다가올 14일 일정 + 점검(#data-check)
-    const scheduleChecks = stack.querySelector('[data-band="schedule-checks"]')!;
+    // 3줄: 일정 커버리지 → 다가올 14일 일정
+    const scheduleChecks = stack.querySelector('[data-band="schedule-row"]')!;
     expect(scheduleChecks.contains(screen.getByRole("heading", { name: "일정 커버리지" }))).toBe(true);
     expect(scheduleChecks.contains(screen.getByRole("heading", { name: "다가올 14일 일정" }))).toBe(true);
-    expect(scheduleChecks.querySelector("#data-check")).not.toBeNull();
     // 4줄: 과세기준매출 + 최근 90일 영업 전환 — 탭 뒤가 아니라 항상 보인다
     const aux = stack.querySelector('[data-band="aux-metrics"]')!;
     expect(aux.textContent).toContain("과세기준매출");
     expect(aux.textContent).toContain("최근 90일 영업 전환");
   });
 
-  it("「오늘 처리할 일」 데이터 점검 행의 목적지(#data-check)가 재배치 뒤에도 남는다", () => {
+  it("같은 점검 건수를 두 번 보이지 않는다 — 따로 선 「점검」 카드가 없다", () => {
     const { container } = render(<DashboardHome initialData={data()} />);
-    const anchor = container.querySelector("#data-check")!;
-    expect(anchor).not.toBeNull();
-    expect(anchor.textContent).toContain("데이터 점검");
+    expect(screen.queryByRole("heading", { name: "점검" })).not.toBeInTheDocument();
+    expect(container.querySelector('[data-band="checks"]')).toBeNull();
   });
 
   it("활성 셀러 카드는 없다 — 판단을 바꾸지 않는 개수 카드(오너 2026-10-17)", () => {
@@ -514,9 +513,9 @@ describe("DashboardHome", () => {
     expect(column.children).toHaveLength(1);
   });
 
-  it("일정 커버리지는 3줄 왼쪽 열에서 다가올 14일 일정 위에 선다 — 일정 카드가 남는 높이를 채운다", () => {
+  it("일정 커버리지는 3줄에서 다가올 14일 일정 위에 선다 — 일정 카드가 남는 높이를 채운다", () => {
     const { container } = render(<DashboardHome initialData={data()} />);
-    const band = container.querySelector('[data-band="schedule-checks"]')!;
+    const band = container.querySelector('[data-band="schedule-row"]')!;
     const coverage = screen.getByRole("heading", { name: "일정 커버리지" }).closest('[data-slot="card"]')!;
     const schedule = band.querySelector('[data-band="schedule"]')!;
     expect(coverage.parentElement).toBe(schedule.parentElement);
@@ -578,25 +577,7 @@ describe("DashboardHome", () => {
     expect(screen.getByText("5.5건")).toBeInTheDocument();
   });
 
-  it("점검 카드의 기본 탭은 이슈가 있든 없든 데이터 점검 — 영업 전환·과세기준은 탭이 아니라 항상 보인다", () => {
-    const { unmount } = render(
-      <DashboardHome
-        initialData={data({
-          outreach90d: { total: 0, responded: 0, confirmed: 0, converted: 0 },
-          dataIntegrityIssues: [
-            {
-              campaignId: "c-1",
-              campaignName: "테스트 캠페인",
-              type: "MISSING_SALES",
-              label: "실제 매출 누락",
-            },
-          ],
-        })}
-      />,
-    );
-    expect(screen.getByRole("tab", { name: /데이터 점검/ })).toHaveAttribute("aria-selected", "true");
-    unmount();
-
+  it("영업 전환·과세기준은 탭이 아니라 항상 보인다", () => {
     const { container } = render(
       <DashboardHome
         initialData={data({
@@ -605,10 +586,8 @@ describe("DashboardHome", () => {
         })}
       />,
     );
-    expect(screen.getByRole("tab", { name: /데이터 점검/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("tab", { name: /영업 전환/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /과세기준/ })).not.toBeInTheDocument();
-    // 누르지 않아도 두 카드의 내용이 보인다.
     expect(screen.getByRole("heading", { name: "최근 90일 영업 전환" })).toBeInTheDocument();
     expect(container.querySelector('[data-testid="taxable-revenue-card"]')).not.toBeNull();
   });

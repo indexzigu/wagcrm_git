@@ -53,7 +53,7 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(() => vi.restoreAllMocks());
 
 describe("정산 정보 섹션 — 거래처 미연결(개인)", () => {
-  it("실명·주민등록번호·정산 계좌번호 입력란이 노출된다", async () => {
+  it("비어 있는 실명·주민등록번호·정산 계좌번호를 채울 버튼이 나오고, 누르면 입력 칸이 열린다", async () => {
     stubFetch({ residentNumber: null, accountNumber: null });
     render(<SellerDetailContent seller={makeSeller()} onClose={() => {}} />);
 
@@ -63,6 +63,10 @@ describe("정산 정보 섹션 — 거래처 미연결(개인)", () => {
       expect(screen.getByText("주민등록번호")).toBeInTheDocument();
       expect(screen.getByText("정산 계좌번호")).toBeInTheDocument();
     });
+    expect(screen.getByText("정산 전에 필요 3")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "실명" }));
+    expect(screen.getByRole("textbox", { name: "실명" })).toHaveFocus();
+    expect(screen.getByText("정산 전에 필요 2")).toBeInTheDocument();
   });
 
   // 2026-08-04: 신고 서식의 소득자 성명은 법적 실명이라, 활동명이 들어가는 상단 「이름」과
@@ -71,10 +75,8 @@ describe("정산 정보 섹션 — 거래처 미연결(개인)", () => {
     stubFetch({ realName: null, residentNumber: null, accountNumber: null });
     render(<SellerDetailContent seller={makeSeller({ name: "달콤한하루" })} onClose={() => {}} />);
 
-    const label = await screen.findByText("실명");
-    const field = label.closest("[class*='rounded-md']");
-    expect(field?.textContent).toContain("-");
-    expect(field?.textContent).not.toContain("달콤한하루");
+    fireEvent.click(await screen.findByRole("button", { name: "실명" }));
+    expect(screen.getByRole("textbox", { name: "실명" })).toHaveValue("");
   });
 
   it("저장된 실명은 그대로 표시한다", async () => {
@@ -131,6 +133,17 @@ describe("정산 정보 섹션 — 거래처 미연결(개인)", () => {
     const revealed = await screen.findByText(RESIDENT);
     expect(revealed.className).not.toContain("truncate");
     expect(revealed.textContent).toBe(RESIDENT);
+  });
+
+  it("조회에 실패하면 「정산 전에 필요」로 잘못 말하지 않는다", async () => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes("/settlement-info")
+        ? ({ ok: false, json: async () => ({}) } as Response)
+        : ({ ok: true, json: async () => ({}) } as Response),
+    ) as unknown as typeof fetch;
+    render(<SellerDetailContent seller={makeSeller()} onClose={() => {}} />);
+    expect(await screen.findByText(/정산 정보를 불러오지 못했습니다/)).toBeInTheDocument();
+    expect(screen.queryByText(/정산 전에 필요/)).not.toBeInTheDocument();
   });
 
   it("값이 없으면 '보기' 토글 자체가 없다", async () => {

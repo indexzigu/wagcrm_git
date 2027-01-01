@@ -14,6 +14,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/components/crm/calendar-view", () => ({
+  CalendarLegendTip: () => null,
   CalendarView: (props: { campaigns: unknown; month: string }) => {
     calendarViewMock(props);
     useLayoutEffect(() => {
@@ -147,7 +148,7 @@ describe("CalendarPageClient", () => {
       await screen.findByText(EMPTY);
       const firstMonth = commits[0].month;
 
-      fireEvent.click(screen.getByRole("button", { name: "다음" }));
+      fireEvent.click(screen.getByRole("button", { name: "다음 달" }));
 
       const nextMonth = commits.filter((c) => c.month !== firstMonth);
       expect(nextMonth.length).toBeGreaterThan(0);
@@ -162,7 +163,7 @@ describe("CalendarPageClient", () => {
       fetchMock.mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)));
       fetchMock.mockReturnValue(new Promise(() => {}));
       render(<CalendarPageClient />);
-      fireEvent.click(screen.getByRole("button", { name: "다음" }));
+      fireEvent.click(screen.getByRole("button", { name: "다음 달" }));
 
       resolveFirst({ ok: true, json: async () => ({ campaigns: [] }) });
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -188,7 +189,7 @@ describe("CalendarPageClient", () => {
       render(<CalendarPageClient />);
       await screen.findByRole("alert");
 
-      fireEvent.click(screen.getByRole("button", { name: "다음" }));
+      fireEvent.click(screen.getByRole("button", { name: "다음 달" }));
 
       expect(screen.queryByRole("alert")).toBeNull();
       expect(screen.getByRole("status")).toHaveTextContent(LOADING);

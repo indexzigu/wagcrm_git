@@ -1,6 +1,6 @@
 "use client";
 
-import { FileSpreadsheet, Loader2 } from "lucide-react";
+import { FileSpreadsheet } from "lucide-react";
 import { DataEmpty } from "@/components/ui/empty";
 import { formatDate } from "@/lib/format";
 import type { CampaignRow } from "@/lib/crm-types";
@@ -12,6 +12,7 @@ import {
   settlementFluidCol,
   settlementTableStyle,
 } from "./settlement-table-layout";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 interface SettlementCompletedTableProps {
   campaigns: CampaignRow[];
@@ -50,11 +51,12 @@ export function SettlementCompletedTable({
   return (
     <div className="relative flex flex-col min-h-[150px]">
       {loading ? (
-        <div className="flex flex-1 flex-col items-center justify-center py-16 text-center bg-card rounded-xl border border-border">
-          <Loader2 className="size-8 animate-spin text-primary/60 mb-3" />
-          <h4 className="text-sm font-semibold text-slate-800">데이터를 불러오는 중입니다</h4>
-          <p className="mt-1 text-xs text-muted-foreground max-w-xs">잠시만 기다려주세요.</p>
-        </div>
+        <ListSkeleton
+          label="정산완료 목록 불러오는 중"
+          rows={4}
+          rowClassName="h-10"
+          className="rounded-xl border border-border bg-card p-4"
+        />
       ) : campaigns.length === 0 ? (
         <DataEmpty
           icon={FileSpreadsheet}

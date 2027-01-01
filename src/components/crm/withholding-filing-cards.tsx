@@ -46,6 +46,7 @@ import {
   isTaxFilingKind,
   type TaxFilingKind,
 } from "@/lib/tax-filing-log";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 function formatWon(value: number): string {
   return `${value.toLocaleString("ko-KR")}원`;
@@ -275,9 +276,7 @@ export function WithholdingFilingCards({ month }: { month: string }) {
 
   if (loading && !report) {
     return (
-      <p className="flex h-full min-h-[280px] items-center justify-center text-xs text-muted-foreground">
-        불러오는 중…
-      </p>
+      <ListSkeleton label="원천징수 불러오는 중" rows={6} className="min-h-[280px]" />
     );
   }
   if (error) {

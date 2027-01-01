@@ -56,7 +56,25 @@ describe("CampaignLaunchReadinessSection", () => {
     // 머리 등급과 항목 칩이 같은 낱말이다(2026-10-08) — 하나 이상이면 된다.
     expect((await screen.findAllByText("보완")).length).toBeGreaterThan(0);
     expect(screen.getByText("오퍼 미충족 1건 — 구성 차별")).toBeInTheDocument();
-    expect(screen.getByText("→ 주문관리에서 등록하세요")).toBeInTheDocument();
+    // 고치는 방법은 줄에 늘어놓지 않고 설명 버튼에 담는다(화면 낭독기는 그대로 읽는다).
+    expect(screen.getByRole("button", { name: "세팅 설명" })).toHaveAccessibleDescription("주문관리에서 등록하세요");
+  });
+
+  it("고칠 화면이 있으면 바로 가는 링크를 단다 — 옛 응답(딜 식별자 없음)에는 링크가 없다", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ ...FIX_RESPONSE, dealId: "d1" }), { status: 200 })),
+    );
+    const { unmount } = render(<CampaignLaunchReadinessSection campaignId="c1" />);
+    expect(await screen.findByRole("link", { name: "오퍼 진단 보기" })).toHaveAttribute(
+      "href",
+      "/deals?dealId=d1&section=offer",
+    );
+    unmount();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(FIX_RESPONSE), { status: 200 })));
+    render(<CampaignLaunchReadinessSection campaignId="c1" />);
+    await screen.findAllByText("보완");
+    expect(screen.queryByRole("link", { name: /오퍼/ })).not.toBeInTheDocument();
   });
 
   /**
@@ -81,16 +99,18 @@ describe("CampaignLaunchReadinessSection", () => {
       withGateSource({ skippedCategoryRuleCount: 4 });
       render(<CampaignLaunchReadinessSection campaignId="c1" />);
       expect(
-        await screen.findByText(/카테고리 규칙 4개는\s*보지 않았습니다/),
-      ).toBeInTheDocument();
+        await screen.findByRole("button", { name: "카테고리 설명" }),
+      ).toHaveAccessibleDescription(/검사하지 않았습니다/);
+      expect(screen.getByText("규칙 4개 제외")).toBeInTheDocument();
     });
 
     it("검사할 자료가 없으면 그 사실을 밝힌다", async () => {
       withGateSource({ claimGateSource: "NO_ASSET_DRAFT" });
       render(<CampaignLaunchReadinessSection campaignId="c1" />);
       expect(
-        await screen.findByText(/표현 검사는 아직 돌지 않았습니다/),
+        await screen.findByText("셀러 자료"),
       ).toBeInTheDocument();
+      expect(screen.getAllByText("미검사").length).toBeGreaterThan(0);
     });
 
     it("검사가 돌았으면 안내를 띄우지 않는다 (소음 금지)", async () => {
@@ -98,7 +118,7 @@ describe("CampaignLaunchReadinessSection", () => {
       render(<CampaignLaunchReadinessSection campaignId="c1" />);
       await screen.findAllByText("보완");
       expect(
-        screen.queryByText(/표현 검사는 아직 돌지 않았습니다/),
+        screen.queryByText("셀러 자료"),
       ).not.toBeInTheDocument();
     });
 
@@ -111,11 +131,12 @@ describe("CampaignLaunchReadinessSection", () => {
       });
       render(<CampaignLaunchReadinessSection campaignId="c1" />);
       expect(
-        await screen.findByText(/브랜드용 자료는 아직 표현 검사를 받지 않았습니다/),
+        await screen.findByText("브랜드 자료"),
       ).toBeInTheDocument();
+      expect(screen.getByText("미검사")).toBeInTheDocument();
       // 셀러용은 검사됐으므로 그쪽 안내는 뜨지 않는다.
       expect(
-        screen.queryByText(/표현 검사는 아직 돌지 않았습니다/),
+        screen.queryByText("셀러 자료"),
       ).not.toBeInTheDocument();
     });
 
@@ -127,7 +148,7 @@ describe("CampaignLaunchReadinessSection", () => {
       render(<CampaignLaunchReadinessSection campaignId="c1" />);
       await screen.findAllByText("보완");
       expect(
-        screen.queryByText(/브랜드용 자료는 아직 표현 검사를/),
+        screen.queryByText("브랜드 자료"),
       ).not.toBeInTheDocument();
     });
 
@@ -138,7 +159,7 @@ describe("CampaignLaunchReadinessSection", () => {
         requiredDisclosureCount: 3,
       });
       render(<CampaignLaunchReadinessSection campaignId="c1" />);
-      expect(await screen.findByText(/필수 고지 3건/)).toBeInTheDocument();
+      expect(await screen.findByText("3건 등록됨")).toBeInTheDocument();
     });
 
     it("고지가 0건이면 건수 대신 미등록으로 쓴다", async () => {
@@ -148,7 +169,7 @@ describe("CampaignLaunchReadinessSection", () => {
       });
       render(<CampaignLaunchReadinessSection campaignId="c1" />);
       expect(
-        await screen.findByText(/필수 고지도 아직 등록되지 않았습니다/),
+        await screen.findByText("미등록"),
       ).toBeInTheDocument();
     });
 
@@ -157,7 +178,7 @@ describe("CampaignLaunchReadinessSection", () => {
       render(<CampaignLaunchReadinessSection campaignId="c1" />);
       await screen.findAllByText("보완");
       expect(
-        screen.queryByText(/표현 검사는 아직 돌지 않았습니다/),
+        screen.queryByText("셀러 자료"),
       ).not.toBeInTheDocument();
     });
   });
@@ -165,10 +186,8 @@ describe("CampaignLaunchReadinessSection", () => {
   it("체크할 것이 없다는 사실을 밝힌다 (새 노동 0)", async () => {
     render(<CampaignLaunchReadinessSection campaignId="c1" />);
     expect(
-      await screen.findByText(
-        "이미 기록된 판정만 모았습니다. 따로 체크할 것은 없습니다.",
-      ),
-    ).toBeInTheDocument();
+      await screen.findByRole("button", { name: "오픈 준비 설명" }),
+    ).toHaveAccessibleDescription(/따로 체크할 것은 없습니다/);
   });
 
   it("판매 시작까지 남은 일수를 방향까지 맞춰 보여준다", async () => {
@@ -241,8 +260,8 @@ describe("CampaignLaunchReadinessSection", () => {
   it("오픈을 막는 버튼을 두지 않는다 (판정만 보여준다)", async () => {
     render(<CampaignLaunchReadinessSection campaignId="c1" />);
     await screen.findAllByText("보완");
-    // 존재하는 버튼은 '다시 확인' 하나뿐이어야 한다
-    const buttons = screen.getAllByRole("button");
+    // 설명 버튼을 빼면 존재하는 버튼은 '다시 확인' 하나뿐이어야 한다
+    const buttons = screen.getAllByRole("button").filter((b) => !/설명$/.test(b.getAttribute("aria-label") ?? ""));
     expect(buttons).toHaveLength(1);
     expect(buttons[0]).toHaveAccessibleName("오픈 준비 다시 확인");
   });

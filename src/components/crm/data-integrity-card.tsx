@@ -9,6 +9,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -43,9 +44,14 @@ function IssueRow({ issue }: { issue: Issue }) {
     <li className="flex items-center justify-between py-1.5 border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors">
       <div className="flex items-center gap-2 min-w-0">
         <span className={`w-2 h-2 rounded-full shrink-0 ${s.dot}`} aria-hidden="true" />
-        <span className="text-[13px] font-medium text-gray-800 truncate" title={issue.campaignName}>
+        {/* 이름을 누르면 그 캠페인 상세가 열린다 — 모바일 리스크 카드와 같은 목적지. */}
+        <Link
+          href={`/settlement?campaign=${encodeURIComponent(issue.campaignId)}`}
+          className="inline-block min-h-6 truncate rounded-sm text-[13px] leading-6 font-medium text-gray-800 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          title={issue.campaignName}
+        >
           {issue.campaignName}
-        </span>
+        </Link>
       </div>
       {/* 라벨도 이름과 **같이 줄어든다**(둘 다 `min-w-0`+`truncate`+`title`).
           ⛔ 라벨 쪽을 `shrink-0` 으로 되돌리지 말 것 — 그러면 라벨이 자기 폭을 다 가져가고
@@ -99,9 +105,9 @@ export function DataIntegrityBody({ issues, showSubtext = true }: { issues: Issu
                 <PopoverTrigger asChild>
                   <button
                     type="button"
-                    className="inline-block text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors rounded focus-visible:ring-2 focus-visible:ring-focus-ring focus:outline-none"
+                    className="inline-flex min-h-6 items-center px-1 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors rounded focus-visible:ring-2 focus-visible:ring-focus-ring focus:outline-none"
                   >
-                    + {issues.length - 5}건의 무결성 이슈 더보기
+                    나머지 {issues.length - 5}건 더보기
                   </button>
                 </PopoverTrigger>
                 <PopoverContent

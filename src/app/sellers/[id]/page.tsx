@@ -1,10 +1,11 @@
 // T3 전체 분석 리포트 (이식 스펙 §7) — 셀러 상세 시트(T2)의 딥다이브 확장.
 // 저장된 SellerAiProfile만 렌더(추가 API 호출 없음 — 스냅샷 서빙, 스펙 §8). RSC + loading.tsx 바운더리.
 // 원칙: 오디언스/도달 추정류 없음(측정 불가 명시), 신선도 라벨 필수, 썸네일은 인스타 CDN URL 참조(재호스팅 안 함).
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowLeft, AtSign, ChevronRight, EyeOff, Loader2, Repeat, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowLeft, AtSign, ChevronRight, EyeOff, Repeat, TrendingUp } from "lucide-react";
 import { getPrisma } from "@/lib/prisma";
 import { deriveSellerAiView } from "@/lib/seller-analysis/adapter";
 import { estimateActiveFollowers, normalizeMetrics } from "@/lib/seller-analysis/scores";
@@ -240,9 +241,8 @@ export default function SellerAnalysisReportPage({ params }: Params) {
   return (
     <Suspense
       fallback={
-        <div className="flex h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" />
-          분석 리포트 불러오는 중…
+        <div className="mx-auto w-full max-w-5xl p-6">
+          <ListSkeleton label="분석 리포트 불러오는 중" rows={5} rowClassName="h-20 rounded-xl" />
         </div>
       }
     >

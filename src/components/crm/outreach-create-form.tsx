@@ -151,7 +151,7 @@ export function OutreachCreateForm({
               <EntityIdentity
                 variant="heading"
                 parts={[
-                  { label: "판매 조건", value: selectedDealName || "로딩 중..." },
+                  { label: "판매 조건", value: selectedDealName || "불러오는 중" },
                   ...selectedDealContext,
                 ]}
               />
@@ -169,7 +169,7 @@ export function OutreachCreateForm({
             onOpen={() => setIsSellerSearchOpen(true)}
             selectedContent={
               <SellerIdentityInfo
-                sellerName={sellerName || "로딩 중..."}
+                sellerName={sellerName || "불러오는 중"}
                 snsHandle={sellerSnsHandle}
                 snsType={sellerSnsType}
                 variant="heading"

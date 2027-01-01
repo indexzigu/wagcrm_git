@@ -39,6 +39,7 @@ import { DealCreationForm } from "@/components/crm/deal-creation-form";
 import { FormDialogFrame } from "@/components/crm/form-dialog-frame";
 import { Dialog } from "@/components/ui/dialog";
 import { dealStatusLabels } from "@/lib/crm-types";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 // Filter config for deals (lifted from DealsGrid)
 const dealStatusValues: DealStatus[] = [
@@ -339,9 +340,7 @@ export function DealsPageClient({
                 onCreateCampaign={(deal, week) => setCampaignDraft({ deal, week })}
               />
             ) : profitabilityLoading ? (
-              <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
-                로딩 중...
-              </div>
+              <ListSkeleton label="수익성 불러오는 중" rows={8} className="p-5" />
             ) : (
               <DealProfitabilityTable
                 deals={profitabilityDeals}
@@ -372,6 +371,7 @@ export function DealsPageClient({
                 } else {
                   const params = new URLSearchParams(searchParams.toString());
                   params.delete("dealId");
+                  params.delete("section");
                   params.delete("from");
                   params.delete("partnerId");
                   params.delete("sellerId");

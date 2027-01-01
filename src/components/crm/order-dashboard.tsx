@@ -93,6 +93,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useClaims } from '@/hooks/useClaims';
 import { displayLabel } from "@/lib/display-label";
 import { PURCHASE_ORDER_COPY } from '@/lib/order-converter/purchase-order-client';
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 type DailyTask = {
   id: string;
@@ -679,7 +680,7 @@ function CampaignActionLog({ campaignId, refreshKey }: { campaignId: string; ref
       {error ? (
         <div className="text-sm text-destructive bg-card p-4 rounded-xl border border-destructive/20">{error}</div>
       ) : logs === null ? (
-        <div className="text-sm text-slate-500 bg-card p-4 rounded-xl border border-border">불러오는 중...</div>
+        <ListSkeleton label="작업 기록 불러오는 중" rows={3} />
       ) : logs.length === 0 ? (
         <div className="text-sm text-slate-500 italic bg-card p-4 rounded-xl border border-border text-center">
           아직 기록된 작업이 없습니다. 주문확인·발주요청·송장회신·송장등록 실행 시 여기에 남습니다.
@@ -2004,7 +2005,7 @@ export default function OrderDashboard() {
       </Sheet>
 
       {isLoading ? (
-        <div role="status" className="p-10 text-center text-slate-500">데이터를 불러오는 중입니다...</div>
+        <ListSkeleton label="캠페인 불러오는 중" rows={3} rowClassName="h-40 rounded-2xl" />
       ) : campaigns.length === 0 ? (
         <div className="bg-card p-10 text-center rounded-2xl shadow-soft-sm border border-border text-slate-500">
           등록된 캠페인이 없습니다. 우측 상단의 [캠페인 등록] 버튼을 눌러주세요.

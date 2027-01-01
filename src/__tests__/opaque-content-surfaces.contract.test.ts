@@ -225,15 +225,6 @@ const EXCEPTIONS: Record<string, readonly Exception[]> = {
       reason: "사진 위에 얹는 오버레이 칩 — 어두운 반투명 바탕이라야 어떤 사진 위에서도 흰 글자가 읽힌다",
     },
   ],
-  "components/crm/calendar-view.tsx": [
-    {
-      token: "rounded-[",
-      cls: "rounded-[3px]",
-      context: "size-2.5 rounded-[3px]",
-      count: 1,
-      reason: "범례 점(10px) — 모서리 사다리의 가장 작은 단(rounded-md 6.4px)도 10px 사각형에는 너무 둥글어 원과 구분되지 않는다",
-    },
-  ],
   "components/crm/asset-manager.tsx": [
     {
       token: "backdrop-blur",

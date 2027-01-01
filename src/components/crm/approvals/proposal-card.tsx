@@ -17,6 +17,7 @@ import type { PartnerEnrichment } from "@/lib/agent/partner-enrichment";
 import type { ProposalArgLabels } from "@/lib/agent/resolve-entity-label";
 import { displayLabel, UNKNOWN_NAME } from "@/lib/display-label";
 import { ACTION_LABELS } from "@/lib/agent/action-labels";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 /**
  * ProposalCard — 기안 한 건의 카드(인라인 승인) (청사진 §1, §3-#4).
@@ -219,10 +220,9 @@ export function ProposalCard({
     return (
       <div
         data-testid="proposal-card"
-        className="flex items-center gap-2 rounded-lg border border-border p-3 text-xs text-muted-foreground"
+        className="rounded-lg border border-border p-3"
       >
-        <Loader2Icon className="size-3.5 animate-spin" />
-        기안 정보를 불러오는 중...
+        <ListSkeleton label="기안 정보 불러오는 중" rows={2} rowClassName="h-5" />
       </div>
     );
   }

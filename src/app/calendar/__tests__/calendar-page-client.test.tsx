@@ -108,6 +108,12 @@ describe("CalendarPageClient 응답 파싱 (버그 회귀: 항상 빈 달력)", 
 
 // [캘린더수집] 「캘린더에서 가져오기」 — 30분 수집을 기다리지 않고 지금 한 회차를 돈다.
 describe("CalendarPageClient — 캘린더에서 가져오기", () => {
+  /** 도구줄 「동기화」 메뉴를 열고 가져오기 항목을 돌려준다. */
+  async function openSyncMenu() {
+    fireEvent.keyDown(screen.getByRole("button", { name: "동기화" }), { key: "Enter" });
+    return screen.findByRole("menuitem", { name: "캘린더에서 가져오기" });
+  }
+
   function routeFetch(scanResponse: { ok: boolean; status?: number; body: unknown }, gate?: Promise<void>) {
     const fetchMock = vi.fn(async (url: string) => {
       if (url === "/api/integrations/google-calendar/inbound-scan") {
@@ -124,7 +130,7 @@ describe("CalendarPageClient — 캘린더에서 가져오기", () => {
     return fetchMock;
   }
 
-  it("전체 동기화 옆에 같은 모양의 버튼이 있고, 누르면 수집 라우트를 POST 로 부르고 결과를 토스트로 알린다", async () => {
+  it("동기화 메뉴에 보내기와 나란히 있고, 누르면 수집 라우트를 POST 로 부르고 결과를 토스트로 알린다", async () => {
     toastMock.success.mockReset();
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
@@ -139,12 +145,9 @@ describe("CalendarPageClient — 캘린더에서 가져오기", () => {
     );
     render(<CalendarPageClient />);
 
-    const button = screen.getByRole("button", { name: "캘린더에서 가져오기" });
-    const sync = screen.getByRole("button", { name: "구글 캘린더 전체 동기화" });
-    expect(button.getAttribute("data-variant")).toBe(sync.getAttribute("data-variant"));
-    expect(button.getAttribute("data-size")).toBe(sync.getAttribute("data-size"));
-
-    fireEvent.click(button);
+    const item = await openSyncMenu();
+    expect(screen.getByRole("menuitem", { name: "구글 캘린더로 보내기" })).toBeInTheDocument();
+    fireEvent.click(item);
     // 응답 전에는 눌린 상태로 막혀 있다(연타 방지)
     expect(await screen.findByRole("button", { name: "가져오는 중..." })).toBeDisabled();
     release();
@@ -156,7 +159,7 @@ describe("CalendarPageClient — 캘린더에서 가져오기", () => {
     options.action.onClick();
     expect(pushMock).toHaveBeenCalledWith("/approvals");
     expect(fetchMock).toHaveBeenCalledWith("/api/integrations/google-calendar/inbound-scan", { method: "POST" });
-    expect(await screen.findByRole("button", { name: "캘린더에서 가져오기" })).not.toBeDisabled();
+    expect(await screen.findByRole("button", { name: "동기화" })).not.toBeDisabled();
   });
 
   it("캘린더 연결이 없으면 설정 위치를 알려 주는 오류 토스트", async () => {
@@ -167,7 +170,7 @@ describe("CalendarPageClient — 캘린더에서 가져오기", () => {
       body: { ok: false, skipped: "not_connected", error: "구글 캘린더가 연결되어 있지 않습니다. 설정 > 외부 연동 진단에서 연동하세요." },
     });
     render(<CalendarPageClient />);
-    fireEvent.click(screen.getByRole("button", { name: "캘린더에서 가져오기" }));
+    fireEvent.click(await openSyncMenu());
     await vi.waitFor(() => expect(toastMock.error).toHaveBeenCalled());
     expect(toastMock.error.mock.calls[0][0]).toContain("외부 연동 진단");
   });
@@ -179,7 +182,7 @@ describe("CalendarPageClient — 캘린더에서 가져오기", () => {
       body: { ok: true, proposed: 0, skippedUnparsed: 0, alreadyHandled: 2, adoptedNoop: 0, dropped: 0, awaitingHint: 0, localResolved: 0, geminiResolved: 0, errors: 0 },
     });
     render(<CalendarPageClient />);
-    fireEvent.click(screen.getByRole("button", { name: "캘린더에서 가져오기" }));
+    fireEvent.click(await openSyncMenu());
     await vi.waitFor(() => expect(toastMock.success).toHaveBeenCalled());
     expect(toastMock.success.mock.calls[0][1]).toBeUndefined();
   });
@@ -188,7 +191,7 @@ describe("CalendarPageClient — 캘린더에서 가져오기", () => {
     toastMock.info.mockReset();
     routeFetch({ ok: true, body: { ok: true, skipped: "busy", proposed: 0, skippedUnparsed: 0, alreadyHandled: 0, adoptedNoop: 0, dropped: 0, awaitingHint: 0, localResolved: 0, geminiResolved: 0, errors: 0 } });
     render(<CalendarPageClient />);
-    fireEvent.click(screen.getByRole("button", { name: "캘린더에서 가져오기" }));
+    fireEvent.click(await openSyncMenu());
     await vi.waitFor(() =>
       expect(toastMock.info).toHaveBeenCalledWith("이미 가져오는 중입니다. 잠시 뒤 다시 눌러 주세요."),
     );
@@ -206,14 +209,14 @@ describe("CalendarPageClient — 캘린더에서 가져오기", () => {
       ),
     );
     render(<CalendarPageClient />);
-    fireEvent.click(screen.getByRole("button", { name: "캘린더에서 가져오기" }));
+    fireEvent.click(await openSyncMenu());
     await vi.waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("캘린더 일정을 가져오지 못했습니다."));
   });
 
   it("버튼에 「승인하기 전에는 CRM이 바뀌지 않습니다」 설명창이 붙는다(포커스로도 열린다)", async () => {
     routeFetch({ ok: true, body: {} });
     render(<CalendarPageClient />);
-    fireEvent.focus(screen.getByRole("button", { name: "캘린더에서 가져오기" }));
+    fireEvent.focus(await openSyncMenu());
     expect((await screen.findAllByText("승인하기 전에는 CRM이 바뀌지 않습니다")).length).toBeGreaterThan(0);
   });
 });
