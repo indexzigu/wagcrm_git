@@ -318,10 +318,6 @@ export function DealClaimsSection({
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-foreground">표현 관리</h3>
-          <p className="text-xs text-muted-foreground">
-            이 판매 조건에서 쓸 수 있는 표현과 금지 표현. 표현 검사와 자료 생성이
-            여기를 기준으로 판정합니다.
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">카테고리</span>
@@ -418,8 +414,7 @@ export function DealClaimsSection({
             {candidates ? (
               candidates.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  자료에서 확인 가능한 후보가 없습니다. 없는 표현을 지어내지
-                  않습니다.
+                  자료에서 확인 가능한 후보가 없습니다.
                 </p>
               ) : (
                 <div className="space-y-2" aria-label="추출 후보 목록">

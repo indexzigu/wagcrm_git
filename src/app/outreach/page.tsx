@@ -1022,7 +1022,7 @@ export default function OutreachPage() {
         >
           <SheetHeader className="shrink-0 border-b border-border px-6 py-5">
             <SheetTitle>새 영업 테스크</SheetTitle>
-            <SheetDescription>
+            <SheetDescription className="sr-only">
               판매 조건과 셀러를 연결하고 제안 발송 테스크를 만듭니다.
             </SheetDescription>
           </SheetHeader>
@@ -1077,7 +1077,7 @@ export default function OutreachPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>영업 테스크 종료</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="sr-only">
               종료 사유를 남겨야 이후에 왜 드랍됐는지 추적할 수 있습니다.
             </DialogDescription>
           </DialogHeader>

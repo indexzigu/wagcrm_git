@@ -121,9 +121,6 @@ export function DealGroupPreview({
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-0.5">
           <h3 className="text-sm font-semibold text-foreground">판매 조건 반영 미리보기</h3>
-          <p className="text-xs text-muted-foreground">
-            검수 승인 시 아래 구조 그대로 판매 조건에 입력됩니다. 매핑을 바꾸면 즉시 갱신됩니다.
-          </p>
         </div>
 
         {!hasAnyConfirmed ? (
@@ -214,8 +211,7 @@ export function DealGroupPreview({
 
                       {group.parentPriceSource === "existing" ? (
                         <p className="text-xs text-muted-foreground">
-                          기존 상위 판매 조건 아래에 하위품목으로 추가됩니다. 상위 판매 조건의 가격·브랜드·거래처는
-                          변경되지 않습니다.
+                          상위 판매 조건의 가격·브랜드·거래처는 바뀌지 않습니다.
                         </p>
                       ) : group.parentPriceSource === "empty" ? (
                         <p className="flex items-center gap-1.5 text-xs font-medium text-status-caution-text">
@@ -290,8 +286,7 @@ export function DealGroupPreview({
                       </div>
 
                       <p className="text-xs text-muted-foreground">
-                        기존 상위 판매 조건 아래에 하위품목으로 추가됩니다. 상위 판매 조건의 가격·브랜드·거래처는
-                        변경되지 않습니다.
+                        상위 판매 조건의 가격·브랜드·거래처는 바뀌지 않습니다.
                       </p>
 
                       {group.options && (

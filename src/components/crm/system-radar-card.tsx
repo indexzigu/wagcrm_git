@@ -552,9 +552,7 @@ export function SystemRadarCard({ attentionOnly = false }: { attentionOnly?: boo
                       : `${KNOWN_JOBS.length}개 모두 정상`}
                 </p>
               )
-            ) : (
-              <p className="text-[10px] text-muted-foreground">자동화 스케줄 · 예정(KST) 대비 실제 작동</p>
-            )}
+            ) : null}
           </div>
           <div className="flex items-center gap-3">
             {showAll && !summaryFailed && (

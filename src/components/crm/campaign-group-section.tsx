@@ -839,7 +839,7 @@ function GroupCombineDialog({
         <DialogHeader>
           <DialogTitle>그룹으로 묶기</DialogTitle>
           <DialogDescription>
-            {`같은 셀러의 캠페인 중 일정이 겹치거나 ${GROUP_WINDOW_DAYS}일 이내인 것만 보입니다. 이미 그룹에 속한 캠페인은 새로 묶을 수 없고, 대신 그 그룹에 합류할 수 있습니다.`}
+            {`같은 셀러의 캠페인 중 일정이 겹치거나 ${GROUP_WINDOW_DAYS}일 이내인 것만 보입니다.`}
           </DialogDescription>
         </DialogHeader>
 

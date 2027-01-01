@@ -214,7 +214,7 @@ export default function SalesReportModal({
               {/* 일자별 성과 */}
               {dailyStats.map((stat: any, idx: number) => {
                 // 주문일자 코호트 기준 취소·반품(서버가 원래 주문일에 되돌려 귀속). 취소가 있는 날만
-                // 헤더 span + 순수치 각주를 조건부로 노출 — 취소 0인 날은 순수치=총계라 알릴 것이 없다.
+                // 헤더 span 을 노출한다. 「순수치」 안내는 맨 위 합계 카드에 한 번만 둔다.
                 const dCancelQty = Number(stat.cancelQuantity) || 0;
                 const dCancelAmt = Number(stat.cancelRevenue) || 0;
                 return (
@@ -230,9 +230,6 @@ export default function SalesReportModal({
                       )}
                     </div>
                   </div>
-                  {dCancelQty > 0 && (
-                    <div className="px-5 py-1.5 text-[11px] text-slate-600 border-b border-slate-100">※ 위 총 주문·수량·매출은 이 날 주문분의 취소·반품 제외 순수치입니다.</div>
-                  )}
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm whitespace-nowrap table-fixed min-w-[750px]">
                       <thead className="bg-white border-b border-slate-100 text-xs text-slate-500">

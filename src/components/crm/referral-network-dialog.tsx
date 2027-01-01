@@ -40,7 +40,7 @@ export function ReferralNetworkDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>소개 네트워크</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             셀러가 어디서 오는지와 누가 소개를 만드는지: 소개는 이 사업의 핵심 획득 채널입니다.
           </DialogDescription>
         </DialogHeader>
@@ -82,7 +82,7 @@ export function ReferralNetworkDialog({
             </div>
             {totalTagged < sellers.length && (
               <p className="mt-1.5 text-[10px] text-status-caution-text">
-                {sellers.length - totalTagged}명 미분류: 셀러 상세에서 유입 경로를 채우면 정확도가 올라갑니다.
+                {sellers.length - totalTagged}명은 셀러 상세에 유입 경로가 없어 빠졌습니다.
               </p>
             )}
           </section>
@@ -120,9 +120,6 @@ export function ReferralNetworkDialog({
                 ))}
               </ul>
             )}
-            <p className="mt-2 text-[10px] text-muted-foreground">
-              소개는 금전 보상 없이 관계로 유지됩니다. 상위 커넥터에게는 좋은 상품 우선 제안·성과 공유로 답하세요.
-            </p>
           </section>
         </div>
       </DialogContent>

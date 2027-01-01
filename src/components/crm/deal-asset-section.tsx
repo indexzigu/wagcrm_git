@@ -78,9 +78,6 @@ export function DealAssetSection({ dealId }: { dealId: string }) {
           )}
         </Button>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
-        판매 조건 소개자료, 가격표, 제안자료 등 관련 파일을 첨부합니다.
-      </p>
       <OfferDiagnosticHint dealId={dealId} />
       {guideError ? (
         <p className="mt-1.5 text-xs text-destructive">{guideError}</p>
@@ -371,8 +368,7 @@ export function DealAssetSection({ dealId }: { dealId: string }) {
             <p className="mt-2 rounded-md border border-input bg-background px-2 py-1.5 text-[10px] leading-relaxed text-muted-foreground">
               승인된 소구점에 근거가 없어 근거 카드를 만들지 못했습니다. 판매 조건 표현
               관리에서 근거(시험성적서·인증번호 등)와 근거 구분을 채우면 다음
-              생성부터 붙습니다. 셀러가 인용할 재료가 없으면 그 공백을 과장으로
-              메우게 됩니다.
+              생성부터 붙습니다.
             </p>
           ) : null}
 
@@ -437,8 +433,7 @@ export function DealAssetSection({ dealId }: { dealId: string }) {
           <p className="mt-2 rounded-md border border-input bg-background px-2 py-2 text-[10px] leading-relaxed text-muted-foreground">
             {guideKind === "CONTENT_GUIDE"
               ? "셀러가 자기 채널에 올릴 콘텐츠의 기획 골격입니다. 훅·촬영 컷·자막·해시태그. 가격·구성·할인율은 넣지 않습니다(브랜드용이 정본)."
-              : "브랜드(벤더)가 전달할 상품 정보 자료입니다. 가격·구성·할인율의 정본이고, 카드뉴스 장 구성과 시안까지 함께 만듭니다."}{" "}
-            위 「{GUIDE_KIND_LABEL[guideKind]} 가이드」 버튼으로 생성합니다.
+              : "브랜드(벤더)가 전달할 상품 정보 자료입니다. 가격·구성·할인율의 정본이고, 카드뉴스 장 구성과 시안까지 함께 만듭니다."}
           </p>
         )}
         </div>

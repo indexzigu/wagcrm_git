@@ -36,10 +36,7 @@ export function LivePreviewPanel({
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <p className="text-xs font-semibold text-foreground">라이브 미리보기</p>
-        <p className="mt-0.5 text-[11px] leading-normal text-muted-foreground">
-          실제 데이터가 아닌 가상 주문 3건으로 현재 매핑을 미리 계산한 결과입니다.
-        </p>
+        <p className="text-xs font-semibold text-foreground">미리보기 (가상 주문 3건)</p>
       </div>
       {previews.map((sample) => (
         <div key={sample.id} className="rounded-lg border border-border/70 bg-card p-3">

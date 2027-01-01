@@ -319,7 +319,6 @@ export function ScheduleCoverageHeatmap({ data }: { data: ScheduleGapBriefing })
 
   const emptyBuckets = buckets.filter((b) => b.confirmedCount === 0);
   const emptyCount = emptyBuckets.length;
-  const emptyWeekLabels = emptyBuckets.map((b) => formatMonthDay(new Date(b.startDate)));
 
   return (
     <div className="flex flex-col">
@@ -372,9 +371,6 @@ export function ScheduleCoverageHeatmap({ data }: { data: ScheduleGapBriefing })
           ) : (
             <strong className="text-foreground font-semibold">전 구간 확보</strong>
           )}
-          {emptyCount > 0 && emptyWeekLabels.length > 0
-            ? ` (${emptyWeekLabels.slice(0, 3).join(", ")}${emptyWeekLabels.length > 3 ? " 외" : ""})`
-            : ""}
         </span>
         <span className="text-[11px] text-muted-foreground">단위: 건</span>
       </div>

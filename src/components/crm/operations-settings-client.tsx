@@ -354,16 +354,13 @@ export function OperationsSettingsClient() {
         <CardHeader className="border-b border-border py-3.5 px-6">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <CalendarRange className="size-4 text-muted-foreground" /> 일정 확보 기준일
+            <HelpTip label="일정 확보 기준일" text="홈 일정 커버리지의 긴급도를 공구 시작일에서 거꾸로 세어 정하는 기준입니다." className="-my-1 -ml-1" />
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-5 p-6">
           {!reminders ? <SettingFieldsSkeleton /> : (
             <>
-              <div>
-                <p className="text-xs font-semibold text-slate-800">대시보드 일정 커버리지 기준</p>
-                <p className="text-[11px] text-muted-foreground">공구 시작일 기준으로 역산하여 브리핑 카드의 긴급도를 판단합니다.</p>
-              </div>
-              <div className="grid gap-3.5 sm:grid-cols-3 pt-2 border-t border-slate-100">
+              <div className="grid gap-3.5 sm:grid-cols-3">
                 <label className="space-y-1">
                   <span className="text-[11px] font-semibold text-muted-foreground">이상적 확보 기한 (일 전)</span>
                   <Input 
@@ -511,10 +508,14 @@ export function OperationsSettingsClient() {
           ) : (
             <>
               <div>
-                <p className="text-xs font-semibold text-slate-800">주문관리 화면을 열 때 자동으로 불러오는 간격</p>
-                <p className="text-[11px] text-muted-foreground">
-                  마지막 동기화가 이 간격보다 오래됐을 때만 네이버 주문을 자동으로 불러옵니다. 셀러 포털 화면도 같은 간격을 따릅니다. 그 사이에는 주문관리 화면의 새로고침 버튼으로 바로 불러올 수 있습니다. 배송중 주문의 배송완료 확인은 이 간격과 별도로 3시간에 한 번까지 합니다.
-                </p>
+                <div className="flex items-center gap-1">
+                  <p className="text-xs font-semibold text-slate-800">주문관리 화면을 열 때 자동으로 불러오는 간격</p>
+                  <HelpTip
+                    label="자동으로 불러오는 간격"
+                    text="마지막 동기화가 이 간격보다 오래됐을 때만 네이버 주문을 자동으로 불러옵니다. 셀러 포털 화면도 같은 간격을 따릅니다. 그 사이에는 주문관리 화면의 새로고침 버튼으로 바로 불러올 수 있습니다. 배송중 주문의 배송완료 확인은 이 간격과 별도로 3시간에 한 번까지 합니다."
+                    className="-my-1"
+                  />
+                </div>
               </div>
               <div className="space-y-2 border-t border-slate-100 pt-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">

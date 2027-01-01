@@ -208,7 +208,7 @@ export function DraftCampaignDialog({
       <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-md">
         <DialogHeader className="shrink-0">
           <DialogTitle>예비 일정 만들기</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             셀러·판매 조건·기간만 정하면 이름과 차수는 자동으로 붙습니다.
           </DialogDescription>
         </DialogHeader>

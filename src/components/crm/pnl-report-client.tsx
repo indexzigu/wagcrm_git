@@ -26,7 +26,6 @@ import { salesChannelLabels } from "@/lib/crm-types";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -290,9 +289,6 @@ export function PnlReportClient({ report, years }: PnlReportClientProps) {
               <Card className="rounded-lg">
                 <CardHeader>
                   <CardTitle>월별 순이익 흐름</CardTitle>
-                  <CardDescription>
-                    영업이익과 당기순이익(추정)의 월별 차이
-                  </CardDescription>
                 </CardHeader>
                 <CardContent>
                   {monthlyChartData.length > 0 ? (
@@ -535,9 +531,6 @@ export function PnlReportClient({ report, years }: PnlReportClientProps) {
                 <Card size="sm" className="rounded-lg">
                   <CardHeader className="px-0">
                     <CardTitle>계산 근거</CardTitle>
-                    <CardDescription>
-                      수수료매출에서 캠페인 비용과 예상 세금을 차감합니다.
-                    </CardDescription>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-3 px-0">
                     <DetailLine

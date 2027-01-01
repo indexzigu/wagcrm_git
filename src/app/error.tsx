@@ -31,7 +31,6 @@ export default function Error({
         <div className="space-y-2">
           <h2 className="text-base font-bold text-slate-800 dark:text-slate-200 md:text-lg">시스템 로드 중 문제가 발생했습니다</h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            오류 정보가 보안 규정에 따라 암호화되어 관리자에게 보고되었습니다.<br />
             잠시 후 다시 시도해 주시기 바랍니다.
           </p>
         </div>

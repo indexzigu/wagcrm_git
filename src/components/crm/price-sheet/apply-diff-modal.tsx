@@ -84,7 +84,7 @@ export function ApplyDiffModal({
         <DialogHeader>
           <DialogTitle>가격표 반영 확인</DialogTitle>
           <DialogDescription>
-            승인 시 ActionProposal(WRITE)이 생성되어 즉시 실행됩니다. 아래 {rows.length}건이 판매 조건에 반영됩니다.
+            승인하면 아래 {rows.length}건이 판매 조건에 바로 반영됩니다.
           </DialogDescription>
         </DialogHeader>
 

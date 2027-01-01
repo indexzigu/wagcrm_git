@@ -204,7 +204,7 @@ export function DealCreationForm({ onSuccess, onCancel }: DealCreationFormProps)
               aria-invalid={!!errors.brandName}
             />
             <FieldDescription className="text-xs">
-              거래처 선택 시 자동 입력되며 영업/캠페인 식별 라벨에 사용됩니다.
+              거래처를 고르면 자동으로 채워집니다.
             </FieldDescription>
             <FieldError className="text-xs">{errors.brandName}</FieldError>
           </Field>

@@ -238,10 +238,6 @@ export function CampaignCard({
     ? Math.round((settlementProgress.doneCount / settlementProgress.totalCount) * 100)
     : 0;
   const hasSignals = showDue || gaps.length > 0 || showStagnant;
-  const dateLabel =
-    campaign.status === "SETTLEMENT_WAIT"
-      ? `${dateRange} - 종료 후 대기`
-      : dateRange;
 
   return (
     <div
@@ -426,13 +422,13 @@ export function CampaignCard({
                 ? "text-foreground font-semibold"
                 : urgencyTextClass[urgency],
             )}
-            title={dateLabel}
+            title={dateRange}
           >
             <UrgencyIcon className="size-3 mr-1 shrink-0" aria-hidden="true" />
             {urgencySrText[urgency] ? (
               <span className="sr-only">{urgencySrText[urgency]}: </span>
             ) : null}
-            <span className="truncate">{dateLabel}</span>
+            <span className="truncate">{dateRange}</span>
           </span>
         </div>
         {hasSignals || settlementProgress ? (

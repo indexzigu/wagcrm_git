@@ -20,7 +20,6 @@ import {
 import { Input } from "@/components/ui/input";
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -782,9 +781,6 @@ export function PartnersPanel({
                 onChange={(e) => setCreateForm({ ...createForm, representativeEmail: e.target.value })}
                 placeholder="세금계산서/정산 연락 이메일"
               />
-              <FieldDescription className="text-xs">
-                세금계산서와 정산 연락에 우선 사용됩니다.
-              </FieldDescription>
             </Field>
 
             <Field>
@@ -823,7 +819,7 @@ export function PartnersPanel({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <FormDialogFrame
           title="신규 거래처 등록"
-          description="영업과 정산에서 사용할 거래처 식별 정보를 등록합니다."
+          aria-describedby={undefined}
         >
           {createBody}
         </FormDialogFrame>
@@ -834,7 +830,7 @@ export function PartnersPanel({
           <DrawerHeader className="flex-row items-center justify-between px-0">
             <div>
               <DrawerTitle>신규 거래처 등록</DrawerTitle>
-              <DrawerDescription>
+              <DrawerDescription className="sr-only">
                 영업과 정산에서 사용할 거래처 식별 정보를 등록합니다.
               </DrawerDescription>
             </div>
@@ -1193,7 +1189,7 @@ export function PartnersPanel({
                 ) : (
                   <>
                     <Plus className="size-3.5 text-muted-foreground" />
-                    <span>사업자등록증 파일 업로드</span>
+                    <span>파일 선택</span>
                   </>
                 )}
               </label>
@@ -1405,9 +1401,6 @@ export function PartnersPanel({
           <>
             <div className="space-y-1 rounded-2xl border border-border bg-card p-4">
               <h3 className="mb-0.5 text-xs font-semibold text-foreground">발주 설정</h3>
-              <p className="mb-2 text-[11px] leading-normal text-muted-foreground">
-                이 거래처(공급사)에 발주서를 보낼 이메일을 넣어두면 <b className="font-semibold text-foreground/80">발주 브랜드로 등록</b>되어, 주문관리 캠페인 등록의 &lsquo;거래처 양식&rsquo;에 나타나고 캠페인이 이 수신 이메일을 상속받습니다. (발주 코드는 자동 부여, 이름은 거래처명 사용.)
-              </p>
               <InlineEditField
                 label="기본 수신 이메일"
                 value={partner.orderToEmail ?? ""}
@@ -1532,7 +1525,7 @@ export function PartnersPanel({
         >
           <SheetHeader className="shrink-0 border-b border-border px-6 py-5">
             <SheetTitle>거래처 상세</SheetTitle>
-            <SheetDescription>
+            <SheetDescription className="sr-only">
               거래처 정보, 연결된 판매 조건, 활동 기록을 확인합니다.
             </SheetDescription>
           </SheetHeader>
@@ -1545,7 +1538,7 @@ export function PartnersPanel({
         <DrawerHeader className="flex-row items-center justify-between px-0">
           <div>
             <DrawerTitle>거래처 상세</DrawerTitle>
-            <DrawerDescription>
+            <DrawerDescription className="sr-only">
               거래처 정보, 연결된 판매 조건, 활동 기록을 확인합니다.
             </DrawerDescription>
           </div>
@@ -1731,7 +1724,6 @@ function PartnerAssetSection({ partnerId }: { partnerId: string }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-4">
       <h3 className="text-xs font-semibold text-foreground">첨부 자료</h3>
-      <p className="mt-1 text-xs text-muted-foreground">계약서, 거래처 서류 등 관련 파일을 첨부합니다.</p>
 
       <div className="mt-3 flex gap-2">
         <div className="flex-1">

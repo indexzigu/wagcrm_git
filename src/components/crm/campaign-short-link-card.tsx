@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpTip } from "@/components/crm/help-tip";
 import { useCallback, useEffect, useState } from "react";
 import { Copy, Link2 } from "lucide-react";
 import { toast } from "@/lib/toast";
@@ -180,11 +181,12 @@ export function CampaignShortLinkCard({
       <div className="flex items-center gap-2">
         <Link2 className="mr-2 size-4 text-muted-foreground" />
         <h3 className="text-sm font-semibold text-foreground">셀러 배포용 링크</h3>
+        <HelpTip
+          label="셀러 배포용 링크"
+          text={"팔로워가 누르면 클릭을 기록한 뒤 상품 페이지로 넘깁니다. 브랜드사 스토어 설정은 필요하지 않습니다.\n콘텐츠별로 나눠 보려면 링크 뒤에 ?s=story1 처럼 붙여 안내하세요."}
+          className="-my-1 -ml-1"
+        />
       </div>
-      <p className="text-xs leading-5 text-muted-foreground">
-        팔로워가 누르면 클릭을 기록한 뒤 상품 페이지로 넘깁니다. 브랜드사 스토어 설정은
-        필요하지 않습니다.
-      </p>
 
       {channelUnassigned && (
         <p className="rounded-lg bg-muted/50 px-3 py-2 text-[11px] leading-5 text-slate-600">
@@ -236,10 +238,6 @@ export function CampaignShortLinkCard({
               <Metric label="방문 연인원" value={link.visitDays} unit="명" />
             </div>
 
-            <p className="text-[11px] leading-5 text-slate-500">
-              콘텐츠별로 나눠 보려면 링크 뒤에 <code className="font-mono">?s=story1</code> 처럼
-              붙여 안내하세요. 안 붙여도 집계에는 문제가 없습니다.
-            </p>
           </>
         ) : hasTarget ? (
           <div className="flex flex-col gap-3 rounded-lg border border-dashed bg-slate-50/50 p-4 text-center">

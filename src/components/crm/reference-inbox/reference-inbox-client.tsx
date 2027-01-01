@@ -578,7 +578,7 @@ export function ReferenceInboxClient() {
                   ? `${selected.size}건을 판매 조건에 배정하기`
                   : "판매 조건에 배정하기"}
               </DialogTitle>
-              <DialogDescription>
+              <DialogDescription className="sr-only">
                 {assignTarget?.kind === "bulk"
                   ? "선택한 레퍼런스들을 어느 판매 조건의 자료로 귀속시킬지 선택하세요."
                   : "선택한 레퍼런스를 어느 판매 조건의 자료로 귀속시킬지 선택하세요."}

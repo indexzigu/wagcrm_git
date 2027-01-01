@@ -838,11 +838,6 @@ export function AssetManager({
               자료 관리
             </h3>
           </div>
-          <p className="text-[11px] text-muted-foreground">
-            Supabase {formatBytes(storage.supabaseEstimatedBytes)} /{" "}
-            {formatBytes(storage.supabaseLimitBytes)} · Drive{" "}
-            {storage.googleDriveConnected ? "연결됨" : "미연결"}
-          </p>
         </div>
         <Badge
           variant="outline"
@@ -1163,7 +1158,7 @@ export function AssetManager({
         {reviewClosed ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed bg-muted/30 px-3 py-2">
             <p className="text-[11px] text-muted-foreground">
-              종료된 캠페인: 미검토 후보·스토리를 접었습니다. 등록된 게시물은 그대로 보입니다.
+              종료된 캠페인이라 미검토 항목을 접었습니다.
             </p>
             <Button
               size="sm"
