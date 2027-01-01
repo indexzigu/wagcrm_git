@@ -239,7 +239,9 @@ export function PnlReportClient({ report, years }: PnlReportClientProps) {
                   ))}
                 </SelectContent>
               </Select>
-              <Badge variant="outline">{totals.campaignCount}개 캠페인</Badge>
+              <Badge variant="outline" className={cn(isChangingYear && "opacity-50")}>
+                {totals.campaignCount}개 캠페인
+              </Badge>
             </div>
             <div className="flex flex-col items-start gap-1 text-xs text-muted-foreground md:items-end">
               <span>{report.taxRules.label}</span>
