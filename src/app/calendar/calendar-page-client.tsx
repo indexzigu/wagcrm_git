@@ -310,7 +310,7 @@ export function CalendarPageClient({
         <Button
           variant="ghost"
           size="sm"
-          className="h-8 gap-1 px-2 text-xs"
+          className="h-8 gap-1 px-3.5 text-xs"
           onClick={() => setMonth((prev) => shiftMonth(prev, -1))}
         >
           <ChevronLeft className="size-4" />
@@ -325,7 +325,7 @@ export function CalendarPageClient({
             <Button
               variant="outline"
               size="sm"
-              className="h-7 px-2 text-[11px]"
+              className="h-7 text-[11px]"
               onClick={() => setMonth(currentMonthStr())}
             >
               오늘
@@ -335,7 +335,7 @@ export function CalendarPageClient({
         <Button
           variant="ghost"
           size="sm"
-          className="h-8 gap-1 px-2 text-xs"
+          className="h-8 gap-1 px-3.5 text-xs"
           onClick={() => setMonth((prev) => shiftMonth(prev, 1))}
         >
           다음
@@ -359,7 +359,7 @@ export function CalendarPageClient({
           size="sm"
           onClick={handleFullSync}
           disabled={syncing}
-          className="ml-auto h-9 gap-1.5 rounded-lg px-3.5 text-xs"
+          className="ml-auto h-9 gap-1.5 rounded-lg px-4 text-xs"
         >
           {syncing ? (
             <Loader2 className="size-3.5 shrink-0 animate-spin" />
@@ -379,7 +379,7 @@ export function CalendarPageClient({
                   size="sm"
                   onClick={handleInboundScan}
                   disabled={importing}
-                  className="h-9 gap-1.5 rounded-lg px-3.5 text-xs"
+                  className="h-9 gap-1.5 rounded-lg px-4 text-xs"
                 >
                   {importing ? (
                     <Loader2 className="size-3.5 shrink-0 animate-spin" />
@@ -395,7 +395,7 @@ export function CalendarPageClient({
         )}
         <Button
           size="sm"
-          className="h-9 gap-1.5 rounded-lg bg-primary px-3.5 text-xs text-white hover:bg-primary/90"
+          className="h-9 gap-1.5 rounded-lg bg-primary px-4 text-xs text-white hover:bg-primary/90"
           onClick={() => openDraftDialog(todayYmd())}
         >
           <Plus className="size-3.5" aria-hidden="true" />

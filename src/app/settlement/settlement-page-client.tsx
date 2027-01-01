@@ -540,7 +540,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
               onValueChange={(value) => setFilter("viewType", value === "year" ? "year" : "month")}
               ariaLabel="기간 단위"
             />
-            <div className="flex h-9 min-w-48 items-center justify-between gap-2 rounded-lg border border-key-edge bg-card bg-(image:--face-key) px-2 shadow-key">
+            <div className="flex h-9 min-w-48 items-center justify-between gap-2 rounded-lg border border-key-edge bg-card px-2 shadow-key">
               <button
                 type="button"
                 onClick={() => {
@@ -603,11 +603,11 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
               />
             </InputGroup>
             <AdminOnly>
-              <Button size="sm" variant="outline" className="h-9 rounded-lg text-xs" onClick={() => setTaxFilingOpen(true)}>
+              <Button size="sm" variant="outline" className="h-9 px-4 rounded-lg text-xs" onClick={() => setTaxFilingOpen(true)}>
                 <FileText data-icon="inline-start" />
                 세무 처리
                 {taxPendingCount != null && taxPendingCount > 0 ? (
-                  <span className="ml-1.5 rounded-full bg-status-caution/15 px-1.5 py-0.5 text-[10px] font-semibold text-status-caution-text">
+                  <span className="ml-1.5 rounded-full bg-status-caution/15 px-2 py-0.5 text-[10px] font-semibold text-status-caution-text">
                     {taxPendingCount}
                     {taxNextDueDate ? ` · ${formatDDay(taxNextDueDate)}` : ""}
                   </span>
@@ -616,7 +616,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
             </AdminOnly>
             <Button
               size="sm"
-              className="h-9 rounded-lg text-xs"
+              className="h-9 px-4 rounded-lg text-xs"
               variant="outline"
               onClick={() => void handleRefresh()}
               disabled={loading}

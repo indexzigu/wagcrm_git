@@ -43,7 +43,7 @@ export function CalendarFilterBar({
           <Button
             variant="outline"
             size="sm"
-            className="h-9 gap-1.5 rounded-lg text-xs"
+            className="h-9 px-4 gap-1.5 rounded-lg text-xs"
           >
             <UserRound className="size-3.5" aria-hidden="true" />
             셀러
@@ -86,7 +86,7 @@ export function CalendarFilterBar({
           <Button
             variant="outline"
             size="sm"
-            className="h-9 gap-1.5 rounded-lg text-xs"
+            className="h-9 px-4 gap-1.5 rounded-lg text-xs"
           >
             상태
             {selectedStatuses && (

@@ -82,7 +82,7 @@ export function ArchiveSearchView({ rooms, query }: { rooms: ArchiveRoom[]; quer
             <Button
               type="button"
               variant="outline"
-              className="mx-3 mt-3 h-9 text-xs"
+              className="mx-3 mt-3 h-9 px-4 text-xs"
               disabled={search.isFetchingNextPage}
               onClick={() => void search.fetchNextPage()}
             >

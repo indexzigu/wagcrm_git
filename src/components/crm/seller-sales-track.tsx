@@ -154,7 +154,7 @@ export function SellerSalesTrackCell({
             <span className={cn(TEXT_COLUMN, "flex")}>
               <span
                 className={cn(
-                  "max-w-full truncate rounded px-1.5 py-0.5 text-[10px] tabular-nums",
+                  "max-w-full truncate rounded px-2 py-0.5 text-[10px] tabular-nums",
                   dormant ? "bg-status-caution-bg font-semibold text-status-caution" : "bg-slate-100 font-medium text-slate-600",
                 )}
               >

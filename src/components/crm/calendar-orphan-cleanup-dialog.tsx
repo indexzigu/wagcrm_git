@@ -120,7 +120,7 @@ export function CalendarOrphanCleanupDialog() {
         variant="outline"
         onClick={handleScan}
         disabled={scanning}
-        className="h-8 gap-1 rounded-lg px-3 text-xs hover:bg-slate-50"
+        className="h-8 gap-1 rounded-lg px-3.5 text-xs hover:bg-slate-50"
       >
         {scanning ? (
           <Loader2 className="size-3 shrink-0 animate-spin" />
@@ -171,7 +171,7 @@ export function CalendarOrphanCleanupDialog() {
                       {/* 캘린더 구분은 범주라 색을 받지 않는다(P8 §4) — 회계 캘린더의
                           항목만 중립 라벨로 표시(primary 는 무표기 기본). */}
                       {o.calendarId && o.calendarId !== "primary" && (
-                        <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                        <span className="shrink-0 rounded bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
                           회계
                         </span>
                       )}

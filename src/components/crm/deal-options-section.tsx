@@ -169,7 +169,7 @@ export function DealOptionsSection({ deal, fetchDealDetails }: DealOptionsSectio
                   type="button"
                   variant="ghost"
                   size="xs"
-                  className="h-7 text-[11px]"
+                  className="h-7 px-3 text-[11px]"
                   onClick={resetOptionForm}
                 >
                   취소
@@ -282,7 +282,7 @@ export function DealOptionsSection({ deal, fetchDealDetails }: DealOptionsSectio
             <Button
               type="submit"
               size="sm"
-              className="h-8 w-full text-xs"
+              className="h-8 px-3.5 w-full text-xs"
               disabled={addingOption}
             >
               <Plus className="mr-1 size-3.5" />

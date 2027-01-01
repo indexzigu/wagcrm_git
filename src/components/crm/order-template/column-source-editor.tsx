@@ -52,7 +52,7 @@ export function ColumnSourceEditor({
   return (
     <div className="flex items-center gap-1.5">
       <Select value={value.type} onValueChange={handleTypeChange}>
-        <SelectTrigger size="sm" className="h-7 w-[110px] shrink-0 text-xs">
+        <SelectTrigger size="sm" className="h-7 w-[124px] shrink-0 text-xs">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

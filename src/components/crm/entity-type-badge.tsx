@@ -66,7 +66,7 @@ export function EntityTypeBadge({ value }: EntityTypeBadgeProps) {
     <Badge
       variant="outline"
       className={cn(
-        "rounded-2xl px-2.5 font-medium shadow-none",
+        "rounded-2xl font-medium shadow-none",
         dealStatusClassName[status],
       )}
     >

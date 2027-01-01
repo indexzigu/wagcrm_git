@@ -16,7 +16,7 @@ type AcquisitionChannelPromptProps = {
 };
 
 const CHIP_CLASS =
-  "rounded-full border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-accent disabled:opacity-50";
+  "rounded-full border border-key-edge bg-card shadow-key active:shadow-key-pressed px-3 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-accent disabled:opacity-50";
 
 /**
  * 유입 경로가 빈 셀러에게 한 줄로 묻는다. 칩을 고르면 바로 저장하고, 「나중에」는 저장 없이 닫는다.

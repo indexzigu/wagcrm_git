@@ -1321,7 +1321,7 @@ export function CampaignSidePanel({
             <Button
               variant="destructive"
               size="sm"
-              className="w-full max-w-xs gap-1.5 rounded-xl h-9"
+              className="w-full max-w-xs gap-1.5 rounded-xl h-9 px-4"
               onClick={() => setCampaignDeleteOpen(true)}
             >
               <Trash2 className="size-4" />
@@ -1590,7 +1590,7 @@ function SettlementItemEditRow({
         onChange={(event) =>
           onChange({ ...item, invoiceMode: event.target.value as SettlementInvoiceMode })
         }
-        className="h-6 w-[74px] shrink-0 rounded-md border border-key-edge bg-card px-1 text-[11px] text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring disabled:bg-slate-50 disabled:text-slate-400 bg-(image:--face-key) shadow-key disabled:bg-none disabled:shadow-none"
+        className="h-6 w-[74px] shrink-0 rounded-md border border-key-edge bg-card px-1 text-[11px] text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring disabled:bg-slate-50 disabled:text-slate-400 shadow-key disabled:bg-none disabled:shadow-none"
       >
         {SETTLEMENT_INVOICE_MODES.map((mode) => (
           <option key={mode} value={mode}>
@@ -1609,7 +1609,7 @@ function SettlementItemEditRow({
             invoiceMode: normalizeSettlementItemMode(counterparty, item.invoiceMode),
           });
         }}
-        className="h-6 w-[62px] shrink-0 rounded-md border border-key-edge bg-card px-1 text-[11px] text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring bg-(image:--face-key) shadow-key"
+        className="h-6 w-[62px] shrink-0 rounded-md border border-key-edge bg-card px-1 text-[11px] text-slate-700 outline-none focus:border-primary focus:ring-1 focus:ring-focus-ring shadow-key"
       >
         {SETTLEMENT_COUNTERPARTIES.map((counterparty) => (
           <option key={counterparty} value={counterparty}>
@@ -2276,12 +2276,12 @@ function SettlementFinancialSummary({
             블루였다 — 색이 뜻한 건 "파일 형식"이라 범주다(P8 색 원칙 4). 게다가 PDF 의
             에메랄드는 바로 이 패널에서 흑자를 뜻하는 색이라 hue 어휘가 오염돼 있었다.
             1차 액션(편집·저장)이 이미 `bg-primary` 네이비라 무채색화해도 위계 손실은 없다. */}
-        <div className="grid grid-cols-[88px_72px_82px_56px_56px] items-center justify-end gap-2">
+        <div className="grid grid-cols-[92px_80px_90px_56px_56px] items-center justify-end gap-2">
           <Button
             type="button"
             variant="outline"
             size="xs"
-            className="h-8 rounded-lg px-2.5 text-[11px] font-semibold disabled:pointer-events-none disabled:opacity-45"
+            className="h-8 rounded-lg px-3.5 text-[11px] font-semibold disabled:pointer-events-none disabled:opacity-45"
             onClick={handleCopyStatement}
             disabled={isEditing || isSaving}
           >
@@ -2292,7 +2292,7 @@ function SettlementFinancialSummary({
             type="button"
             variant="outline"
             size="xs"
-            className="h-8 rounded-lg px-2.5 text-[11px] font-semibold disabled:pointer-events-none disabled:opacity-45"
+            className="h-8 rounded-lg px-3.5 text-[11px] font-semibold disabled:pointer-events-none disabled:opacity-45"
             onClick={handlePrintStatement}
             disabled={isEditing || isSaving}
           >
@@ -2303,7 +2303,7 @@ function SettlementFinancialSummary({
             type="button"
             variant="outline"
             size="xs"
-            className="h-8 rounded-lg px-2.5 text-[11px] font-semibold disabled:pointer-events-none disabled:opacity-45"
+            className="h-8 rounded-lg px-3.5 text-[11px] font-semibold disabled:pointer-events-none disabled:opacity-45"
             onClick={() => {
               void handleSaveImage();
             }}
@@ -2317,7 +2317,7 @@ function SettlementFinancialSummary({
               <Button
                 type="button"
                 size="xs"
-                className="h-8 rounded-lg px-3 text-[11px]"
+                className="h-8 rounded-lg px-3.5 text-[11px]"
                 onClick={() => {
                   void handleSave();
                 }}
@@ -2329,7 +2329,7 @@ function SettlementFinancialSummary({
                 type="button"
                 variant="outline"
                 size="xs"
-                className="h-8 rounded-lg px-3 text-[11px]"
+                className="h-8 rounded-lg px-3.5 text-[11px]"
                 onClick={() => {
                   handleCancel();
                 }}
@@ -2347,7 +2347,7 @@ function SettlementFinancialSummary({
                 <Button
                   type="button"
                   size="xs"
-                  className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/95 disabled:opacity-45"
+                  className="h-8 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/95 disabled:opacity-45"
                   onClick={handleEdit}
                   // 칸이 56px 고정이라 글자는 바꾸지 않는다(「확인 중…」은 잘린다) — 잠금 + 이유는 title·aria-busy 로.
                   disabled={isFreshnessPending}
@@ -2545,7 +2545,7 @@ function SettlementFinancialSummary({
             <span className="min-w-0 truncate">영업이익</span>
             <span aria-hidden="true" />
             <span className="justify-self-end text-right tabular-nums text-primary">
-              <span className="mr-2 rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600">
+              <span className="mr-2 rounded-md bg-slate-200 px-2 py-0.5 text-[10px] text-slate-600">
                 이익율 {grossSales > 0 ? ((draftOperatingProfit / grossSales) * 100).toFixed(1) : "0.0"}%
               </span>
               {formatSettlementMoney(draftOperatingProfit)}
@@ -2657,7 +2657,7 @@ function SettlementFinancialSummary({
             <span className="min-w-0 truncate">영업이익</span>
             <span aria-hidden="true" />
             <span className="justify-self-end text-right tabular-nums text-primary">
-              <span className="mr-2 rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600">
+              <span className="mr-2 rounded-md bg-slate-200 px-2 py-0.5 text-[10px] text-slate-600">
                 이익율 {netProfitRate.toFixed(1)}%
               </span>
               {formatSettlementMoney(operatingProfit)}
@@ -2774,7 +2774,7 @@ function FinancialEditInput({
         {hint ? <HelpPopover ariaLabel={`${label} 설명`} text={hint} /> : null}
       </span>
       {mode ? (
-        <div className="inline-flex w-[84px] justify-self-end rounded-md bg-tray p-0.5 text-[10px] font-semibold shadow-well">
+        <div className="inline-flex w-[84px] justify-self-end rounded-md bg-tray p-0.5 text-[10px]">
           {(["자동", "수동"] as const).map((item) => {
             const blocked = item === "수동" && manualDisabled && mode !== "수동";
             return (
@@ -2786,7 +2786,7 @@ function FinancialEditInput({
                 aria-describedby={blocked ? manualDescribedBy : undefined}
                 className={cn(
                   "min-w-0 flex-1 whitespace-nowrap rounded px-1 py-0.5 transition-colors",
-                  mode === item ? "bg-primary-tint text-primary shadow-thumb" : "text-slate-600",
+                  mode === item ? "bg-primary-tint font-bold text-primary" : "font-medium text-slate-600",
                   blocked && "cursor-not-allowed opacity-50",
                 )}
                 onClick={() => {
@@ -3024,7 +3024,7 @@ function SettlementInfo({
               type="button"
               variant="outline"
               size="xs"
-              className="h-8 gap-1 rounded-lg px-2.5 text-[11px] font-semibold"
+              className="h-8 gap-1 rounded-lg px-3.5 text-[11px] font-semibold"
               onClick={() => setWithholdingHelperOpen(true)}
             >
               <FileText className="size-3.5" />
@@ -3035,7 +3035,7 @@ function SettlementInfo({
               type="button"
               variant="outline"
               size="xs"
-              className="h-8 gap-1 rounded-lg px-2.5 text-[11px] font-semibold"
+              className="h-8 gap-1 rounded-lg px-3.5 text-[11px] font-semibold"
               onClick={() => setHelperOpen(true)}
             >
               <FileText className="size-3.5" />
@@ -3061,7 +3061,7 @@ function SettlementInfo({
               value={campaign.sellerTaxType ?? ""}
               disabled={isSavingTaxType || (isOperator && isSettlementLocked(campaign.status))}
               onChange={(event) => void handleTaxTypeChange(event.target.value)}
-              className="h-6 w-full min-w-0 rounded-md border border-key-edge bg-card px-1.5 text-xs font-medium text-slate-700 outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-focus-ring disabled:opacity-60 bg-(image:--face-key) shadow-key disabled:bg-none disabled:shadow-none"
+              className="h-6 w-full min-w-0 rounded-md border border-key-edge bg-card px-1.5 text-xs font-medium text-slate-700 outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-focus-ring disabled:opacity-60 shadow-key disabled:bg-none disabled:shadow-none"
               aria-label="세무 유형"
             >
               <option value="" disabled>{taxTypeLabel}</option>
@@ -3414,7 +3414,7 @@ function FinancialLine({
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="min-w-0 truncate">{label}</span>
           {tag ? (
-            <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+            <span className="shrink-0 rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
               {tag}
             </span>
           ) : null}

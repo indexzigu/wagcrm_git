@@ -425,7 +425,7 @@ describe("남은 파랑·보라(5차)", () => {
 
   it("캠페인 생성 창의 카테고리·판매기간 이름표 칩은 같은 회색 칩", () => {
     const src = sourceOf("crm/shipping/modals/CampaignCreateModal.tsx");
-    const chip = '<span className="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-600 font-bold">';
+    const chip = '<span className="text-[10px] bg-slate-100 px-2 py-0.5 rounded text-slate-600 font-bold">';
     expect(src).toContain(`${chip}카테고리</span>`);
     expect(src).toContain(`${chip}판매기간</span>`);
     expect(src).not.toMatch(/bg-indigo-100|text-indigo-600/);

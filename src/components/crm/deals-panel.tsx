@@ -343,7 +343,7 @@ function DealsPanelContent({
             {hasPendingChanges && (
               <Button
                 size="sm"
-                className="h-7 text-xs px-3 hover:bg-primary/95"
+                className="h-7 text-xs hover:bg-primary/95"
                 onClick={() => void saveNow()}
                 disabled={isDeferredSaving}
               >

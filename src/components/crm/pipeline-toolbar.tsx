@@ -64,7 +64,7 @@ export function PipelineToolbar({
               variant="outline"
               size="sm"
               aria-pressed={selected}
-              className={cn("h-9 rounded-lg text-xs", selected ? cn(SELECTED_TOGGLE, SELECTED_FLAT, "hover:text-primary") : cn(UNSELECTED_TOGGLE, "text-slate-700"))}
+              className={cn("h-9 px-4 rounded-lg text-xs", selected ? cn(SELECTED_TOGGLE, SELECTED_FLAT, "hover:text-primary") : cn(UNSELECTED_TOGGLE, "text-slate-700"))}
               onClick={() => onQuickFilterChange(filter.value)}
             >
               {filter.label} <span className="tabular-nums">{counts[filter.value]}</span>
@@ -76,7 +76,7 @@ export function PipelineToolbar({
         <Button
           variant={showSettled ? "secondary" : "outline"}
           size="sm"
-          className="h-9 rounded-lg text-xs"
+          className="h-9 px-4 rounded-lg text-xs"
           onClick={() => onShowSettledChange(!showSettled)}
         >
           {showSettled ? "진행 중인 캠페인 보기" : "정산 및 종료 캠페인 보기"}

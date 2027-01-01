@@ -433,7 +433,7 @@ export function CategoryTagInput({
           size="sm"
           onClick={handleCancel}
           disabled={isSaving}
-          className="h-7 text-xs px-2.5"
+          className="h-7 text-xs"
         >
           취소
         </Button>
@@ -442,7 +442,7 @@ export function CategoryTagInput({
           size="sm"
           onClick={handleSave}
           disabled={isSaving}
-          className="h-7 text-xs px-2.5"
+          className="h-7 text-xs"
         >
           {isSaving ? "저장 중..." : "저장"}
         </Button>

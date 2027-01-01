@@ -232,7 +232,7 @@ export function IntegrationsDiagnostic({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 rounded-lg text-xs gap-1 px-3 hover:bg-slate-50"
+                    className="h-8 rounded-lg text-xs gap-1 px-3.5 hover:bg-slate-50"
                     onClick={triggerDriveDiagnostic}
                     disabled={driveLoading}
                   >
@@ -241,7 +241,7 @@ export function IntegrationsDiagnostic({
                   </Button>
                   <Button
                     size="sm"
-                    className="h-8 rounded-lg bg-primary hover:bg-primary/90 text-white text-xs gap-1 px-3"
+                    className="h-8 rounded-lg bg-primary hover:bg-primary/90 text-white text-xs gap-1 px-3.5"
                     onClick={reconnectDrive}
                   >
                     <ExternalLink className="size-3 shrink-0" />
@@ -302,7 +302,7 @@ export function IntegrationsDiagnostic({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 rounded-lg text-xs gap-1 px-3 hover:bg-slate-50"
+                    className="h-8 rounded-lg text-xs gap-1 px-3.5 hover:bg-slate-50"
                     onClick={triggerCalendarDiagnostic}
                     disabled={calendarLoading}
                   >
@@ -314,7 +314,7 @@ export function IntegrationsDiagnostic({
                   <CalendarOrphanCleanupDialog />
                   <Button
                     size="sm"
-                    className="h-8 rounded-lg bg-primary hover:bg-primary/90 text-white text-xs gap-1 px-3"
+                    className="h-8 rounded-lg bg-primary hover:bg-primary/90 text-white text-xs gap-1 px-3.5"
                     onClick={reconnectCalendar}
                   >
                     <ExternalLink className="size-3 shrink-0" />
@@ -356,7 +356,7 @@ export function IntegrationsDiagnostic({
                   />
                   <Button
                     size="sm"
-                    className="h-8 rounded-lg bg-primary px-3 text-xs text-white hover:bg-primary/90"
+                    className="h-8 rounded-lg bg-primary px-3.5 text-xs text-white hover:bg-primary/90"
                     onClick={saveFinanceCalendarId}
                     disabled={
                       financeCalendarSaving ||

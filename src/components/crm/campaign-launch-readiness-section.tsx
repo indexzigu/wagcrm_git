@@ -202,7 +202,7 @@ export function CampaignLaunchReadinessSection({
                     </span>
                     <span
                       className={cn(
-                        "rounded px-1.5 py-0.5 text-[11px] font-medium",
+                        "rounded px-2 py-0.5 text-[11px] font-medium",
                         item.level === "BLOCK"
                           ? "bg-status-urgent-bg text-status-urgent-text"
                           : "bg-status-caution-bg text-status-caution-text",

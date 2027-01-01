@@ -395,14 +395,14 @@ export function SellerGrowthChart({ data }: GrowthTrendChartProps) {
 
         <div className="flex shrink-0 flex-col items-end gap-3">
           <GrowthLegend showPosts={trendData.some((p) => typeof p.postsTrend === "number")} />
-          <div className="flex shrink-0 rounded-lg border border-well-edge bg-tray p-0.5 shadow-well">
+          <div className="flex shrink-0 rounded-lg border border-transparent bg-tray p-0.5">
             {(["ALL", "7D", "1M", "3M"] as FilterType[]).map((t) => (
               <button
                 key={t}
                 onClick={() => handleFilterChange(t)}
                 className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] transition-[color,background-color,box-shadow] duration-200 ${
                   filter === t
-                    ? "bg-primary-tint font-bold text-primary shadow-thumb"
+                    ? "bg-primary-tint font-bold text-primary"
                     : "font-medium text-slate-600 hover:text-slate-900"
                 }`}
               >

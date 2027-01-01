@@ -489,7 +489,7 @@ export function CampaignDealsTable({
               defaultValue=""
               // ⚠️ `max-w-*` 는 장식이 아니다 — 셀렉트는 **가장 긴 옵션 이름만큼** 늘어나서
               //    헤더를 통째로 밀어냈다(오너 지적 2026-08-28). 폭을 묶어 한 줄에 들어가게 한다.
-              className="h-8 max-w-[168px] min-w-0 rounded-lg border border-key-edge bg-card px-2.5 py-1 text-xs text-foreground focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring bg-(image:--face-key) shadow-key"
+              className="h-8 max-w-[168px] min-w-0 rounded-lg border border-key-edge bg-card px-2.5 py-1 text-xs text-foreground focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring shadow-key"
               disabled={loadingOptions}
             >
               <option value="" disabled>
@@ -524,7 +524,7 @@ export function CampaignDealsTable({
                 }
               }}
               defaultValue=""
-              className="h-8 max-w-[168px] min-w-0 rounded-lg border border-key-edge bg-card px-2.5 py-1 text-xs text-foreground focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring bg-(image:--face-key) shadow-key"
+              className="h-8 max-w-[168px] min-w-0 rounded-lg border border-key-edge bg-card px-2.5 py-1 text-xs text-foreground focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring shadow-key"
               disabled={loadingOptions || loadingPartnerDealId !== null}
             >
               <option value="" disabled>
@@ -564,7 +564,7 @@ export function CampaignDealsTable({
                 onClick={handleSaveClick}
                 disabled={saving || isFreshnessPending}
                 title={isFreshnessPending ? "최신 값을 확인하는 중입니다" : undefined}
-                className="h-8 rounded-lg px-4 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/95 transition-colors"
+                className="h-8 rounded-lg px-3.5 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/95 transition-colors"
               >
                 {saving && <Loader2 className="mr-1.5 size-3 animate-spin" />}
                 저장
@@ -643,7 +643,7 @@ export function CampaignDealsTable({
                           type="number"
                           value={deal.quantity ?? ""}
                           onChange={(e) => handleFieldChange(idx, "quantity", e.target.value)}
-                          className="h-7 w-full rounded border bg-white px-1.5 py-0.5 text-right text-[10px] font-semibold focus:outline-none focus:ring-1 focus:ring-focus-ring [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none shadow-well"
+                          className="h-7 w-full rounded border bg-white px-2 py-0.5 text-right text-[10px] font-semibold focus:outline-none focus:ring-1 focus:ring-focus-ring [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none shadow-well"
                           placeholder="0"
                           min="0"
                         />

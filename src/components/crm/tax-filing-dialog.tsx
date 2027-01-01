@@ -629,13 +629,13 @@ function AutoConfirmedSection({ entries }: { entries: AutoConfirmedEntry[] }) {
                 {entry.campaignLabels[0] ?? "캠페인 미상"}
                 {entry.campaignLabels.length > 1 ? ` 외 ${entry.campaignLabels.length - 1}건` : ""}
               </span>
-              <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+              <span className="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
                 자동 확정
               </span>
               {/* 흡수 건만 심각도 축을 탄다 — 판정은 `type` 하나로 이미 끝났고 여기선
                   그 사실을 그대로 표시할 뿐이다(문장 파싱 금지). */}
               {entry.tolerated ? (
-                <span className="rounded-md bg-status-caution-bg px-1.5 py-0.5 text-[10px] font-medium text-status-caution-text">
+                <span className="rounded-md bg-status-caution-bg px-2 py-0.5 text-[10px] font-medium text-status-caution-text">
                   허용오차 흡수
                 </span>
               ) : null}
@@ -1268,7 +1268,7 @@ export function TaxFilingDialog({
                           >
                             {/* 「(최대)」까지 잘리지 않는 폭 — 상한을 알리는 라벨이 말줄임되면
                                 선택지가 상한 안이라는 사실 자체가 화면에서 사라진다. */}
-                            <SelectTrigger className="w-[148px]" aria-label="메일함 조회 기간">
+                            <SelectTrigger className="w-[160px]" aria-label="메일함 조회 기간">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>

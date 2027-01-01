@@ -58,7 +58,7 @@ export function EntityLinkSelectField({
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 rounded-lg text-xs"
+              className="h-8 px-3.5 rounded-lg text-xs"
               onClick={onOpen}
             >
               {changeLabel}
@@ -72,7 +72,7 @@ export function EntityLinkSelectField({
             type="button"
             variant="outline"
             size="sm"
-            className="h-8 rounded-lg text-xs"
+            className="h-8 px-3.5 rounded-lg text-xs"
             onClick={onOpen}
           >
             {actionLabel}

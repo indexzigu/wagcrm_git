@@ -417,7 +417,7 @@ export default function CampaignEditModal({
               </div>
               <div className="col-span-1">
                 <label htmlFor="campaign-template-edit" className="block text-[11px] font-bold text-slate-500 mb-1">거래처 양식</label>
-                <select id="campaign-template-edit" value={editTemplate} onChange={e => handleBrandChange(e.target.value)} className="w-full border border-key-edge rounded-lg px-2.5 py-1.5 text-xs bg-card text-slate-900 focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] h-[34px] bg-(image:--face-key) shadow-key">
+                <select id="campaign-template-edit" value={editTemplate} onChange={e => handleBrandChange(e.target.value)} className="w-full border border-key-edge rounded-lg px-2.5 py-1.5 text-xs bg-card text-slate-900 focus:ring-2 focus:ring-focus-ring focus:border-primary outline-none transition-[border-color,box-shadow] h-[34px] shadow-key">
                   <option value="" disabled={templateOptions.length > 0}>
                     {templateOptions.length === 0
                       ? (brandLoadError ? '목록 로드 실패: 새로고침' : '발주 브랜드 없음')
@@ -563,7 +563,7 @@ export default function CampaignEditModal({
                                     }}
                                     aria-label={`${idx + 1}행 캠페인`}
                                     aria-describedby={priceMismatch ? `price-check-${idx}` : undefined}
-                                    className={`w-full border rounded-lg pl-1.5 pr-2 py-1 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-focus-ring text-ellipsis ${m.campaignDealId ? 'border-slate-300 bg-card text-foreground font-bold' : 'border-key-edge bg-slate-50 text-slate-500'} bg-(image:--face-key) shadow-key`}
+                                    className={`w-full border rounded-lg pl-1.5 pr-2 py-1 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-focus-ring text-ellipsis ${m.campaignDealId ? 'border-slate-300 bg-card text-foreground font-bold' : 'border-key-edge bg-slate-50 text-slate-500'} shadow-key`}
                                   >
                                     <option value="">미지정</option>
                                     {availableDeals.length > 0 && (

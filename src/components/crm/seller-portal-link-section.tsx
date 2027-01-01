@@ -121,12 +121,12 @@ export function SellerPortalLinkSection({
               onFocus={(e) => e.currentTarget.select()}
               className="min-w-0 flex-1 rounded-md border border-border/70 bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] text-foreground outline-none focus:ring-1 focus:ring-focus-ring"
             />
-            <Button type="button" size="sm" variant="secondary" onClick={() => copy(url, "url")} className="h-8 shrink-0 gap-1.5">
+            <Button type="button" size="sm" variant="secondary" onClick={() => copy(url, "url")} className="h-8 px-3.5 shrink-0 gap-1.5">
               {copied === "url" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               복사
             </Button>
             {/* 관리자도 셀러가 보는 화면을 그대로 확인 — CRM 로그인 세션이면 비밀번호 없이 열린다 */}
-            <Button asChild size="sm" variant="secondary" className="h-8 shrink-0 gap-1.5">
+            <Button asChild size="sm" variant="secondary" className="h-8 px-3.5 shrink-0 gap-1.5">
               <a href={url} target="_blank" rel="noreferrer">
                 <ExternalLink className="h-3.5 w-3.5" />
                 열기
@@ -150,7 +150,7 @@ export function SellerPortalLinkSection({
                   size="sm"
                   variant="secondary"
                   onClick={() => copy(issuedPassword, "pw")}
-                  className="h-8 shrink-0 gap-1.5"
+                  className="h-8 px-3.5 shrink-0 gap-1.5"
                 >
                   {copied === "pw" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                   복사
@@ -218,13 +218,13 @@ export function SellerPortalLinkSection({
               size="sm"
               disabled={busy || !slugInput.trim()}
               onClick={saveSlug}
-              className="h-8 shrink-0 gap-1.5"
+              className="h-8 px-3.5 shrink-0 gap-1.5"
             >
               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
               {slug ? "주소 저장" : "주소 만들기"}
             </Button>
             {editing && (
-              <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-8 shrink-0">
+              <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-8 px-3.5 shrink-0">
                 취소
               </Button>
             )}

@@ -894,7 +894,7 @@ export function AssetLibrary({
               <Button
                 variant={showArchived ? "secondary" : "outline"}
                 size="sm"
-                className={`h-9 rounded-lg transition-[color,background-color,border-color,font-weight] text-xs shrink-0 ${
+                className={`h-9 px-4 rounded-lg transition-[color,background-color,border-color,font-weight] text-xs shrink-0 ${
                   showArchived 
                     ? "bg-status-caution-bg text-status-caution-text border-status-caution/30 hover:bg-status-caution/10 hover:text-status-caution-text font-semibold" 
                     : "text-slate-600 hover:text-slate-800"
@@ -908,7 +908,7 @@ export function AssetLibrary({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-9 rounded-lg text-xs shrink-0"
+                className="h-9 px-4 rounded-lg text-xs shrink-0"
                 asChild
               >
                 <Link href="/">
@@ -919,7 +919,7 @@ export function AssetLibrary({
               {!isOperator && (
                 <Button
                   size="sm"
-                  className="h-9 rounded-lg bg-primary px-3.5 text-xs text-primary-foreground hover:bg-primary/95 shrink-0"
+                  className="h-9 rounded-lg bg-primary px-4 text-xs text-primary-foreground hover:bg-primary/95 shrink-0"
                   onClick={connectDrive}
                   disabled={busy}
                 >
@@ -990,13 +990,13 @@ export function AssetLibrary({
               {/* 오른쪽: 뷰 모드 조절 및 3/4열 조절 */}
               <div className="flex items-center gap-2.5 self-end md:self-auto shrink-0">
                 {viewMode === "gallery" && (
-                  <div className="flex h-9 items-center gap-0.5 rounded-lg border border-well-edge bg-well p-1 shadow-well">
+                  <div className="flex h-9 items-center gap-0.5 rounded-lg border border-transparent bg-tray p-1">
                     <Button
                       variant={galleryCols === 3 ? "secondary" : "ghost"}
                       size="sm"
-                      className={`px-2 py-0.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
+                      className={` py-0.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
                         galleryCols === 3
-                          ? `${SELECTED_TOGGLE} bg-primary-tint shadow-thumb`
+                          ? `${SELECTED_TOGGLE} bg-primary-tint`
                           : `${UNSELECTED_TOGGLE} text-slate-600 hover:text-slate-900`
                       }`}
                       onClick={() => changeGalleryCols(3)}
@@ -1006,9 +1006,9 @@ export function AssetLibrary({
                     <Button
                       variant={galleryCols === 4 ? "secondary" : "ghost"}
                       size="sm"
-                      className={`px-2 py-0.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
+                      className={` py-0.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
                         galleryCols === 4
-                          ? `${SELECTED_TOGGLE} bg-primary-tint shadow-thumb`
+                          ? `${SELECTED_TOGGLE} bg-primary-tint`
                           : `${UNSELECTED_TOGGLE} text-slate-600 hover:text-slate-900`
                       }`}
                       onClick={() => changeGalleryCols(4)}
@@ -1017,13 +1017,13 @@ export function AssetLibrary({
                     </Button>
                   </div>
                 )}
-                <div className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-well-edge bg-well p-1 shadow-well">
+                <div className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-transparent bg-tray p-1">
                   <Button
                     variant={viewMode === "gallery" ? "secondary" : "ghost"}
                     size="sm"
-                    className={`px-3 py-1.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
+                    className={` py-1.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
                       viewMode === "gallery"
-                        ? `${SELECTED_TOGGLE} bg-primary-tint shadow-thumb`
+                        ? `${SELECTED_TOGGLE} bg-primary-tint`
                         : `${UNSELECTED_TOGGLE} text-slate-600 hover:text-slate-900`
                     }`}
                     onClick={() => changeViewMode("gallery")}
@@ -1034,9 +1034,9 @@ export function AssetLibrary({
                   <Button
                     variant={viewMode === "list" ? "secondary" : "ghost"}
                     size="sm"
-                    className={`px-3 py-1.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
+                    className={` py-1.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
                       viewMode === "list"
-                        ? `${SELECTED_TOGGLE} bg-primary-tint shadow-thumb`
+                        ? `${SELECTED_TOGGLE} bg-primary-tint`
                         : `${UNSELECTED_TOGGLE} text-slate-600 hover:text-slate-900`
                     }`}
                     onClick={() => changeViewMode("list")}
@@ -1047,9 +1047,9 @@ export function AssetLibrary({
                   <Button
                     variant={viewMode === "tree" ? "secondary" : "ghost"}
                     size="sm"
-                    className={`px-3 py-1.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
+                    className={` py-1.5 text-xs rounded-md transition-[color,background-color,box-shadow] h-7 ${
                       viewMode === "tree"
-                        ? `${SELECTED_TOGGLE} bg-primary-tint shadow-thumb`
+                        ? `${SELECTED_TOGGLE} bg-primary-tint`
                         : `${UNSELECTED_TOGGLE} text-slate-600 hover:text-slate-900`
                     }`}
                     onClick={() => changeViewMode("tree")}
@@ -1113,7 +1113,7 @@ export function AssetLibrary({
                               {/* 위 트리 뷰 폴더 배지와 **같은 라벨 어휘**(거래처·딜·캠페인·영업·셀러)라
                                   같은 중립 outline 을 쓴다(P8 §4, 오너 결정 2026-07-30). 회수 전에는 한
                                   파일 안에서 같은 범주가 트리=hue 7종, 카드=단색 indigo 로 갈려 있었다. */}
-                              <span className="text-[9px] text-foreground px-1 py-0.5 rounded font-medium border border-border shrink-0">
+                              <span className="text-[9px] text-foreground px-1.5 py-px rounded font-medium border border-border shrink-0">
                                 {badgeText}
                               </span>
                               <span className="font-semibold text-slate-700 truncate" title={primaryName}>
@@ -1135,10 +1135,10 @@ export function AssetLibrary({
                       {/* 3줄: 뱃지 + 메타데이터 및 액션 */}
                       <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 text-[10px] text-muted-foreground gap-2">
                         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                          <Badge variant="secondary" className="px-1 py-0 text-[9px] bg-slate-100 hover:bg-slate-100 text-slate-600 border-none font-normal shrink-0">
+                          <Badge variant="secondary" className="px-2 py-0 text-[9px] bg-slate-100 hover:bg-slate-100 text-slate-600 border-none font-normal shrink-0">
                             {assetSectionLabels[asset.section]}
                           </Badge>
-                          <Badge variant="outline" className="px-1 py-0 text-[9px] border-slate-200 bg-slate-50 text-slate-500 font-normal shrink-0">
+                          <Badge variant="outline" className="px-2 py-0 text-[9px] border-slate-200 bg-slate-50 text-slate-500 font-normal shrink-0">
                             {assetProviderLabels[asset.provider]}
                           </Badge>
                           <span className="shrink-0 font-mono">{formatBytes(asset.sizeBytes)}</span>

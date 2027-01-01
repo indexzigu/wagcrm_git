@@ -287,7 +287,7 @@ export function TodayWorkCard({
             <button
               type="button"
               onClick={onRetry}
-              className="crm-hit-area h-7 shrink-0 rounded-md border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              className="crm-hit-area h-7 shrink-0 rounded-md border border-key-edge bg-card shadow-key active:shadow-key-pressed px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
               다시 불러오기
             </button>

@@ -33,7 +33,7 @@ export function PrintReportButton({ name }: { name: string }) {
       variant="outline"
       size="sm"
       onClick={handlePrint}
-      className="no-print h-8 gap-1.5 text-xs"
+      className="no-print h-8 px-3.5 gap-1.5 text-xs"
     >
       <Printer className="size-3.5" />
       PDF 저장

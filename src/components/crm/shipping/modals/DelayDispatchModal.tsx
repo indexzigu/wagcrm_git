@@ -459,14 +459,14 @@ export default function DelayDispatchModal({
                               <span className="text-[11px] text-slate-500 tabular-nums">{row.quantity}개</span>
                               {row.alreadyDelayed && (
                                 <span
-                                  className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium"
+                                  className="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium"
                                   title="이미 발송지연 안내가 등록된 주문: 다시 등록하면 고객이 알림을 또 받습니다"
                                 >
                                   안내됨 · {fmtMd(row.shippingDueDate)} 예정
                                 </span>
                               )}
                               {row.claimInProgress && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--status-urgent-bg)] text-[var(--status-urgent-text)] font-bold">
+                                <span className="text-[10px] px-2 py-0.5 rounded bg-[var(--status-urgent-bg)] text-[var(--status-urgent-text)] font-bold">
                                   클레임 진행중
                                 </span>
                               )}
@@ -504,7 +504,7 @@ export default function DelayDispatchModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-5 py-2 text-sm text-slate-600 border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed rounded-lg hover:bg-slate-50 font-bold transition-colors"
+                className="px-4 py-2 text-sm text-slate-600 border border-key-edge bg-card shadow-key active:shadow-key-pressed rounded-lg hover:bg-slate-50 font-bold transition-colors"
               >
                 취소
               </button>
@@ -512,7 +512,7 @@ export default function DelayDispatchModal({
                 type="button"
                 disabled={!canProceed}
                 onClick={() => setStep('confirm')}
-                className="px-5 py-2 text-sm text-primary-foreground bg-primary rounded-lg hover:bg-primary/95 font-bold bg-(image:--face-key-primary) shadow-key-primary active:shadow-key-pressed transition-[background-color,opacity] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2 text-sm text-primary-foreground bg-primary rounded-lg hover:bg-primary/95 font-bold shadow-key-primary active:shadow-key-pressed transition-[background-color,opacity] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 다음
               </button>
@@ -567,7 +567,7 @@ export default function DelayDispatchModal({
               <button
                 type="button"
                 onClick={() => setStep('select')}
-                className="px-5 py-2 text-sm text-slate-600 border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed rounded-lg hover:bg-slate-50 font-bold transition-colors"
+                className="px-4 py-2 text-sm text-slate-600 border border-key-edge bg-card shadow-key active:shadow-key-pressed rounded-lg hover:bg-slate-50 font-bold transition-colors"
               >
                 이전
               </button>
@@ -575,7 +575,7 @@ export default function DelayDispatchModal({
                 type="button"
                 disabled={isBusy}
                 onClick={execute}
-                className="px-5 py-2 text-sm text-primary-foreground bg-primary rounded-lg hover:bg-primary/95 font-bold bg-(image:--face-key-primary) shadow-key-primary active:shadow-key-pressed transition-[background-color,opacity] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2 text-sm text-primary-foreground bg-primary rounded-lg hover:bg-primary/95 font-bold shadow-key-primary active:shadow-key-pressed transition-[background-color,opacity] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 지연 안내 {selectedRows.length.toLocaleString()}건 등록
               </button>
@@ -649,7 +649,7 @@ export default function DelayDispatchModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-5 py-2 text-sm text-slate-600 border border-key-edge bg-card bg-(image:--face-key) shadow-key active:shadow-key-pressed rounded-lg hover:bg-slate-50 font-bold transition-colors"
+                className="px-4 py-2 text-sm text-slate-600 border border-key-edge bg-card shadow-key active:shadow-key-pressed rounded-lg hover:bg-slate-50 font-bold transition-colors"
               >
                 닫기
               </button>

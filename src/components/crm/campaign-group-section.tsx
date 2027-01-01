@@ -436,7 +436,7 @@ export function CampaignGroupSection({
                 />
                 <Button
                   size="sm"
-                  className="h-8 shrink-0 text-xs"
+                  className="h-8 px-3.5 shrink-0 text-xs"
                   disabled={savingName}
                   onClick={() => void handleSaveName()}
                 >
@@ -827,7 +827,7 @@ function GroupCombineDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 w-fit text-xs">
+        <Button variant="outline" size="sm" className="h-8 px-3.5 w-fit text-xs">
           <Boxes className="mr-1 size-3.5" />
           그룹으로 묶기
         </Button>

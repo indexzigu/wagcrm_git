@@ -29,7 +29,7 @@ export function WarningsBanner({ warnings }: { warnings: string[] }) {
             <Button
               variant="ghost"
               size="sm"
-              className="h-6 w-fit px-1 text-[11px] text-muted-foreground"
+              className="h-6 w-fit px-2 text-[11px] text-muted-foreground"
               onClick={() => setExpanded(true)}
             >
               경고 {hiddenCount}개 더 보기

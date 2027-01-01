@@ -382,7 +382,7 @@ async function SellerAnalysisReport({ params }: Params) {
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-bold text-slate-900 truncate">{displayName}</h1>
               {seller.fitLevel && (
-                <span className={`text-[10px] px-1.5 py-0.5 rounded border font-semibold ${FIT_BADGE[seller.fitLevel] ?? FIT_BADGE.미진행}`}>
+                <span className={`text-[10px] px-2 py-0.5 rounded border font-semibold ${FIT_BADGE[seller.fitLevel] ?? FIT_BADGE.미진행}`}>
                   {seller.fitLevel}
                 </span>
               )}
@@ -479,7 +479,7 @@ async function SellerAnalysisReport({ params }: Params) {
                 {brandMentions.map((b) => (
                   <div key={b.handle} className="flex items-center gap-2 text-[11px]">
                     <span className="font-mono text-slate-700 flex-1 truncate">@{b.handle}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200/70 text-slate-700">{b.count}회</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700">{b.count}회</span>
                   </div>
                 ))}
               </div>

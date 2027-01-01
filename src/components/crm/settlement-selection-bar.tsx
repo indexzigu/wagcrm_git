@@ -385,7 +385,7 @@ export function SettlementSelectionBar({
               size="xs"
               variant="outline"
               onClick={handleCopyStatements}
-              className="h-8 rounded-lg text-xs"
+              className="h-8 px-3.5 rounded-lg text-xs"
             >
               <Copy className="mr-1 size-3" />
               명세서 복사
@@ -394,7 +394,7 @@ export function SettlementSelectionBar({
               size="xs"
               variant="outline"
               onClick={handlePrintStatements}
-              className="h-8 rounded-lg text-xs"
+              className="h-8 px-3.5 rounded-lg text-xs"
             >
               <Printer className="mr-1 size-3" />
               명세서 인쇄
@@ -403,7 +403,7 @@ export function SettlementSelectionBar({
               size="xs"
               variant="outline"
               onClick={handleSaveStatementsImage}
-              className="h-8 rounded-lg text-xs"
+              className="h-8 px-3.5 rounded-lg text-xs"
             >
               <ImageIcon className="mr-1 size-3" />
               명세서 저장
