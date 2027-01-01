@@ -46,6 +46,15 @@ describe("InlineEntityPicker", () => {
     await waitFor(() => expect(list()).toBeNull());
   });
 
+  it("목록 줄에서 Esc 를 눌러도 다시 열리지 않는다", async () => {
+    const { input } = setup();
+    await screen.findByText("가온");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    expect(list()).toBeNull();
+  });
+
   it("마우스로 바깥을 누르면 클릭이 끝난 뒤에 접힌다", async () => {
     const { input } = setup();
     await screen.findByText("가온");

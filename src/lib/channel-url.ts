@@ -123,7 +123,7 @@ export function parseSellerChannelInput(
   }
   const path = url.pathname.replace(/\/+$/, "");
   // 계정이 물음표 뒤에 있는 주소(profile.php?id=…)는 그 값까지 있어야 서로 다른 셀러로 남는다.
-  const ids = [...url.searchParams].filter(([key]) => /id$/i.test(key) && !/clid$/i.test(key));
+  const ids = [...url.searchParams].filter(([key]) => /id$/i.test(key) && !/(clid|igshid|^utm_id)$/i.test(key));
   const query = ids.length > 0 ? `?${ids.map(([key, value]) => `${key}=${value}`).join("&")}` : "";
   return { channelUrl, snsType: "OTHER", snsHandle: `${host}${decodePath(path)}${query}` };
 }

@@ -50,6 +50,7 @@ export function InlineEntityPicker({
   const listRef = React.useRef<HTMLDivElement>(null);
   const rootRef = React.useRef<HTMLDivElement>(null);
   const pointerRef = React.useRef(false);
+  const keepClosedRef = React.useRef(false);
   const changeRef = React.useRef<HTMLButtonElement>(null);
   const search = useEntitySearch({
     active: open,
@@ -77,7 +78,12 @@ export function InlineEntityPicker({
       event.preventDefault();
       event.stopPropagation();
       closeRef.current();
-      requestAnimationFrame(() => (changeRef.current ?? inputRef.current)?.focus());
+      requestAnimationFrame(() => {
+        // 포커스를 돌려주는 것이지 다시 열겠다는 뜻이 아니다.
+        keepClosedRef.current = true;
+        (changeRef.current ?? inputRef.current)?.focus();
+        keepClosedRef.current = false;
+      });
     };
     const onPointerDown = () => {
       pointerRef.current = true;
@@ -149,7 +155,9 @@ export function InlineEntityPicker({
               id={inputId}
               autoComplete="off"
               value={search.query}
-              onFocus={() => setOpen(true)}
+              onFocus={() => {
+                if (!keepClosedRef.current) setOpen(true);
+              }}
               onClick={() => setOpen(true)}
               onChange={(event) => {
                 setOpen(true);
