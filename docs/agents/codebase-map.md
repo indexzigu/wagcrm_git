@@ -302,7 +302,8 @@ MERGED 인데 대기 마커 16건이 남아 완료된 작업에 재착수 지시
 
 - **항상 신뢰(살아있는 정본):** `PROJECT_MASTER.md`(오너 할 일 목록)는
   **로컬 전용·git 미추적**이다 — 워크트리가 아닌 메인 레포 루트의 사본을 쓴다.
-  `PROJECT_LOG.md` 는 2026-11-13 동결(더 쓰지 않음). 그 외: `CACHE_OPERATIONS.md` · `README.md`
+  `PROJECT_LOG.md` 는 2026-11-13 동결(더 쓰지 않음). 종전 인덱스 보드의 서사는
+  `docs/archive/handoff/PROJECT_MASTER-frozen-20261113.md` 에 동결돼 있다. 그 외: `CACHE_OPERATIONS.md` · `README.md`
   (로컬 실행·검증 명령) · `RELEASE_CHECKLIST.md` ·
   `SECURITY_AND_BACKUP_MANUAL.md` · `.knowledge/index.md` ·
   `FEATURE_SPEC.md`(구현 현황 정본) · `docs/agents/*.md`(본 거버넌스 모듈) ·
