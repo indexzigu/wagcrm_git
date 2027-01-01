@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   Bar,
   CartesianGrid,
@@ -37,6 +38,13 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -63,6 +71,8 @@ const MONTHLY_CHART_CONFIG: ChartConfig = {
 
 type PnlReportClientProps = {
   report: PnlReportData;
+  /** 고를 수 있는 연도(최신순). */
+  years: number[];
 };
 
 function formatKRW(value: number): string {
@@ -153,7 +163,10 @@ function DetailLine({
   );
 }
 
-export function PnlReportClient({ report }: PnlReportClientProps) {
+export function PnlReportClient({ report, years }: PnlReportClientProps) {
+  const router = useRouter();
+  const [isChangingYear, startYearChange] = useTransition();
+  const [shownYear, setShownYear] = useOptimistic(report.year);
   const [selectedCampaign, setSelectedCampaign] = useState<PnlCampaignRow | null>(null);
   const { totals, taxEstimate } = report;
 
@@ -206,8 +219,29 @@ export function PnlReportClient({ report }: PnlReportClientProps) {
               이 보고서의 범위라 카드 도구줄에 둔다. */}
           <div className="crm-topbar flex shrink-0 flex-col gap-3 border-b border-border bg-card px-4 py-4 md:flex-row md:items-start md:justify-between md:px-5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-base font-bold text-foreground">{report.year}년</span>
-              <Badge variant="outline">{totals.campaignCount}개 캠페인</Badge>
+              <Select
+                value={String(shownYear)}
+                onValueChange={(year) =>
+                  startYearChange(() => {
+                    setShownYear(Number(year));
+                    router.push(`/reports/pnl?year=${year}`);
+                  })
+                }
+              >
+                <SelectTrigger aria-label="연도" className="font-semibold tabular-nums">
+                  <SelectValue>{shownYear}년</SelectValue>
+                </SelectTrigger>
+                <SelectContent position="popper" align="start" className="min-w-24">
+                  {years.map((year) => (
+                    <SelectItem key={year} value={String(year)} className="tabular-nums">
+                      {year}년
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Badge variant="outline" className={cn(isChangingYear && "opacity-50")}>
+                {totals.campaignCount}개 캠페인
+              </Badge>
             </div>
             <div className="flex flex-col items-start gap-1 text-xs text-muted-foreground md:items-end">
               <span>{report.taxRules.label}</span>
@@ -217,7 +251,11 @@ export function PnlReportClient({ report }: PnlReportClientProps) {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 md:p-5">
+          {/* 다른 해를 불러오는 동안 앞 해의 숫자가 고른 해의 것으로 읽히지 않게 흐린다. */}
+          <div
+            aria-busy={isChangingYear}
+            className={cn("flex-1 overflow-y-auto p-4 md:p-5", isChangingYear && "opacity-50")}
+          >
             <div className="flex flex-col gap-5">
               <PnlWaterfallCard totals={totals} effectiveTaxRate={taxEstimate.effectiveTaxRate} />
 

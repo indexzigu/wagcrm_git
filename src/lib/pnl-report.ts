@@ -359,6 +359,28 @@ function buildMonthlyRows(campaigns: PnlCampaignRow[]): PnlMonthlyRow[] {
     .sort((a, b) => a.month.localeCompare(b.month));
 }
 
+export type PnlYears = { years: number[]; defaultYear: number };
+
+/**
+ * 고를 수 있는 연도 = 완료 캠페인이 시작한 해 + 올해(최신순). 올해 기록이 아직 없으면 기본값은
+ * 기록이 있는 가장 최근 해다. 연도 판정은 조회 범위·월 묶음과 같은 로컬 시각 기준이다.
+ */
+export function resolvePnlYears(startDates: Date[], now: Date): PnlYears {
+  const currentYear = now.getFullYear();
+  const recorded = new Set(startDates.map((date) => date.getFullYear()));
+  const pastOrCurrent = [...recorded].filter((year) => year <= currentYear);
+
+  return {
+    years: [...new Set([...recorded, currentYear])].sort((a, b) => b - a),
+    defaultYear: pastOrCurrent.length > 0 ? Math.max(...pastOrCurrent) : currentYear,
+  };
+}
+
+/** 주소의 `?year=` 값. 고를 수 없는 값이면 기본 연도로 연다. */
+export function pickPnlYear(requested: string | string[] | undefined, { years, defaultYear }: PnlYears): number {
+  return years.find((year) => String(year) === requested) ?? defaultYear;
+}
+
 /**
  * Builds the annual P&L report view model from settled campaign data.
  * The model is intended for operating-profit visibility and tax reserve planning,

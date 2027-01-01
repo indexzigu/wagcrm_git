@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildPnlReportModel,
   calculateEstimatedIncomeTax,
+  pickPnlYear,
+  resolvePnlYears,
 } from "@/lib/pnl-report";
 
 describe("calculateEstimatedIncomeTax", () => {
@@ -146,5 +148,35 @@ describe("buildPnlReportModel", () => {
 
     expect(report.priorYearReference).toBe(reference);
     expect(report.totals.campaignCount).toBe(0);
+  });
+});
+
+describe("손익 리포트 연도", () => {
+  const inYear = (year: number) => new Date(year, 5, 1);
+
+  it("해가 바뀌어 올해 기록이 없으면 기록이 있는 가장 최근 해를 연다", () => {
+    expect(resolvePnlYears([inYear(2025), inYear(2026), inYear(2026)], inYear(2027))).toEqual({
+      years: [2027, 2026, 2025],
+      defaultYear: 2026,
+    });
+  });
+
+  it("올해 기록이 생기면 올해를 열고 지난해도 고를 수 있다", () => {
+    expect(resolvePnlYears([inYear(2026), inYear(2027)], inYear(2027))).toEqual({
+      years: [2027, 2026],
+      defaultYear: 2027,
+    });
+  });
+
+  it("기록이 하나도 없으면 올해만 있다", () => {
+    expect(resolvePnlYears([], inYear(2027))).toEqual({ years: [2027], defaultYear: 2027 });
+  });
+
+  it("고를 수 없는 연도 주소는 기본 연도로 연다", () => {
+    const years = { years: [2027, 2026], defaultYear: 2026 };
+    expect(pickPnlYear("2027", years)).toBe(2027);
+    for (const bad of [undefined, "1999", "abc", ["2027", "2026"]]) {
+      expect(pickPnlYear(bad, years)).toBe(2026);
+    }
   });
 });
