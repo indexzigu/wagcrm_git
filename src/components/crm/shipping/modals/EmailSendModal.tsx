@@ -656,7 +656,7 @@ export default function EmailSendModal({
               <button
                 type="button"
                 onClick={() => { setMode('auto'); setManualFile(null); setManualError(null); setError(null); setStep('IDLE'); }}
-                className={`px-3 py-1.5 text-[11px] font-bold rounded-md transition-colors ${mode === 'auto' ? 'bg-primary-tint text-primary' : 'text-slate-600 hover:text-slate-900'}`}
+                className={`px-3 py-1.5 text-[11px] rounded-md transition-colors ${mode === 'auto' ? 'bg-primary-tint font-bold text-primary' : 'font-medium text-slate-600 hover:text-slate-900'}`}
                 disabled={isBusy}
               >
                 자동 연동
@@ -664,7 +664,7 @@ export default function EmailSendModal({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className={`px-3 py-1.5 text-[11px] font-bold rounded-md transition-colors ${mode === 'manual' ? 'bg-primary-tint text-primary' : 'text-slate-600 hover:text-slate-900'}`}
+                className={`px-3 py-1.5 text-[11px] rounded-md transition-colors ${mode === 'manual' ? 'bg-primary-tint font-bold text-primary' : 'font-medium text-slate-600 hover:text-slate-900'}`}
                 disabled={isBusy}
               >
                 수동 첨부
