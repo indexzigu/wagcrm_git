@@ -30,7 +30,7 @@ describe("DataIntegrityCard", () => {
 
   it("더보기는 페이지 이동 없이 팝업으로 전체 목록을 연다", () => {
     render(<DataIntegrityCard issues={issues(8)} />);
-    const trigger = screen.getByRole("button", { name: /3건의 무결성 이슈 더보기/ });
+    const trigger = screen.getByRole("button", { name: "나머지 3건 더보기" });
     // 링크(페이지 이동)가 아니라 버튼이어야 한다
     expect(trigger.tagName).toBe("BUTTON");
     fireEvent.click(trigger);

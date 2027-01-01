@@ -13,6 +13,8 @@ const { requireRole, addNew, classify, link, listYear, findUnique, confirm, foll
   setSpender: vi.fn(),
   autoClassifyLedger: vi.fn(),
 }));
+const { recordSystemTaskRun } = vi.hoisted(() => ({ recordSystemTaskRun: vi.fn() }));
+vi.mock("@/lib/system-task-status", () => ({ recordSystemTaskRun }));
 vi.mock("@/lib/api-auth", () => ({ requireRole }));
 vi.mock("@/repositories/ledgerRepository", () => ({ ledgerRepository: { addNew, sourceEdges: async () => ({ firstBankDay: null, lastSheetDay: null }), classify, link, listYear, confirm, followChoice, setSpender } }));
 vi.mock("@/services/ledgerAutoClassifyService", () => ({ autoClassifyLedger }));
@@ -81,6 +83,12 @@ describe("통장 거래 API", () => {
     expect(await response.json()).toMatchObject({ added: 1, classified: 0, aiFailed: true });
   });
 
+  it("붙여넣기 창의 넣기는 시트 도착 상태를 건드리지 않는다", async () => {
+    addNew.mockResolvedValue(1);
+    expect((await POST(send("POST", { text: "2026-12-01\t09:00:00\t2000\t0\t8000\t가\t체크\t\t가" }))).status).toBe(200);
+    expect(recordSystemTaskRun).not.toHaveBeenCalled();
+  });
+
   it("거래를 있는 캠페인에만 잇고, 연결을 지우면 칸도 비운다", async () => {
     link.mockResolvedValue(1);
     findUnique.mockResolvedValueOnce(null);
@@ -106,7 +114,7 @@ describe("통장 거래 API", () => {
     const one = "2026-12-01\t09:00:00\t2000\t0\t8000\t가\t체크\t\t가";
     const two = "2026-12-01\t09:00:00\t2000\t0\t6000\t가\t체크\t\t가";
     const response = await POST(send("POST", { text: [one, two, one].join("\n") }));
-    expect(await response.json()).toEqual({ added: 1, classified: 0, aiFailed: false, skipped: 2, overlapped: 0, tooOld: 0, years: [2026], unreadable: [] });
+    expect(await response.json()).toEqual({ added: 1, classified: 0, aiFailed: false, latestOccurredAt: expect.any(String), skipped: 2, overlapped: 0, tooOld: 0, years: [2026], unreadable: [] });
   });
 
   it("장부를 시작하기 전 해의 거래는 넣지 않고 알려 준다", async () => {

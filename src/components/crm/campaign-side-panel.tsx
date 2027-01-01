@@ -2,7 +2,7 @@
 
 import { AdminOnly } from "@/components/crm/admin-only";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Activity, Building2, Copy, DollarSign, ExternalLink, FileText, ImageDown, Info, Link2, MessageSquareTextIcon, Pencil, SendHorizonal, Trash2, TrendingUp, UserRound, X } from "lucide-react";
+import { Building2, Copy, DollarSign, ExternalLink, FileText, ImageDown, Info, Link2, MessageSquareTextIcon, MoreHorizontal, Pencil, SendHorizonal, Trash2, TrendingUp, UserRound, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useUserRole } from "@/hooks/use-user-role";
@@ -20,6 +20,12 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
@@ -40,6 +46,7 @@ import {
   ACTION_TONE_WORD,
   formatCampaignActionDate,
   getCampaignAction,
+  getSaleRemaining,
 } from "@/lib/campaign-actions";
 import { isSettlementLocked } from "@/lib/operator-limits";
 import { apiProviderLabels, campaignStatusLabels, salesChannelLabels } from "@/lib/crm-types";
@@ -75,6 +82,7 @@ import { CampaignRepurchaseCard } from "./campaign-repurchase-card";
 import { SettlementProgressList } from "./settlement-progress-list";
 import { StatusStepper } from "./status-stepper";
 import { CampaignGroupSection } from "./campaign-group-section";
+import { DefinitionRow } from "./definition-row";
 import { DealLinkSection } from "./deal-link-section";
 import { listExtraRootDealIds } from "@/lib/campaign-deal-pick-options";
 import { SellerLinkSection } from "./seller-link-section";
@@ -82,6 +90,7 @@ import { LinkSearchDialog } from "./link-search-dialog";
 import { CampaignDealsTable } from "./campaign-deals-table";
 import { SettlementSection } from "./settlement-section";
 import { HelpPopover } from "./help-popover";
+import { HelpTip } from "./help-tip";
 import { StatusDot } from "./status-dot";
 import { TaxInvoiceHelperDialog } from "./tax-invoice-helper-dialog";
 import { WithholdingHelperDialog } from "./withholding-helper-dialog";
@@ -402,6 +411,7 @@ type CampaignSidePanelProps = {
   onCampaignDuplicated?: (campaign: CampaignRow) => void;
   workspaceFilter?: StageFilter;
   onCampaignDeleted?: (campaignId: string) => void;
+  /** 창 제목. 없으면 캠페인 이름을 쓴다. */
   title?: React.ReactNode;
   description?: string;
   settlementWorkspace?: boolean;
@@ -425,7 +435,7 @@ export function CampaignSidePanel({
   onNavigateToCampaign,
   workspaceFilter,
   onCampaignDeleted,
-  title = "판매 관리 캠페인 상세 페이지",
+  title,
   description,
   settlementWorkspace = false,
   focusTitleOnOpen = false,
@@ -478,7 +488,8 @@ export function CampaignSidePanel({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onOpenChange(false);
+      // 안쪽 메뉴·창이 먼저 처리한 Esc(기본 동작이 막힌 것)는 그것만 닫는다.
+      if (event.key === "Escape" && !event.defaultPrevented) onOpenChange(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -530,7 +541,9 @@ export function CampaignSidePanel({
   if (!campaign) return null;
   const action = getCampaignAction(campaign);
   // 「오픈 준비」 구역 노출과 「빠진 것」의 세팅 항목 생략은 같은 조건이어야 한다(어긋나면 두 번 보이거나 사라진다).
-  const showLaunchReadiness = !settlementWorkspace;
+  // 판매가 끝나면 오픈 준비는 지나간 일이라 두지 않는다.
+  const showLaunchReadiness =
+    !settlementWorkspace && (["PROPOSAL", "PREPARATION", "ACTIVE"] as string[]).includes(campaign.status);
   // 정산진행 단계는 수동 체크리스트 대신 자동 판정한 「정산처리」 목록을 보인다(오너 요청 2026-12-09,
   // 근거 `settlement-progress.ts`). 정산 관리 패널은 「정산 및 회계 일정」 칸이 같은 정보를 기록·표시하므로 두지 않는다.
   const showSettlementProgress = !settlementWorkspace && campaign.status === "SETTLEMENT_IN_PROGRESS";
@@ -695,58 +708,172 @@ export function CampaignSidePanel({
 
 
 
+  const campaignName = campaign.dealName || campaign.campaignName || "이름 없는 캠페인";
+  const saleRemaining = getSaleRemaining(campaign);
+  const sections = [
+    ...(showLaunchReadiness ? [{ id: "campaign-section-readiness", label: "오픈 준비" }] : []),
+    { id: "campaign-section-sales", label: "매출 상세" },
+    ...(settlementWorkspace
+      ? [
+          { id: "campaign-section-settlement", label: "정산 금액" },
+          { id: "campaign-section-schedule", label: "정산 일정" },
+        ]
+      : [
+          { id: "campaign-section-fee", label: "수수료" },
+          { id: "campaign-section-assets", label: "자료" },
+          { id: "campaign-section-link", label: "링크" },
+        ]),
+    { id: "campaign-section-notes", label: "노트" },
+  ];
+  const scrollToSection = (id: string) => {
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(id)?.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+  };
+  const canDrop = isProgressWorkspace && PROGRESS_WORKSPACE_STATUSES.includes(campaign.status);
+
+  // 그룹 구역. 안 묶인 캠페인은 캠페인 정보 표의 한 줄, 묶인 캠페인은 제 구역을 가진다.
+  // key 접두사 필수 — 다른 구역과 같은 부모의 형제라 맨 campaign.id 를 쓰면 키가 겹친다.
+  const groupSection = (
+    <CampaignGroupSection
+      key={`group-${campaign.id}`}
+      campaign={campaign}
+      onNavigateToCampaign={onNavigateToCampaign}
+      onGroupMembershipChanged={onCampaignUpdated}
+      suggestNonce={groupSuggestNonce}
+    />
+  );
+
+  // 회차는 범주다(P8 색 원칙 4) — 판매 관리 카드의 회차 배지와 같은 무채색.
+  const headerRound = campaign.roundNumber ? (
+    <Badge variant="secondary" size="count" className="shrink-0 border-0 bg-slate-100 text-slate-600">
+      {campaign.roundNumber}차
+    </Badge>
+  ) : null;
+  const headerSeller = (
+    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+      {[campaign.sellerName, campaign.snsHandle ? `@${campaign.snsHandle}` : null].filter(Boolean).join(" ") || "셀러 없음"}
+    </p>
+  );
+  const headerMenu =
+    canDrop || !isOperator ? (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label="캠페인 메뉴 더보기">
+            <MoreHorizontal aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-40">
+          {canDrop ? (
+            <DropdownMenuItem onSelect={() => void handleDropCampaign()}>드랍 처리</DropdownMenuItem>
+          ) : null}
+          {!isOperator ? (
+            <DropdownMenuItem variant="destructive" onSelect={() => setCampaignDeleteOpen(true)}>
+              캠페인 삭제
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : null;
+
   const body = (
     /* Radix ScrollArea 대신 네이티브 스크롤 — Radix 는 네이티브 스크롤바를 숨겨
        비오버레이 스크롤바(Windows) 환경에서 "잘렸는데 스크롤바 없는" 상태가 된다
        (PR #57 근본원인). 상세 Sheet 는 side=right 라 h-full(확정 높이)이므로 이
        h-full 스크롤러가 정상 해소된다(seller-detail-content 의 검증된 패턴). */
     <div className="h-full overflow-y-auto [scrollbar-gutter:stable]">
-      <div className="space-y-6 overflow-hidden p-1 pr-3">
+      <div className="space-y-5 overflow-x-clip p-1 pr-3 pt-4">
 
-        {/* [캠페인정보] 캠페인명, 차수(배지) + 연결된 딜/셀러 통합 카드 */}
-        <div className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
-          <div className="flex items-center justify-between gap-4 min-w-0">
-            <h3 className="flex items-center text-sm font-semibold text-foreground shrink-0">
-              <Info className="mr-2 size-4 text-muted-foreground" />
-              캠페인 정보
-            </h3>
+        {/* [진행 단계] 지금 어디까지 왔는지가 먼저다 — 머리 바로 아래에 둔다. */}
+        <section aria-label="진행 단계" className="space-y-3">
+          <StatusStepper
+            currentStatus={campaign.status}
+            campaignId={campaign.id}
+            onStatusChanged={onCampaignUpdated}
+          />
+          {action.isStagnant && (
+            <p className="text-xs font-medium text-status-caution-text">{action.stagnantDays}일째 단계가 그대로입니다</p>
+          )}
 
-          </div>
+          {isProgressWorkspace && campaign.status === "SETTLEMENT_WAIT" && (
+            <SettlementWaitPanel
+              campaign={campaign}
+              onStartSettlement={handleStartSettlement}
+            />
+          )}
+        </section>
 
-          <div className="grid grid-cols-2 gap-4 border-t border-border pt-4">
-              <div className="rounded-xl border border-slate-100 bg-white p-3">
-                <div className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold text-slate-500">
-                  <Info className="size-3" />
-                  캠페인명
-                </div>
-                {/* 펼친 상세라 말줄임하지 않고 줄바꿈한다 — 긴 자동 조합명이 잘리면 확인할 길이 없다. */}
-                <div className="flex min-h-10 items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2 text-xs font-semibold text-slate-800">
-                  <span className="min-w-0 break-words">
-                    {[campaign.dealName, campaign.sellerName].filter(Boolean).join(" - ") || campaign.campaignName || "이름없음"}
-                  </span>
-                  {/* 회차는 범주다(P8 색 원칙 4) — 3차가 1차보다 급하거나 좋을 일이 없다.
-                      자매 표면인 `campaign-card.tsx` 의 회차 배지가 이미 이 무채색 형태이고
-                      컴포넌트도 `Badge` 다 — 같은 걸 두 방식으로 그리던 걸 여기서 수렴한다. */}
-                  {campaign.roundNumber ? (
-                    <Badge
-                      variant="secondary"
-                      // `border-0`(폭)이지 `border-none`(스타일)이 아닌 이유: tailwind-merge 는
-                      // 둘을 다른 그룹으로 봐서 border-none 은 Badge 베이스의 `border` 를 대체하지
-                      // 못하고 죽은 클래스만 남긴다(실측). 시각 결과는 같지만 border-0 이 정확하다.
-                      className="h-4 shrink-0 rounded border-0 bg-slate-100 px-1 text-[8px] leading-none font-semibold text-slate-600 select-none"
-                    >
-                      {campaign.roundNumber}차
-                    </Badge>
-                  ) : null}
+        {/* 구역 바로가기 — 스크롤해도 위에 남는다. */}
+        <nav
+          aria-label="구역 바로가기"
+          className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-1 border-b border-border bg-card px-1 py-1.5"
+        >
+          {sections.map((section) => (
+            <Button key={section.id} variant="ghost" size="sm" onClick={() => scrollToSection(section.id)}>
+              {section.label}
+            </Button>
+          ))}
+        </nav>
+
+        {/* [캠페인 정보] 값마다 카드를 두르지 않고 한 줄씩 — 판매 기간·채널·판매 조건·셀러·그룹 */}
+        <section
+          aria-label="캠페인 정보"
+          className="divide-y divide-border rounded-2xl border border-border bg-card py-1 shadow-soft-sm"
+        >
+          <DefinitionRow
+            label="판매 기간"
+            action={
+              saleRemaining ? (
+                <span
+                  className={cn(
+                    "whitespace-nowrap tabular-nums",
+                    saleRemaining.isSoon ? "font-semibold text-status-caution-text" : "text-muted-foreground",
+                  )}
+                >
+                  {saleRemaining.daysLeft}일 남음
+                </span>
+              ) : null
+            }
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <div className="group/date flex items-center gap-1">
+                <span className="shrink-0 text-muted-foreground">시작일</span>
+                <div className="w-28 shrink-0">
+                  <InlineDateEdit
+                      value={periodUnset ? (pendingPeriod.startDate ?? "") : campaign.startDate}
+                      field="startDate"
+                      campaignId={campaign.id}
+                      endDate={periodUnset ? (pendingPeriod.endDate ?? undefined) : campaign.endDate}
+                      unsetPeriod={periodUnset ? { onPending: (value) => setPendingDate("startDate", value) } : undefined}
+                      onSaved={(updated) => {
+                        onCampaignUpdated(updated);
+                        setGroupSuggestNonce((n) => n + 1);
+                      }}
+                    />
                 </div>
               </div>
-              <div className="rounded-xl border border-slate-100 bg-white p-3">
-                <div className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold text-slate-500">
-                  <Link2 className="size-3" />
-                  판매 채널
+              <div className="group/date flex items-center gap-1">
+                <span className="shrink-0 text-muted-foreground">판매종료일</span>
+                <div className="w-28 shrink-0">
+                  <InlineDateEdit
+                      value={periodUnset ? (pendingPeriod.endDate ?? "") : campaign.endDate}
+                      field="endDate"
+                      campaignId={campaign.id}
+                      startDate={periodUnset ? (pendingPeriod.startDate ?? undefined) : campaign.startDate}
+                      unsetPeriod={periodUnset ? { onPending: (value) => setPendingDate("endDate", value) } : undefined}
+                      onSaved={(updated) => {
+                        onCampaignUpdated(updated);
+                        setGroupSuggestNonce((n) => n + 1);
+                      }}
+                    />
                 </div>
-                <div className="flex min-h-10 items-center rounded-lg border border-slate-100 bg-slate-50/60 px-1">
-                  <Select
+              </div>
+            </div>
+            {periodUnset ? (
+              <p className="pb-1 text-muted-foreground">두 날짜를 모두 고르면 저장됩니다</p>
+            ) : null}
+          </DefinitionRow>
+          <DefinitionRow label="판매 채널">
+            <Select
                     value={campaign.salesChannel}
                     onValueChange={async (value) => {
                       const result = await saveCampaignField(campaign.id, "salesChannel", value);
@@ -756,7 +883,7 @@ export function CampaignSidePanel({
                       if (result.data) onCampaignUpdated(result.data);
                     }}
                   >
-                    <SelectTrigger className="h-8 w-full border-transparent bg-transparent bg-none px-2 text-xs font-semibold text-slate-800 shadow-none focus:ring-0">
+                    <SelectTrigger className="-ml-2 h-8 w-40 border-transparent bg-transparent bg-none px-2 text-xs shadow-none hover:bg-slate-100" aria-label="판매 채널">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -769,14 +896,8 @@ export function CampaignSidePanel({
                       </SelectGroup>
                     </SelectContent>
                   </Select>
-                </div>
-              </div>
-            </div>
-          
-
-          {/* 연결된 딜, 연결된 셀러 (1행 2열 배치) */}
-          <div className="grid grid-cols-2 gap-4">
-            <DealLinkSection
+          </DefinitionRow>
+          <DealLinkSection
               dealId={campaign.dealId}
               dealName={campaign.dealName}
               brandName={campaign.deal?.brandName ?? null}
@@ -784,7 +905,7 @@ export function CampaignSidePanel({
               onLinkDeal={() => setIsDealSearchOpen(true)}
               extraDealIds={listExtraRootDealIds(campaign.dealId, campaign.campaignDeals)}
             />
-            <SellerLinkSection
+          <SellerLinkSection
               sellerId={campaign.sellerId}
               sellerName={campaign.sellerName}
               snsType={campaign.snsType}
@@ -793,74 +914,18 @@ export function CampaignSidePanel({
               fitLevel={campaign.fitLevel}
               onLinkSeller={() => setIsSellerSearchOpen(true)}
             />
-          </div>
+          {campaign.groupId ? null : groupSection}
+        </section>
 
-          {/* Removed commission basis and seller tax type */}
-        
-
-          {/* 캠페인 일정 (가로 배치) */}
-          <div className="border-t border-border pt-4 mt-4">
-            <div className="space-y-2 rounded-2xl border border-border bg-card p-4">
-              <div className="text-xs font-semibold text-foreground">캠페인 일정</div>
-              {periodUnset ? (
-                <p className="text-xs text-muted-foreground">두 날짜를 모두 고르면 저장됩니다</p>
-              ) : null}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="group/date flex items-center justify-between gap-2 rounded-md bg-white border border-slate-100 hover:bg-accent/30 px-3 py-1.5 shadow-soft-sm">
-                  <span className="text-xs font-medium text-slate-600 shrink-0">시작일</span>
-                  <div className="w-28 shrink-0">
-                    <InlineDateEdit
-                      value={periodUnset ? (pendingPeriod.startDate ?? "") : campaign.startDate}
-                      field="startDate"
-                      campaignId={campaign.id}
-                      endDate={periodUnset ? (pendingPeriod.endDate ?? undefined) : campaign.endDate}
-                      unsetPeriod={periodUnset ? { onPending: (value) => setPendingDate("startDate", value) } : undefined}
-                      onSaved={(updated) => {
-                        onCampaignUpdated(updated);
-                        setGroupSuggestNonce((n) => n + 1);
-                      }}
-                    />
-                  </div>
-                </div>
-                <div className="group/date flex items-center justify-between gap-2 rounded-md bg-white border border-slate-100 hover:bg-accent/30 px-3 py-1.5 shadow-soft-sm">
-                  <span className="text-xs font-medium text-slate-600 shrink-0">판매종료일</span>
-                  <div className="w-28 shrink-0">
-                    <InlineDateEdit
-                      value={periodUnset ? (pendingPeriod.endDate ?? "") : campaign.endDate}
-                      field="endDate"
-                      campaignId={campaign.id}
-                      startDate={periodUnset ? (pendingPeriod.startDate ?? undefined) : campaign.startDate}
-                      unsetPeriod={periodUnset ? { onPending: (value) => setPendingDate("endDate", value) } : undefined}
-                      onSaved={(updated) => {
-                        onCampaignUpdated(updated);
-                        setGroupSuggestNonce((n) => n + 1);
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-</div>
-
-        {/* [그룹] CG-1 표면 ⓒ — 캠페인 정보 직후·진행 단계 앞(정체성/구조 정보) */}
-        {/* key 접두사 필수 — 아래 CampaignLaunchReadinessSection 과 같은 부모의 형제라
-            맨 campaign.id 를 쓰면 키가 중복돼 React 가 "두 자식이 같은 키" 경고를 낸다
-            (자식이 중복·누락될 수 있는 미지원 상태다). 캠페인 전환 시 리마운트라는
-            원래 의도는 접두사를 붙여도 그대로다. */}
-        <CampaignGroupSection
-          key={`group-${campaign.id}`}
-          campaign={campaign}
-          onNavigateToCampaign={onNavigateToCampaign}
-          onGroupMembershipChanged={onCampaignUpdated}
-          suggestNonce={groupSuggestNonce}
-        />
+        {campaign.groupId ? groupSection : null}
 
         {/* [오픈 준비] 표현·오퍼·세팅 판정 집계(C2 M4b). 진행 단계 바로 위 —
             "지금 열어도 되나"는 단계를 넘기기 전에 보는 정보다.
             정산 워크스페이스에서는 이미 끝난 캠페인이라 의미가 없어 접는다. */}
         {showLaunchReadiness && (
-          <CampaignLaunchReadinessSection key={`readiness-${campaign.id}`} campaignId={campaign.id} />
+          <div id="campaign-section-readiness" className="scroll-mt-14">
+            <CampaignLaunchReadinessSection key={`readiness-${campaign.id}`} campaignId={campaign.id} />
+          </div>
         )}
 
         {/* [빠진 것] 자동 판정한 빈칸 — 진행 단계 위에서 「지금 채울 것」을 말한다. 「오픈 준비」가 이미
@@ -872,57 +937,25 @@ export function CampaignSidePanel({
           omit={showLaunchReadiness ? GAPS_OWNED_BY_LAUNCH_READINESS : undefined}
         />
 
-        {/* [진행단계] 프로세스 */}
-        <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
-          <div className="flex items-center gap-2">
-            <h3 className="flex items-center text-sm font-semibold text-foreground">
-              <Activity className="mr-2 size-4 text-muted-foreground" />
-              진행 단계
-            </h3>
-          </div>
-          <StatusStepper
-            currentStatus={campaign.status}
-            campaignId={campaign.id}
-            onStatusChanged={onCampaignUpdated}
-            showDropButton={isProgressWorkspace && PROGRESS_WORKSPACE_STATUSES.includes(campaign.status) || campaign.status === "DROPPED"}
-            onDrop={isProgressWorkspace ? () => void handleDropCampaign() : undefined}
-          />
-
-          {action.isStagnant && (
-            <div className="rounded-lg border border-status-caution/30 bg-status-caution-bg p-3 mt-2">
-              <div className="text-xs font-semibold text-status-caution-text">진행 지연 경고</div>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                이 캠페인은 현재 상태에서 {action.stagnantDays}일 이상 변동이 없습니다.
-              </p>
-            </div>
-          )}
-
-          {isProgressWorkspace && campaign.status === "SETTLEMENT_WAIT" && (
-            <SettlementWaitPanel
-              campaign={campaign}
-              onStartSettlement={handleStartSettlement}
-            />
-          )}
-
-        </div>
-
         {settlementWorkspace ? (
           <>
-            <fieldset disabled={isOperator && isSettlementLocked(campaign.status)} className="min-w-0">
+            <fieldset id="campaign-section-sales" disabled={isOperator && isSettlementLocked(campaign.status)} className="min-w-0 scroll-mt-14">
               <CampaignDealsTable
                 campaign={campaign}
                 onCampaignUpdated={onCampaignUpdated}
                 isFreshnessPending={isFreshnessPending}
               />
             </fieldset>
-            <SettlementFinancialSummary
-              campaign={campaign}
-              onCampaignUpdated={onCampaignUpdated}
-              isFreshnessPending={isFreshnessPending}
-            />
+            <div id="campaign-section-settlement" className="scroll-mt-14">
+              <SettlementFinancialSummary
+                campaign={campaign}
+                onCampaignUpdated={onCampaignUpdated}
+                isFreshnessPending={isFreshnessPending}
+              />
+            </div>
             <SettlementInfo campaign={campaign} onCampaignUpdated={onCampaignUpdated} />
             {/* 입금·지급 처리와 계산서는 관리자 몫이다(서버도 막는다) — operator 는 보기만 한다. */}
-            <fieldset disabled={isOperator} className="min-w-0">
+            <fieldset id="campaign-section-schedule" disabled={isOperator} className="min-w-0 scroll-mt-14">
               <SettlementSection
                 campaign={campaign}
                 onCampaignUpdated={onCampaignUpdated}
@@ -934,7 +967,7 @@ export function CampaignSidePanel({
         
         {!settlementWorkspace && (
           <>
-            <fieldset disabled={isOperator && isSettlementLocked(campaign.status)} className="min-w-0">
+            <fieldset id="campaign-section-sales" disabled={isOperator && isSettlementLocked(campaign.status)} className="min-w-0 scroll-mt-14">
               <CampaignDealsTable
                 campaign={campaign}
                 onCampaignUpdated={onCampaignUpdated}
@@ -998,7 +1031,7 @@ export function CampaignSidePanel({
             </div>
 
             {/* 정산 수수료율 설정 (카드 스타일) */}
-            <div className="rounded-xl border border-slate-200 bg-white shadow-soft-sm mt-4 p-4">
+            <div id="campaign-section-fee" className="scroll-mt-14 rounded-xl border border-slate-200 bg-white shadow-soft-sm mt-4 p-4">
               <div className="mb-3 text-sm font-semibold text-foreground">정산 및 수수료 설정</div>
               <div className="grid min-h-9 grid-cols-3 gap-3">
                 <label className="grid h-10 min-w-0 grid-cols-[minmax(0,1fr)_72px] items-center gap-2 rounded-lg bg-slate-50 border border-slate-100 px-3 py-1 shadow-soft-sm">
@@ -1120,7 +1153,7 @@ export function CampaignSidePanel({
           <>
 
             {/* [자료관리] (제안 3 수용: 체크리스트 아래로 상향 재배치) */}
-            <div className="rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
+            <div id="campaign-section-assets" className="scroll-mt-14 rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
               <AssetManager
                 key={campaign.id}
                 campaign={campaign}
@@ -1138,16 +1171,18 @@ export function CampaignSidePanel({
             {/* [셀러 배포용 링크] — 판매채널에 따라 단축링크 / nt_* 중 하나를 편다 */}
             {/* key 필수 — 없으면 A 에서 펼친 대체 표면이 B 로 넘어가 "한 화면에 하나만"
                 이 깨진다(형제 AssetManager·ContentOrderTimeline 과 같은 이유). */}
-            <CampaignLinkSection
-              key={campaign.id}
-              campaign={campaign}
-              onCampaignUpdated={onCampaignUpdated}
-            />
+            <div id="campaign-section-link" className="scroll-mt-14">
+              <CampaignLinkSection
+                key={campaign.id}
+                campaign={campaign}
+                onCampaignUpdated={onCampaignUpdated}
+              />
+            </div>
           </>
         )}
 
         {/* 영업활동/정산 회계 노트 */}
-        <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
+        <div id="campaign-section-notes" className="scroll-mt-14 space-y-3 rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
           <div className="flex items-center gap-2">
             <h3 className="flex items-center text-sm font-semibold text-foreground">
               <MessageSquareTextIcon className="mr-2 size-4 text-muted-foreground" />
@@ -1314,22 +1349,6 @@ export function CampaignSidePanel({
           </Accordion>
         </div>
         ) : null}
-
-        {/* [캠페인 삭제] 버튼 (본문 맨 하단 배치) */}
-        {!isOperator && (
-          <div className="pt-4 border-t border-slate-100 flex justify-center">
-            <Button
-              variant="destructive"
-              size="sm"
-              className="w-full max-w-xs gap-1.5 rounded-xl h-9 px-4"
-              onClick={() => setCampaignDeleteOpen(true)}
-            >
-              <Trash2 className="size-4" />
-              캠페인 삭제
-            </Button>
-          </div>
-        )}
-
       </div>
     </div>
   );
@@ -1351,20 +1370,30 @@ export function CampaignSidePanel({
             }
             onCloseAutoFocus={onCloseAutoFocus}
             style={{ width: "min(720px, 96vw)", maxWidth: "min(720px, 96vw)" }}
-            className="flex flex-col overflow-hidden border-l border-border bg-card p-0"
+            className="flex flex-col gap-0 overflow-hidden border-l border-border bg-card p-0"
           >
             <SheetHeader className="shrink-0 border-b border-border px-6 py-5">
-              <div className="flex items-start justify-between gap-4">
-              <div>
-                {/* tabIndex -1: 프로그램으로만 포커스(focusTitleOnOpen) — 탭 순서에는 넣지 않는다. */}
-                <SheetTitle ref={sheetTitleRef} tabIndex={-1} className="outline-none">{title}</SheetTitle>
-                <SheetDescription>
-                  {panelDescription}
-                </SheetDescription>
-              </div>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    {/* tabIndex -1: 프로그램으로만 포커스(focusTitleOnOpen) — 탭 순서에는 넣지 않는다. */}
+                    <SheetTitle ref={sheetTitleRef} tabIndex={-1} className="min-w-0 break-words outline-none">
+                      {title ?? campaignName}
+                    </SheetTitle>
+                    {headerRound}
+                  </div>
+                  {headerSeller}
+                  <SheetDescription className="sr-only">{panelDescription}</SheetDescription>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  {headerMenu}
+                  <Button variant="ghost" size="icon" className="size-8" onClick={() => onOpenChange(false)} aria-label="닫기">
+                    <X aria-hidden="true" />
+                  </Button>
+                </div>
               </div>
             </SheetHeader>
-            <div className="min-h-0 flex-1 overflow-hidden px-6 py-5">
+            <div className="min-h-0 flex-1 overflow-hidden px-6 pb-5">
               {body}
             </div>
           </SheetContent>
@@ -1410,25 +1439,16 @@ export function CampaignSidePanel({
       <Drawer open={open} onOpenChange={onOpenChange}>
         <DrawerContent className="max-h-[88vh] px-5 pb-5 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]">
           <DrawerHeader className="flex-row items-center justify-between px-0">
-            <div>
-              <DrawerTitle>{title}</DrawerTitle>
-              <DrawerDescription>
-                {panelDescription}
-              </DrawerDescription>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <DrawerTitle className="min-w-0 break-words">{title ?? campaignName}</DrawerTitle>
+                {headerRound}
+              </div>
+              {headerSeller}
+              <DrawerDescription className="sr-only">{panelDescription}</DrawerDescription>
             </div>
             <div className="flex items-center gap-2">
-              {!isOperator && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0"
-                  onClick={() => setCampaignDeleteOpen(true)}
-                  title="캠페인 삭제"
-                  aria-label="캠페인 삭제"
-                >
-                  <Trash2 className="size-4" aria-hidden="true" />
-                </Button>
-              )}
+              {headerMenu}
               <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} aria-label="닫기">
                 <X aria-hidden="true" />
               </Button>
@@ -3468,56 +3488,43 @@ function SettlementWaitPanel({
   const isTransferReady = daysAfterEnd >= RETURN_PERIOD_DAYS;
 
   return (
-    <div className="space-y-3 rounded-2xl border border-status-caution/30 bg-status-caution-bg p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-xs font-semibold text-status-caution-text">정산 대기 기준</h3>
-          <p className="mt-1 text-xs leading-5 text-status-caution-text">
-            행사 종료 후 반품기간과 정산금 입금을 확인하는 구간입니다.
-          </p>
-        </div>
-        <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-status-caution-text">
-          종료 +{daysAfterEnd}일
-        </span>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border px-4 py-2 text-xs">
+      <div className="flex items-center gap-1">
+        <h3 className="font-semibold text-foreground">정산 대기 기준</h3>
+        <HelpTip label="정산 대기 기준" text="행사 종료 후 반품기간과 정산금 입금을 확인하는 구간입니다." />
       </div>
-      <div className="grid grid-cols-2 gap-2 text-xs">
-        <div className="rounded-lg bg-card px-3 py-2">
-          <div className="text-muted-foreground">반품기간 종료 기준</div>
-          <div className="mt-1 font-medium">{formatDate(returnPeriodEndDate.toISOString())}</div>
-        </div>
-        <div className="rounded-lg bg-card px-3 py-2">
-          <div className="text-muted-foreground">정산 확인 상태</div>
-          {/* 붙여 쓴 상태 낱말 + 설명창(상태 표시 기준 ①⑤, 오너 확정 2026-10-08). 「시작가능」은 아래
-              「정산 진행 시작」 버튼과 짝이다 — 조작은 그 버튼이 맡고 낱말은 누르는 요소가 아니다(④).
-              반품기간대기는 할 일이 없는 기다림이라 점 없이 낱말만(②) — 풀이는 설명창이 맡는다. */}
-          <div className="mt-1">
-            {isTransferReady ? (
-              <StatusDot
-                tone="info"
-                label="시작가능"
-                hint="반품기간이 지나 정산을 시작할 수 있습니다. 아래 「정산 진행 시작」을 누르세요."
-              />
-            ) : isCheckRequired ? (
-              <StatusDot
-                tone="caution"
-                label="정산금미확인"
-                hint={`종료 후 ${SETTLEMENT_CHECK_DAYS}일이 지났습니다. 정산금 입금을 확인하세요.`}
-              />
-            ) : (
-              <StatusDot
-                tone="neutral"
-                showDot={false}
-                label="반품기간대기"
-                hint="반품기간이 끝나야 정산을 시작할 수 있습니다."
-              />
-            )}
-          </div>
-        </div>
-      </div>
+      <span className="text-muted-foreground">
+        반품기간 종료{" "}
+        <span className="font-medium tabular-nums text-foreground">{formatDate(returnPeriodEndDate.toISOString())}</span>
+      </span>
+      <span className="tabular-nums text-muted-foreground">종료 +{daysAfterEnd}일</span>
+      {/* 붙여 쓴 상태 낱말 + 설명창(상태 표시 기준 ①⑤, 오너 확정 2026-10-08). 「시작가능」은 옆
+          「정산 진행 시작」 버튼과 짝이다 — 조작은 그 버튼이 맡고 낱말은 누르는 요소가 아니다(④).
+          반품기간대기는 할 일이 없는 기다림이라 점 없이 낱말만(②) — 풀이는 설명창이 맡는다. */}
+      {isTransferReady ? (
+        <StatusDot
+          tone="info"
+          label="시작가능"
+          hint="반품기간이 지나 정산을 시작할 수 있습니다. 「정산 진행 시작」을 누르세요."
+        />
+      ) : isCheckRequired ? (
+        <StatusDot
+          tone="caution"
+          label="정산금미확인"
+          hint={`종료 후 ${SETTLEMENT_CHECK_DAYS}일이 지났습니다. 정산금 입금을 확인하세요.`}
+        />
+      ) : (
+        <StatusDot
+          tone="neutral"
+          showDot={false}
+          label="반품기간대기"
+          hint="반품기간이 끝나야 정산을 시작할 수 있습니다."
+        />
+      )}
       <Button
         type="button"
         size="sm"
-        className="w-full"
+        className="ml-auto"
         disabled={!isTransferReady}
         onClick={() => void onStartSettlement()}
       >

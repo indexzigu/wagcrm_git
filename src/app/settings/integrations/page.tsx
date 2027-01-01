@@ -37,7 +37,7 @@ export default async function IntegrationsDiagnosticPage() {
           낮은 관제 정보라 홈 맨 아래에서 이곳으로 옮겼다(애플 UI 리뉴얼 묶음 1-b, 오너 2026-10-17).
           경로: 설정 → 외부 연동 진단 → 자동화 작업 상태. id 는 바로가기용. */}
       <section id="automation-status" className="scroll-mt-20">
-        <SystemRadarCard />
+        <SystemRadarCard attentionOnly />
       </section>
     </div>
   );

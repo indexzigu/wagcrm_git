@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Link2 } from "lucide-react";
 import { dealStatusLabels } from "@/lib/crm-types";
+import { DefinitionRow } from "./definition-row";
 import { displayLabel } from "@/lib/display-label";
 
 // ---------------------------------------------------------------------------
@@ -86,100 +86,67 @@ export function DealLinkSection({
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const showAllExtras = expandedKey === extraKey;
   const setShowAllExtras = (next: boolean) => setExpandedKey(next ? extraKey : null);
-  // 옆 셀러 칸과 한 줄에 놓여 있어 열 줄씩 늘어나면 패널이 길어진다 — 처음엔 몇 개만 보인다.
+  // 열 줄씩 늘어나면 패널이 길어진다 — 처음엔 몇 개만 보인다.
   const visibleExtras = showAllExtras ? extraDeals : extraDeals.slice(0, EXTRA_DEALS_PREVIEW);
   const hiddenExtraCount = extraDeals.length - visibleExtras.length;
   const dealCount = dealId ? 1 + extraDealIds.length : 0;
 
   return (
-    <div className="space-y-2 rounded-2xl border border-border bg-card p-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h3 className="text-xs font-semibold text-foreground">
-            연결된 판매 조건 ({dealCount}건)
-          </h3>
-          {dealStatus && (
-            <Badge className="bg-slate-100 text-slate-700 text-[10px] font-medium px-2 py-0 h-5">
-              {displayLabel(dealStatusLabels, dealStatus)}
-            </Badge>
-          )}
-        </div>
-        {onLinkDeal && (
-          <Button
-            variant="outline"
-            className="h-6 text-[10px] px-2 py-0 gap-0.5 rounded-md border-border/70 text-muted-foreground inline-flex items-center"
-            onClick={onLinkDeal}
-          >
-            <Link2 className="size-2.5" />
-            <span>연결</span>
-          </Button>
-        )}
-      </div>
-
-      {dealId ? (
-        <div className="group rounded-xl border border-border/50 bg-white hover:bg-slate-50/50 transition-colors p-3 flex items-center justify-between">
-          <div className="flex items-center min-w-0 gap-2.5">
-            <Badge variant="outline" className="h-5 px-2 text-[10px] font-normal text-muted-foreground bg-slate-50 border-border/70 rounded-md shrink-0">
-              판매 조건
-            </Badge>
-            <span className="font-semibold text-[11px] text-foreground truncate">
+    <DefinitionRow
+        label="판매 조건"
+        action={
+          onLinkDeal ? (
+            <Button variant="ghost" size="sm" aria-label={dealId ? "판매 조건 바꾸기" : "판매 조건 연결"} onClick={onLinkDeal}>
+              {dealId ? "바꾸기" : "연결"}
+            </Button>
+          ) : null
+        }
+      >
+        {dealId ? (
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-semibold" title={dealName ?? undefined}>
               {dealName}
             </span>
-            {brandName && (
-              <div className="flex items-center gap-1.5 shrink-0">
-                <Badge variant="outline" className="h-5 px-2 text-[10px] font-normal text-muted-foreground bg-slate-50 border-border/70 rounded-md">
-                  브랜드
-                </Badge>
-                <span className="text-[11px] text-muted-foreground truncate">{brandName}</span>
-              </div>
-            )}
-            {partnerName && (
-              <div className="flex items-center gap-1.5 shrink-0">
-                <Badge variant="outline" className="h-5 px-2 text-[10px] font-normal text-muted-foreground bg-slate-50 border-border/70 rounded-md">
-                  거래처
-                </Badge>
-                <span className="text-[11px] text-muted-foreground truncate">{partnerName}</span>
-              </div>
-            )}
+            {[...new Set([brandName, partnerName].filter(Boolean))].map((name) => (
+              <span key={name} className="shrink-0 text-muted-foreground">
+                {name}
+              </span>
+            ))}
+            {dealStatus ? (
+              <Badge variant="secondary" size="count">
+                {displayLabel(dealStatusLabels, dealStatus)}
+              </Badge>
+            ) : null}
+            {dealCount > 1 ? (
+              <span className="shrink-0 tabular-nums text-muted-foreground">모두 {dealCount}건</span>
+            ) : null}
           </div>
-          {dealStatus && (
-            <Badge className="bg-slate-100 text-slate-700 hover:bg-slate-100 text-[11px] font-semibold px-2.5 py-1 rounded-md shrink-0 border-0 shadow-none">
-              {displayLabel(dealStatusLabels, dealStatus)}
-            </Badge>
-          )}
-        </div>
-      ) : null}
-      {dealId && extraDeals.length > 0 ? (
-        <ul className="space-y-1.5" aria-label="품목으로 함께 파는 판매 조건">
-          {visibleExtras.map((deal) => (
-            <li
-              key={deal.id}
-              className="flex min-w-0 items-center gap-2.5 rounded-xl border border-border/50 bg-white px-3 py-2"
-            >
-              <span className="truncate text-[11px] font-medium text-foreground">{deal.dealName}</span>
-              {deal.brandName ? (
-                <span className="shrink-0 truncate text-[11px] text-muted-foreground">{deal.brandName}</span>
-              ) : null}
-            </li>
-          ))}
-          {hiddenExtraCount > 0 || showAllExtras ? (
-            <li>
-              <button
-                type="button"
-                onClick={() => setShowAllExtras(!showAllExtras)}
-                className="rounded px-1 text-[11px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-              >
-                {showAllExtras ? "접기" : `외 ${hiddenExtraCount}건 더 보기`}
-              </button>
-            </li>
-          ) : null}
-        </ul>
-      ) : null}
-      {dealId ? null : (
-        <div className="flex items-center justify-center rounded-xl border border-dashed border-slate-200 p-6 bg-slate-50/30">
-          <p className="text-xs text-slate-500">연결된 판매 조건 없음</p>
-        </div>
-      )}
-    </div>
+        ) : (
+          <span className="text-muted-foreground">없음</span>
+        )}
+        {dealId && extraDeals.length > 0 ? (
+          <ul className="mt-1.5 space-y-1" aria-label="품목으로 함께 파는 판매 조건">
+            {visibleExtras.map((deal) => (
+              <li key={deal.id} className="flex min-w-0 items-center gap-2">
+                <span className="truncate" title={deal.dealName}>{deal.dealName}</span>
+                {deal.brandName ? (
+                  <span className="shrink-0 text-muted-foreground">{deal.brandName}</span>
+                ) : null}
+              </li>
+            ))}
+            {hiddenExtraCount > 0 || showAllExtras ? (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setShowAllExtras(!showAllExtras)}
+                  className="min-h-6 rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                >
+                  {showAllExtras ? "접기" : `외 ${hiddenExtraCount}건 더 보기`}
+                </button>
+              </li>
+            ) : null}
+          </ul>
+        ) : null}
+    </DefinitionRow>
   );
 }

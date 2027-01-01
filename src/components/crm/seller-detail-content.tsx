@@ -2,16 +2,27 @@
 
 import { AdminOnly } from "@/components/crm/admin-only";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link2, Loader2, Trash2, Archive, ExternalLink, FileText, Upload, Building2, Plus, X, Eye, EyeOff } from "lucide-react";
+import { Loader2, MoreHorizontal, Trash2, Archive, ExternalLink, FileText, Upload, Plus, X, Eye, EyeOff } from "lucide-react";
 import { useUserRole } from "@/hooks/use-user-role";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { DataEmpty } from "@/components/ui/empty";
 
 import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
+import { DefinitionRow } from "./definition-row";
+import { HelpTip } from "./help-tip";
 import { Badge } from "@/components/ui/badge";
-import { campaignStatusLabels, type SnsType, type SellerSummary, type AssetSection, assetSectionLabels, acquisitionChannelLabels } from "@/lib/crm-types";
+import { campaignStatusLabels, type SnsType, type SellerSummary, type AssetSection, assetSectionLabels, acquisitionChannelLabels, snsTypeLabels } from "@/lib/crm-types";
 import { formatCurrency, formatDate, formatRate, formatBytes, formatBusinessNumber } from "@/lib/format";
 import { filterNotionTemp } from "@/lib/notion-temp-filter";
 import { WITHHOLDING_RATE } from "@/lib/seller-tax-utils";
@@ -48,6 +59,9 @@ import { Image as ImageIcon } from "lucide-react";
 import { decodeExternalUrls, encodeExternalUrls } from "@/lib/instagram-profile";
 import { displayLabel } from "@/lib/display-label";
 
+
+/** 상세 표의 한 줄 — 칸마다 상자를 두르지 않고 구역 테두리 안에서 선으로만 나눈다. */
+const FIELD_ROW = "h-10 rounded-none bg-transparent px-4";
 
 export type SellerDetailContentProps = {
   seller: SellerSummary;
@@ -98,6 +112,12 @@ export function SellerDetailContent({
     accountNumber: string | null;
   } | null>(null);
   const [residentRevealed, setResidentRevealed] = useState(false);
+  const [settlementInfoFailed, setSettlementInfoFailed] = useState(false);
+
+  // 빈 항목 버튼으로 불러낸 입력 칸. 셀러가 바뀌면 다시 접힌 상태로 시작한다(셀러 id 에 묶어 판정).
+  const [openedState, setOpenedState] = useState<{ sellerId: string; keys: string[] }>({ sellerId: seller.id, keys: [] });
+  const opened = new Set(openedState.sellerId === seller.id ? openedState.keys : []);
+  const setOpenedFor = (key: string) => setOpenedState({ sellerId: seller.id, keys: [...opened, key] });
 
   // Follower/Post history list/edit state
   const [showAddHistory, setShowAddHistory] = useState(false);
@@ -429,14 +449,15 @@ export function SellerDetailContent({
   useEffect(() => {
     let cancelled = false;
     setSettlementInfo(null);
+    setSettlementInfoFailed(false);
     setResidentRevealed(false);
     // 정산 신원은 관리자만 본다 — 역할이 확정되기 전에는 부르지 않는다.
     if (!seller?.id || role !== "admin") return;
 
     fetch(`/api/sellers/${seller.id}/settlement-info`)
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("정산 정보 조회 실패"))))
       .then((data) => {
-        if (cancelled || !data) return;
+        if (cancelled) return;
         setSettlementInfo({
           realName: data.realName ?? null,
           residentNumber: data.residentNumber ?? null,
@@ -444,7 +465,8 @@ export function SellerDetailContent({
         });
       })
       .catch(() => {
-        /* 조회 실패는 섹션을 비워둘 뿐 상세 패널을 막지 않는다 */
+        // 「아직 안 채움」으로 잘못 읽히지 않게 실패를 구역 안에서만 말한다(상세 패널은 막지 않는다).
+        if (!cancelled) setSettlementInfoFailed(true);
       });
 
     return () => {
@@ -468,6 +490,26 @@ export function SellerDetailContent({
     onUpdated?.(next);
     // 인라인 저장 성공은 무음 — InlineEditField의 낙관적 값 갱신이 피드백이고,
     // 실패 토스트는 InlineEditField(withMutationFeedback)가 소유한다. 거래처(usePartners)와 동일 계약.
+  };
+
+  // 입력 칸이 아니라 누르면 바로 저장되는 것(적합성·자동 수집) — 실패를 여기서 알린다.
+  const saveChoice = (field: string, value: string | boolean) => {
+    void handleFieldSave(field, value).catch(() => toast.error("저장하지 못했습니다. 다시 시도해 주세요."));
+  };
+
+  const fieldToOpen = useRef<string | null>(null);
+
+  const saveSettlementField = async (
+    field: "realName" | "residentNumber" | "accountNumber",
+    value: string | number,
+  ) => {
+    await handleFieldSave(field, value);
+    setSettlementInfo((prev) => ({
+      realName: prev?.realName ?? null,
+      residentNumber: prev?.residentNumber ?? null,
+      accountNumber: prev?.accountNumber ?? null,
+      [field]: String(value) || null,
+    }));
   };
 
   // F6: 소개자 선택 옵션 — 셀러 목록 1회 로드(자기 자신 제외, alias 우선 표기)
@@ -496,6 +538,21 @@ export function SellerDetailContent({
   // Compute scorecard with growth rate
   const scorecard = computeScorecardWithGrowth(seller.campaigns ?? [], snapshots);
   const externalUrls = decodeExternalUrls(seller.profileExternalUrls);
+  const partnerLinked = Boolean(linkedPartner ?? seller.agencyId);
+  const missingSettlement = (
+    [
+      { key: "realName", label: "실명" },
+      { key: "residentNumber", label: "주민등록번호" },
+      { key: "accountNumber", label: "정산 계좌번호" },
+    ] as const
+  ).filter((field) => settlementInfo && !settlementInfo[field.key] && !opened.has(field.key));
+  const emptyFields = [
+    { key: "alias", label: "별칭", value: seller.alias },
+    { key: "channelUrl", label: "채널 주소", value: seller.channelUrl },
+    { key: "acquisitionChannel", label: "유입 경로", value: seller.acquisitionChannel },
+    { key: "referredById", label: "소개자", value: seller.referredById },
+    { key: "acquisitionNote", label: "유입 메모", value: seller.acquisitionNote },
+  ].filter((field) => !field.value && !opened.has(field.key));
 
   // Handle seller deletion
   const handleDelete = async () => {
@@ -536,165 +593,379 @@ export function SellerDetailContent({
   return (
     <>
       <div className="h-full w-full overflow-y-auto overflow-x-hidden pr-2">
-        <div className="space-y-4 p-1.5 w-full max-w-full">
-          {/* Editable Fields */}
-          <div className="space-y-5 rounded-2xl border border-border bg-card p-4">
-            {/* 상단 프로필 헤더 */}
-            <div className="flex items-center justify-between gap-4">
-              <h3 className="text-[13px] font-semibold text-foreground">기본 정보</h3>
-              <div className="flex items-center gap-2">
-                {/* 리포트 빠른 열람(오너 확인용) — 관리자 세션은 비밀번호 게이트를 우회하므로
-                    바로 셀러 라이브 리포트가 열린다. 링크 생성/비번 관리는 하단 카드가 담당. */}
-                {seller.portalSlug && (
-                  <>
-                    <a
-                      href={`/${seller.portalSlug}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border border-key-edge bg-card shadow-key active:shadow-key-pressed px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                    >
-                      리포트 열기
-                      <ExternalLink className="size-3.5" />
-                    </a>
-                    {/* 외부 내비게이션(리포트 열기)과 내부 설정(수집 관리)은 성격이 달라 구분선으로 분리 */}
-                    <span aria-hidden="true" className="h-4 w-px bg-border/60" />
-                  </>
+        <div className="space-y-4 p-1.5 pt-4 w-full max-w-full">
+          {/* 첫 줄 — 판단(적합성)과 자주 쓰는 동작. 가끔 쓰는 설정은 더보기 메뉴로 모은다. */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div role="group" aria-label="적합성" className="inline-flex rounded-lg border border-border p-0.5">
+              {["추천", "보류", "비추천", "미진행"].map((level) => {
+                const selected = (seller.fitLevel || "미진행") === level;
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => saveChoice("fitLevel", level)}
+                    className={cn(
+                      "h-7 rounded-md px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
+                      selected ? SELECTED_TOGGLE : cn(UNSELECTED_TOGGLE, "hover:text-foreground"),
+                    )}
+                  >
+                    {level}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-1">
+              {/* 리포트 빠른 열람(오너 확인용) — 관리자 세션은 비밀번호 게이트를 우회하므로
+                  바로 셀러 라이브 리포트가 열린다. 링크 생성/비번 관리는 하단 카드가 담당. */}
+              {seller.portalSlug ? (
+                <Button asChild variant="outline" size="sm">
+                  <a href={`/${seller.portalSlug}`} target="_blank" rel="noopener noreferrer">
+                    리포트 열기
+                    <ExternalLink aria-hidden="true" />
+                  </a>
+                </Button>
+              ) : null}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="size-8" aria-label="셀러 메뉴 더보기">
+                    <MoreHorizontal aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-52"
+                  // 메뉴가 닫히며 포커스를 되가져가면 방금 연 입력 칸이 바로 닫힌다 — 닫힌 뒤에 연다.
+                  onCloseAutoFocus={(event) => {
+                    if (!fieldToOpen.current) return;
+                    event.preventDefault();
+                    setOpenedFor(fieldToOpen.current);
+                    fieldToOpen.current = null;
+                  }}
+                >
+                  <DropdownMenuCheckboxItem
+                    checked={seller.isMonitored ?? false}
+                    onCheckedChange={(checked) => saveChoice("isMonitored", checked)}
+                  >
+                    매일 자동 수집
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuItem disabled={syncing} onSelect={() => void handleManualSync()}>
+                    지금 채널 정보 새로고침
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => { fieldToOpen.current = "channelUrl"; }}>채널 주소 바꾸기</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => { fieldToOpen.current = "currentFollowers"; }}>팔로워 수 고치기</DropdownMenuItem>
+                  {role === "admin" ? (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem variant="destructive" onSelect={() => setDeleteDialogOpen(true)}>
+                        셀러 삭제
+                      </DropdownMenuItem>
+                    </>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+
+          {/* 성과 먼저 — 이 셀러와 다시 일할지를 정하는 숫자 셋 */}
+          <dl className="grid grid-cols-3 divide-x divide-border rounded-2xl border border-border bg-card py-3">
+            <div className="min-w-0 px-4">
+              <dt className="text-[11px] text-muted-foreground">누적 매출</dt>
+              <dd className="mt-0.5 text-base font-semibold tabular-nums text-foreground">
+                {formatCurrency(scorecard.cumulativeSales)}
+              </dd>
+            </div>
+            <div className="min-w-0 px-4">
+              <dt className="text-[11px] text-muted-foreground">캠페인</dt>
+              {/* 유효 캠페인 수(그룹=1건, 캡 무관 서버 집계) 우선 — scorecard 는 12건 캡 배열
+                  기반 폴백. 딜 행 수가 더 크면 병기(오너 G3)로 축소 오독을 막는다. */}
+              <dd className="mt-0.5 text-base font-semibold tabular-nums text-foreground">
+                {seller.campaignCount ?? scorecard.campaignCount}건
+                {(seller.campaignRowCount ?? 0) > (seller.campaignCount ?? scorecard.campaignCount) && (
+                  <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
+                    판매 조건 {seller.campaignRowCount}개
+                  </span>
                 )}
-                <span className="text-xs text-muted-foreground">수집 관리 대상</span>
-                <Switch
-                  checked={seller.isMonitored ?? false}
-                  onCheckedChange={(checked) => handleFieldSave("isMonitored", checked)}
-                />
+              </dd>
+            </div>
+            <div className="min-w-0 px-4">
+              <dt className="text-[11px] text-muted-foreground">팔로워</dt>
+              <dd className="mt-0.5 text-base font-semibold tabular-nums text-foreground">
+                {seller.currentFollowers.toLocaleString()}
+                {scorecard.followerGrowthRate != null ? (
+                  <span
+                    className={cn(
+                      "ml-1.5 text-[11px] font-medium",
+                      scorecard.followerGrowthRate >= 0 ? "text-status-success" : "text-status-urgent-text",
+                    )}
+                  >
+                    {scorecard.followerGrowthRate >= 0 ? "+" : ""}
+                    {formatRate(scorecard.followerGrowthRate)}
+                  </span>
+                ) : null}
+              </dd>
+            </div>
+          </dl>
+
+          {/* 정산 정보 — 거래처가 연결돼 있으면 거래처 신원을 읽기 전용으로 보여주고,
+              없으면 그 자리에서 개인 신원(주민등록번호·계좌)을 직접 입력받는다.
+              왜 개인 셀러용 거래처를 따로 만들지 않는가(오너 확정 2026-07-23):
+              ① 개인 → 사업자 전환이 실제로 일어나는데(전환자 2명 실측), 거래처를 만들면
+                 전환할 때마다 개인용/사업자용 거래처가 둘로 쌓인다.
+              ② 거래처는 계약 주체인데 개인 셀러의 계약 주체는 셀러 자신이다.
+              ③ 주민등록번호는 소득자 개인에게 귀속되므로 전환해도 바뀌지 않는다.
+              전환 대응은 이미 `SalesCampaign.sellerTaxType` 스냅샷이 담당한다 —
+              과거 개인 시절 캠페인은 사업자 전환 후에도 INDIVIDUAL 로 남아 원천징수
+              대상에 정상 포함된다(`isIndividualSeller` 가 스냅샷을 우선 본다). */}
+          <section aria-label="정산 정보" className="rounded-2xl border border-border bg-card py-1">
+            <div className="flex min-h-10 items-center justify-between gap-2 px-4">
+              <div className="flex items-center gap-1">
+                <h3 className="text-[13px] font-semibold text-foreground">정산 정보</h3>
+                {partnerLinked ? null : (
+                  <HelpTip
+                    label="정산 정보"
+                    text={`연결된 거래처가 없어 개인(원천징수 ${WITHHOLDING_RATE.label})으로 처리됩니다.${
+                      role === "admin" ? " 원천징수 신고에는 실명과 주민등록번호가 필요합니다." : ""
+                    }`}
+                  />
+                )}
+              </div>
+              <Button variant="ghost" size="sm" className="-mr-2.5" onClick={() => setPartnerLinkSearchOpen(true)}>
+                {partnerLinked ? "거래처 바꾸기" : "거래처 연결"}
+              </Button>
+            </div>
+
+            {partnerLinked ? (
+              <div className="divide-y divide-border border-t border-border">
+                <DefinitionRow label="거래처" align="end">
+                  <a
+                    href={`/partners?q=${encodeURIComponent(linkedPartner?.name ?? seller.agencyName ?? "")}`}
+                    className="inline-flex max-w-full items-center gap-1 font-semibold hover:underline"
+                  >
+                    <span className="truncate">{linkedPartner?.name ?? seller.agencyName ?? "연결된 거래처"}</span>
+                    <ExternalLink className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </a>
+                </DefinitionRow>
+                {linkedPartner
+                  ? [
+                      { label: "대표", value: linkedPartner.ceoName },
+                      {
+                        label: "사업자번호",
+                        value: linkedPartner.businessNumber ? formatBusinessNumber(linkedPartner.businessNumber) : undefined,
+                      },
+                      { label: "연락처", value: linkedPartner.contactInfo },
+                      { label: "이메일", value: linkedPartner.representativeEmail },
+                    ].map((row) => (
+                      <DefinitionRow key={row.label} label={row.label} align="end">
+                        {row.value ? (
+                          <span className="block truncate tabular-nums" title={row.value}>{row.value}</span>
+                        ) : (
+                          <span className="text-muted-foreground">없음</span>
+                        )}
+                      </DefinitionRow>
+                    ))
+                  : null}
+              </div>
+            ) : role !== "admin" ? null : settlementInfoFailed ? (
+              <p className="border-t border-border px-4 py-3 text-xs text-status-urgent-text">
+                정산 정보를 불러오지 못했습니다. 창을 닫았다가 다시 열어 주세요.
+              </p>
+            ) : !settlementInfo ? (
+              <div className="space-y-2 border-t border-border px-4 py-3" aria-busy="true">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+              </div>
+            ) : (
+              <div className="divide-y divide-border border-t border-border">
+                {missingSettlement.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-2 px-4 py-2">
+                    <span className="text-xs font-medium text-status-caution-text">
+                      정산 전에 필요 {missingSettlement.length}
+                    </span>
+                    {missingSettlement.map((field) => (
+                      <Button key={field.key} variant="outline" size="sm" onClick={() => setOpenedFor(field.key)}>
+                        <Plus aria-hidden="true" />
+                        {field.label}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
+                {/* 실명은 아래 「이름」(=활동명이 들어가는 자리)과 다른 값이다 — 신고 서식은
+                    법적 실명을 요구하므로 정산 정보 안에 주민등록번호와 짝으로 둔다. */}
+                {settlementInfo.realName || opened.has("realName") ? (
+                  <InlineEditField
+                    label="실명"
+                    description="원천징수 신고·간이지급명세서의 소득자 성명(활동명 아님)"
+                    descriptionAsTooltip
+                    autoEdit={opened.has("realName")}
+                    value={settlementInfo.realName ?? ""}
+                    displayValue={settlementInfo.realName || "-"}
+                    fieldType="text"
+                    onSave={(v) => saveSettlementField("realName", v)}
+                    className={FIELD_ROW}
+                  />
+                ) : null}
+                {settlementInfo.residentNumber || opened.has("residentNumber") ? (
+                  <InlineEditField
+                    label="주민등록번호"
+                    description="원천징수 신고·간이지급명세서 제출용"
+                    descriptionAsTooltip
+                    // 13자리를 홈택스에 그대로 옮겨 적는 값이라 말줄임 금지
+                    preserveValueText
+                    autoEdit={opened.has("residentNumber")}
+                    value={settlementInfo.residentNumber ?? ""}
+                    displayValue={
+                      settlementInfo.residentNumber
+                        ? residentRevealed
+                          ? settlementInfo.residentNumber
+                          : maskResidentNumber(settlementInfo.residentNumber)
+                        : "-"
+                    }
+                    actionButton={
+                      settlementInfo.residentNumber ? (
+                        <button
+                          type="button"
+                          onClick={() => setResidentRevealed((v) => !v)}
+                          aria-label={residentRevealed ? "주민등록번호 가리기" : "주민등록번호 보기"}
+                          className="inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                        >
+                          {residentRevealed ? <EyeOff className="size-3.5" aria-hidden="true" /> : <Eye className="size-3.5" aria-hidden="true" />}
+                        </button>
+                      ) : null
+                    }
+                    fieldType="text"
+                    onSave={(v) => saveSettlementField("residentNumber", v)}
+                    className={FIELD_ROW}
+                  />
+                ) : null}
+                {settlementInfo.accountNumber || opened.has("accountNumber") ? (
+                  <InlineEditField
+                    label="정산 계좌번호"
+                    // 계좌번호도 그대로 옮겨 적는 값이다 — 자르지 않는다.
+                    preserveValueText
+                    autoEdit={opened.has("accountNumber")}
+                    value={settlementInfo.accountNumber ?? ""}
+                    displayValue={settlementInfo.accountNumber || "-"}
+                    fieldType="text"
+                    onSave={(v) => saveSettlementField("accountNumber", v)}
+                    className={FIELD_ROW}
+                  />
+                ) : null}
+              </div>
+            )}
+          </section>
+
+          {/* 기본 정보 — 채워진 것만 줄로, 비어 있는 것은 맨 아래 버튼으로 모은다.
+              유입 경로는 소개 기반 플라이휠의 outcome 적립 입력면이다 (GROWTH_FLYWHEEL_PLAN.md §F6).
+              가용 일정 필드는 제거됐다(오너 확정 2026-07-16) — DB 필드(availabilityNote)는 보존. */}
+          <section aria-label="기본 정보" className="divide-y divide-border rounded-2xl border border-border bg-card py-1">
+            <div className="flex gap-3 px-4 py-3">
+              <SellerProfileImage
+                src={seller.profilePicUrl ?? null}
+                alt={`${seller.alias || seller.name} 프로필 이미지`}
+              />
+              <div className="min-w-0 flex-1 text-xs">
+                <p className={cn("whitespace-pre-wrap leading-relaxed", seller.profileBio ? "text-foreground" : "text-muted-foreground", !bioExpanded && "line-clamp-3")}>
+                  {seller.profileBio ? seller.profileBio.trim() : "소개글 없음"}
+                </p>
+                {seller.profileBio && (seller.profileBio.split("\n").length > 3 || seller.profileBio.length > 100) && (
+                  <button
+                    type="button"
+                    onClick={() => setBioExpanded(!bioExpanded)}
+                    aria-expanded={bioExpanded}
+                    className="min-h-6 rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  >
+                    {bioExpanded ? "접기" : "더 보기"}
+                  </button>
+                )}
+                {externalUrls.map((url) => (
+                  <a
+                    key={url}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 flex w-fit max-w-full items-center gap-1 text-muted-foreground hover:text-foreground hover:underline"
+                  >
+                    <span className="truncate">{url}</span>
+                    <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+                  </a>
+                ))}
               </div>
             </div>
-
-            {/* Channel URL Field */}
-            <div className="col-span-2 border border-border/60 bg-muted/20 p-2.5 rounded-md">
-              <ChannelUrlField
-                initialUrl={seller.channelUrl ?? ""}
-                sellerId={seller.id}
-                onSync={handleManualSync}
-                syncing={syncing}
-                onInfoApplied={(info) => {
-                  const applied = applyChannelInfo(
-                    {
-                      snsType: seller.snsType,
-                      snsHandle: seller.snsHandle,
-                      name: seller.name,
-                      currentFollowers: seller.currentFollowers,
-                    },
-                    info,
-                  );
-                  const next: SellerSummary = {
-                    ...seller,
-                    channelUrl: info.channelUrl || seller.channelUrl,
-                    ...(applied.snsType != null && { snsType: applied.snsType as SnsType }),
-                    ...(applied.snsHandle != null && { snsHandle: applied.snsHandle }),
-                    ...(applied.name != null && { name: applied.name }),
-                    ...(applied.currentFollowers != null && { currentFollowers: applied.currentFollowers }),
-                  };
-                  onUpdated?.(next);
-                  toast.success("셀러 정보가 업데이트되었습니다.");
-                }}
+            {opened.has("channelUrl") ? (
+              <div className="px-4 py-2">
+                <ChannelUrlField
+                  initialUrl={seller.channelUrl ?? ""}
+                  sellerId={seller.id}
+                  onSync={handleManualSync}
+                  syncing={syncing}
+                  onInfoApplied={(info) => {
+                    const applied = applyChannelInfo(
+                      {
+                        snsType: seller.snsType,
+                        snsHandle: seller.snsHandle,
+                        name: seller.name,
+                        currentFollowers: seller.currentFollowers,
+                      },
+                      info,
+                    );
+                    const next: SellerSummary = {
+                      ...seller,
+                      channelUrl: info.channelUrl || seller.channelUrl,
+                      ...(applied.snsType != null && { snsType: applied.snsType as SnsType }),
+                      ...(applied.snsHandle != null && { snsHandle: applied.snsHandle }),
+                      ...(applied.name != null && { name: applied.name }),
+                      ...(applied.currentFollowers != null && { currentFollowers: applied.currentFollowers }),
+                    };
+                    onUpdated?.(next);
+                    toast.success("셀러 정보가 업데이트되었습니다.");
+                  }}
+                />
+              </div>
+            ) : null}
+            <InlineEditField
+              label="이름"
+              value={filterNotionTemp(seller.name) || ""}
+              displayValue={filterNotionTemp(seller.name) || "-"}
+              fieldType="text"
+              onSave={(v) => handleFieldSave("name", v)}
+              className={FIELD_ROW}
+            />
+            {seller.alias || opened.has("alias") ? (
+              <InlineEditField
+                label="별칭"
+                autoEdit={opened.has("alias")}
+                value={seller.alias || ""}
+                displayValue={seller.alias || "-"}
+                fieldType="text"
+                onSave={(v) => handleFieldSave("alias", v)}
+                className={FIELD_ROW}
               />
-            </div>
-
-            {/* 칸 수는 화면이 아니라 **이 카드 폭**이 정한다 — 휴대폰 하단 서랍(390px)에서 두 칸이면 값 칸 최소폭(148px)이
-                칸보다 넓어 이름↔별칭·팔로워↔등록일자 글자가 겹쳤다. 480px 미만이면 한 칸, 데스크톱 옆 창(640px)은 지금처럼 두 칸.
-                ⚠️ `@container` 는 그리드의 **부모**에 둔다 — 컨테이너 쿼리는 조상만 찾는다(`order-dashboard.tsx` 실사고). */}
-            <div className="@container">
-              <div className="grid grid-cols-1 gap-3 @[480px]:grid-cols-2">
-                {/* 이름 */}
-                <InlineEditField
-                  label="이름"
-                  value={filterNotionTemp(seller.name) || ""}
-                  displayValue={filterNotionTemp(seller.name) || "-"}
-                  fieldType="text"
-                  onSave={(v) => handleFieldSave("name", v)}
-                  className="col-span-1 border border-border/60 bg-muted/20 p-2.5 rounded-md"
-                />
-
-                {/* 별칭 */}
-                <InlineEditField
-                  label="별칭"
-                  value={seller.alias || ""}
-                  displayValue={seller.alias || "-"}
-                  fieldType="text"
-                  onSave={(v) => handleFieldSave("alias", v)}
-                  className="col-span-1 border border-border/60 bg-muted/20 p-2.5 rounded-md"
-                />
-
-                {/* SNS 유형 */}
-                <div className="col-span-1 flex min-w-0 items-center justify-between gap-2 border border-border/60 bg-muted/20 p-2.5 rounded-md">
-                  <span className="shrink-0 text-xs text-muted-foreground">SNS 유형</span>
-                  <span className="min-w-0 truncate text-xs font-medium text-foreground">
-                    {seller.snsType === "INSTAGRAM" ? "Instagram" : "YouTube"}
-                  </span>
-                </div>
-
-                {/* SNS 핸들 */}
-                <InlineEditField
-                  label="SNS 핸들"
-                  value={filterNotionTemp(seller.snsHandle) || ""}
-                  displayValue={filterNotionTemp(seller.snsHandle) || "-"}
-                  fieldType="text"
-                  onSave={(v) => handleFieldSave("snsHandle", v)}
-                  className="col-span-1 border border-border/60 bg-muted/20 p-2.5 rounded-md"
-                />
-
-                {/* 팔로워 */}
-                <InlineEditField
-                  label="팔로워"
-                  value={String(seller.currentFollowers)}
-                  displayValue={seller.currentFollowers.toLocaleString()}
-                  fieldType="number"
-                  onSave={(v) => handleFieldSave("currentFollowers", v)}
-                  className="col-span-1 border border-border/60 bg-muted/20 p-2.5 rounded-md"
-                />
-
-                {/* 등록일자 */}
-                <div className="col-span-1 flex min-w-0 items-center justify-between gap-2 border border-border/60 bg-muted/20 p-2.5 rounded-md">
-                  <span className="shrink-0 text-xs text-muted-foreground">등록일자</span>
-                  <span className="min-w-0 truncate text-xs font-medium text-foreground">
-                    {seller.createdAt ? formatDate(seller.createdAt) : "-"}
-                  </span>
-                </div>
-
-                {/* 적합성 */}
-                <div className="col-span-1 @[480px]:col-span-2 flex items-center justify-between border border-border/60 bg-muted/20 p-2.5 rounded-md gap-4">
-                  <span className="text-xs text-muted-foreground shrink-0">적합성</span>
-                  <div className="flex gap-1.5 overflow-x-auto no-scrollbar justify-end w-full">
-                    {["추천", "보류", "비추천", "미진행"].map((level) => {
-                      const isSelected = (seller.fitLevel || "미진행") === level;
-                      return (
-                        <button
-                          key={level}
-                          type="button"
-                          onClick={() => handleFieldSave("fitLevel", level)}
-                          className={cn(
-                            "h-7 px-3 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer select-none shrink-0",
-                            isSelected ? (
-                              (level === "추천" && "bg-status-success-bg text-status-success border-status-success/30") ||
-                              (level === "보류" && "bg-status-caution-bg text-status-caution-text border-status-caution/30") ||
-                              (level === "비추천" && "bg-status-urgent-bg text-status-urgent-text border-status-urgent/30") ||
-                              "bg-slate-100 text-slate-700 border-slate-300"
-                            ) : (
-                              "border-key-edge bg-card shadow-key active:shadow-key-pressed text-slate-600 hover:bg-slate-50"
-                            )
-                          )}
-                        >
-                          {level}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 카테고리 태그 */}
-                <div className="col-span-1 @[480px]:col-span-2 flex items-center justify-between border border-border/60 bg-muted/20 p-2.5 rounded-md gap-4">
-                  <span className="text-xs text-muted-foreground shrink-0">카테고리</span>
-                  <div className="flex-1 flex justify-end">
-                    <CategoryTagInput
+            ) : null}
+            <InlineEditField
+              label={`${displayLabel(snsTypeLabels, seller.snsType)} 계정`}
+              value={filterNotionTemp(seller.snsHandle) || ""}
+              displayValue={filterNotionTemp(seller.snsHandle) || "-"}
+              fieldType="text"
+              onSave={(v) => handleFieldSave("snsHandle", v)}
+              className={FIELD_ROW}
+            />
+            {opened.has("currentFollowers") ? (
+              <InlineEditField
+                label="팔로워"
+                autoEdit
+                value={String(seller.currentFollowers)}
+                displayValue={seller.currentFollowers.toLocaleString()}
+                fieldType="number"
+                onSave={(v) => handleFieldSave("currentFollowers", v)}
+                className={FIELD_ROW}
+              />
+            ) : null}
+            <div className="flex min-h-10 items-center justify-between gap-4 px-4 py-1.5">
+              <span className="shrink-0 text-xs text-muted-foreground">카테고리</span>
+              <div className="flex flex-1 justify-end">
+                <CategoryTagInput
                       selectedTags={categoryTags}
                       maxTags={5}
                       sellerId={seller.id}
@@ -707,240 +978,18 @@ export function SellerDetailContent({
                       }}
                       onError={(msg) => toast.error(msg)}
                     />
-                  </div>
-                </div>
               </div>
             </div>
-
-            {/* 프로필 이미지 & 소개글 — 이미지는 라벨 달린 '데이터 필드'가 아니라 셀러 정체성
-                그 자체라 필드 제목·카드 크롬 없이 사진만 정사각형으로 노출한다(오너 확정 2026-07-16). */}
-            <div className="grid grid-cols-[auto_1fr] gap-3">
-              <SellerProfileImage
-                src={seller.profilePicUrl ?? null}
-                alt={`${seller.alias || seller.name} 프로필 이미지`}
-              />
-
-              {/* 소개글 카드 */}
-              <div className="border border-border/60 bg-muted/20 p-2.5 rounded-md text-xs flex flex-col justify-between">
-                <div className="flex-1">
-                  <span className="text-xs text-muted-foreground block mb-1">소개글</span>
-                  <div className="relative">
-                    <p className={cn("text-foreground whitespace-pre-wrap leading-relaxed text-[11px]", !bioExpanded && "line-clamp-4")}>
-                      {seller.profileBio ? seller.profileBio.trim() : "등록된 소개글 없음"}
-                    </p>
-                  </div>
-                </div>
-                {seller.profileBio && (seller.profileBio.split('\n').length > 4 || seller.profileBio.length > 100) && (
-                  <button
-                    type="button"
-                    onClick={() => setBioExpanded(!bioExpanded)}
-                    aria-expanded={bioExpanded}
-                    className="text-[10px] text-primary font-medium mt-1.5 hover:underline rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring self-start"
-                  >
-                    {bioExpanded ? "접기" : "...더보기"}
-                  </button>
-                )}
-              </div>
+            <div className="flex h-10 items-center justify-between gap-2 px-4 text-xs">
+              <span className="shrink-0 text-muted-foreground">등록일</span>
+              <span className="font-medium tabular-nums text-foreground">
+                {seller.createdAt ? formatDate(seller.createdAt) : "-"}
+              </span>
             </div>
-
-            {/* 외부 링크 */}
-            {externalUrls.length > 0 && (
-              <div className="border border-border/60 bg-muted/20 p-2.5 rounded-md text-xs">
-                <span className="text-xs text-muted-foreground block mb-1.5">외부 링크</span>
-                <div className="flex flex-col gap-1.5">
-                  {externalUrls.map((url) => (
-                    <a
-                      key={url}
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex w-fit max-w-full items-center gap-1.5 rounded-md border border-key-edge bg-card shadow-key active:shadow-key-pressed px-2 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                    >
-                      <ExternalLink className="size-3 shrink-0" />
-                      <span className="truncate">{url}</span>
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
-
-
-          </div>
-
-          {/* 정산 정보 — 거래처가 연결돼 있으면 거래처 신원을 읽기 전용으로 보여주고,
-              없으면 그 자리에서 개인 신원(주민등록번호·계좌)을 직접 입력받는다.
-
-              왜 개인 셀러용 거래처를 따로 만들지 않는가(오너 확정 2026-07-23):
-              ① 개인 → 사업자 전환이 실제로 일어나는데(전환자 2명 실측), 거래처를 만들면
-                 전환할 때마다 개인용/사업자용 거래처가 둘로 쌓인다.
-              ② 거래처는 계약 주체인데 개인 셀러의 계약 주체는 셀러 자신이다.
-              ③ 주민등록번호는 소득자 개인에게 귀속되므로 전환해도 바뀌지 않는다.
-              전환 대응은 이미 `SalesCampaign.sellerTaxType` 스냅샷이 담당한다 —
-              과거 개인 시절 캠페인은 사업자 전환 후에도 INDIVIDUAL 로 남아 원천징수
-              대상에 정상 포함된다(`isIndividualSeller` 가 스냅샷을 우선 본다). */}
-          <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-[13px] font-semibold text-foreground">정산 정보</h3>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 text-[11px] gap-1"
-                onClick={() => setPartnerLinkSearchOpen(true)}
-              >
-                <Link2 className="size-3" />
-                연결
-              </Button>
-            </div>
-            <Separator />
-            
-            {linkedPartner ? (
-              <div className="border border-border/60 bg-muted/10 rounded-lg p-3 h-[74px] flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <Building2 className="size-3.5 text-muted-foreground shrink-0" />
-                    <span className="text-xs font-bold text-foreground truncate">{linkedPartner.name}</span>
-                    <Badge variant="outline" className="border-primary/20 bg-primary/10 text-primary font-semibold text-[9px] px-1 py-0.2 rounded hover:bg-primary/10 leading-none shrink-0">
-                      셀러
-                    </Badge>
-                  </div>
-                  <a
-                    href={`/partners?q=${encodeURIComponent(linkedPartner.name)}`}
-                    className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                    title="거래처 상세 페이지로 이동"
-                  >
-                    <ExternalLink className="size-3" />
-                  </a>
-                </div>
-                
-                <div className="flex items-center justify-between gap-2 text-[10px] w-full">
-                  <div className="flex items-center gap-1 min-w-0">
-                    <span className="border border-border/80 bg-muted/30 px-1 py-0.5 rounded text-[9px] text-muted-foreground font-medium shrink-0 leading-none">
-                      대표
-                    </span>
-                    <span className="text-[10px] text-foreground font-medium truncate">{linkedPartner.ceoName || "—"}</span>
-                  </div>
-                  <div className="flex items-center gap-1 min-w-0">
-                    <span className="border border-border/80 bg-muted/30 px-1 py-0.5 rounded text-[9px] text-muted-foreground font-medium shrink-0 leading-none">
-                      사업자번호
-                    </span>
-                    <span className="text-[10px] text-foreground font-mono truncate">
-                      {linkedPartner.businessNumber ? formatBusinessNumber(linkedPartner.businessNumber) : "—"}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1 min-w-0">
-                    <span className="border border-border/80 bg-muted/30 px-1 py-0.5 rounded text-[9px] text-muted-foreground font-medium shrink-0 leading-none">
-                      연락처
-                    </span>
-                    <span className="text-[10px] text-foreground truncate">{linkedPartner.contactInfo || "—"}</span>
-                  </div>
-                  <div className="flex items-center gap-1 min-w-0">
-                    <span className="border border-border/80 bg-muted/30 px-1 py-0.5 rounded text-[9px] text-muted-foreground font-medium shrink-0 leading-none">
-                      이메일
-                    </span>
-                    <span className="text-[10px] text-foreground truncate" title={linkedPartner.representativeEmail || ""}>
-                      {linkedPartner.representativeEmail || "—"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                <p className="text-[10px] text-muted-foreground">
-                  연결된 거래처가 없어 <span className="font-medium text-foreground">개인(원천징수 {WITHHOLDING_RATE.label})</span>으로
-                  처리됩니다.{role === "admin" && " 원천징수 신고에는 실명과 주민등록번호가 필요합니다."}
-                </p>
-                {role === "admin" && (
-                  <>
-                  {/* 단일 컬럼(전체폭) — "주민등록번호"·"정산 계좌번호"(6자)는 이 컴포넌트가
-                      쓰는 다른 라벨(2~4자)보다 훨씬 길어서, grid-cols-2 반폭 칸에서는
-                      라벨이 줄바꿈되며 툴팁 아이콘과 겹쳤다(실사고). "유입 메모"가 이미
-                      col-span-2 로 전체폭을 쓰는 것과 같은 패턴 — 짧은 라벨끼리만 반폭 2열. */}
-                  <div className="flex flex-col gap-3">
-                    {/* 실명은 위 「이름」(=활동명이 들어가는 자리)과 다른 값이다 — 신고 서식은
-                        법적 실명을 요구하므로 정산 정보 안에 주민등록번호와 짝으로 둔다. */}
-                    <InlineEditField
-                      label="실명"
-                      description="원천징수 신고·간이지급명세서의 소득자 성명(활동명 아님)"
-                      descriptionAsTooltip
-                      value={settlementInfo?.realName ?? ""}
-                      displayValue={settlementInfo?.realName || "-"}
-                      fieldType="text"
-                      onSave={async (v) => {
-                        await handleFieldSave("realName", v);
-                        setSettlementInfo((prev) => ({
-                          residentNumber: prev?.residentNumber ?? null,
-                          accountNumber: prev?.accountNumber ?? null,
-                          realName: String(v) || null,
-                        }));
-                      }}
-                      className="border border-border/60 bg-muted/20 p-2.5 rounded-md"
-                    />
-                    <InlineEditField
-                      label="주민등록번호"
-                      description="원천징수 신고·간이지급명세서 제출용"
-                      descriptionAsTooltip
-                      // 13자리를 홈택스에 그대로 옮겨 적는 값이라 말줄임 금지
-                      preserveValueText
-                      value={settlementInfo?.residentNumber ?? ""}
-                      displayValue={
-                        settlementInfo?.residentNumber
-                          ? residentRevealed
-                            ? settlementInfo.residentNumber
-                            : maskResidentNumber(settlementInfo.residentNumber)
-                          : "-"
-                      }
-                      fieldType="text"
-                      onSave={async (v) => {
-                        await handleFieldSave("residentNumber", v);
-                        setSettlementInfo((prev) => ({
-                          realName: prev?.realName ?? null,
-                          accountNumber: prev?.accountNumber ?? null,
-                          residentNumber: String(v) || null,
-                        }));
-                      }}
-                      className="border border-border/60 bg-muted/20 p-2.5 rounded-md"
-                    />
-                    <InlineEditField
-                      label="정산 계좌번호"
-                      value={settlementInfo?.accountNumber ?? ""}
-                      displayValue={settlementInfo?.accountNumber || "-"}
-                      fieldType="text"
-                      onSave={async (v) => {
-                        await handleFieldSave("accountNumber", v);
-                        setSettlementInfo((prev) => ({
-                          realName: prev?.realName ?? null,
-                          residentNumber: prev?.residentNumber ?? null,
-                          accountNumber: String(v) || null,
-                        }));
-                      }}
-                      className="border border-border/60 bg-muted/20 p-2.5 rounded-md"
-                    />
-                  </div>
-                  {settlementInfo?.residentNumber ? (
-                    <button
-                      type="button"
-                      onClick={() => setResidentRevealed((v) => !v)}
-                      className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[10px] text-muted-foreground hover:bg-slate-100 hover:text-foreground"
-                    >
-                      {residentRevealed ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
-                      {residentRevealed ? "주민등록번호 가리기" : "주민등록번호 보기"}
-                    </button>
-                  ) : null}
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* F6 유입 경로 — 소개 기반 플라이휠의 outcome 적립 입력면 (GROWTH_FLYWHEEL_PLAN.md §F6).
-              가용 일정 필드는 제거됐다(오너 확정 2026-07-16: 미리 파악하고 있는 개념이 아님) —
-              DB 필드(availabilityNote)와 재캠페인 알림 표시는 보존, 입력면만 없앤다. */}
-          <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
-            <h3 className="text-[13px] font-semibold text-foreground">유입 경로</h3>
-            <Separator />
-            <div className="grid grid-cols-2 gap-3">
+            {seller.acquisitionChannel || opened.has("acquisitionChannel") ? (
               <InlineEditField
                 label="유입 경로"
+                autoEdit={opened.has("acquisitionChannel")}
                 value={seller.acquisitionChannel ?? ""}
                 displayValue={
                   seller.acquisitionChannel
@@ -950,29 +999,44 @@ export function SellerDetailContent({
                 fieldType="select"
                 options={Object.entries(acquisitionChannelLabels).map(([value, label]) => ({ value, label }))}
                 onSave={(v) => handleFieldSave("acquisitionChannel", v)}
-                className="col-span-1 border border-border/60 bg-muted/20 p-2.5 rounded-md"
+                className={FIELD_ROW}
               />
+            ) : null}
+            {seller.referredById || opened.has("referredById") ? (
               <InlineEditField
                 label="소개자"
-                description="유입 경로가 '소개'일 때 소개해준 셀러"
-                descriptionAsTooltip
+                autoEdit={opened.has("referredById")}
                 value={seller.referredById ?? ""}
                 displayValue={seller.referredByName ?? "-"}
                 fieldType="searchable-select"
                 options={referrerOptions}
                 onSave={(v) => handleFieldSave("referredById", v)}
-                className="col-span-1 border border-border/60 bg-muted/20 p-2.5 rounded-md"
+                className={FIELD_ROW}
               />
+            ) : null}
+            {seller.acquisitionNote || opened.has("acquisitionNote") ? (
               <InlineEditField
                 label="유입 메모"
+                autoEdit={opened.has("acquisitionNote")}
                 value={seller.acquisitionNote ?? ""}
                 displayValue={seller.acquisitionNote || "-"}
                 fieldType="text"
                 onSave={(v) => handleFieldSave("acquisitionNote", v)}
-                className="col-span-2 border border-border/60 bg-muted/20 p-2.5 rounded-md"
+                className={FIELD_ROW}
               />
-            </div>
-          </div>
+            ) : null}
+            {emptyFields.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1 px-4 py-1.5">
+                <span className="mr-1 text-xs text-muted-foreground">비어 있음</span>
+                {emptyFields.map((field) => (
+                  <Button key={field.key} variant="ghost" size="sm" onClick={() => setOpenedFor(field.key)}>
+                    <Plus aria-hidden="true" />
+                    {field.label}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+          </section>
 
           {/* 선택지 문구는 `LEVELS`(reviewMapping.ts) 가 유일 정본이다 — 종전엔 같은 배열을
               여기 손으로 한 벌 더 적어, AI 제안이 쓰는 어휘와 화면 선택지가 조용히 갈릴 수
@@ -1034,50 +1098,10 @@ export function SellerDetailContent({
             </AccordionItem>
           </Accordion>
 
-          {/* Scorecard */}
-          <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
-            <h3 className="text-[13px] font-semibold text-foreground">성과 요약</h3>
-            <Separator />
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-lg border border-border bg-background p-3">
-                <div className="text-[11px] text-muted-foreground">누적 매출</div>
-                <div className="mt-1 font-mono text-xs font-semibold">
-                  {formatCurrency(scorecard.cumulativeSales)}
-                </div>
-              </div>
-              <div className="rounded-lg border border-border bg-background p-3">
-                <div className="text-[11px] text-muted-foreground">캠페인 수</div>
-                {/* 유효 캠페인 수(그룹=1건, 캡 무관 서버 집계) 우선 — scorecard 는 12건 캡 배열
-                    기반 폴백. 딜 행 수가 더 크면 병기(오너 G3)로 축소 오독을 막는다. */}
-                <div className="mt-1 font-mono text-xs font-semibold">
-                  {seller.campaignCount ?? scorecard.campaignCount}
-                  {(seller.campaignRowCount ?? 0) > (seller.campaignCount ?? scorecard.campaignCount) && (
-                    // font-sans: 부모 font-mono(값 자릿수 정렬용)가 메타 병기까지 새지 않게(ss-ux P2).
-                    // "N개 딜" 표기는 mobile-campaign-card 그룹 배지와 통일.
-                    <span className="ml-1 font-sans font-normal text-[10px] text-muted-foreground">
-                      · {seller.campaignRowCount}개 판매 조건
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="rounded-lg border border-border bg-background p-3">
-                <div className="text-[11px] text-muted-foreground">팔로워 성장률</div>
-                <div className="mt-1 font-mono text-xs font-semibold">
-                  {scorecard.followerGrowthRate != null ? (
-                    <span className={scorecard.followerGrowthRate >= 0 ? "text-status-success" : "text-status-urgent-text"}>
-                      {scorecard.followerGrowthRate >= 0 ? "+" : ""}
-                      {formatRate(scorecard.followerGrowthRate)}
-                    </span>
-                  ) : (
-                    "-"
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
           {/* Growth Trend Chart */}
-          {!loadingSnapshots && (
+          {loadingSnapshots ? (
+            <Skeleton className="h-52 w-full rounded-2xl" />
+          ) : (
             <SellerGrowthChart data={chartData} growthRate={scorecard.followerGrowthRate} />
           )}
 
@@ -1196,7 +1220,11 @@ export function SellerDetailContent({
 
                     {/* 내역 목록 */}
                     {loadingSnapshots ? (
-                      <p className="text-xs text-muted-foreground text-center py-4">로딩 중...</p>
+                      <div className="space-y-2" aria-busy="true">
+                        <Skeleton className="h-8 w-full" />
+                        <Skeleton className="h-8 w-full" />
+                        <Skeleton className="h-8 w-full" />
+                      </div>
                     ) : snapshots.length === 0 ? (
                       <DataEmpty title="수집된 프로필 데이터 내역 없음" className="py-6" />
                     ) : (
@@ -1363,20 +1391,6 @@ export function SellerDetailContent({
 
           {/* 첨부 자료 */}
           <SellerAssetSection sellerId={seller.id} />
-
-          {/* Delete Button */}
-          <div className="border-t border-border/70 pt-4">
-            <AdminOnly>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => setDeleteDialogOpen(true)}
-              >
-                <Trash2 className="mr-1 size-3.5" />
-                셀러 삭제
-              </Button>
-            </AdminOnly>
-          </div>
         </div>
       </div>
 
@@ -1464,7 +1478,7 @@ function SellerProfileImage({ src, alt }: { src: string | null; alt: string }) {
   }, [src]);
   const showImage = Boolean(src) && !failed;
   return (
-    <div className="aspect-square w-28 shrink-0 self-start overflow-hidden rounded-lg border border-border/70 bg-muted shadow-soft-sm flex items-center justify-center">
+    <div className="aspect-square w-16 shrink-0 self-start overflow-hidden rounded-lg border border-border/70 bg-muted shadow-soft-sm flex items-center justify-center">
       {showImage ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -1535,7 +1549,6 @@ function SellerAssetSection({ sellerId }: { sellerId: string }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-4">
       <h3 className="text-xs font-semibold text-foreground">첨부 자료</h3>
-      <p className="mt-1 text-xs text-muted-foreground">SNS 크리에이티브, 포트폴리오 등 관련 파일을 첨부합니다.</p>
 
       <div className="mt-3 flex gap-2">
         <div className="flex-1">

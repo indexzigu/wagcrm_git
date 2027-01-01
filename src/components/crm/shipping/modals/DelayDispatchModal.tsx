@@ -4,6 +4,7 @@ import { ShippingDialogFrame } from './ShippingDialogFrame';
 import type { UndispatchedOrderRow } from '@/lib/order-converter/undispatched-orders';
 import { buildDelayDispatchLog, type OrderActionLogInput } from '@/lib/order-converter/action-log';
 import { displayLabel } from "@/lib/display-label";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 // 발송지연 안내 모달 — 확정 UX 스펙(2단계 확인) 구현.
 //
@@ -420,7 +421,7 @@ export default function DelayDispatchModal({
               {loadError ? (
                 <div className="text-sm text-destructive bg-white p-4 rounded-xl border border-destructive/20">{loadError}</div>
               ) : rows === null ? (
-                <div className="text-sm text-slate-500 p-4 text-center">미발송 주문을 불러오는 중...</div>
+                <ListSkeleton label="미발송 주문 불러오는 중" rows={5} />
               ) : filteredRows.length === 0 ? (
                 <div className="text-sm text-slate-500 italic p-4 text-center">
                   {sortedRows.length === 0 ? '이 캠페인에 미발송 주문이 없습니다.' : '필터와 일치하는 옵션이 없습니다.'}

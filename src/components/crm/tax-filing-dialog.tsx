@@ -100,6 +100,7 @@ import { useHometaxIssue, type TaxInvoiceValidationDetail } from "./use-hometax-
 import { ReceiptSuggestionCards } from "./receipt-suggestion-cards";
 import { StatusDot } from "./status-dot";
 import { CampaignInvoiceDialog } from "./campaign-invoice-slot";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 type BoardRow = TaxInvoiceBoardRow & { checklistItemId: string | null };
 type Board = Omit<TaxInvoiceBoard, "rows"> & {
@@ -1226,9 +1227,11 @@ export function TaxFilingDialog({
                   <p className="flex h-full min-h-[280px] items-center justify-center text-xs text-status-urgent-text">
                     {error}
                   </p>
+                ) : !board && loading ? (
+                  <ListSkeleton label="세무 처리 불러오는 중" rows={6} className="min-h-[280px]" />
                 ) : !board ? (
                   <p className="flex h-full min-h-[280px] items-center justify-center text-xs text-muted-foreground">
-                    {loading ? "불러오는 중…" : "표시할 항목 없음"}
+                    표시할 항목 없음
                   </p>
                 ) : (
                   <div className="flex flex-col gap-4">

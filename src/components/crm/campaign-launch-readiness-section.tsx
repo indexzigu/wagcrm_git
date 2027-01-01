@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, RefreshCwIcon, ShieldCheckIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { RefreshCwIcon, ShieldCheckIcon } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { HelpTip } from "./help-tip";
+import { StatusDot, type StatusTone } from "./status-dot";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type {
@@ -29,6 +32,8 @@ import { displayLabel } from "@/lib/display-label";
 
 type ReadinessResponse = ReadinessAudit & {
   campaignId: string;
+  /** 고칠 화면(판매 조건)으로 바로 가는 링크용. 옛 응답에는 없다. */
+  dealId?: string;
   dealName: string | null;
   requiredDisclosureCount: number;
   /** 카테고리 미지정이라 판정에서 빠진 카테고리 규칙 수 — 0 이 아니면 화면이 밝힌다. */
@@ -78,6 +83,97 @@ const SOURCE_LABEL: Record<string, string> = {
   PRICE: "가격",
 };
 
+type ReadinessRow = {
+  key: string;
+  label: string;
+  tone: StatusTone;
+  status: string;
+  text: string;
+  help: string;
+  action?: { label: string; href: string };
+};
+
+/**
+ * 화면에 그릴 줄 — 걸린 항목(위반 먼저) 아래에 **아직 검사하지 않은 축**을 잇는다.
+ *
+ * ⚠️ 검사하지 않은 축을 빼지 말 것 — 줄이 없으면 운영자는 「통과」로 읽는다(미검사와 무결점은
+ * 화면에서 구분되지 않는다, #174 와 같은 규약). 판정이 아니라 판정의 범위라 무채색이고 맨 아래다.
+ */
+function buildRows(data: ReadinessResponse): ReadinessRow[] {
+  const dealHref = (section: string) =>
+    data.dealId ? `/deals?dealId=${encodeURIComponent(data.dealId)}&section=${section}` : null;
+  const action = (label: string, section: string) => {
+    const href = dealHref(section);
+    return href ? { label, href } : undefined;
+  };
+  const ACTIONS: Record<string, ReadinessRow["action"]> = {
+    OFFER: action("진단 보기", "offer"),
+    CLAIMS: action("자료 보기", "assets"),
+  };
+
+  // BLOCK 이 위로 — 사고 축을 성과 축 아래에 묻지 않는다.
+  const rows: ReadinessRow[] = [...data.items]
+    .sort((a, b) => (a.level === b.level ? 0 : a.level === "BLOCK" ? -1 : 1))
+    .map((item, index) => ({
+      key: `${item.source}-${index}`,
+      label: displayLabel(SOURCE_LABEL, item.source),
+      tone: item.level === "BLOCK" ? "urgent" : "caution",
+      status: item.level === "BLOCK" ? "위반" : "보완",
+      text: item.message,
+      help: item.fix,
+      action: item.message.startsWith("주문관리")
+        ? { label: "등록하기", href: "/order-converter" }
+        : ACTIONS[item.source],
+    }));
+
+  if (data.claimGateSource === "NO_ASSET_DRAFT") {
+    rows.push({
+      key: "seller-draft",
+      label: "셀러 자료",
+      tone: "neutral",
+      status: "미검사",
+      text: "보낸 자료 없음",
+      help: "셀러에게 보낸 자료가 없어 금지 표현과 고지 누락을 아직 검사하지 못했습니다. 콘텐츠 가이드를 만들어 보내면 함께 검사합니다.",
+      action: action("가이드 만들기", "assets"),
+    });
+    rows.push({
+      key: "disclosure",
+      label: "필수 고지",
+      tone: "neutral",
+      status: data.requiredDisclosureCount > 0 ? "미검사" : "미등록",
+      text: data.requiredDisclosureCount > 0 ? `${data.requiredDisclosureCount}건 등록됨` : "등록된 문구 없음",
+      help:
+        data.requiredDisclosureCount > 0
+          ? "자료 본문에 실제로 들어갔는지는 셀러에게 자료를 보낸 뒤에 확인됩니다."
+          : "꼭 알려야 할 문구를 판매 조건의 표현 관리에 등록하면 자료에 빠졌는지 검사합니다.",
+      action: action(data.requiredDisclosureCount > 0 ? "문구 보기" : "등록하기", "claims"),
+    });
+  }
+  if (data.brandClaimGateSource === "NO_ASSET_DRAFT") {
+    rows.push({
+      key: "brand-draft",
+      label: "브랜드 자료",
+      tone: "neutral",
+      status: "미검사",
+      text: "보낸 자료 없음",
+      help: "브랜드에 보낸 자료가 없어 아직 검사하지 못했습니다. 브랜드용 가이드도 소비자에게 닿으므로 보내면 함께 검사합니다.",
+      action: action("가이드 만들기", "assets"),
+    });
+  }
+  if ((data.skippedCategoryRuleCount ?? 0) > 0) {
+    rows.push({
+      key: "category-rules",
+      label: "카테고리",
+      tone: "neutral",
+      status: "미검사",
+      text: `규칙 ${data.skippedCategoryRuleCount}개 제외`,
+      help: "판매 조건에 카테고리가 없어 그 카테고리에만 적용되는 표현 규칙을 검사하지 않았습니다.",
+      action: action("카테고리 지정", "claims"),
+    });
+  }
+  return rows;
+}
+
 function isReadinessResponse(body: unknown): body is ReadinessResponse {
   if (typeof body !== "object" || body === null) return false;
   const candidate = body as { items?: unknown; level?: unknown };
@@ -123,143 +219,80 @@ export function CampaignLaunchReadinessSection({
   }, [load]);
 
   const meta = data ? (LEVEL_META[data.level] ?? LEVEL_META.FIX) : null;
-  // BLOCK 이 위로 — 사고 축을 성과 축 아래에 묻지 않는다.
-  const items = data
-    ? [...data.items].sort((a, b) =>
-        a.level === b.level ? 0 : a.level === "BLOCK" ? -1 : 1,
-      )
-    : [];
+  const rows = data ? buildRows(data) : [];
 
   return (
-    <div className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
+    <div className="space-y-2 rounded-2xl border border-border bg-card p-4 shadow-soft-sm">
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2" aria-live="polite">
           <h3 className="flex items-center text-sm font-semibold text-foreground">
-            <ShieldCheckIcon className="mr-2 size-4 text-muted-foreground" />
+            <ShieldCheckIcon className="mr-2 size-4 text-muted-foreground" aria-hidden="true" />
             오픈 준비
           </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            이미 기록된 판정만 모았습니다. 따로 체크할 것은 없습니다.
-          </p>
+          {data && meta ? (
+            <>
+              <span className={cn("rounded px-2 py-0.5 text-xs font-semibold", meta.badge)}>{meta.label}</span>
+              <HelpTip label="오픈 준비" text={`${meta.hint}. 이미 기록된 판정만 모았고, 따로 체크할 것은 없습니다.`} />
+              {data.daysUntilStart !== null && (
+                <span className="text-xs text-muted-foreground">
+                  {data.daysUntilStart >= 0
+                    ? `판매 시작 ${data.daysUntilStart}일 전`
+                    : `판매 시작 ${Math.abs(data.daysUntilStart)}일 지남`}
+                </span>
+              )}
+            </>
+          ) : null}
         </div>
         <Button
           variant="ghost"
-          size="sm"
+          size="icon"
           onClick={() => void load()}
           disabled={loading}
           aria-label="오픈 준비 다시 확인"
         >
-          {loading ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <RefreshCwIcon className="size-4" />
-          )}
+          <RefreshCwIcon className={cn("size-4", loading && "animate-spin motion-reduce:animate-none")} />
         </Button>
       </div>
 
       {error && (
-        <p className="rounded-md bg-status-urgent-bg px-3 py-2 text-xs text-status-urgent-text">
-          {error}
-        </p>
+        <p className="rounded-md bg-status-urgent-bg px-3 py-2 text-xs text-status-urgent-text">{error}</p>
       )}
 
-      {loading && !data && <Skeleton className="h-16 w-full" />}
+      {loading && !data && (
+        <div className="space-y-2" aria-hidden="true">
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-8 w-full" />
+        </div>
+      )}
 
-      {data && meta && (
-        <>
-          <div
-            className="flex flex-wrap items-center gap-x-3 gap-y-1"
-            aria-live="polite"
-          >
-            <span
-              className={cn(
-                "rounded px-2 py-0.5 text-xs font-semibold",
-                meta.badge,
-              )}
+      {rows.length > 0 && (
+        <ul className="divide-y divide-border">
+          {rows.map((row) => (
+            <li
+              key={row.key}
+              className="grid min-h-10 grid-cols-[72px_60px_minmax(0,1fr)_auto] items-center gap-2 py-1 text-xs"
             >
-              {meta.label}
-            </span>
-            <span className="text-xs text-muted-foreground">{meta.hint}</span>
-            {data.daysUntilStart !== null && (
-              <span className="text-xs text-muted-foreground">
-                {data.daysUntilStart >= 0
-                  ? `판매 시작 ${data.daysUntilStart}일 전`
-                  : `판매 시작 ${Math.abs(data.daysUntilStart)}일 지남`}
+              <span className="truncate font-medium text-foreground">{row.label}</span>
+              <StatusDot tone={row.tone} label={row.status} />
+              <span className="flex min-w-0 items-center gap-0.5 text-muted-foreground">
+                <span className="truncate" title={row.text}>
+                  {row.text}
+                </span>
+                <HelpTip label={row.label} text={row.help} />
               </span>
-            )}
-          </div>
-
-          {items.length > 0 && (
-            <ul className="space-y-2">
-              {items.map((item, index) => (
-                <li
-                  key={`${item.source}-${index}`}
-                  className="rounded-md border border-border px-3 py-2"
+              {row.action ? (
+                <Link
+                  href={row.action.href}
+                  aria-label={`${row.label} ${row.action.label}`}
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-24")}
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-medium text-foreground">
-                      {displayLabel(SOURCE_LABEL, item.source)}
-                    </span>
-                    <span
-                      className={cn(
-                        "rounded px-2 py-0.5 text-[11px] font-medium",
-                        item.level === "BLOCK"
-                          ? "bg-status-urgent-bg text-status-urgent-text"
-                          : "bg-status-caution-bg text-status-caution-text",
-                      )}
-                    >
-                      {item.level === "BLOCK" ? "위반" : "보완"}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {item.message}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-foreground">→ {item.fix}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {/* 표현 축 미검사 사유 (C1×C3 — "축을 생략하고 그 사실을 운영자에게
-              알린다"). #174 가 근거 카드에서 세운 것과 같은 규약이다: 라우트가 주는
-              정보를 화면이 버리면 **부재가 통과처럼 읽힌다.**
-
-              항목 목록 **아래**에 두는 이유 — 이건 판정이 아니라 판정의 범위에 대한
-              주석이다. 위로 올리면 실제 조치 항목(BLOCK/FIX)보다 먼저 읽혀 순서가
-              뒤집힌다.
-
-              심각도가 아니라 "검사 조건"이라 상태 hue 를 받지 않는다(P8 §4) —
-              무채색 인셋. 컨테이너가 `bg-card` 라 틴트-온-틴트가 아니다. */}
-          {data.claimGateSource === "NO_ASSET_DRAFT" && (
-            <p className="rounded-md border border-input bg-background px-2 py-1.5 text-[10px] leading-relaxed text-muted-foreground">
-              표현 검사는 아직 돌지 않았습니다. 셀러에게 보낸 자료가 없어 검사할
-              본문이 없습니다.
-              {data.requiredDisclosureCount > 0
-                ? ` 필수 고지 ${data.requiredDisclosureCount}건이 등록돼 있지만, 본문에 실제로 들어갔는지는 자료가 있어야 확인됩니다.`
-                : " 필수 고지도 아직 등록되지 않았습니다."}{" "}
-              판매 조건에서 콘텐츠 가이드를 생성해 보내면 다음 조회부터 금지 표현과 고지
-              누락을 함께 판정합니다.
-            </p>
-          )}
-
-          {(data.skippedCategoryRuleCount ?? 0) > 0 && (
-            <p className="rounded-md border border-input bg-background px-2 py-1.5 text-[10px] leading-relaxed text-muted-foreground">
-              카테고리 미지정이라 카테고리 규칙 {data.skippedCategoryRuleCount}개는
-              보지 않았습니다
-            </p>
-          )}
-
-          {/* 브랜드용 자료의 미검사 사유 — 위와 같은 규약을 같은 형태로 적용한다.
-              두 유형이 각각 판정 대상이므로(오너 결정 2026-08-02) 한쪽만 비어도
-              그 사실이 화면에 남아야 한다. */}
-          {data.brandClaimGateSource === "NO_ASSET_DRAFT" && (
-            <p className="rounded-md border border-input bg-background px-2 py-1.5 text-[10px] leading-relaxed text-muted-foreground">
-              브랜드용 자료는 아직 표현 검사를 받지 않았습니다. 브랜드에 보낸
-              자료가 없어 검사할 본문이 없습니다. 브랜드용 가이드도 소비자에게
-              닿으므로, 보내면 다음 조회부터 함께 판정합니다.
-            </p>
-          )}
-        </>
+                  {row.action.label}
+                </Link>
+              ) : null}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

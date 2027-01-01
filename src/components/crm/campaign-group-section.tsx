@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DefinitionRow } from "./definition-row";
 import { Boxes, ChevronRight, Pencil, RotateCw, X } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { Badge } from "@/components/ui/badge";
@@ -608,40 +609,43 @@ export function CampaignGroupSection({
     );
   }
 
-  // 무그룹 상태
+  // 무그룹 상태 — 캠페인 정보 표의 한 줄로만 말한다(묶을 일이 없는 캠페인이 대부분이다).
   return (
-    <section className={SECTION_SHELL}>
-      {header}
+    <div>
+      <DefinitionRow
+        label="그룹"
+        action={
+          // 기간 미정(T-313) — 묶기 후보는 날짜로 찾으므로 일정을 정한 뒤에 연다(자리표시 날짜로 엉뚱한 후보가 뜨지 않게).
+          campaign.periodUnset ? null : (
+            <GroupCombineDialog
+              open={pickerOpen}
+              onOpenChange={setPickerOpen}
+              campaign={campaign}
+              joiningGroupId={joiningGroupId}
+              combining={combining}
+              onJoin={handleJoin}
+              onCombine={handleCombine}
+            />
+          )
+        }
+      >
+        <span className="text-muted-foreground">
+          {campaign.periodUnset ? "판매 기간을 정하면 묶을 수 있음" : "없음"}
+        </span>
+      </DefinitionRow>
 
       {/* 표면 ⓑ — 자동 합류 배너(날짜 수정 직후 겹치는 그룹 발견 시) */}
       {banner && banner.length > 0 ? (
-        <GroupJoinBanner
-          candidates={banner}
-          joiningGroupId={joiningGroupId}
-          onJoin={handleJoin}
-          onDismiss={handleDismissBanner}
-        />
+        <div className="px-4 pb-3">
+          <GroupJoinBanner
+            candidates={banner}
+            joiningGroupId={joiningGroupId}
+            onJoin={handleJoin}
+            onDismiss={handleDismissBanner}
+          />
+        </div>
       ) : null}
-
-      <p className="text-xs text-muted-foreground">
-        이 캠페인은 그룹에 속해 있지 않습니다.
-      </p>
-
-      {/* 기간 미정(T-313) — 묶기 후보는 날짜로 찾으므로 일정을 정한 뒤에 연다(자리표시 날짜로 엉뚱한 후보가 뜨지 않게). */}
-      {campaign.periodUnset ? (
-        <p className="text-xs text-muted-foreground">캠페인 일정을 정하면 그룹으로 묶을 수 있습니다.</p>
-      ) : (
-        <GroupCombineDialog
-          open={pickerOpen}
-          onOpenChange={setPickerOpen}
-          campaign={campaign}
-          joiningGroupId={joiningGroupId}
-          combining={combining}
-          onJoin={handleJoin}
-          onCombine={handleCombine}
-        />
-      )}
-    </section>
+    </div>
   );
 }
 
@@ -827,8 +831,7 @@ function GroupCombineDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 px-3.5 w-fit text-xs">
-          <Boxes className="mr-1 size-3.5" />
+        <Button variant="ghost" size="sm">
           그룹으로 묶기
         </Button>
       </DialogTrigger>

@@ -18,6 +18,7 @@ import {
   type ReviewField,
 } from "@/lib/seller-analysis/reviewMapping";
 import { FIT_HOLD_THRESHOLD, FIT_RECOMMEND_THRESHOLD } from "@/lib/seller-fit";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 interface Props {
   sellerId: string;
@@ -132,9 +133,7 @@ export function SellerAiAnalysis({ sellerId, snsType, current, onAutoApplied }: 
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-xs text-muted-foreground py-4">
-        <Loader2 className="size-3.5 animate-spin" /> AI 분석 불러오는 중…
-      </div>
+      <ListSkeleton label="AI 분석 불러오는 중" rows={3} className="py-1" />
     );
   }
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Loader2, Play, Radar } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
@@ -423,7 +424,9 @@ function JobDetailPopoverContent({
  * 자동화 작업 상태 카드(코드 이름은 구 「시스템 레이더」 승계) — 설정 → 외부 연동 진단 하단에 산다
  * (`src/app/settings/integrations/page.tsx`, 2026-10-18 홈에서 이동). 화면 이름은 「자동화 작업 상태」 하나다.
  */
-export function SystemRadarCard() {
+export function SystemRadarCard({ attentionOnly = false }: { attentionOnly?: boolean } = {}) {
+  // 요약 보기(attentionOnly) — 손볼 작업만 펼치고 정상 작업은 「전체 보기」 뒤에 둔다. 수는 항상 보인다.
+  const [showAll, setShowAll] = useState(!attentionOnly);
   const [statuses, setStatuses] = useState<Record<string, TaskStatus>>({});
   const [health, setHealth] = useState<CollectHealth | null>(null);
   const [loading, setLoading] = useState(true);
@@ -513,35 +516,82 @@ export function SystemRadarCard() {
     [fetchRadar, fetchWaiting],
   );
 
+  const reload = () => {
+    setLoading(true);
+    void Promise.all([fetchRadar(), fetchWaiting()]);
+  };
+  // 요약 보기에서 상태를 못 받으면 목록을 그리지 않는다 — 전부 미실행처럼 보인다.
+  const summaryFailed = attentionOnly && !loading && error !== null;
+
+  const needsAttention = (job: KnownJob) => {
+    const task = statuses[job.key];
+    const key = statusKey(task, overdueSummary(job, task?.lastRunAt ?? null) !== null, waitingJobs.has(job.key));
+    return key !== "SUCCESS" && key !== "RUNNING";
+  };
+  const attentionJobs = loading ? [] : KNOWN_JOBS.filter(needsAttention);
+  // 상세를 열어 둔 작업은 다시 실행해 정상이 돼도 목록에서 바로 빼지 않는다(보던 창이 사라지지 않게).
+  const visibleJobs = showAll
+    ? KNOWN_JOBS
+    : KNOWN_JOBS.filter((job) => attentionJobs.includes(job) || job.key === openJob || job.key === runningJob);
+
   return (
     // 인박스 팝오버가 Radix Popover(포털)로 옮겨가 카드 overflow와 무관해짐 — 구 overflow-visible 오버라이드 제거
-    <Card className="border-border bg-card shadow-soft-sm">
+    <Card className="border border-border bg-card p-0 shadow-soft-sm">
       <CardContent className="px-4 py-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2">
             <Radar className="size-4 text-[var(--primary)]" />
             <h2 className="text-sm font-bold text-[var(--primary)] tracking-tight">자동화 작업 상태</h2>
-            <p className="text-[10px] text-muted-foreground">자동화 스케줄 · 예정(KST) 대비 실제 작동</p>
+            {attentionOnly ? (
+              loading || summaryFailed ? null : (
+                <p className="text-xs text-muted-foreground">
+                  {attentionJobs.length > 0
+                    ? `${KNOWN_JOBS.length}개 중 ${attentionJobs.length}개 확인 필요`
+                    : waitingError
+                      ? null
+                      : `${KNOWN_JOBS.length}개 모두 정상`}
+                </p>
+              )
+            ) : (
+              <p className="text-[10px] text-muted-foreground">자동화 스케줄 · 예정(KST) 대비 실제 작동</p>
+            )}
           </div>
           <div className="flex items-center gap-3">
-            <LegendDot statusKey="SUCCESS" />
-            <LegendDot statusKey="ERROR" />
-            <LegendDot statusKey="WAITING" />
-            <LegendDot statusKey="RUNNING" label="실행중 · 지연" />
-            <LegendDot statusKey="NONE" />
+            {showAll && !summaryFailed && (
+              <>
+                <LegendDot statusKey="SUCCESS" />
+                <LegendDot statusKey="ERROR" />
+                <LegendDot statusKey="WAITING" />
+                <LegendDot statusKey="RUNNING" label="실행중 · 지연" />
+                <LegendDot statusKey="NONE" />
+              </>
+            )}
+            {attentionOnly && !summaryFailed && (
+              <Button variant="outline" size="sm" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+                {showAll ? "확인할 것만 보기" : "전체 보기"}
+              </Button>
+            )}
           </div>
         </div>
 
-        {error && (
+        {summaryFailed && (
+          <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground" role="alert">
+            상태를 불러오지 못했습니다
+            <Button variant="outline" size="sm" onClick={reload}>
+              다시 불러오기
+            </Button>
+          </div>
+        )}
+        {error && !attentionOnly && (
           <p className="mt-2 text-[11px] text-[var(--status-urgent)]">{error} 상태는 미실행으로 표시됩니다.</p>
         )}
         {runError && <p className="mt-2 text-[11px] text-[var(--status-urgent)]">{runError}</p>}
-        {waitingError && <p className="mt-2 text-[11px] text-[var(--status-urgent-text)]">{waitingError}</p>}
+        {waitingError && !summaryFailed && <p className="mt-2 text-[11px] text-[var(--status-urgent-text)]">{waitingError}</p>}
 
         {/* 2행 밀도(이름 줄 + 서브텍스트 줄)에 맞춰 열을 줄여 셀 폭을 확보 — 이름 잘림 해소(오너 3a) */}
         <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-1">
           {loading
-            ? KNOWN_JOBS.map((job) => (
+            ? KNOWN_JOBS.slice(0, showAll ? KNOWN_JOBS.length : 3).map((job) => (
                 <div key={job.key} className="flex items-start gap-1 py-1.5">
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex items-center gap-2">
@@ -552,7 +602,7 @@ export function SystemRadarCard() {
                   </div>
                 </div>
               ))
-            : KNOWN_JOBS.map((job) => {
+            : (summaryFailed ? [] : visibleJobs).map((job) => {
                 const task = statuses[job.key];
                 // 지연 = 한 회차를 통째로 걸렀다. 판정 SSOT 는 cron-staleness(유예·주기별 임계).
                 // 사유 문자열이 곧 지연 여부다(지연이 아니면 null) — 판정을 두 번 돌리지 않는다.

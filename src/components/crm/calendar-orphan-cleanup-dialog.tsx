@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "@/lib/toast";
-import { Eraser, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,7 +38,15 @@ type ScanResponse = {
   orphans: OrphanEvent[];
 };
 
-export function CalendarOrphanCleanupDialog() {
+/**
+ * 여는 버튼은 호출부가 그린다(`children`) — 외부 연동 화면은 이 기능을 ⋯ 메뉴 항목으로 둔다.
+ * 확인 창은 메뉴 **바깥**에 있어야 한다: 메뉴가 닫히며 함께 사라지면 안 된다.
+ */
+export function CalendarOrphanCleanupDialog({
+  children,
+}: {
+  children: (trigger: { scan: () => void; scanning: boolean }) => ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -115,20 +123,7 @@ export function CalendarOrphanCleanupDialog() {
 
   return (
     <>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={handleScan}
-        disabled={scanning}
-        className="h-8 gap-1 rounded-lg px-3.5 text-xs hover:bg-slate-50"
-      >
-        {scanning ? (
-          <Loader2 className="size-3 shrink-0 animate-spin" />
-        ) : (
-          <Eraser className="size-3 shrink-0" />
-        )}
-        {scanning ? "확인 중..." : "잔재 일정 정리"}
-      </Button>
+      {children({ scan: () => void handleScan(), scanning })}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-2xl">

@@ -17,16 +17,17 @@ import { CrmShell } from "./crm-shell";
 import { ScheduleCoverageHeatmap } from "./schedule-gap-briefing-card";
 import { UpcomingScheduleBody, CalendarSyncBadge } from "./upcoming-schedule-card";
 import { DataIntegrityBody } from "./data-integrity-card";
-import { usePriceOverview, PriceDefenseBody, PriceDefenseLegend } from "./price-defense-card";
+import { isPriceCheckUnsettled, usePriceOverview, PriceDefenseBody, PriceDefenseLegend } from "./price-defense-card";
 import { TaxableRevenueCard } from "./taxable-revenue-card";
 import { TodayWorkCard } from "./today-work-card";
 import { resolveOrderSyncState } from "@/lib/order-converter/order-work-buckets";
-import { buildTodayWorkRows, DATA_CHECK_ANCHOR } from "@/lib/today-work";
+import { buildTodayWorkRows } from "@/lib/today-work";
 import { useOrderWorkSummary } from "@/hooks/useOrderWorkSummary";
 import { useApprovalInbox } from "@/hooks/useApprovalInbox";
 import { useWaitingAutomationIncidents } from "@/hooks/useAutomationIncidents";
+import { useLedgerSheetFeedStall } from "@/hooks/useLedgerSheetFeed";
 import type { DesktopDashboardData } from "@/lib/desktop-dashboard";
-import { formatCurrency, formatNumber } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
 import {
   resolveGoalBand,
   goalBarWidth,
@@ -41,7 +42,8 @@ import {
  * 1줄 data-band="kpi-strip": 진한 청록 목표 판(이번 달 거래액 · 연간 매출 누적 · 지난 두 달) + 흰 지표 2칸
  *   (예상 매출총이익 · 월 환산 캠페인 수). 목표 판만 shadow-soft-lg — 화면의 단일 초점.
  * 2줄 data-band="ops-core": 거래액 추이 차트(왼쪽) · 오늘 처리할 일(오른쪽) — 두 카드 높이가 같다
- * 3줄 data-band="schedule-checks": 일정 커버리지 → 다가올 14일 일정(왼쪽) · 점검(데이터 점검 / 최저가 2탭)
+ *   데이터 점검·최저가 감시는 「오늘 처리할 일」 안에서 펼쳐 본다(따로 카드를 두지 않는다)
+ * 3줄 data-band="schedule-row": 일정 커버리지 → 다가올 14일 일정(전폭, 위아래)
  * 4줄 data-band="aux-metrics": 과세기준매출 · 최근 90일 영업 전환(탭 없이 항상 노출)
  *
  * 표면은 전부 `ui/Card` 가 아니라 평범한 요소다 — Card 는 shadow-soft-md + hover 그림자를 주입하고 `cn` 은
@@ -375,8 +377,6 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
   const [agendaError, setAgendaError] = useState<string | null>(null);
 
   const [chartTab, setChartTab] = useState<"recent6" | "annual">("recent6");
-  // 영업 전환·과세기준은 탭에서 나와 맨 아래 줄에 항상 보인다 — 점검 카드의 탭은 데이터 점검 / 최저가 둘뿐.
-  const [auxTab, setAuxTab] = useState<"integrity" | "price">("integrity");
 
   const priceOverview = usePriceOverview();
   const reducedMotion = useReducedMotion();
@@ -400,36 +400,11 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
     fetchAgenda();
   }, []);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const checkHash = () => {
-      if (window.location.hash === `#${DATA_CHECK_ANCHOR}`) {
-        setAuxTab("integrity");
-      }
-    };
-
-    checkHash();
-    window.addEventListener("hashchange", checkHash);
-
-    const handleDocClick = (e: MouseEvent) => {
-      const target = (e.target as HTMLElement | null)?.closest('a[href$="#data-check"]');
-      if (target) {
-        setAuxTab("integrity");
-      }
-    };
-    document.addEventListener("click", handleDocClick);
-
-    return () => {
-      window.removeEventListener("hashchange", checkHash);
-      document.removeEventListener("click", handleDocClick);
-    };
-  }, []);
-
   const isOperator = useUserRole() === "operator";
   const orderWork = useOrderWorkSummary();
   const approvals = useApprovalInbox("PENDING_APPROVAL");
   const automationWaiting = useWaitingAutomationIncidents();
+  const sheetFeed = useLedgerSheetFeedStall();
 
   const todayRows = buildTodayWorkRows({
     orders: orderWork.data,
@@ -440,6 +415,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
     },
     approvalsPending: approvals.count,
     automationWaiting: automationWaiting.data,
+    ledgerFeedStall: sheetFeed.data,
     dataCheck: initialData.dataIntegrityIssues.length,
   });
 
@@ -448,6 +424,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
     agendaError ? "영업·정산" : null,
     approvals.isError ? "승인대기" : null,
     automationWaiting.isError ? "자동화 작업 조치대기" : null,
+    sheetFeed.isError ? "통장 연동" : null,
   ].filter((name): name is string => name != null);
 
   const retryTodayWork = () => {
@@ -455,6 +432,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
     if (agendaError) void fetchAgenda();
     if (approvals.isError) void approvals.refetch();
     if (automationWaiting.isError) void automationWaiting.refetch();
+    if (sheetFeed.isError) void sheetFeed.refetch();
   };
 
   const orderSync = orderWork.data ? resolveOrderSyncState(orderWork.data, orderWork.dataUpdatedAt) : null;
@@ -488,10 +466,8 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
   const showPrevYtd = prevMonthKey.startsWith(year);
   const showPrevPrevYtd = prevPrevMonthKey.startsWith(year);
 
-  const priceTabAvailable =
+  const priceCheckAvailable =
     priceOverview.loading || priceOverview.error || (priceOverview.data != null && priceOverview.data.monitoredCount > 0);
-  // 최저가 탭을 골랐는데 그 탭이 사라졌으면(감시 상품 0) 데이터 점검을 보인다 — 빈 탭 본문을 남기지 않는다.
-  const shownAuxTab = auxTab === "price" && !priceTabAvailable ? "integrity" : auxTab;
   const currentYtd = initialData.goals.ytdActual;
 
   const chartYValues = [
@@ -908,19 +884,41 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
             <div className="flex min-w-0 flex-col">
               <TodayWorkCard
                 rows={todayRows}
-                loading={orderWork.isLoading || agendaLoading || approvals.isLoading || automationWaiting.isLoading}
+                loading={orderWork.isLoading || agendaLoading || approvals.isLoading || automationWaiting.isLoading || sheetFeed.isLoading}
                 failedSources={todayFailedSources}
                 onRetry={retryTodayWork}
                 orderSync={orderSync}
+                dataCheckDetail={
+                  <DataIntegrityBody issues={initialData.dataIntegrityIssues} showSubtext={false} />
+                }
+                priceCheck={
+                  priceCheckAvailable
+                    ? {
+                        violated: priceOverview.error ? null : (priceOverview.data?.counts.violated ?? null),
+                        failed: priceOverview.error,
+                        unsettled: isPriceCheckUnsettled(priceOverview.data),
+                        detail: (
+                          <>
+                            {priceOverview.data ? (
+                              <div className="mb-2">
+                                <PriceDefenseLegend counts={priceOverview.data.counts} />
+                              </div>
+                            ) : null}
+                            <PriceDefenseBody {...priceOverview} />
+                          </>
+                        ),
+                      }
+                    : null
+                }
               />
             </div>
           </section>
 
           {/* =========================================================================
-             ROW 3: 일정 커버리지 → 다가올 14일 일정(왼쪽) + 점검(데이터 점검 / 최저가)(오른쪽) (data-band="schedule-checks")
-             일정 커버리지(높이 고정)가 일정 카드 위에 서고, 일정 카드가 남는 높이를 채운다.
+             ROW 3: 일정 커버리지 → 다가올 14일 일정, 전폭으로 위아래 (data-band="schedule-row")
+             커버리지는 12칸 한 줄이라 높이가 낮다 — 일정 목록과 나란히 두면 빈 카드가 된다.
              ========================================================================= */}
-          <section data-band="schedule-checks" className={`grid gap-4 items-stretch ${SEAM}`}>
+          <section data-band="schedule-row">
             <div className="flex min-w-0 flex-col gap-4">
               {initialData.scheduleGapBriefing ? (
                 <div data-slot="card" className={`${PANEL} p-4`}>
@@ -956,80 +954,6 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                   </Link>
                 </div>
               </div>
-            </div>
-
-            {/* 우측: 점검 (data-band="checks", id={DATA_CHECK_ANCHOR}) — 「오늘 처리할 일」 데이터 점검 행의 목적지 */}
-            <div
-              data-band="checks"
-              id={DATA_CHECK_ANCHOR}
-              className={`${PANEL} flex min-w-0 flex-col scroll-mt-20`}
-            >
-              <div className="px-4 pt-3.5 pb-0">
-                <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
-                  점검
-                </h2>
-              </div>
-              <div className="flex items-center gap-4 px-4 border-b border-slate-100 mt-1" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={shownAuxTab === "integrity"}
-                  onClick={() => setAuxTab("integrity")}
-                  className={cn(
-                    "relative py-2 text-xs font-medium transition-colors cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
-                    shownAuxTab === "integrity"
-                      ? "text-foreground font-semibold after:absolute after:bottom-[-1px] after:left-0 after:right-0 after:h-[2px] after:bg-primary"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  데이터 점검{" "}
-                  {initialData.dataIntegrityIssues.length > 0 ? (
-                    <span className="tabular-nums font-semibold text-status-caution-text">
-                      {initialData.dataIntegrityIssues.length}
-                    </span>
-                  ) : null}
-                </button>
-                {priceTabAvailable ? (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={shownAuxTab === "price"}
-                    onClick={() => setAuxTab("price")}
-                    className={cn(
-                      "relative py-2 text-xs font-medium transition-colors cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
-                      shownAuxTab === "price"
-                        ? "text-foreground font-semibold after:absolute after:bottom-[-1px] after:left-0 after:right-0 after:h-[2px] after:bg-primary"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    최저가{" "}
-                    {(priceOverview.data?.counts.violated ?? 0) > 0 ? (
-                      <span className="tabular-nums font-semibold text-status-urgent-text">
-                        {priceOverview.data?.counts.violated}
-                      </span>
-                    ) : null}
-                  </button>
-                ) : null}
-              </div>
-
-              {shownAuxTab === "integrity" ? (
-                <div className="p-4 flex-1 overflow-y-auto">
-                  <DataIntegrityBody issues={initialData.dataIntegrityIssues} />
-                </div>
-              ) : null}
-
-              {shownAuxTab === "price" ? (
-                <div className="p-4 flex-1 flex flex-col min-h-0">
-                  {priceOverview.data && (
-                    <div className="mb-2 shrink-0">
-                      <PriceDefenseLegend counts={priceOverview.data.counts} />
-                    </div>
-                  )}
-                  <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable] pr-1">
-                    <PriceDefenseBody {...priceOverview} />
-                  </div>
-                </div>
-              ) : null}
             </div>
           </section>
 

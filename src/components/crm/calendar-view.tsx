@@ -27,13 +27,20 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { calendarBarClassName, calendarConflictRing } from "@/components/crm/calendar-bar-tone";
+import { HelpTip } from "@/components/crm/help-tip";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  calendarBarClassName,
+  calendarConflictRing,
+  calendarPhaseClassName,
+  type CalendarBarPhase,
+} from "@/components/crm/calendar-bar-tone";
 import { StatusBadge } from "@/components/crm/status-badge";
 import { MONEY_DIRECTION_ICON } from "@/lib/money-direction";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { formatDateRange } from "@/lib/date-utils";
-import { campaignStatusLabels, type CampaignStatus } from "@/lib/crm-types";
+import { campaignStatusLabels } from "@/lib/crm-types";
 import {
   buildCalendarEntities,
   buildGapUrgencyByDate,
@@ -80,6 +87,8 @@ type CalendarViewProps = {
   gaps?: ScheduleGap[];
   /** 날짜 셀에서 예비 일정 생성 진입(YYYY-MM-DD 프리필). 미제공 시 어포던스 미노출. */
   onCreateDraft?: (ymd: string) => void;
+  /** 이 달 자료를 기다리는 중 — 앞 달 바를 그대로 두지 않고 바 자리를 뼈대로 채운다. */
+  loading?: boolean;
 };
 
 const DAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -538,58 +547,65 @@ function GroupPopoverContent({
 }
 
 // ── 범례 ────────────────────────────────────────────────────────────
-/** 바 색을 설명하는 범례 점 — 상태 여덟 개와 「일정 겹침」이 같은 모양을 쓴다. */
-const LEGEND_DOT = "size-2.5 rounded-[3px]";
+const LEGEND_PHASES: { phase: CalendarBarPhase; label: string; detail: string }[] = [
+  { phase: "planned", label: "예정", detail: "제안중, 세팅대기" },
+  { phase: "live", label: "판매중", detail: "끝나는 날에 「마감」 표시" },
+  { phase: "ended", label: "끝난 판매", detail: "마감부터 정산완료" },
+  { phase: "dropped", label: "드랍", detail: "취소된 일정" },
+];
 
-function CalendarLegend({ showFinance }: { showFinance?: boolean }) {
+/** 달력 색·표식 풀이 — 늘 펼쳐 두지 않고 도구줄의 설명 버튼에 담는다. */
+export function CalendarLegendTip() {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/30 bg-muted/20 px-3 py-2 text-[11px] text-muted-foreground">
-      {(Object.entries(campaignStatusLabels) as [CampaignStatus, string][]).map(
-        ([status, label]) => (
-          <span key={status} className="inline-flex items-center gap-1">
-            <span
-              className={cn(LEGEND_DOT, calendarBarClassName[status])}
-            />
-            {label}
+    <HelpTip
+      label="달력 표시"
+      text="점선은 예정, 청록은 판매중, 회색은 끝난 판매, 취소선은 드랍입니다. 빨간 테두리는 같은 셀러의 일정이 겹친 것이고, 날짜 밑 화살표는 입금과 지급입니다."
+    >
+      <ul className="space-y-1.5">
+        {LEGEND_PHASES.map(({ phase, label, detail }) => (
+          <li key={phase} className="flex items-center gap-2">
+            <span className={cn("h-3 w-6 shrink-0 rounded-sm", calendarPhaseClassName[phase])} aria-hidden="true" />
+            <span className="shrink-0 whitespace-nowrap font-medium text-foreground">{label}</span>
+            <span>{detail}</span>
+          </li>
+        ))}
+        <li className="flex items-center gap-2">
+          <span className="h-3 w-6 shrink-0 rounded-sm bg-card ring-1 ring-status-urgent" aria-hidden="true" />
+          <span className="shrink-0 whitespace-nowrap font-medium text-foreground">일정 겹침</span>
+          <span>같은 셀러의 기간이 겹침</span>
+        </li>
+      </ul>
+      <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1.5 border-t border-border pt-2.5">
+        <span className="inline-flex items-center gap-1">
+          <MONEY_DIRECTION_ICON.in className="size-3 text-status-caution" aria-hidden="true" />
+          입금 예정
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <MONEY_DIRECTION_ICON.out className="size-3 text-status-caution" aria-hidden="true" />
+          지급 예정
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="flex size-3 items-center justify-center rounded-full bg-status-success">
+            <ArrowDown className="size-2 text-white" strokeWidth={3} aria-hidden="true" />
           </span>
-        ),
-      )}
-      <span className="inline-flex items-center gap-1">
-        <span className={cn(LEGEND_DOT, "border border-status-urgent bg-card")} aria-hidden="true" />
-        일정 겹침
-      </span>
-      <span className="mx-1 h-3 w-px bg-border" aria-hidden="true" />
-      <span className="inline-flex items-center gap-1">
-        <MONEY_DIRECTION_ICON.in className="size-3 text-status-caution" aria-hidden="true" />
-        입금 예정
-      </span>
-      <span className="inline-flex items-center gap-1">
-        <MONEY_DIRECTION_ICON.out className="size-3 text-status-caution" aria-hidden="true" />
-        지급 예정
-      </span>
-      <span className="inline-flex items-center gap-1">
-        <span className="flex size-3 items-center justify-center rounded-full bg-status-success">
-          <ArrowDown className="size-2 text-white" strokeWidth={3} aria-hidden="true" />
+          완료
         </span>
-        완료
-      </span>
-      <span className="inline-flex items-center gap-1">
-        {/* ⚠️ 여기만 **방향축이 아니다** — 「지연」은 심각도이고 아래 화살표는 방향을
-            말하려는 것이 아니라 범례 마커로 모양을 빌려 쓴 것이다. 그래서 SSOT 를
-            거치지 않고 직접 import 한다(그 예외는 계약 테스트에 사유와 함께 등재). */}
-        <span className="relative inline-flex size-3">
-          <ArrowDownCircle className="size-3 text-status-urgent" aria-hidden="true" />
-          <OverdueMark className="size-[7px]" />
+        <span className="inline-flex items-center gap-1">
+          {/* ⚠️ 여기만 **방향축이 아니다** — 「지연」은 심각도이고 아래 화살표는 방향을
+              말하려는 것이 아니라 범례 마커로 모양을 빌려 쓴 것이다. 그래서 SSOT 를
+              거치지 않고 직접 import 한다(그 예외는 계약 테스트에 사유와 함께 등재). */}
+          <span className="relative inline-flex size-3">
+            <ArrowDownCircle className="size-3 text-status-urgent" aria-hidden="true" />
+            <OverdueMark className="size-[7px]" />
+          </span>
+          지연
         </span>
-        지연
-      </span>
-      {showFinance && (
         <span className="inline-flex items-center gap-1">
           <Landmark className="size-3 text-status-caution" aria-hidden="true" />
           회계 일정
         </span>
-      )}
-    </div>
+      </div>
+    </HelpTip>
   );
 }
 
@@ -600,13 +616,14 @@ export function CalendarView({
   onCampaignClick,
   gaps = [],
   onCreateDraft,
+  loading = false,
 }: CalendarViewProps) {
   const { year, monthIndex } = parseMonth(month);
   const todayStr = toYmd(new Date());
 
   const entities = React.useMemo(
-    () => buildCalendarEntities(campaigns),
-    [campaigns],
+    () => buildCalendarEntities(loading ? [] : campaigns),
+    [campaigns, loading],
   );
   const gapByDate = React.useMemo(() => buildGapUrgencyByDate(gaps), [gaps]);
   const entityByKey = React.useMemo(
@@ -622,7 +639,7 @@ export function CalendarView({
   );
 
   const financeByDate = React.useMemo(() => {
-    if (financeEvents.length === 0) return new Map<string, IcloudFinanceEvent[]>();
+    if (loading || financeEvents.length === 0) return new Map<string, IcloudFinanceEvent[]>();
     const crmEntries: Array<{ date: string; label: string }> = [];
     for (const [ymd, list] of moneyByDate.entries()) {
       for (const m of list) {
@@ -638,7 +655,7 @@ export function CalendarView({
       else map.set(ev.date, [ev]);
     }
     return map;
-  }, [financeEvents, moneyByDate]);
+  }, [financeEvents, moneyByDate, loading]);
 
   const weeks = React.useMemo(
     () => getMonthGridWeeks(year, monthIndex),
@@ -661,8 +678,6 @@ export function CalendarView({
   return (
     <TooltipProvider>
       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft-sm">
-        <CalendarLegend showFinance={financeByDate.size > 0} />
-
         {/* Day of week headers */}
         <div className="grid grid-cols-7 border-b bg-muted/30">
           {DAY_LABELS.map((label) => (
@@ -727,6 +742,21 @@ export function CalendarView({
                 })}
 
                 <div className="pointer-events-none absolute inset-0">
+                  {loading
+                    ? [0, 1].map((lane) => (
+                        <Skeleton
+                          key={lane}
+                          aria-hidden="true"
+                          className="absolute rounded-md"
+                          style={{
+                            left: `calc(${(lane / 7) * 100}% + ${BAR_GUTTER}px)`,
+                            width: `calc(${((6 - lane * 2) / 7) * 100}% - ${BAR_GUTTER * 2}px)`,
+                            top: `${BARS_PADDING + lane * (BAR_HEIGHT + BAR_GAP)}px`,
+                            height: `${BAR_HEIGHT}px`,
+                          }}
+                        />
+                      ))
+                    : null}
                   {segments.map((segment) => {
                     const entity = entityByKey.get(segment.event.id);
                     if (!entity) return null;
@@ -740,7 +770,7 @@ export function CalendarView({
                       <button
                         type="button"
                         className={cn(
-                          "pointer-events-auto absolute flex cursor-pointer items-center gap-1 overflow-hidden rounded-md px-1.5 text-left text-[11px] font-medium shadow-soft-sm transition-[filter,box-shadow] duration-150 hover:brightness-105 hover:shadow-soft-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-1",
+                          "pointer-events-auto absolute flex cursor-pointer items-center gap-1 overflow-hidden rounded-md px-1.5 text-left text-[11px] font-medium transition-[filter] duration-150 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-1",
                           calendarBarClassName[entity.status],
                           segment.continuesLeft && "rounded-l-none",
                           segment.continuesRight && "rounded-r-none",
@@ -773,7 +803,11 @@ export function CalendarView({
                             {entity.memberCount}
                           </span>
                         )}
-                        <span className="truncate">{entity.label}</span>
+                        <span className="min-w-0 flex-1 truncate">{entity.label}</span>
+                        {/* 판매중인 바가 이 주에서 끝나면 끝에 「마감」을 단다 — 옅은 바는 끝선이 눈에 덜 띈다. */}
+                        {entity.status === "ACTIVE" && !segment.continuesRight ? (
+                          <span className="shrink-0 font-semibold">마감</span>
+                        ) : null}
                       </button>
                     );
 

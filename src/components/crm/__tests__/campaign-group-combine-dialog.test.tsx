@@ -110,7 +110,7 @@ describe("그룹으로 묶기 다이얼로그", () => {
       />,
     );
 
-    expect(screen.getByText("캠페인 일정을 정하면 그룹으로 묶을 수 있습니다.")).toBeInTheDocument();
+    expect(screen.getByText("판매 기간을 정하면 묶을 수 있음")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "그룹으로 묶기" })).toBeNull();
     // Placeholder dates must not drive suggest/combinable lookups.
     await new Promise((resolve) => setTimeout(resolve, 0));

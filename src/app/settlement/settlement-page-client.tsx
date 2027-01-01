@@ -477,9 +477,8 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
     },
     [panelFromUrl],
   );
-  const panelCampaignName = selectedCampaign
-    ? [selectedCampaign.dealName, selectedCampaign.sellerName].filter(Boolean).join(" - ") || selectedCampaign.campaignName
-    : null;
+  // 셀러는 창 머리 둘째 줄에 따로 나온다 — 제목은 판매 조건 이름만 쓴다.
+  const panelCampaignName = selectedCampaign ? selectedCampaign.dealName || selectedCampaign.campaignName : null;
 
 
   // 휴대폰도 같은 선택 상태·같은 닫기 핸들러로 상세를 연다 — 카드 탭과 주소(`?campaign=`) 두 경로 모두
@@ -641,9 +640,11 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
               <div className="flex items-center gap-2">
                 <ChevronDown className="size-4 text-slate-500" />
                 <h2 ref={activeHeadingRef} tabIndex={-1} className="text-base font-semibold text-slate-800 outline-none">정산중 캠페인</h2>
-                <span className="rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold text-slate-500">
-                  {activeCampaigns.length}건
-                </span>
+                {loading || reportPending ? null : (
+                  <span className="rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold text-slate-500">
+                    {activeCampaigns.length}건
+                  </span>
+                )}
               </div>
               <SettlementTable
                 campaigns={activeCampaigns}
@@ -661,9 +662,11 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
               <div className="flex items-center gap-2">
                 <ChevronDown className="size-4 text-slate-500" />
                 <h2 className="text-base font-semibold text-slate-800">정산완료 캠페인</h2>
-                <span className="rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold text-slate-500">
-                  {completedCampaigns.length}건
-                </span>
+                {loading || reportPending ? null : (
+                  <span className="rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold text-slate-500">
+                    {completedCampaigns.length}건
+                  </span>
+                )}
               </div>
               <SettlementCompletedTable
                 campaigns={completedCampaigns}
@@ -697,7 +700,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
               {panelCampaignName}
             </>
           ) : (
-            "정산관리 캠페인 상세 페이지"
+            "정산 상세"
           )
         }
         description="캠페인의 정산 및 재무 내역을 확인하고 설정을 관리합니다."

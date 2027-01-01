@@ -12,6 +12,7 @@ import {
   EmptyTitle,
   EmptyDescription,
 } from "@/components/ui/empty";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 export type CampaignTemplate = {
   id: string;
@@ -82,9 +83,7 @@ export function CampaignTemplatePicker({ onSelect }: CampaignTemplatePickerProps
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
-        <p className="text-sm text-muted-foreground">템플릿 불러오는 중...</p>
-      </div>
+      <ListSkeleton label="템플릿 불러오는 중" rows={3} rowClassName="h-12" />
     );
   }
 

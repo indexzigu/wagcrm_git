@@ -42,8 +42,6 @@ export function CalendarFilterBar({
         <DropdownMenuTrigger asChild>
           <Button
             variant="outline"
-            size="sm"
-            className="h-9 px-4 gap-1.5 rounded-lg text-xs"
           >
             <UserRound className="size-3.5" aria-hidden="true" />
             셀러
@@ -85,8 +83,6 @@ export function CalendarFilterBar({
         <DropdownMenuTrigger asChild>
           <Button
             variant="outline"
-            size="sm"
-            className="h-9 px-4 gap-1.5 rounded-lg text-xs"
           >
             상태
             {selectedStatuses && (
@@ -122,7 +118,7 @@ export function CalendarFilterBar({
         <button
           type="button"
           onClick={onReset}
-          className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+          className="h-8 rounded-md px-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
           필터 초기화
         </button>

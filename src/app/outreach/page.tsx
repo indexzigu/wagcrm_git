@@ -106,6 +106,7 @@ import {
   RESPONSE_GAP_DAYS,
   type OutreachAttentionKind,
 } from "@/lib/outreach-attention";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 function addDays(date: Date, days: number) {
   const next = new Date(date);
@@ -639,9 +640,7 @@ export default function OutreachPage() {
         <CrmShell>
           <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
           {loading ? (
-          <div className="flex h-64 items-center justify-center text-sm text-slate-600">
-            로딩 중...
-          </div>
+          <ListSkeleton label="영업 목록 불러오는 중" rows={8} className="rounded-2xl border border-panel-edge bg-card p-5" />
         ) : (
           <>
             {/* 오늘 할 일 (T-226, 오너 결정 2026-10-05) — 단계별 개수는 아래 탭·칸반 열 머리가

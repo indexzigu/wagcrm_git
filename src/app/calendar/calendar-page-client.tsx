@@ -12,12 +12,19 @@ import {
   CloudUpload,
   Loader2,
   Plus,
+  RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { CrmShell } from "@/components/crm/crm-shell";
 import { DataLoadError } from "@/components/ui/empty";
-import { CalendarView, type CalendarCampaign } from "@/components/crm/calendar-view";
+import { CalendarLegendTip, CalendarView, type CalendarCampaign } from "@/components/crm/calendar-view";
 import type { IcloudFinanceEvent } from "@/lib/icloud-finance-schedule";
 import {
   CalendarFilterBar,
@@ -299,52 +306,23 @@ export function CalendarPageClient({
   return (
     // 페이지 머리(제목·설명)는 두지 않는다(오너 방침 2026-10-21) — 동기화 버튼은 필터 줄 오른쪽 끝에.
     <CrmShell>
-    <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 sm:px-6">
-      {/* 매출 공백 요약 스트립 (오늘부터 롤링 — 월 이동 무관) */}
-      {briefing && (
-        <ScheduleGapSummaryStrip briefing={briefing} onJumpToMonth={setMonth} />
-      )}
-
-      {/* 월 네비게이션 */}
-      <div className="flex items-center justify-between rounded-xl border border-border bg-card px-3 py-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 gap-1 px-3.5 text-xs"
-          onClick={() => setMonth((prev) => shiftMonth(prev, -1))}
-        >
-          <ChevronLeft className="size-4" />
-          이전
-        </Button>
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
-            {formatMonthLabel(month)}
-          </span>
-          {(loading || monthPending) && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
-          {month !== currentMonthStr() && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 text-[11px]"
-              onClick={() => setMonth(currentMonthStr())}
-            >
-              오늘
-            </Button>
-          )}
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 gap-1 px-3.5 text-xs"
-          onClick={() => setMonth((prev) => shiftMonth(prev, 1))}
-        >
-          다음
-          <ChevronRight className="size-4" />
-        </Button>
-      </div>
-
-      {/* 필터 바 + 예비 일정 생성(키보드 접근 베이스라인 — 셀 hover 어포던스와 병행) + 구글 캘린더 전체 동기화 + 캘린더에서 가져오기 */}
+    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-6 sm:px-6">
+      {/* 도구줄 한 줄 — 달 이동 · 거르기 · 매출 공백 · 동기화 · 예비 일정 추가(셀 hover 어포던스의 키보드 경로) */}
       <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-0.5">
+          <Button variant="ghost" size="icon" aria-label="이전 달" onClick={() => setMonth((prev) => shiftMonth(prev, -1))}>
+            <ChevronLeft aria-hidden="true" />
+          </Button>
+          <h2 className="min-w-24 text-center text-sm font-bold tabular-nums text-foreground" aria-live="polite">
+            {formatMonthLabel(month)}
+          </h2>
+          <Button variant="ghost" size="icon" aria-label="다음 달" onClick={() => setMonth((prev) => shiftMonth(prev, 1))}>
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        </div>
+        <Button variant="outline" disabled={month === currentMonthStr()} onClick={() => setMonth(currentMonthStr())}>
+          오늘
+        </Button>
         <CalendarFilterBar
           sellers={sellersInMonth}
           selectedSellerIds={selectedSellerIds}
@@ -354,53 +332,46 @@ export function CalendarPageClient({
           hasActiveFilters={hasActiveFilters}
           onReset={resetFilters}
         />
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleFullSync}
-          disabled={syncing}
-          className="ml-auto h-9 gap-1.5 rounded-lg px-4 text-xs"
-        >
-          {syncing ? (
-            <Loader2 className="size-3.5 shrink-0 animate-spin" />
-          ) : (
-            <CloudUpload className="size-3.5 shrink-0" />
-          )}
-          {syncing ? "동기화 중..." : "구글 캘린더 전체 동기화"}
-        </Button>
-        {/* [캘린더수집] 반대 방향(캘린더 → CRM). 결과는 결재함 기안이고 승인 전에는 아무것도 바뀌지 않는다 —
-            그 사실을 설명창으로 단다(마우스·키보드 포커스 둘 다로 열림). */}
-        {!isOperator && (
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleInboundScan}
-                  disabled={importing}
-                  className="h-9 gap-1.5 rounded-lg px-4 text-xs"
-                >
-                  {importing ? (
-                    <Loader2 className="size-3.5 shrink-0 animate-spin" />
-                  ) : (
-                    <CloudDownload className="size-3.5 shrink-0" />
-                  )}
-                  {importing ? "가져오는 중..." : "캘린더에서 가져오기"}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">승인하기 전에는 CRM이 바뀌지 않습니다</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        )}
-        <Button
-          size="sm"
-          className="h-9 gap-1.5 rounded-lg bg-primary px-4 text-xs text-white hover:bg-primary/90"
-          onClick={() => openDraftDialog(todayYmd())}
-        >
-          <Plus className="size-3.5" aria-hidden="true" />
-          예비 일정 추가
-        </Button>
+        {briefing && <ScheduleGapSummaryStrip briefing={briefing} onJumpToMonth={setMonth} />}
+        <div className="ml-auto flex items-center gap-2">
+          <CalendarLegendTip />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" disabled={syncing || importing}>
+                {syncing || importing ? (
+                  <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                ) : (
+                  <RefreshCw aria-hidden="true" />
+                )}
+                {syncing ? "보내는 중..." : importing ? "가져오는 중..." : "동기화"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem onSelect={() => void handleFullSync()}>
+                <CloudUpload aria-hidden="true" />
+                구글 캘린더로 보내기
+              </DropdownMenuItem>
+              {/* [캘린더수집] 반대 방향(캘린더 → CRM). 결과는 결재함 기안이고 승인 전에는 아무것도 바뀌지 않는다. */}
+              {!isOperator && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <DropdownMenuItem onSelect={() => void handleInboundScan()}>
+                        <CloudDownload aria-hidden="true" />
+                        캘린더에서 가져오기
+                      </DropdownMenuItem>
+                    </TooltipTrigger>
+                    <TooltipContent side="left">승인하기 전에는 CRM이 바뀌지 않습니다</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button onClick={() => openDraftDialog(todayYmd())}>
+            <Plus aria-hidden="true" />
+            예비 일정 추가
+          </Button>
+        </div>
       </div>
 
       {/* 다른 달로 넘어가면 앞 달의 실패를 새 달의 실패처럼 말하지 않는다(같은 달 재조회 중에는 유지). */}
@@ -420,10 +391,11 @@ export function CalendarPageClient({
         month={month}
         gaps={briefing?.gaps}
         onCreateDraft={openDraftDialog}
+        loading={monthPending}
       />
 
       {(monthPending || (loading && !loadError && filteredCampaigns.length === 0)) && (
-        <p role="status" className="text-center text-xs text-slate-600">
+        <p role="status" className="sr-only">
           캠페인 불러오는 중
         </p>
       )}

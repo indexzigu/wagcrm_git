@@ -25,6 +25,7 @@ import { campaignFormSchema, SALES_CHANNELS } from "@/lib/validations/campaign";
 import { withMutationFeedback } from "@/lib/use-mutation-feedback";
 import { filterBySearchText } from "@/lib/search-filter";
 import { displayLabel } from "@/lib/display-label";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 // --- Types ---
 
@@ -499,10 +500,7 @@ export function CampaignCreationForm({
             </div>
 
             {loadingOptions ? (
-              <div className="flex items-center justify-center py-4">
-                <Loader2 className="size-4 animate-spin text-muted-foreground" />
-                <span className="ml-2 text-xs text-muted-foreground">옵션 정보 로딩 중...</span>
-              </div>
+              <ListSkeleton label="옵션 불러오는 중" rows={3} rowClassName="h-8" />
             ) : dealOptions.length === 0 ? (
               <p className="text-xs text-muted-foreground">등록된 상품 구성 없음</p>
             ) : (

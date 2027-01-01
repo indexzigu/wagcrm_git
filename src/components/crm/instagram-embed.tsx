@@ -9,6 +9,7 @@
 // React는 빈 컨테이너만 관리한다. 언마운트 시 컨테이너를 비운다.
 import { useEffect, useRef, useState } from "react";
 import { toEmbedPermalink } from "@/lib/instagram-embed";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 const EMBED_SRC = "https://www.instagram.com/embed.js";
 
@@ -107,7 +108,7 @@ export function InstagramEmbed({ permalink }: { permalink: string }) {
   }
   return (
     <>
-      {loading ? <p className="text-[11px] text-muted-foreground">불러오는 중...</p> : null}
+      {loading ? <ListSkeleton label="게시물 불러오는 중" rows={1} rowClassName="h-64 rounded-xl" /> : null}
       <div ref={containerRef} />
     </>
   );

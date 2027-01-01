@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
-import { CircleDollarSign, Save, Target, CalendarRange, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleDollarSign, Save, Target, CalendarRange, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { HelpTip } from "@/components/crm/help-tip";
+import { parseAmount, remainingMonthlyTarget, splitRemainingEvenly, sumMonthlyTargets } from "@/lib/revenue-goal-split";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 type GoalResponse = {
@@ -33,31 +36,79 @@ type ChannelFee = {
   notes: string | null;
 };
 
-function parseAmount(value: string) {
-  return value.trim() === "" ? null : Number(value);
+const MIN_GOAL_YEAR = 2020;
+const MAX_GOAL_YEAR = 2100;
+
+function formatAmount(value: number | null) {
+  return value === null ? "" : Math.round(value).toLocaleString("ko-KR");
+}
+
+/** 설정 칸이 들어올 자리 — 실제 입력 칸 높이(라벨 + 36px)에 맞춘다. */
+function SettingFieldsSkeleton() {
+  return (
+    <div className="grid gap-3.5 sm:grid-cols-3" aria-hidden="true">
+      {Array.from({ length: 3 }, (_, index) => (
+        <Skeleton key={index} className="h-14 w-full" />
+      ))}
+    </div>
+  );
 }
 
 export function OperationsSettingsClient() {
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [goals, setGoals] = useState<GoalResponse | null>(null);
+  const [goalsLoadFailed, setGoalsLoadFailed] = useState(false);
+  const [goalsReload, setGoalsReload] = useState(0);
+  const [goalsDirty, setGoalsDirty] = useState(false);
   const [orderSync, setOrderSync] = useState<OrderSyncSettings | null>(null);
   const [orderSyncLoadFailed, setOrderSyncLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reminders, setReminders] = useState<ReminderSettings | null>(null);
   const [channels, setChannels] = useState<ChannelFee[]>([]);
+  const [channelsState, setChannelsState] = useState<"loading" | "ready" | "failed">("loading");
   const [savingSection, setSavingSection] = useState<string | null>(null);
 
+  // 해를 빨리 넘기면 먼저 보낸 요청이 늦게 도착할 수 있다 — 지난 해의 응답은 버린다(다른 해 칸에 저장되는 사고 방지).
   useEffect(() => {
+    let cancelled = false;
     async function load() {
-      const response = await fetch(`/api/settings/revenue-goals?year=${year}`);
-      if (!response.ok) {
-        toast.error("매출 목표를 불러오지 못했습니다.");
-        return;
+      try {
+        const response = await fetch(`/api/settings/revenue-goals?year=${year}`);
+        if (!response.ok) throw new Error(`GET /api/settings/revenue-goals ${response.status}`);
+        const loaded: GoalResponse = await response.json();
+        if (!cancelled) setGoals(loaded);
+      } catch (error) {
+        if (cancelled) return;
+        console.warn("[settings/revenue-goals] load failed:", error);
+        setGoalsLoadFailed(true);
       }
-      setGoals(await response.json());
     }
+    setGoals(null);
+    setGoalsDirty(false);
+    setGoalsLoadFailed(false);
     void load();
-  }, [year]);
+    return () => {
+      cancelled = true;
+    };
+  }, [year, goalsReload]);
+
+  function editGoals(next: GoalResponse) {
+    setGoals(next);
+    setGoalsDirty(true);
+  }
+
+  function changeYear(delta: number) {
+    setYear((current) => String(Number(current) + delta));
+  }
+
+  const remaining = goals ? remainingMonthlyTarget(goals.annualTarget, goals.monthlyTargets) : null;
+  const split = goals ? splitRemainingEvenly(goals.annualTarget, goals.monthlyTargets) : null;
+  const canSplit = split !== null;
+
+  function fillRemaining() {
+    if (!goals || !split) return;
+    editGoals({ ...goals, monthlyTargets: split });
+  }
 
   useEffect(() => {
     async function loadOperationsSettings() {
@@ -73,28 +124,43 @@ export function OperationsSettingsClient() {
         setChannels(
           loaded.map((item) => ({ ...item, feeRate: Number(item.feeRate), paymentRate: Number(item.paymentRate) })),
         );
+        setChannelsState("ready");
+      } else {
+        setChannelsState("failed");
       }
       if (orderSyncResponse.ok) setOrderSync(await orderSyncResponse.json());
       else setOrderSyncLoadFailed(true);
     }
-    void loadOperationsSettings();
+    loadOperationsSettings().catch((error) => {
+      // 못 받은 칸이 불러오는 모양으로 남지 않게 한다.
+      console.warn("[settings] load failed:", error);
+      setChannelsState((state) => (state === "loading" ? "failed" : state));
+      setOrderSyncLoadFailed(true);
+    });
   }, []);
 
   async function save() {
     if (!goals) return;
     setSaving(true);
-    const response = await fetch("/api/settings/revenue-goals", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(goals),
-    });
-    setSaving(false);
-    if (!response.ok) {
-      const payload = await response.json().catch(() => null);
-      toast.error(payload?.error ?? "매출 목표 저장에 실패했습니다.");
-      return;
+    try {
+      const response = await fetch("/api/settings/revenue-goals", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(goals),
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null);
+        toast.error(payload?.error ?? "매출 목표 저장에 실패했습니다.");
+        return;
+      }
+      setGoalsDirty(false);
+      toast.success("매출 목표를 저장했습니다.");
+    } catch (error) {
+      console.warn("[settings/revenue-goals] save failed:", error);
+      toast.error("매출 목표 저장에 실패했습니다.");
+    } finally {
+      setSaving(false);
     }
-    toast.success("매출 목표를 저장했습니다.");
   }
 
   async function saveReminders() {
@@ -155,74 +221,128 @@ export function OperationsSettingsClient() {
 
   return (
     <div className="space-y-6 max-w-5xl">
-      <Card className="rounded-2xl border border-border bg-card shadow-soft-sm overflow-hidden">
-        <CardHeader className="flex-row items-center justify-between gap-3 border-b border-border py-3.5 px-6">
-          <div>
+      <Card className="rounded-2xl border border-border bg-card shadow-soft-sm gap-0 overflow-hidden p-0">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border py-3 px-6">
+          <div className="flex items-center gap-2">
             <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <Target className="size-4 text-muted-foreground" /> 매출 목표
+              <Target className="size-4 text-muted-foreground" aria-hidden="true" /> 매출 목표
             </CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">캠페인 목표가 아니라 월·연 서비스 매출 목표를 독립 관리합니다.</p>
+            <HelpTip label="매출 목표" text="캠페인별 목표가 아니라 사업 전체의 월·연 매출 목표입니다. 홈의 목표 달성률이 이 값을 씁니다." />
+            <div
+              className="ml-2 flex items-center gap-1"
+              role="group"
+              aria-label="목표 연도"
+              title={goalsDirty ? "저장한 뒤 다른 해로 넘길 수 있습니다" : undefined}
+            >
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="이전 해"
+                disabled={saving || goalsDirty || Number(year) <= MIN_GOAL_YEAR}
+                onClick={() => changeYear(-1)}
+              >
+                <ChevronLeft aria-hidden="true" />
+              </Button>
+              <span className="w-16 text-center text-sm font-semibold tabular-nums text-foreground" aria-live="polite">
+                {year}년
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="다음 해"
+                disabled={saving || goalsDirty || Number(year) >= MAX_GOAL_YEAR}
+                onClick={() => changeYear(1)}
+              >
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            </div>
           </div>
-          <Input 
-            className="w-28 h-8 text-xs border-slate-200 focus-visible:ring-focus-ring" 
-            type="number" 
-            min="2020" 
-            max="2100" 
-            value={year} 
-            onChange={(event) => setYear(event.target.value)} 
-          />
+          {goals?.canEdit ? (
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={fillRemaining} disabled={saving || !canSplit}>
+                남은 금액 고르게 나누기
+              </Button>
+              <Button onClick={save} disabled={saving || !goals.schemaReady}>
+                <Save aria-hidden="true" />
+                {saving ? "저장 중..." : "목표 저장"}
+              </Button>
+            </div>
+          ) : goals ? (
+            <span className="text-xs text-muted-foreground">관리자만 수정</span>
+          ) : null}
         </CardHeader>
-        <CardContent className="space-y-5 p-6">
-          {!goals ? <p className="text-xs text-muted-foreground">불러오는 중...</p> : (
+        <CardContent className="space-y-4 p-6">
+          {goalsLoadFailed ? (
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              매출 목표를 불러오지 못했습니다.
+              <Button variant="outline" size="sm" onClick={() => setGoalsReload((n) => n + 1)}>
+                다시 불러오기
+              </Button>
+            </div>
+          ) : !goals ? (
+            <div className="space-y-4" aria-hidden="true">
+              <Skeleton className="h-8 w-72" />
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+                {Array.from({ length: 12 }, (_, index) => (
+                  <Skeleton key={index} className="h-[52px] w-full" />
+                ))}
+              </div>
+            </div>
+          ) : (
             <>
-              <label className="block space-y-1">
-                <span className="text-[11px] font-semibold text-muted-foreground">연간 목표 매출</span>
-                <Input
-                  type="number"
-                  min="0"
-                  disabled={!goals.canEdit}
-                  value={goals.annualTarget ?? ""}
-                  onChange={(event) => setGoals({ ...goals, annualTarget: parseAmount(event.target.value) })}
-                  className="border-slate-200 focus-visible:ring-focus-ring"
-                />
-              </label>
-              <div className="grid gap-3.5 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
+                <label className="flex items-center gap-2">
+                  <span className="font-semibold">연간 목표</span>
+                  <Input
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="미정"
+                    disabled={saving || !goals.canEdit}
+                    value={formatAmount(goals.annualTarget)}
+                    onChange={(event) => editGoals({ ...goals, annualTarget: parseAmount(event.target.value) })}
+                    className="w-40 text-right tabular-nums text-foreground"
+                  />
+                </label>
+                <span>
+                  월 합계{" "}
+                  <b className="font-semibold tabular-nums text-foreground">
+                    {sumMonthlyTargets(goals.monthlyTargets).toLocaleString("ko-KR")}
+                  </b>
+                </span>
+                {remaining !== null ? (
+                  <span>
+                    {remaining < 0 ? "넘친 금액" : "남은 금액"}{" "}
+                    <b
+                      className={`font-semibold tabular-nums ${remaining < 0 ? "text-status-caution-text" : "text-foreground"}`}
+                    >
+                      {Math.abs(remaining).toLocaleString("ko-KR")}
+                    </b>
+                  </span>
+                ) : null}
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
                 {goals.monthlyTargets.map((value, index) => (
                   <label key={index} className="space-y-1">
-                    <span className="text-[11px] font-semibold text-muted-foreground">{index + 1}월 목표</span>
+                    <span className="text-[11px] font-semibold text-muted-foreground">{index + 1}월</span>
                     <Input
-                      type="number"
-                      min="0"
-                      disabled={!goals.canEdit}
-                      value={value ?? ""}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      placeholder="미정"
+                      disabled={saving || !goals.canEdit}
+                      value={formatAmount(value)}
                       onChange={(event) => {
                         const monthlyTargets = [...goals.monthlyTargets];
                         monthlyTargets[index] = parseAmount(event.target.value);
-                        setGoals({ ...goals, monthlyTargets });
+                        editGoals({ ...goals, monthlyTargets });
                       }}
-                      className="border-slate-200 focus-visible:ring-focus-ring h-9"
+                      className="text-right tabular-nums"
                     />
                   </label>
                 ))}
               </div>
-              <div className="flex items-center justify-between pt-2">
-                <p className="text-[10px] font-medium text-muted-foreground">
-                  {goals.canEdit ? "✓ 관리자 권한으로 편집 중" : "목표 수정은 관리자만 가능합니다."}
-                </p>
-                {goals.canEdit ? (
-                  <Button 
-                    onClick={save} 
-                    disabled={saving || !goals.schemaReady} 
-                    className="h-9 px-4 rounded-lg text-xs"
-                  >
-                    <Save className="mr-1.5 size-3.5" />
-                    {saving ? "저장 중..." : "목표 저장"}
-                  </Button>
-                ) : null}
-              </div>
               {!goals.schemaReady ? (
-                <p className="text-[11px] font-semibold text-status-urgent-text bg-status-urgent-bg border border-status-urgent/20 p-3 rounded-xl">
-                  ⚠️ 현재 DB에 `RevenueGoal` 테이블이 없어 목표 저장이 비활성 상태입니다. 최신 마이그레이션 적용 후 사용 가능합니다.
+                <p className="rounded-lg bg-status-urgent-bg px-3 py-2 text-xs text-status-urgent-text">
+                  지금은 목표를 저장할 수 없습니다. 서버 업데이트가 끝난 뒤 다시 열어 주세요.
                 </p>
               ) : null}
             </>
@@ -230,14 +350,14 @@ export function OperationsSettingsClient() {
         </CardContent>
       </Card>
 
-      <Card className="rounded-2xl border border-border bg-card shadow-soft-sm overflow-hidden">
+      <Card className="rounded-2xl border border-border bg-card shadow-soft-sm gap-0 overflow-hidden p-0">
         <CardHeader className="border-b border-border py-3.5 px-6">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <CalendarRange className="size-4 text-muted-foreground" /> 일정 확보 기준일
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-5 p-6">
-          {!reminders ? <p className="text-xs text-muted-foreground">불러오는 중...</p> : (
+          {!reminders ? <SettingFieldsSkeleton /> : (
             <>
               <div>
                 <p className="text-xs font-semibold text-slate-800">대시보드 일정 커버리지 기준</p>
@@ -291,13 +411,23 @@ export function OperationsSettingsClient() {
         </CardContent>
       </Card>
 
-      <Card className="rounded-2xl border border-border bg-card shadow-soft-sm overflow-hidden">
+      <Card className="rounded-2xl border border-border bg-card shadow-soft-sm gap-0 overflow-hidden p-0">
         <CardHeader className="border-b border-border py-3.5 px-6">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <CircleDollarSign className="size-4 text-muted-foreground" /> 채널 수수료
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 p-6">
+          {channelsState === "loading" ? (
+            <>
+              <Skeleton className="h-56 w-full rounded-xl" />
+              <Skeleton className="h-56 w-full rounded-xl" />
+            </>
+          ) : channelsState === "failed" ? (
+            <p className="text-xs text-muted-foreground">채널 수수료를 불러오지 못했습니다. 페이지를 새로고침해 주세요.</p>
+          ) : channels.length === 0 ? (
+            <p className="text-xs text-muted-foreground">등록된 채널이 없습니다</p>
+          ) : null}
           {channels.map((channel) => (
             // 채널 카드마다 같은 라벨(스토어 수수료…)이 반복되므로 카드를 채널명 그룹으로 묶고
             // 각 라벨을 htmlFor 로 입력칸에 잇는다 — 화면낭독기가 「채널명 … 스토어 수수료」로 구분해 읽는다.
@@ -367,7 +497,7 @@ export function OperationsSettingsClient() {
         </CardContent>
       </Card>
 
-      <Card className="rounded-2xl border border-border bg-card shadow-soft-sm overflow-hidden">
+      <Card className="rounded-2xl border border-border bg-card shadow-soft-sm gap-0 overflow-hidden p-0">
         <CardHeader className="border-b border-border py-3.5 px-6">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <RefreshCw className="size-4 text-muted-foreground" /> 주문 자동 동기화
@@ -377,7 +507,7 @@ export function OperationsSettingsClient() {
           {orderSyncLoadFailed ? (
             <p className="text-xs text-muted-foreground">설정을 불러오지 못했습니다. 페이지를 새로고침해 주세요.</p>
           ) : !orderSync ? (
-            <p className="text-xs text-muted-foreground">불러오는 중...</p>
+            <SettingFieldsSkeleton />
           ) : (
             <>
               <div>

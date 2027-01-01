@@ -21,6 +21,9 @@ import {
 import { Dialog } from "@/components/ui/dialog";
 import type { SellerSummary } from "@/lib/crm-types";
 import { SellerCreationForm } from "./seller-creation-form";
+import { snsTypeLabels } from "@/lib/crm-types";
+import { displayLabel } from "@/lib/display-label";
+import { filterNotionTemp } from "@/lib/notion-temp-filter";
 import { SellerDetailContent } from "./seller-detail-content";
 
 export type SellerPanelData = SellerSummary;
@@ -61,7 +64,8 @@ export function SellersPanel({
   // ESC key handler
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onOpenChange(false);
+      // 안쪽 메뉴·창이 먼저 처리한 Esc(기본 동작이 막힌 것)는 그것만 닫는다.
+      if (event.key === "Escape" && !event.defaultPrevented) onOpenChange(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -112,19 +116,28 @@ export function SellersPanel({
 
   if (!seller) return null;
 
+  const sellerTitle = filterNotionTemp(seller.name) || seller.alias || "이름 없는 셀러";
+  const sellerHandle = filterNotionTemp(seller.snsHandle);
+  const sellerMeta = [
+    displayLabel(snsTypeLabels, seller.snsType),
+    sellerHandle ? `@${sellerHandle}` : null,
+    seller.category,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return isDesktop ? (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         style={{ width: "min(640px, 96vw)", maxWidth: "min(640px, 96vw)" }}
-        className="flex flex-col overflow-hidden border-l border-border bg-card p-0"
+        className="flex flex-col gap-0 overflow-hidden border-l border-border bg-card p-0"
       >
         <SheetHeader className="shrink-0 border-b border-border px-6 py-5">
-          <SheetTitle>셀러 상세</SheetTitle>
-          <SheetDescription>
-            셀러 정보, 성과 요약, 캠페인 이력을 확인합니다.
-          </SheetDescription>
+          <SheetTitle className="break-words pr-8">{sellerTitle}</SheetTitle>
+          <p className="truncate text-xs text-muted-foreground">{sellerMeta}</p>
+          <SheetDescription className="sr-only">셀러 상세</SheetDescription>
         </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-hidden px-6 py-5">
+        <div className="min-h-0 flex-1 overflow-hidden px-6 pb-5">
           <SellerDetailContent
             seller={seller}
             onUpdated={onUpdated}
@@ -139,10 +152,9 @@ export function SellersPanel({
       <DrawerContent className="max-h-[88vh] px-5 pb-5 duration-300 ease-in-out">
         <DrawerHeader className="flex-row items-center justify-between px-0">
           <div>
-            <DrawerTitle>셀러 상세</DrawerTitle>
-            <DrawerDescription>
-              셀러 정보, 성과 요약, 캠페인 이력을 확인합니다.
-            </DrawerDescription>
+            <DrawerTitle className="break-words">{sellerTitle}</DrawerTitle>
+            <p className="truncate text-xs text-muted-foreground">{sellerMeta}</p>
+            <DrawerDescription className="sr-only">셀러 상세</DrawerDescription>
           </div>
           <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} aria-label="닫기">
             <X aria-hidden="true" />

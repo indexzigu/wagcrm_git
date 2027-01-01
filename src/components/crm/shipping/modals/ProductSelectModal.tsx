@@ -5,6 +5,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { ListSkeleton } from "@/components/crm/list-skeleton";
 
 type ProductSelectModalProps = {
   isOpen: boolean;
@@ -78,10 +79,7 @@ export default function ProductSelectModal({
         
         <div className="flex-1 overflow-y-auto bg-slate-50 p-5">
           {isFetchingNaver && naverProducts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-slate-500 gap-3">
-              <div className="w-8 h-8 border-4 border-slate-200 border-t-primary rounded-full animate-spin"></div>
-              <p className="text-sm font-bold">상품 정보를 불러오는 중입니다...</p>
-            </div>
+            <ListSkeleton label="상품 정보 불러오는 중" rows={5} rowClassName="h-16 rounded-xl" />
           ) : naverProducts.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-slate-500">
               <p className="text-sm font-bold">조회된 상품 없음</p>

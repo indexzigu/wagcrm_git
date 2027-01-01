@@ -121,7 +121,7 @@ describe("정산 페이지 — 조회 실패는 빈 목록이 아니다", () => 
     render(<SettlementPageClient initialData={INITIAL_DATA} defaultMonth="2026-08" />);
 
     await waitFor(() => expect(reportRequestCount).toBe(1));
-    expect(screen.getByText("정산 목록 로딩 중...")).toBeTruthy();
+    expect(screen.getByText("정산 목록 불러오는 중")).toBeTruthy();
     expect(screen.queryByText(EMPTY_TEXT)).toBeNull();
   });
 });

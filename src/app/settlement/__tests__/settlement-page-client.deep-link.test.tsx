@@ -197,7 +197,7 @@ describe("정산 페이지 — 주소로 캠페인 상세 열기", () => {
     render(<SettlementPageClient initialData={initialData([row("a"), row("b")])} defaultMonth="2026-10" />);
     await screen.findByTestId("panel");
     expect(panelProps!.focusTitleOnOpen).toBe(true);
-    expect(screen.getByTestId("panel-title")).toHaveTextContent("딜-b - 셀러");
+    expect(screen.getByTestId("panel-title")).toHaveTextContent("딜-b");
   });
 
   it("표에서 고른 행은 Radix 기본 포커스(첫 조작 요소·닫으면 그 행)를 그대로 쓴다", async () => {

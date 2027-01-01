@@ -277,6 +277,8 @@ export async function GET(_request: Request, { params }: Context) {
   return NextResponse.json({
     ...audit,
     campaignId: campaign.id,
+    /** 바로가기용 — 오퍼·표현·고지를 고치는 화면은 본품 판매 조건이다(위 `dealId` 와 같은 값). */
+    dealId,
     dealName: campaign.deal.dealName,
     requiredDisclosureCount: requiredDisclosures.length,
     /**

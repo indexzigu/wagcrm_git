@@ -224,7 +224,7 @@ export function CampaignCreationSheet({
                   <EntityIdentity
                     variant="heading"
                     parts={[
-                      { label: "판매 조건", value: selectedDeal?.dealName ?? "로딩 중..." },
+                      { label: "판매 조건", value: selectedDeal?.dealName ?? "불러오는 중" },
                       ...(selectedDeal?.partner?.name
                         ? [{ label: "거래처", value: selectedDeal.partner.name }]
                         : []),
@@ -243,7 +243,7 @@ export function CampaignCreationSheet({
                 onOpen={() => setIsSellerSearchOpen(true)}
                 selectedContent={
                   <SellerIdentityInfo
-                    sellerName={selectedSeller?.alias || selectedSeller?.name || "로딩 중..."}
+                    sellerName={selectedSeller?.alias || selectedSeller?.name || "불러오는 중"}
                     snsHandle={selectedSeller?.snsHandle ?? null}
                     snsType={selectedSeller?.snsType ?? null}
                     variant="heading"

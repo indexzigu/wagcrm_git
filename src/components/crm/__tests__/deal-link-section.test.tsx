@@ -17,7 +17,7 @@ describe("DealLinkSection — 품목으로 함께 파는 판매 조건", () => {
     const { findByText, getByText } = render(
       <DealLinkSection dealId="a" dealName="상품A" brandName={null} dealStatus={null} extraDealIds={["b"]} />,
     );
-    expect(getByText("연결된 판매 조건 (2건)")).toBeTruthy();
+    expect(getByText("모두 2건")).toBeTruthy();
     expect(await findByText("상품B")).toBeTruthy();
     expect(await findByText("브랜드B")).toBeTruthy();
   });
@@ -57,12 +57,13 @@ describe("DealLinkSection — 품목으로 함께 파는 판매 조건", () => {
     expect(queryByText("상품B")).toBeNull();
   });
 
-  it("다른 판매 조건이 없으면 종전처럼 1건이고 요청도 없다", () => {
+  it("다른 판매 조건이 없으면 건수를 보이지 않고 요청도 없다", () => {
     global.fetch = vi.fn() as unknown as typeof fetch;
-    const { getByText } = render(
+    const { getByText, queryByText } = render(
       <DealLinkSection dealId="a" dealName="상품A" brandName={null} dealStatus={null} />,
     );
-    expect(getByText("연결된 판매 조건 (1건)")).toBeTruthy();
+    expect(getByText("상품A")).toBeTruthy();
+    expect(queryByText(/모두 \d+건/)).toBeNull();
     expect(global.fetch).not.toHaveBeenCalled();
   });
 });

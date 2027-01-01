@@ -7,7 +7,7 @@
  * 「없다」고 말하지 않는다(0 을 믿을 수 없다 — 종전 「오늘 처리할 주문」 카드 규칙 승계).
  * 원천 하나라도 불러오지 못하면 빈 상태로 위장하지 않고 오류와 다시 불러오기를 낸다.
  */
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TodayWorkCard } from "../today-work-card";
 import type { TodayWorkRow } from "@/lib/today-work";
@@ -154,6 +154,49 @@ describe("TodayWorkCard", () => {
 
     rerender(<TodayWorkCard rows={rows} loading={false} failedSources={[]} onRetry={() => {}} orderSync={fresh} />);
     expect(screen.getByRole("tablist")).toBeInTheDocument();
+  });
+
+  it("데이터 점검 내용을 받으면 그 행이 펼침 행이 된다 — 기본 열림, 누르면 접힌다", () => {
+    const rows = [
+      { key: "data-check", label: "데이터 점검", count: 2, tone: "caution", href: "/#data-check", detail: null },
+    ] as TodayWorkRow[];
+    render(
+      <TodayWorkCard rows={rows} loading={false} failedSources={[]} onRetry={() => {}} orderSync={null} dataCheckDetail={<p>캠페인 이름</p>} />,
+    );
+    const toggle = screen.getByRole("button", { name: /데이터 점검/ });
+    expect(screen.getByText("캠페인 이름")).toBeVisible();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByText("캠페인 이름")).not.toBeVisible();
+  });
+
+  it("최저가는 위반이 있을 때만 펼쳐 둔다", () => {
+    const { rerender } = render(
+      <TodayWorkCard rows={[]} loading={false} failedSources={[]} onRetry={() => {}} orderSync={null} priceCheck={{ violated: 0, detail: <p>가격표</p> }} />,
+    );
+    expect(screen.getByText("가격표")).not.toBeVisible();
+    rerender(
+      <TodayWorkCard rows={[]} loading={false} failedSources={[]} onRetry={() => {}} orderSync={null} priceCheck={{ violated: 1, detail: <p>가격표</p> }} />,
+    );
+    expect(screen.getByText("가격표")).toBeVisible();
+  });
+
+  it("최저가를 아직 모르거나 못 불러왔으면 0건도 「할 일이 없습니다」도 말하지 않는다", () => {
+    const { rerender } = render(
+      <TodayWorkCard rows={[]} loading={false} failedSources={[]} onRetry={() => {}} orderSync={null} priceCheck={{ violated: null, detail: <p>가격표</p> }} />,
+    );
+    expect(screen.queryByText("0")).not.toBeInTheDocument();
+    expect(screen.queryByText("오늘 처리할 일이 없습니다")).not.toBeInTheDocument();
+    rerender(
+      <TodayWorkCard rows={[]} loading={false} failedSources={[]} onRetry={() => {}} orderSync={null} priceCheck={{ violated: null, failed: true, detail: <p>가격표</p> }} />,
+    );
+    expect(screen.getByText("확인불가")).toBeInTheDocument();
+    expect(screen.getByText("가격표")).toBeVisible();
+    rerender(
+      <TodayWorkCard rows={[]} loading={false} failedSources={[]} onRetry={() => {}} orderSync={null} priceCheck={{ violated: 0, unsettled: true, detail: <p>가격표</p> }} />,
+    );
+    expect(screen.getByText("확인필요")).toBeInTheDocument();
+    expect(screen.queryByText("오늘 처리할 일이 없습니다")).not.toBeInTheDocument();
   });
 
   it("카드 표면은 sm 그림자 + 2xl 모서리 — ui/Card 의 md·hover 그림자가 새지 않는다(P8 Elevation Ladder)", () => {

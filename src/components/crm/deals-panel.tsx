@@ -73,6 +73,7 @@ import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 import { LinkedSellersList } from "./linked-sellers-list";
 import { DealSellerCandidates } from "./deal-seller-candidates";
 import { DealVocSection } from "./deal-voc-section";
+import { useScrollToQuerySection } from "@/hooks/use-scroll-to-query-section";
 import { DealClaimsSection } from "./deal-claims-section";
 import { DealOfferDiagnosticSection } from "./deal-offer-diagnostic-section";
 import { LinkedCampaignsList } from "./linked-campaigns-list";
@@ -156,6 +157,9 @@ function DealsPanelContent({
     fetchLinkedSellers,
     fetchLinkedTasks,
   } = useDealPanelData({ deal, onUpdated, open });
+
+  // 캠페인 「오픈 준비」의 바로가기(`/deals?dealId=…&section=offer`)가 해당 구역까지 내려 준다.
+  useScrollToQuerySection("deal-section", open && deal !== null);
 
 
   // Deferred save hook — accumulates changes, saves after 5s idle or on button click
@@ -795,7 +799,9 @@ function DealsPanelContent({
         </div>
 
         {/* 첨부 자료 */}
-        <DealAssetSection dealId={deal.id} />
+        <div id="deal-section-assets" className="scroll-mt-2">
+          <DealAssetSection dealId={deal.id} />
+        </div>
 
         {/* 고객 반응(VOC) — 상품 문의 + 리뷰 집계 (Phase 1b) */}
         {/* key=딜 — 딜 전환 시 리마운트로 갱신중·쿨다운·이전 딜 데이터 상태 누수 차단(코드리뷰 H2) */}
@@ -803,14 +809,14 @@ function DealsPanelContent({
 
         {/* 표현 관리(클레임 레지스트리) — 표현 검사·자료 생성의 게이트 입력(C1 M2b).
             key=딜 — VOC 와 같은 이유로 딜 전환 시 이전 딜의 목록·입력 상태 누수를 막는다. */}
-        <div className="rounded-2xl border border-border bg-card px-4 py-3 shadow-soft-sm">
+        <div id="deal-section-claims" className="scroll-mt-2 rounded-2xl border border-border bg-card px-4 py-3 shadow-soft-sm">
           <DealClaimsSection key={deal.id} dealId={deal.id} dealName={deal.dealName} />
         </div>
 
         {/* 오퍼 진단 — 표현 관리 바로 아래에 둔다(C2 M2). 위가 "이 표현을 써도
             되는가"(합법성)면 여기는 "이 오퍼가 팔릴 구조인가"(설계 품질)로,
             같은 딜의 다른 축이다. 표현을 다듬기 전에 보는 것이 순서다. */}
-        <div className="rounded-2xl border border-border bg-card px-4 py-3 shadow-soft-sm">
+        <div id="deal-section-offer" className="scroll-mt-2 rounded-2xl border border-border bg-card px-4 py-3 shadow-soft-sm">
           <DealOfferDiagnosticSection key={deal.id} dealId={deal.id} />
         </div>
 
