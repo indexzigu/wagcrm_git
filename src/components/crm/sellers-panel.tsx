@@ -2,7 +2,7 @@
 
 import { FormDialogFrame } from "./form-dialog-frame";
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -22,6 +22,7 @@ import { Dialog } from "@/components/ui/dialog";
 import type { SellerSummary } from "@/lib/crm-types";
 import { SellerCreationForm } from "./seller-creation-form";
 import { snsTypeLabels } from "@/lib/crm-types";
+import { sellerChannelHref } from "@/lib/channel-url";
 import { displayLabel } from "@/lib/display-label";
 import { filterNotionTemp } from "@/lib/notion-temp-filter";
 import { SellerDetailContent } from "./seller-detail-content";
@@ -118,13 +119,38 @@ export function SellersPanel({
 
   const sellerTitle = filterNotionTemp(seller.name) || seller.alias || "이름 없는 셀러";
   const sellerHandle = filterNotionTemp(seller.snsHandle);
-  const sellerMeta = [
-    displayLabel(snsTypeLabels, seller.snsType),
-    sellerHandle ? `@${sellerHandle}` : null,
-    seller.category,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const channelHref = sellerChannelHref({ ...seller, snsHandle: sellerHandle });
+  const channelLabel = sellerHandle ? `@${sellerHandle}` : channelHref ? "채널 열기" : null;
+  const sellerMeta = (
+    <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <span className="shrink-0">{displayLabel(snsTypeLabels, seller.snsType)}</span>
+      {channelLabel ? (
+        <>
+          <span aria-hidden="true">·</span>
+          {channelHref ? (
+            <a
+              href={channelHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="새 창으로 채널 열기"
+              className="inline-flex min-h-6 min-w-0 items-center gap-1 rounded-sm font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            >
+              <span className="truncate">{channelLabel}</span>
+              <ExternalLink className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </a>
+          ) : (
+            <span className="truncate">{channelLabel}</span>
+          )}
+        </>
+      ) : null}
+      {seller.category ? (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className="truncate">{seller.category}</span>
+        </>
+      ) : null}
+    </p>
+  );
 
   return isDesktop ? (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -134,7 +160,7 @@ export function SellersPanel({
       >
         <SheetHeader className="shrink-0 border-b border-border px-6 py-5">
           <SheetTitle className="break-words pr-8">{sellerTitle}</SheetTitle>
-          <p className="truncate text-xs text-muted-foreground">{sellerMeta}</p>
+          {sellerMeta}
           <SheetDescription className="sr-only">셀러 상세</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-hidden px-6 pb-5">
@@ -151,9 +177,9 @@ export function SellersPanel({
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="max-h-[88vh] px-5 pb-5 duration-300 ease-in-out">
         <DrawerHeader className="flex-row items-center justify-between px-0">
-          <div>
+          <div className="min-w-0">
             <DrawerTitle className="break-words">{sellerTitle}</DrawerTitle>
-            <p className="truncate text-xs text-muted-foreground">{sellerMeta}</p>
+            {sellerMeta}
             <DrawerDescription className="sr-only">셀러 상세</DrawerDescription>
           </div>
           <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)} aria-label="닫기">

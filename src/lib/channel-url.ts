@@ -79,3 +79,26 @@ export function parseChannelUrl(url: string): ParsedChannelInfo | null {
 
   return null;
 }
+
+/**
+ * 셀러 채널을 새 창으로 열 주소. 저장된 채널 주소를 먼저 쓰고, 없으면 아이디로 만든다.
+ * 웹 주소(http·https)가 아닌 값은 링크로 걸지 않는다. 만들 수 없으면 null.
+ */
+export function sellerChannelHref(seller: {
+  snsType: string;
+  snsHandle?: string | null;
+  channelUrl?: string | null;
+}): string | null {
+  const saved = seller.channelUrl?.trim();
+  if (saved && /^https?:\/\//i.test(saved)) return saved;
+  const handle = seller.snsHandle?.trim().replace(/^@/, "");
+  if (!handle) return null;
+  if (seller.snsType === "INSTAGRAM") return `https://www.instagram.com/${encodeURIComponent(handle)}`;
+  if (seller.snsType === "X") return `https://x.com/${encodeURIComponent(handle)}`;
+  if (seller.snsType === "YOUTUBE") {
+    return handle.startsWith("UC")
+      ? `https://www.youtube.com/channel/${encodeURIComponent(handle)}`
+      : `https://www.youtube.com/@${encodeURIComponent(handle)}`;
+  }
+  return null;
+}
