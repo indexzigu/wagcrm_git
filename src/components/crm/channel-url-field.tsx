@@ -26,6 +26,8 @@ type ChannelInfoResponse = {
 type ChannelUrlFieldProps = {
   initialUrl: string;
   sellerId: string;
+  /** 지금 저장된 채널 종류. */
+  snsType: string;
   onInfoApplied: (info: ChannelInfoResponse) => void;
   disabled?: boolean;
   onSync?: () => Promise<void>;
@@ -35,18 +37,24 @@ type ChannelUrlFieldProps = {
 export function ChannelUrlField({
   initialUrl,
   sellerId,
+  snsType,
   onInfoApplied,
   disabled = false,
   onSync,
   syncing = false,
 }: ChannelUrlFieldProps) {
   const [url, setUrl] = useState(initialUrl);
+  const [isMoved, setIsMoved] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const validation = url ? validateChannelUrl(url) : { valid: false, error: undefined };
   const isValid = url.length > 0 && validation.valid;
   const showValidationError = url.length > 0 && !validation.valid;
+
+  // 아는 채널이 아닌 주소는 링크 모음일 수도, 옮겨 간 채널일 수도 있어 사람이 고른다.
+  const needsMoveChoice =
+    isValid && snsType !== "OTHER" && parseSellerChannelInput(url)?.snsType === "OTHER";
 
   const handleSave = useCallback(async () => {
     if (!isValid || loading) return;
@@ -60,14 +68,12 @@ export function ChannelUrlField({
     try {
       // Step 1: Parse and Save the channel URL to DB
       const parsedChannel = parseSellerChannelInput(url);
+      const identity = needsMoveChoice && !isMoved ? null : parsedChannel;
       const patchBody = {
         channelUrl: url,
         // 모르는 주소(링크 모음, 자체 쇼핑몰)를 적었다고 인스타그램 셀러의 아이디를 덮어쓰면 자동 수집이
-        // 끊긴다. 그때는 주소만 바꾼다.
-        ...(parsedChannel && parsedChannel.snsType !== "OTHER" && {
-          snsType: parsedChannel.snsType,
-          snsHandle: parsedChannel.snsHandle,
-        }),
+        // 끊긴다. 채널을 옮겼다고 직접 고른 때만 종류와 아이디를 함께 바꾼다.
+        ...(identity && { snsType: identity.snsType, snsHandle: identity.snsHandle }),
       };
 
       const patchRes = await fetch(`/api/sellers/${sellerId}`, {
@@ -85,9 +91,9 @@ export function ChannelUrlField({
       if (parsedChannel && !canCollectChannelInfo(parsedChannel.snsType)) {
         clearTimeout(timeoutId);
         onInfoApplied(
-          parsedChannel.snsType === "OTHER"
-            ? { channelUrl: url }
-            : { snsType: parsedChannel.snsType, snsHandle: parsedChannel.snsHandle, channelUrl: url },
+          identity
+            ? { snsType: identity.snsType, snsHandle: identity.snsHandle, channelUrl: url }
+            : { channelUrl: url },
         );
         return;
       }
@@ -162,7 +168,7 @@ export function ChannelUrlField({
     } finally {
       setLoading(false);
     }
-  }, [isValid, loading, sellerId, url, onInfoApplied]);
+  }, [isValid, loading, sellerId, url, onInfoApplied, needsMoveChoice, isMoved]);
 
   return (
     <div className="flex flex-col gap-1 w-full">
@@ -176,6 +182,7 @@ export function ChannelUrlField({
             value={url}
             onChange={(e) => {
               setUrl(e.target.value);
+              setIsMoved(false);
               setError(null);
             }}
             disabled={disabled || loading || syncing}
@@ -235,6 +242,18 @@ export function ChannelUrlField({
           </Button>
         </div>
       </div>
+      {needsMoveChoice && (
+        <label className="flex items-center gap-2 pl-[76px] text-xs text-foreground">
+          <input
+            type="checkbox"
+            checked={isMoved}
+            onChange={(e) => setIsMoved(e.target.checked)}
+            disabled={disabled || loading || syncing}
+            className="size-4 rounded border-input accent-primary"
+          />
+          채널을 옮겼어요 (채널 종류와 아이디도 바꾸기)
+        </label>
+      )}
       {showValidationError && (
         <p className="text-[10px] text-destructive pl-[76px]">
           {validation.error}
