@@ -134,17 +134,18 @@ export function buildTodayWorkRows(input: TodayWorkInput): TodayWorkRow[] {
 
   // 시트 연동 끊김 — 건수가 아니라 「끊겼는가」 하나라 count 는 1 이다. 문구는 어디를 확인할지까지 말한다.
   if (input.ledgerFeedStall) {
-    const day = toKstYmd(new Date(input.ledgerFeedStall.at)).slice(5);
+    // U+2060 keeps a narrow card from breaking the date at its hyphen.
+    const day = toKstYmd(new Date(input.ledgerFeedStall.at)).slice(5).replace("-", "-\u2060");
     rows.push({
       key: "ledger-feed-stall",
       label: "통장 연동",
       count: 1,
       tone: "caution",
-      href: "/cash-flow",
+      href: "/cash-flow?tab=transactions",
       detail:
         input.ledgerFeedStall.kind === "no-arrival"
           ? `통장 거래가 ${day} 이후 시트에서 오지 않았어요. 시트 스크립트의 매일 예약이 살아 있는지 확인해 주세요`
-          : `시트는 매일 오지만 최신 거래가 ${day} 에 멈춰 있어요. 은행DB 탭이 채워지고 있는지 확인해 주세요`,
+          : `시트는 매일 오지만 최신 거래가 ${day}에 멈춰 있어요. 은행DB 탭이 채워지고 있는지 확인해 주세요`,
     });
   }
 

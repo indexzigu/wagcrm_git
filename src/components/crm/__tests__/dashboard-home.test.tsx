@@ -376,12 +376,12 @@ describe("DashboardHome", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ tasks: [], settlements: [] }) }));
     hookState.sheetFeedStall = { kind: "no-arrival", at: "2026-12-17T16:30:00.000Z" };
     const first = render(<DashboardHome initialData={data()} />);
-    expect(await screen.findByText(/통장 거래가 12-18 이후 시트에서 오지 않았어요/)).toBeInTheDocument();
+    expect(await screen.findByText(/통장 거래가 12-\u206018 이후 시트에서 오지 않았어요/)).toBeInTheDocument();
     first.unmount();
     hookState.sheetFeedStall = null;
     hookState.sheetFeedError = true;
     render(<DashboardHome initialData={data()} />);
-    expect(await screen.findByText("통장 시트 연동 건수를 불러오지 못했습니다.")).toBeInTheDocument();
+    expect(await screen.findByText("통장 연동 건수를 불러오지 못했습니다.")).toBeInTheDocument();
     hookState.sheetFeedError = false;
   });
 

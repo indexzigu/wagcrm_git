@@ -451,7 +451,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
     agendaError ? "영업·정산" : null,
     approvals.isError ? "승인대기" : null,
     automationWaiting.isError ? "자동화 작업 조치대기" : null,
-    sheetFeed.isError ? "통장 시트 연동" : null,
+    sheetFeed.isError ? "통장 연동" : null,
   ].filter((name): name is string => name != null);
 
   const retryTodayWork = () => {
