@@ -64,7 +64,7 @@ describe("MobileHomeRiskCard (홈 재구성 안 C — 오너 승인 2026-07-15)"
     expect(screen.getByText("리스크 신호")).toBeInTheDocument();
     expect(screen.getByText("4건")).toBeInTheDocument();
     expect(screen.getByText("리마인더 지연 3")).toBeInTheDocument();
-    expect(screen.getByText("승인대기 1")).toBeInTheDocument();
+    expect(screen.getByText("전환 대기 1")).toBeInTheDocument();
   });
 
   it("상위 3건 초과분은 목록에 나열하지 않고 더보기 문구로 접는다", () => {
@@ -88,14 +88,14 @@ describe("MobileHomeRiskCard (홈 재구성 안 C — 오너 승인 2026-07-15)"
     expect(link).toHaveAttribute("href", "/settlement?campaign=camp%209");
   });
 
-  it("리마인더 지연은 영업 화면 링크, 승인대기는 링크가 아니다", () => {
+  it("리마인더 지연과 전환 대기는 영업 화면 링크다 — 결재함 기안과 헷갈리는 「승인대기」로 부르지 않는다", () => {
     render(
       <MobileHomeRiskCard issues={[]} exceptions={makeExceptions({ overdueReminders: 2, pendingApprovals: 1 })} />,
     );
     const links = screen.getAllByRole("link");
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute("href", "/outreach");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/outreach", "/outreach"]);
     expect(links[0]).toHaveAccessibleName("리마인더 지연 2건 영업 화면에서 보기");
-    expect(screen.getByText("승인대기 1").closest("a")).toBeNull();
+    expect(links[1]).toHaveAccessibleName("전환 대기 1건 영업 화면에서 보기");
+    expect(screen.queryByText(/승인대기/)).toBeNull();
   });
 });

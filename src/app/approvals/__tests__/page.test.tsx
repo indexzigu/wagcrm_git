@@ -18,6 +18,12 @@ vi.mock("@/components/crm/approvals/hub-states", () => ({
 
 import ApprovalsPage from "../page";
 
+const isMobile = vi.hoisted(() => ({ value: false }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => isMobile.value }));
+vi.mock("@/components/mobile/mobile-approvals-view", () => ({
+  MobileApprovalsView: () => <div data-testid="mobile-approvals" />,
+}));
+
 describe("결재함 페이지", () => {
   it("허브는 ambient 컨테이너 안에 있다", () => {
     const { container } = render(<ApprovalsPage />);
@@ -36,5 +42,13 @@ describe("결재함 페이지", () => {
   it("가격표 업로드 카드는 없다 — 입구는 /assets/price-sheets 하나", () => {
     render(<ApprovalsPage />);
     expect(screen.queryByTestId("price-sheet-ingest-card")).toBeNull();
+  });
+
+  it("휴대폰이면 보기 전용 화면만 그린다", () => {
+    isMobile.value = true;
+    render(<ApprovalsPage />);
+    isMobile.value = false;
+    expect(screen.getByTestId("mobile-approvals")).toBeInTheDocument();
+    expect(screen.queryByTestId("approval-hub")).toBeNull();
   });
 });
