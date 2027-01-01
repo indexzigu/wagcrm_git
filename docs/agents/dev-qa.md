@@ -5,7 +5,10 @@
 > 완료의 정의(DoD)는 `AGENTS.md` 코어에 있다 — 여기 규칙은 그 실행 환경이다.
 
 - **Dev Servers:** `npm run dev` = **프로덕션 DB** 연결(셀프호스트 Supabase 스택
-  `127.0.0.1:55432`, P0 주의).
+  `127.0.0.1:55432`, P0 주의 — 2026-08-13 컷오버 이후, 2026-08-26 실측. 클라우드
+  Supabase 를 프로덕션으로 착각한 실사고는 로컬
+  `docs/archive/handoff/kakao-ingest-writes-to-retired-db.md`: 수집 잡이 구 배포 URL 로
+  은퇴 DB 에만 쓰고 있었다).
   `npm run dev:ro` = 같은 프로덕션 DB인데 **쓰기 차단**(바로 아래 항목).
   `npm run dev:local` = sqlite `dev.db`(+webpack, 데이터 빈약 —
   `npm run db:seed:local`로 시딩). order-converter 등 postgres 전용 경로는
@@ -237,6 +240,10 @@
   거기 넣으면 운영 스크립트 하나가 깨질 때 프로덕션 빌드가 막힌다(scripts는 배포되는
   코드가 아니라 오너가 돌리는 도구다). CI 게이트는 `release:check` 번들 안의
   `typecheck:scripts`이고, 로컬 DoD도 같은 명령을 쓴다.
+  - **맨 `npx tsc --noEmit` 이 거짓 실패하는 이유:** sqlite Prisma Client 생성물은
+    미추적이라(`.gitignore`) fresh clone·신규 워크트리에서는 `src/lib/prisma-client.ts` 의
+    정적 import 가 `TS2307` 로 넘어진다. `npm run typecheck` 은 `pretypecheck` 훅으로
+    `scripts/ensure-sqlite-client.mjs` 를 먼저 태운다(웜 ~90ms).
   - **왜 켰나:** 그전까지 `scripts/` 107개 파일이 **한 줄도 검사되지 않았다.** 켜자마자
     **실행하면 죽는 스크립트 4종**이 나왔다 — 개명된 심볼을 옛 이름으로 import(그래서
     import 단계에서 사망), 스키마에서 제거된 필드를 계속 전달(Prisma가 Unknown
