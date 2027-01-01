@@ -12,6 +12,7 @@ import {
   resolveGoalBand,
 } from "@/lib/goal-band";
 import { cn } from "@/lib/utils";
+import { MobileHomeApprovalsCard } from "./mobile-home-approvals-card";
 import { MobileHomePulseCard } from "./mobile-home-pulse-card";
 import { MobileHomeRiskCard } from "./mobile-home-risk-card";
 import { MobileTopBar } from "./mobile-top-bar";
@@ -29,10 +30,13 @@ function monthLabel(monthKey: string) {
 export function MobileHomeView({
   initialData,
   cashCard,
+  isAdmin,
 }: {
   initialData: DesktopDashboardData;
   /** 자금 일정 카드 — 통장 자료를 따로 읽으므로 페이지가 넣어 준다 */
   cashCard: React.ReactNode;
+  /** 결재함은 관리자 전용이다 */
+  isAdmin: boolean;
 }) {
   const currentMonthKey = initialData.selectedMonth;
   const monthRate = rate(initialData.goals.monthActual, initialData.goals.monthTarget);
@@ -111,6 +115,9 @@ export function MobileHomeView({
 
         {/* 자금 일정 — 종전 「정산대기」 카드 자리(오너 확정 2026-12-27) */}
         {cashCard}
+
+        {/* 결재함 — 봇·자동화가 올린 기안. 사이드바가 없는 휴대폰에서 목록으로 가는 길이다(오너 승인 2027-01-02) */}
+        {isAdmin && <MobileHomeApprovalsCard />}
 
         {/* 리스크 신호 — 정합성 오류·후속 액션 신호, 0건이면 미렌더 (안 C 신규).
             구 "최근 90일 영업 전환" 퍼널 카드는 안 C 에서 제거 — 영업 퍼널은

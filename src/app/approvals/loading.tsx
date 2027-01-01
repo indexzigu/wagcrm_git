@@ -9,7 +9,7 @@ import { HubSkeleton } from "@/components/crm/approvals/hub-states";
 export default function ApprovalsLoading() {
   return (
     <CrmShell>
-      <div className="px-5 pb-5 pt-5 md:px-8">
+      <div className="min-h-[calc(100dvh+1px)] px-5 pb-5 pt-5 md:min-h-0 md:px-8">
         <div className="flex flex-col rounded-2xl border border-panel-edge bg-card shadow-ambient">
           <HubSkeleton />
         </div>

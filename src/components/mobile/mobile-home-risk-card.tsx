@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { OUTREACH_ATTENTION_LABELS } from "@/lib/outreach-attention";
 import type { DesktopDashboardData } from "@/lib/desktop-dashboard";
 import { INTEGRITY_ISSUE_WORD } from "@/lib/data-integrity-words";
 
@@ -32,7 +33,8 @@ import { INTEGRITY_ISSUE_WORD } from "@/lib/data-integrity-words";
  * - 점검 줄 → `/settlement?campaign=<id>` — 휴대폰 정산 화면이 그 캠페인 상세 시트를 연다(정산 단계가
  *   아닌 캠페인도 서버에서 한 건 읽어 연다).
  * - 리마인더 지연 칩 → `/outreach`(모바일 영업 뷰). 영업 화면은 특정 건 주소를 지원하지 않아 목록까지만 간다.
- * - 승인대기 → 링크 없음. 휴대폰 결재는 쓰기 경로 신설이라 오너 게이트(§11 #6)다.
+ * - 전환 대기 → `/outreach`. 이 숫자는 영업 태스크의 캠페인 전환 대기이지 결재함(`/approvals`)의 기안이 아니다.
+ *   결재함은 홈의 `MobileHomeApprovalsCard` 가 연다.
  * 줄 끝 화살표(›) 같은 「눌러진다」 표시는 리뉴얼 전에 없던 요소라 넣지 않았다 — 오너 확인 대상(2026-10-21 디자인 검토).
  */
 
@@ -65,7 +67,7 @@ export function MobileHomeRiskCard({
 }) {
   const outreachSignals = [
     { key: "overdueReminders", label: "리마인더 지연", count: exceptions.overdueReminders, variant: "status-caution" as const, href: "/outreach" },
-    { key: "pendingApprovals", label: "승인대기", count: exceptions.pendingApprovals, variant: "status-pending" as const, href: undefined },
+    { key: "pendingApprovals", label: OUTREACH_ATTENTION_LABELS.PENDING_APPROVAL, count: exceptions.pendingApprovals, variant: "status-pending" as const, href: "/outreach" },
   ].filter((signal) => signal.count > 0);
 
   const totalCount = issues.length + outreachSignals.reduce((sum, s) => sum + s.count, 0);

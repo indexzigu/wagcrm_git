@@ -34,7 +34,7 @@ const PAGE_FILES: Record<string, string> = {
   "/assets/katalk": "components/crm/katalk/katalk-page.tsx",
   "/assets/inbox": "components/crm/reference-inbox/reference-inbox-client.tsx",
   "/admin/stories": "app/admin/stories/page.tsx",
-  "/approvals": "app/approvals/page.tsx",
+  "/approvals": "components/crm/approvals/approvals-page-body.tsx",
   "/claim-check": "app/claim-check/page.tsx",
 };
 

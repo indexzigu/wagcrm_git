@@ -38,6 +38,7 @@ export default async function Home() {
     return (
       <MobileHomeView
         initialData={data}
+        isAdmin={auth.role === "admin"}
         cashCard={
           <Suspense fallback={<MobileHomeCashCardSkeleton />}>
             <CashCard isOperator={auth.role !== "admin"} />

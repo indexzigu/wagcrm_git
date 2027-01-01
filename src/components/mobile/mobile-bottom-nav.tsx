@@ -19,9 +19,10 @@ const items = [
 ];
 
 // /pipeline 과 /pipeline/tasks 가 부모-자식 경로라 startsWith 매칭이면 동시 활성 —
-// 정확 일치만 사용한다(세 탭 모두 하위 경로 없음). 자금 일정은 홈 카드에서 들어가는 화면이라 홈에 불이 켜진다.
+// 정확 일치만 사용한다(세 탭 모두 하위 경로 없음). 자금 일정·결재함은 홈 카드에서 들어가는 화면이라 홈에 불이 켜진다.
+const HOME_CHILDREN = ["/cash-flow", "/approvals"];
 function isActive(pathname: string, href: string) {
-  return pathname === href || (href === "/" && pathname === "/cash-flow");
+  return pathname === href || (href === "/" && HOME_CHILDREN.includes(pathname));
 }
 
 /** 스크롤 정지 후 재등장까지의 지연 — 라이브 시안에서 오너가 승인한 값(2026-07-16). */

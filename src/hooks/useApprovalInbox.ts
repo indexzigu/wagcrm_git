@@ -85,6 +85,8 @@ export function useApprovalInbox(
     isLoadingMore: query.isFetchingNextPage,
     hasMore: Boolean(query.hasNextPage),
     isLoading: query.isLoading,
+    /** 한 번이라도 받아 왔는가 — 역할을 모르는 동안은 조회가 꺼져 isLoading 도 false 라 0건과 구분이 안 된다. */
+    isSuccess: query.isSuccess,
     // 결재함 허브(/approvals)가 「목록을 불러오지 못했습니다.」 + 다시 불러오기 버튼을
     // 그리려면 실패를 구분해야 한다 — 빈 목록과 실패가 같은 얼굴이면 운영자가 "없다"로 읽는다.
     isError: query.isError,
