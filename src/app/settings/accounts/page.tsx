@@ -9,12 +9,7 @@ export default async function AccountsSettingsPage() {
 
   return (
     <div className="w-full flex-1 space-y-4">
-      <div>
-        <h1 className="text-lg font-semibold">계정 관리</h1>
-        <p className="text-sm text-muted-foreground">
-          로그인 승인과 역할을 여기서 관리합니다.
-        </p>
-      </div>
+      <h1 className="sr-only">계정 관리</h1>
       <AccountManagementTable currentUserId={auth?.userId ?? ""} />
     </div>
   );

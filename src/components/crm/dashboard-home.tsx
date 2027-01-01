@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpTip } from "@/components/crm/help-tip";
 import { formatWeekRange } from "@/lib/week-label";
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -116,10 +117,9 @@ function TrendTooltip({
   );
 }
 
-function SalesChartCaption({ caption, showGoal }: { caption: string; showGoal: boolean }) {
+function SalesChartCaption({ showGoal }: { showGoal: boolean }) {
   return (
-    <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <p className="text-[11px] text-muted-foreground">{caption}</p>
+    <div className="mb-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
       <ul data-slot="chart-legend" aria-label="차트 범례" className="flex items-center gap-3 text-[11px] text-muted-foreground">
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="h-2.5 w-3 rounded-[2px]" style={{ backgroundColor: "var(--chart-1)" }} />
@@ -637,7 +637,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                   </div>
                   <div className="flex items-baseline justify-between gap-2 text-[11px] text-white/60">
                     <span className="tabular-nums">
-                      1월~{parseInt(currentMonthKey.slice(5, 7), 10)}월 누적 (목표 {initialData.goals.annualTarget == null ? "미설정" : formatCurrency(initialData.goals.annualTarget)})
+                      목표 {initialData.goals.annualTarget == null ? "미설정" : formatCurrency(initialData.goals.annualTarget)}
                     </span>
                     <span className="font-medium text-white/90 tabular-nums">
                       {remainingAnnual !== null ? `잔여 ${formatCurrency(remainingAnnual)}` : ""}
@@ -697,11 +697,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                         {lossMonths.map(monthLabel).join("·")} 적자
                       </span>
                     ) : (
-                      <>
-                        <span>진행 중 판단용 추정치</span>
-                        <br />
-                        <span>전월 {formatCurrency(initialData.profitability.prevExpectedMargin)}</span>
-                      </>
+                      <span>전월 {formatCurrency(initialData.profitability.prevExpectedMargin)}</span>
                     )}
                   </div>
                   <div className="w-[120px] shrink-0 xl:order-first xl:w-full">
@@ -720,6 +716,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                   <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
                     월 환산 캠페인 수
                   </h2>
+                  <HelpTip label="월 환산 캠페인 수" text="조합 캠페인은 묶음 전체를 1건으로 셉니다." className="-my-1" />
                 </div>
                 <div data-slot="metric-current-row" className="flex flex-wrap items-baseline justify-between gap-2">
                   <div className="flex items-baseline gap-1">
@@ -743,8 +740,6 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                 <div className="mt-auto flex items-end justify-between gap-2 xl:flex-col xl:items-stretch xl:gap-1.5">
                   <div className="text-[11px] tabular-nums text-muted-foreground leading-tight">
                     <span>전월 {initialData.scale.prevWeightedCampaignCount.toFixed(1)}건</span>
-                    <br />
-                    <span className="text-[10px] text-muted-foreground">조합 1건 집계</span>
                   </div>
                   <div className="w-[120px] shrink-0 xl:order-first xl:w-full">
                     <Sparkline
@@ -806,7 +801,6 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
               {chartTab === "recent6" ? (
                 <div className="p-4 flex flex-1 flex-col">
                   <SalesChartCaption
-                    caption="월별 추이 · 목표 대비"
                     showGoal={initialData.trend.some((t) => t.goal != null)}
                   />
                   <div className="relative flex-1 min-h-[262px]">
@@ -842,7 +836,6 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
               ) : (
                 <div className="p-4 flex flex-1 flex-col">
                   <SalesChartCaption
-                    caption="연간 월별"
                     showGoal={initialData.yearlyTrend.some((t) => t.goal != null)}
                   />
                   <div className="relative flex-1 min-h-[262px]">

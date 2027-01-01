@@ -86,7 +86,7 @@ function SalesLoyaltyCard({ xc }: { xc: SellerCrossCampaignRepurchase }) {
           </div>
           <div className="flex items-start gap-1.5 text-[10px] text-slate-500 border-t border-slate-100 pt-3">
             <EyeOff className="size-3 mt-0.5 shrink-0" />
-            <span>네이버스토어 주문 기준 하한값(타 채널 미포함) · 스냅샷이 쌓일수록 정확해집니다.</span>
+            <span>네이버스토어 주문 기준 하한값(타 채널 미포함)</span>
           </div>
         </div>
       )}
@@ -131,7 +131,7 @@ function SalesPerformanceCard({ perf }: { perf: SellerSalesPerformance }) {
           </div>
           <div className="flex items-start gap-1.5 text-[10px] text-slate-500 border-t border-slate-100 pt-3">
             <EyeOff className="size-3 mt-0.5 shrink-0" />
-            <span>판매관리 총거래액 기준. AI 점수는 SNS 반응 추정치이니 이 실측과 함께 판단하세요.</span>
+            <span>판매관리 총거래액 기준 · AI 점수는 SNS 반응으로 낸 추정치</span>
           </div>
         </div>
       )}
@@ -507,7 +507,7 @@ async function SellerAnalysisReport({ params }: Params) {
       )}
       {posts.length === 0 && (
         <div className="text-[11px] text-slate-500 border border-dashed border-slate-200 rounded-lg p-4 text-center">
-          피드 프리뷰 없음. 이 분석은 프리뷰 저장 이전 버전입니다. 재분석하면 채워집니다.
+          피드 프리뷰 없음. 재분석하면 채워집니다.
         </div>
       )}
 
@@ -523,8 +523,7 @@ async function SellerAnalysisReport({ params }: Params) {
       <div className="flex items-start gap-1.5 text-[10px] text-slate-500 border-t border-slate-100 pt-3">
         <EyeOff className="size-3 mt-0.5 shrink-0" />
         <span>
-          오디언스 연령·성별·진짜 도달·저장·공유는 계정 연동 없이 측정 불가. 이 리포트에 포함하지 않습니다. 표시 값은 공개
-          게시물 스냅샷 기준이며 "추정" 표기 항목은 휴리스틱입니다. 산출물은 내부 판단용입니다.
+          오디언스 연령·성별·도달·저장·공유는 계정 연동 없이 알 수 없습니다. 「추정」 값은 공개 게시물로 계산했습니다. 내부 판단용입니다.
         </span>
       </div>
     </div>

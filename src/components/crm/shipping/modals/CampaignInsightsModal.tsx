@@ -86,7 +86,7 @@ export default function CampaignInsightsModal({ campaign, onClose }: CampaignIns
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-soft-sm">
                 <div className="bg-slate-50 px-5 py-3 border-b border-slate-200">
                   <h3 className="font-bold text-slate-700">유입 경로별 주문</h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">네이버 주문 데이터의 inflowPath 기준 · &quot;마케팅링크&quot;는 외부(SNS 등) 링크 유입</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">마케팅링크 = SNS 등 외부 링크로 들어온 주문</p>
                 </div>
                 <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm whitespace-nowrap min-w-[560px]">

@@ -873,11 +873,6 @@ function DailyTable({
     <section className="space-y-2">
       <div className="flex flex-col gap-0.5">
         <h3 className="text-sm font-semibold text-foreground">일자별</h3>
-        {rows.length > 0 && (
-          <p className="text-[11px] leading-5 text-slate-500">
-            날짜를 누르면 그 날의 시간대별 기록이 펼쳐집니다.
-          </p>
-        )}
       </div>
       {rows.length === 0 ? (
         <p className="rounded-lg border border-dashed bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-500">

@@ -219,12 +219,9 @@ describe("DashboardHome 스파크라인 기간 정합", () => {
     render(<DashboardHome initialData={data({ trend: withLoss })} />);
 
     expect(screen.getByText("5월 적자")).toBeInTheDocument();
-    // 교체됐으므로 순마진 카드의 상용구 note는 사라져야 한다
-    expect(screen.queryByText("진행 중 판단용 추정치")).not.toBeInTheDocument();
-
-    // 경고와 note가 동시에 존재하면 줄이 늘어난 것 = 회귀
+    // 경고와 note(「전월 …」)가 동시에 존재하면 줄이 늘어난 것 = 회귀
     const card = screen.getByText("5월 적자").closest('[data-slot="card"]')!;
-    expect(card.textContent).not.toContain("진행 중 판단용 추정치");
+    expect(card.textContent).not.toContain("전월");
   });
 
   // 0 기준선 도입 시 실수하기 쉬운 지점: 0값 달에 최소 높이를 그냥 주면 top=zeroY가 되어 막대가
@@ -250,12 +247,14 @@ describe("DashboardHome 스파크라인 기간 정합", () => {
     const oldLoss = trend6().map((t, i) => (i === 0 ? { ...t, expectedMargin: -5_000_000 } : t));
     render(<DashboardHome initialData={data({ trend: oldLoss })} />);
     expect(screen.queryByText(/적자$/)).not.toBeInTheDocument();
-    expect(screen.getByText("진행 중 판단용 추정치")).toBeInTheDocument();
+    const card = screen.getByText("예상 매출총이익").closest('[data-slot="card"]')!;
+    expect(card.textContent).toContain("전월");
   });
 
   it("전부 흑자면 note를 그대로 두고 경고를 띄우지 않는다", () => {
     render(<DashboardHome initialData={data({ trend: trend6() })} />);
-    expect(screen.getByText("진행 중 판단용 추정치")).toBeInTheDocument();
+    const card = screen.getByText("예상 매출총이익").closest('[data-slot="card"]')!;
+    expect(card.textContent).toContain("전월");
     expect(screen.queryByText(/적자$/)).not.toBeInTheDocument();
   });
 

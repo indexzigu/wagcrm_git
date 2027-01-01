@@ -294,7 +294,7 @@ export function ClaimCheckerPanel({
         <Textarea
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder="검사할 문구를 붙여넣으세요. 입력하는 동안 실시간으로 검사합니다."
+          placeholder="검사할 문구를 붙여넣으세요"
           className="min-h-40 resize-y text-sm leading-relaxed"
           aria-label="검사할 문구"
         />

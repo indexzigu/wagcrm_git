@@ -3,6 +3,7 @@
 // seller-detail-content.tsx엔 이 컴포넌트 한 줄만 배선한다(공유 파일 편집 최소화).
 "use client";
 
+import { HelpTip } from "@/components/crm/help-tip";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Equal, ExternalLink, Loader2, RefreshCw, Sparkles, UserCheck } from "lucide-react";
 import { CommentIntent, CommentIntentEmpty, readCommentAnalysis } from "./CommentIntent";
@@ -219,9 +220,12 @@ export function SellerAiAnalysis({ sellerId, snsType, current, onAutoApplied }: 
               <div className="flex items-center gap-2">
                 <UserCheck className="w-4 h-4 text-muted-foreground" />
                 <span className="text-[12px] font-semibold text-slate-800">AI 지표 반영</span>
-                <span className="text-[10px] text-slate-500">
-                  분석 완료 시 자동 반영 · 카테고리는 미입력일 때만
-                </span>
+                {/* 경계값은 seller-fit.ts 상수에서 파생 — 규칙과 안내문의 어긋남 방지 (UX 감사 P0-2) */}
+                <HelpTip
+                  label="AI 지표 반영"
+                  text={`분석이 끝나면 자동으로 반영됩니다. 카테고리는 비어 있을 때만 채웁니다.\n적합성은 4개 평가를 더해 다시 계산합니다(${FIT_RECOMMEND_THRESHOLD + 1}점 이상 추천 · ${FIT_HOLD_THRESHOLD + 1}~${FIT_RECOMMEND_THRESHOLD} 보류).\n제안과 현재 값이 다르면 재분석할 때 반영됩니다.`}
+                  className="-my-1 -ml-1"
+                />
               </div>
 
               <div>
@@ -275,14 +279,6 @@ export function SellerAiAnalysis({ sellerId, snsType, current, onAutoApplied }: 
                 })}
               </div>
 
-              <div className="pt-1 border-t border-slate-100">
-                <span className="text-[10px] text-slate-500 block">
-                  {/* 경계값은 seller-fit.ts 상수에서 파생 — 규칙과 안내문의 어긋남 방지 (UX 감사 P0-2) */}
-                  적합성은 4개 평가 합산으로 자동 재계산 ({FIT_RECOMMEND_THRESHOLD + 1}점 이상 추천 ·{" "}
-                  {FIT_HOLD_THRESHOLD + 1}~{FIT_RECOMMEND_THRESHOLD} 보류) · 변경 이력은 감사 로그에 기록 ·
-                  제안과 현재가 다르면 재분석 시 반영됩니다
-                </span>
-              </div>
             </div>
           )}
 

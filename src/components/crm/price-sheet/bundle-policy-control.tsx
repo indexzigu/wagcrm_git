@@ -57,9 +57,6 @@ export function BundlePolicyControl({
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-0.5">
           <h3 className="text-sm font-semibold text-foreground">반영 방식</h3>
-          <p className="text-xs text-muted-foreground">
-            이 시트의 신규 행들을 어떤 구조로 판매 조건에 넣을지 정합니다.
-          </p>
         </div>
 
         {/* shadcn radio-group 은 이 프로젝트에 없다(실측). 체크박스와 같이 네이티브

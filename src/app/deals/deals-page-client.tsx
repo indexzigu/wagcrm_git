@@ -389,7 +389,7 @@ export function DealsPageClient({
         <Dialog open={newDealDialogOpen} onOpenChange={setNewDealDialogOpen}>
           <FormDialogFrame
             title="신규 판매 조건"
-            description="거래처 제안에 대한 판매 조건을 빠르게 등록합니다."
+            aria-describedby={undefined}
           >
             <DealCreationForm
               onSuccess={handleNewDealSuccess}

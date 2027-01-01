@@ -3,6 +3,7 @@
 // 설계 정본: docs/private/specs/2026-12-06-brand-order-upload-buyer-identity-design.md
 // 화면에는 개수·합계만 보인다(구매자 개인정보는 서버가 암호화해 저장하고 응답에 싣지 않는다).
 // 정산 금액(총거래액 등)은 바꾸지 않는다 — 업로드는 지표용이다.
+import { HelpTip } from "@/components/crm/help-tip";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileSpreadsheet, Upload } from "lucide-react";
 
@@ -181,10 +182,14 @@ export function ExternalOrderUploadSection({
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-0.5">
-          <h3 className="text-sm font-semibold text-foreground">브랜드 주문내역</h3>
-          <p className="text-xs text-muted-foreground">
-            정산 때 받은 주문내역을 올리면 매출 흐름과 재구매 고객이 이 화면에 나옵니다. 정산에 입력한 금액은 바뀌지 않습니다.
-          </p>
+          <div className="flex items-center gap-1">
+            <h3 className="text-sm font-semibold text-foreground">브랜드 주문내역</h3>
+            <HelpTip
+              label="브랜드 주문내역"
+              text="정산 때 받은 주문내역을 올리면 매출 흐름과 재구매 고객이 이 화면에 나옵니다. 정산에 입력한 금액은 바뀌지 않습니다."
+              className="-my-1"
+            />
+          </div>
         </div>
         <input
           ref={inputRef}

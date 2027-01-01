@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { toast } from "@/lib/toast";
-import { UploadCloudIcon, FileTextIcon, AlertTriangleIcon, CheckCircle2Icon, InfoIcon, PaperclipIcon } from "lucide-react";
+import { UploadCloudIcon, FileTextIcon, AlertTriangleIcon, CheckCircle2Icon, PaperclipIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -336,25 +336,17 @@ export function KatalkUploadTab() {
 }
 
 /**
- * 비개발자 직원용 사용 안내 카드. 기본은 접힘 상태이되, 최초 방문 배려로 요약 1줄은 항상
- * 노출한다(Accordion trigger 바깥에 별도 배치). 사용자 요구사항(2026-07): 윈도우 카톡 내보내기
- * 단계, 다중 파일 업로드 가능, 4MB 초과 시 기간 분할, 재업로드해도 중복 저장 안 됨(안심 문구),
+ * 비개발자 직원용 사용 안내 카드(기본 접힘). 여러 파일 업로드는 업로드 칸이 직접 안내하므로
+ * 여기서 되풀이하지 않는다. 윈도우 카톡 내보내기 단계, 4MB 초과 시 기간 분할, 재업로드 시 중복 제외,
  * 자동 수집 방은 업로드 거부됨(정상 동작)을 쉬운 한국어로 안내한다.
  */
 function UploadGuideCard() {
   return (
     <Card className="p-4">
-      <div className="flex items-start gap-2">
-        <InfoIcon className="mt-0.5 size-4 shrink-0 text-status-info" />
-        <p className="text-xs font-medium text-foreground">
-          카카오톡 PC에서 내보낸 대화 txt 파일을 올리면 자동으로 정리됩니다. 같은 파일을 다시 올려도
-          중복 저장되지 않으니 안심하고 여러 번 올려도 괜찮습니다.
-        </p>
-      </div>
-      <Accordion type="single" collapsible className="mt-1">
+      <Accordion type="single" collapsible>
         <AccordionItem value="guide" className="border-none">
           <AccordionTrigger className="py-1.5 text-xs text-muted-foreground hover:no-underline">
-            사용 방법 자세히 보기
+            사용 방법
           </AccordionTrigger>
           <AccordionContent className="text-xs leading-relaxed text-muted-foreground">
             <div className="flex flex-col gap-3">
@@ -376,28 +368,20 @@ function UploadGuideCard() {
                 </p>
               </div>
               <div>
-                <p className="font-medium text-foreground">3. 여러 방을 한꺼번에 업로드</p>
-                <p className="mt-1">
-                  여러 채팅방의 txt 파일을 한 번에 여러 개 선택하거나, 한꺼번에 드래그해서 올려도
-                  됩니다.
-                </p>
-              </div>
-              <div>
-                <p className="font-medium text-foreground">4. 파일이 너무 크면</p>
+                <p className="font-medium text-foreground">3. 파일이 너무 크면</p>
                 <p className="mt-1">
                   파일 하나가 4MB를 넘으면 업로드가 거부됩니다. 카카오톡에서 내보낼 때 기간을
                   나눠서(예: 한 달씩) 다시 내보내주세요.
                 </p>
               </div>
               <div>
-                <p className="font-medium text-foreground">5. 재업로드는 안심하고 하세요</p>
+                <p className="font-medium text-foreground">4. 같은 기간을 다시 올려도 됩니다</p>
                 <p className="mt-1">
-                  이미 올린 기간이 겹치는 파일을 다시 올려도 문제 없습니다. 겹치는 부분은
-                  자동으로 걸러지고 새로운 내용만 추가됩니다.
+                  겹치는 부분은 자동으로 걸러지고 새로운 내용만 추가됩니다.
                 </p>
               </div>
               <div>
-                <p className="font-medium text-foreground">6. 업로드가 거부되는 방이 있어요</p>
+                <p className="font-medium text-foreground">5. 업로드가 거부되는 방이 있어요</p>
                 <p className="mt-1">
                   사장님 Mac에서 자동으로 수집 중인 방은 중복 수집을 막기 위해 txt 업로드가
                   거부됩니다. 오류가 아니라 정상적으로 작동하는 것이니 그대로 두시면 됩니다.

@@ -6,6 +6,7 @@
 //  - 비밀은 비밀번호뿐 — 발급 시 평문이 딱 1회 표시되며 서버에는 해시만 남는다.
 //  - 재발급하면 기존 비밀번호·셀러의 로그인 세션이 즉시 무효화된다.
 // 과거에 공유한 토큰 링크(/p/<token>)는 계속 동작한다(레거시 표시만).
+import { HelpTip } from "@/components/crm/help-tip";
 import { useState } from "react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
@@ -106,11 +107,12 @@ export function SellerPortalLinkSection({
       <div className="flex items-center gap-2">
         <Link2 className="h-4 w-4 text-muted-foreground" />
         <h3 className="text-[13px] font-semibold text-foreground">셀러 전용 리포트 링크</h3>
+        <HelpTip
+          label="셀러 전용 리포트 링크"
+          text="셀러는 비밀번호를 입력해 자신의 모든 캠페인 판매 현황과 이력을 봅니다. 내부 마진·정산·구매자 정보는 노출되지 않습니다."
+          className="-my-1 -ml-1"
+        />
       </div>
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
-        셀러 계정명으로 된 전용 주소입니다. 셀러는 비밀번호를 입력해 자신의 모든 캠페인 판매 현황과
-        이력을 확인합니다. 내부 마진·정산·구매자 정보는 노출되지 않습니다.
-      </p>
 
       {slug && !editing ? (
         <div className="space-y-2">

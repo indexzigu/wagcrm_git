@@ -1,3 +1,4 @@
+import { HelpTip } from "@/components/crm/help-tip";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Package, RotateCcw, X } from 'lucide-react';
 import { Button } from "@/components/ui/button";
@@ -295,7 +296,10 @@ export default function CampaignCreateModal({
               
               <div className="col-span-2 mt-2">
                 <div className="flex justify-between items-center mb-2">
-                  <label className="block text-xs font-bold text-slate-500">상품 매핑 표 (코드표 붙여넣기 또는 스토어 옵션 자동 로드 · 상품코드는 코드표 없으면 비워둠)</label>
+                  <div className="flex items-center gap-1">
+                    <span className="block text-xs font-bold text-slate-500">상품 매핑 표</span>
+                    <HelpTip label="상품 매핑 표" text="코드표를 붙여 넣거나 스토어 옵션을 불러와 채웁니다. 코드표가 없으면 상품코드는 비워 둡니다." className="-my-1" />
+                  </div>
                   <div className="flex gap-1.5">
                     <Button type="button" variant="outline" size="xs" onClick={handleLoadStoreOptions} disabled={isLoadingOptions}>
                       {isLoadingOptions ? '동기화 중...' : 'N스토어 동기화'}

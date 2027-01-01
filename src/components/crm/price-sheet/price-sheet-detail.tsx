@@ -291,7 +291,7 @@ export function PriceSheetDetail({ priceSheetId }: { priceSheetId: string }) {
                   {sheet.partner?.name ?? "거래처 미지정"} 가격표
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  {sheet.sourceFormat} · 경로 {sheet.extractPath} · 표 {sheet.detectedTables}개
+                  {sheet.sourceFormat} · 표 {sheet.detectedTables}개
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">

@@ -487,9 +487,7 @@ export default function EmailSendModal({
                     placeholder="예: 발주서_브랜드_와이그라운드_셀러_250710.xlsx"
                   />
                   <p className="mt-1 px-1 text-[10px] text-slate-500">
-                    {mode === 'manual'
-                      ? '첨부한 원본 파일명입니다. 필요하면 수정하세요. (.xlsx 자동 부여)'
-                      : '기본값은 거래처 표기명을 따릅니다. 브랜드명 등으로 바꾸려면 수정하세요. (.xlsx 자동 부여)'}
+                    .xlsx는 자동으로 붙습니다.
                   </p>
                 </div>
                 <div>

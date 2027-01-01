@@ -238,7 +238,7 @@ export function BulkComboCampaignDialog({
           heightClassName="h-[min(54rem,90dvh)]"
           bodyClassName="flex flex-col"
           title="조합 캠페인 등록"
-          description="한 셀러에게 여러 판매 조건을 같은 기간으로 한 번에 올립니다."
+          aria-describedby={undefined}
           error={
             error ? (
               <Alert variant="destructive">
@@ -304,9 +304,6 @@ export function BulkComboCampaignDialog({
                     }
                   }}
                 />
-                <FieldDescription className="text-xs">
-                  이 셀러의 판매 조건만 아래에서 고를 수 있습니다.
-                </FieldDescription>
               </div>
 
               {/* [S2] 딜 조합(다중 N≥2) */}

@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpTip } from "@/components/crm/help-tip";
 import { AdminOnly } from "@/components/crm/admin-only";
 import { useId, useState, type FormEvent } from "react";
 import { ExternalLink } from "lucide-react";
@@ -153,10 +154,14 @@ export function ChannelPricePanel({
 
   return (
     <section aria-labelledby={`${id}-title`} className="mt-4 border-t pt-3">
-      <h5 id={`${id}-title`} className="text-sm font-semibold text-slate-800">채널별 판매 가격</h5>
-      <p className="mt-0.5 text-xs text-slate-600">
-        채널 이름을 누르면 이 상품을 검색한 화면이 새 창으로 열립니다. 우리와 같은 구성(수량)의 가격을 보고 아래에 적어 주세요.
-      </p>
+      <div className="flex items-center gap-1">
+        <h5 id={`${id}-title`} className="text-sm font-semibold text-slate-800">채널별 판매 가격</h5>
+        <HelpTip
+          label="채널별 판매 가격"
+          text="채널 이름을 누르면 이 상품을 검색한 화면이 새 창으로 열립니다. 우리와 같은 구성(수량)의 가격을 보고 적어 주세요."
+          className="-my-1"
+        />
+      </div>
 
       <div className="mt-2 flex flex-wrap gap-1.5">
         {SALES_CHANNELS.map((item) =>
@@ -304,7 +309,12 @@ export function ChannelPricePanel({
           <span>
             뉴트리원 공식몰{" "}
             <a href={officialMallUrl} target="_blank" rel="noreferrer" className="underline">연결한 상품</a>
-            의 일반 판매가를 판매 기간과 앞뒤 7일 동안 매일 자동으로 확인합니다. 회원 혜택가는 넣지 않습니다.
+            가격을 매일 자동으로 확인합니다.
+            <HelpTip
+              label="뉴트리원 공식몰 자동 확인"
+              text="판매 기간과 앞뒤 7일 동안 일반 판매가를 확인합니다. 회원 혜택가는 넣지 않습니다."
+              className="-my-1 align-middle"
+            />
           </span>
           <AdminOnly>
             <Button

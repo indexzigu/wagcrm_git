@@ -87,7 +87,6 @@ export function DataIntegrityBody({ issues, showSubtext = true }: { issues: Issu
         <div className="flex-1 flex items-center justify-center rounded-xl border border-dashed border-slate-150 bg-slate-50/30 py-6 text-center">
           <div>
             <p className="text-xs font-semibold text-slate-700">확인이 필요한 항목 없음</p>
-            <p className="mt-1 text-[10px] leading-relaxed text-slate-500">정산·매출 처리가 모두 정상입니다.</p>
           </div>
         </div>
       ) : (
@@ -118,7 +117,6 @@ export function DataIntegrityBody({ issues, showSubtext = true }: { issues: Issu
                 >
                   <div className="shrink-0 border-b border-slate-100 bg-slate-50/70 px-3.5 py-2.5">
                     <p className="text-[12px] font-bold text-slate-700">데이터 점검 전체 {issues.length}건</p>
-                    <p className="text-[10px] text-slate-500">정산·매출 처리에서 사람이 확인해야 할 항목</p>
                   </div>
                   <ul className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] px-3.5 py-1">
                     {issues.map((issue, i) => (

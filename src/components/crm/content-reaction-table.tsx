@@ -6,6 +6,7 @@
 //    설계의 「자동 인과 판정 제외」). 같은 시간대에 다른 콘텐츠·외부 요인이 겹칠 수 있다.
 // 콘텐츠 유형은 범주라 색이 아니라 아이콘으로 구분한다(P8 §4). 막대 색은 차트의 10분 주문
 // 계열(`--chart-4`)과 같은 지표라 같은 색이다 — 신규 hue 0.
+import { HelpTip } from "@/components/crm/help-tip";
 import type { ContentEvent } from "@/lib/content-order-correlation";
 import type { ReactionRow } from "@/lib/content-reaction";
 import { EVENT_ICON, EVENT_TYPE_LABEL } from "./content-event-icon";
@@ -58,7 +59,18 @@ export function ContentReactionTable({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <p className="text-xs font-semibold text-foreground">콘텐츠별 반응</p>
+        <div className="flex items-center gap-1">
+          <p className="text-xs font-semibold text-foreground">콘텐츠별 반응</p>
+          <HelpTip
+            label="콘텐츠별 반응"
+            text={`1시간 안에 올린 콘텐츠는 한 줄로 묶습니다. 아침 발행은 직전이 새벽이라 차이가 크게 보일 수 있고, 다른 콘텐츠와 겹친 줄은 같은 주문이 양쪽에 잡힙니다. 줄을 누르면 차트에서 그 구간을 보여줍니다.${
+              countsMayOverlap
+                ? " 그룹 합산이라 한 결제가 여러 회차 상품을 담으면 건수가 겹쳐 셀 수 있습니다(매출은 겹치지 않습니다)."
+                : ""
+            }`}
+            className="-my-1"
+          />
+        </div>
         <p className="text-[11px] text-slate-500">발행 직전 3시간 → 직후 3시간 주문 · 직후 매출</p>
       </div>
       <ul className="max-h-[296px] divide-y divide-border/60 overflow-y-auto rounded-lg border border-border/60">
@@ -126,13 +138,6 @@ export function ContentReactionTable({
           );
         })}
       </ul>
-      <p className="text-[11px] text-slate-500">
-        1시간 안에 올린 콘텐츠는 한 줄로 묶습니다. 아침 발행은 직전이 새벽이라 차이가 크게 보일 수
-        있고, 다른 콘텐츠와 겹친 줄은 같은 주문이 양쪽에 잡힙니다. 줄을 누르면 차트에서 그 구간을
-        보여줍니다.
-        {countsMayOverlap &&
-          " 그룹 합산이라 한 결제가 여러 회차 상품을 담으면 건수가 겹쳐 셀 수 있습니다(매출은 겹치지 않습니다)."}
-      </p>
     </div>
   );
 }

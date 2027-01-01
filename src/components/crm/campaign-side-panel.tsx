@@ -1277,12 +1277,7 @@ export function CampaignSidePanel({
               }}
               className="min-h-[120px] resize-none border-0 bg-transparent px-0 py-0 text-[13px] shadow-none focus-visible:ring-0"
             />
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <span className="text-[11px] text-muted-foreground">
-                {settlementWorkspace
-                  ? "정산 변동 내역과 메모를 기록합니다."
-                  : "다음 액션과 담당자 메모를 기록합니다."}
-              </span>
+            <div className="mt-3 flex items-center justify-end gap-3">
               <Button
                 size="sm"
                 disabled={!noteContent.trim() || isSubmittingNote}
@@ -2425,6 +2420,7 @@ function SettlementFinancialSummary({
           />
           <FinancialEditInput
             label="물품대금 (계산서 대조)"
+            hint="자동은 요율 기반 공식(총거래액 − 수수료매출) 추정이고, 수동은 이 캠페인 앞으로 온 매입 계산서 합계(VAT 포함)입니다. 0은 다른 캠페인 계산서에 합산된 건이라는 표시입니다. 손익 계산에는 쓰이지 않습니다."
             value={draft.settlementGoodsCost}
             mode={draft.settlementGoodsCost.trim() === "" ? "자동" : "수동"}
             // 자동 = RS 기반 공식 폴백(필드 null), 수동 = 실물 계산서 총액 직접 입력.
@@ -2438,12 +2434,6 @@ function SettlementFinancialSummary({
             }
             onChange={(value) => updateDraft("settlementGoodsCost", value)}
           />
-          {/* text-xs = P8 폼 타이포 4단 사다리의 도움말 티어(ss-ux 검토 반영 — 10px 신설 금지) */}
-          <p className="px-2 text-xs leading-relaxed text-slate-500">
-            자동은 요율 기반 공식(총거래액 − 수수료매출) 추정이고, 수동은 이 캠페인 앞으로 온
-            매입 계산서 합계(VAT 포함)입니다. <span className="font-semibold">0</span>은 다른
-            캠페인 계산서에 합산된 건이라는 표시입니다. 손익 계산에는 쓰이지 않습니다.
-          </p>
           <FinancialEditInput
             label="수수료매출"
             value={draft.settlementSales}
@@ -2498,7 +2488,7 @@ function SettlementFinancialSummary({
               {isDraftBasisManual ? SELLER_FEE_BASIS_STALE_MESSAGE : sellerFeeBasisEligibility.reason}
             </p>
           ) : isDraftBasisManual && draftBasisPreviewFee != null ? (
-            // 물품대금 도움말과 같은 상시 한 줄 — 입력하는 동안 곱셈 결과를 바로 보인다.
+            // 상시 한 줄 — 입력하는 동안 곱셈 결과를 바로 보인다.
             <p className="px-2 text-xs leading-relaxed text-slate-500">
               셀러지급액 = 기준액 × {sellerFeeBasisEligibility.sellerRate}% ={" "}
               {formatSettlementMoney(draftBasisPreviewFee)}
@@ -3766,10 +3756,12 @@ export function MarketingLinkConverter({
       <div className="flex items-center gap-2">
         <Link2 className="mr-2 size-4 text-muted-foreground" />
         <h3 className="text-sm font-semibold text-foreground">고객 분석 링크 변환</h3>
+        <HelpTip
+          label="고객 분석 링크 변환"
+          text="링크를 넣으면 네이버 고객 분석에서 유입 경로를 구분할 수 있도록 링크 뒤에 추적 표시를 자동으로 붙입니다."
+          className="-my-1 -ml-1"
+        />
       </div>
-      <p className="text-xs text-muted-foreground leading-5">
-        링크를 넣으면 네이버 고객 분석에서 유입 경로를 구분할 수 있도록 링크 뒤에 추적 표시를 자동으로 붙입니다.
-      </p>
 
       {/* 입력 + 변환 버튼 */}
       <div className="flex gap-2">
@@ -3832,10 +3824,6 @@ export function MarketingLinkConverter({
         ) : (
           <div className="flex flex-col gap-2 rounded-lg border border-dashed bg-slate-50/50 p-4 text-center">
             <span className="text-xs text-slate-500">아직 변환된 링크 없음</span>
-            <span className="text-[10px] text-slate-500 leading-relaxed">
-              마케팅 링크를 입력하고 변환 버튼을 클릭하면<br />
-              고객 분석 트래킹 링크가 생성 및 저장됩니다.
-            </span>
           </div>
         )}
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpTip } from "@/components/crm/help-tip";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -172,11 +173,14 @@ export function DealOfferDiagnosticSection({ dealId }: { dealId: string }) {
     <section className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-foreground">오퍼 진단</h3>
-          <p className="text-xs text-muted-foreground">
-            가격·구성·근거가 팔릴 구조인지 봅니다. 표현을 다듬기 전에 오퍼를
-            먼저 고치는 것이 순서입니다.
-          </p>
+          <div className="flex items-center gap-1">
+            <h3 className="text-sm font-semibold text-foreground">오퍼 진단</h3>
+            <HelpTip
+              label="오퍼 진단"
+              text="가격·구성·근거가 팔릴 구조인지 봅니다. 표현을 다듬기 전에 오퍼를 먼저 고치는 것이 순서입니다."
+              className="-my-1"
+            />
+          </div>
         </div>
         <Button
           variant="ghost"
