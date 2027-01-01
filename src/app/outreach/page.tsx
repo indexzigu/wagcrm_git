@@ -1418,6 +1418,9 @@ function SalesTaskDetailPanel({
         {sellerFacts.length > 0 ? (
           <DefinitionRow label="셀러 정보">{sellerFacts.join(" · ")}</DefinitionRow>
         ) : null}
+        {task.partnerName && task.partnerName !== task.brandName ? (
+          <DefinitionRow label="거래처">{task.partnerName}</DefinitionRow>
+        ) : null}
         <DefinitionRow label="연락 수단">{CONTACT_CHANNEL_LABELS[task.contactChannel ?? "DM"] ?? task.contactChannel}</DefinitionRow>
         {timeline.length > 0 ? (
           <DefinitionRow label="진행 날짜">

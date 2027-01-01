@@ -112,6 +112,8 @@ export function parseSellerChannelInput(
     return null;
   }
   if (!/\.[a-z]{2,}$/i.test(url.hostname)) return null;
+  // 「@아이디」는 주소가 아니다(점이 든 아이디가 https://아이디 로 읽힌다).
+  if (trimmed.startsWith("@")) return null;
   const known = parseChannelUrl(channelUrl);
   if (known) return { channelUrl, ...known };
   const host = url.hostname.toLowerCase().replace(/^(www|m)\./, "");
@@ -120,7 +122,18 @@ export function parseSellerChannelInput(
     return null;
   }
   const path = url.pathname.replace(/\/+$/, "");
-  return { channelUrl, snsType: "OTHER", snsHandle: `${host}${path}` };
+  // 계정이 물음표 뒤에 있는 주소(profile.php?id=…)는 그 값까지 있어야 서로 다른 셀러로 남는다.
+  const ids = [...url.searchParams].filter(([key]) => /id$/i.test(key) && !/clid$/i.test(key));
+  const query = ids.length > 0 ? `?${ids.map(([key, value]) => `${key}=${value}`).join("&")}` : "";
+  return { channelUrl, snsType: "OTHER", snsHandle: `${host}${decodePath(path)}${query}` };
+}
+
+function decodePath(path: string): string {
+  try {
+    return decodeURI(path);
+  } catch {
+    return path;
+  }
 }
 
 /** 채널 아이디 표기. 기타 채널의 아이디는 주소라서 `@` 를 붙이지 않는다. */

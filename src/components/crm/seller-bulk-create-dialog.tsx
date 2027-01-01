@@ -1,5 +1,6 @@
 "use client";
 
+import { canCollectChannelInfo } from "@/lib/channel-url";
 import { useMemo, useState, useCallback } from "react";
 import { Loader2 } from "lucide-react";
 
@@ -111,7 +112,7 @@ export function SellerBulkCreateDialog({
       for (const c of data.created) {
         const id = c.id as string | undefined;
         const channelUrl = c.channelUrl as string | undefined;
-        if (id && channelUrl) {
+        if (id && channelUrl && canCollectChannelInfo(String(c.snsType))) {
           void fetch(
             `/api/sellers/${id}/channel-info?force=true&url=${encodeURIComponent(channelUrl)}`
           ).catch((e) => console.error("발굴 대량 등록 백그라운드 스크래핑 트리거 실패:", e));

@@ -3,6 +3,7 @@ import { getPrisma } from "@/lib/prisma";
 const sellerShareSelect = {
   name: true,
   alias: true,
+  snsType: true,
   snsHandle: true,
   currentFollowers: true,
   category: true,

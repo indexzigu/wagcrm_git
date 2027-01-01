@@ -620,7 +620,7 @@ function SettledCampaignRow({ camp, isLoading, error, onExpand }: {
 }
 
 /** 카드 보기에서 끝난 캠페인 묶음을 여닫는 줄. */
-function ClosedCampaignsToggle({ count, isOpen, onToggle }: { count: number; isOpen: boolean; onToggle: () => void }) {
+function ClosedCampaignsToggle({ count, cautionCount, isOpen, onToggle }: { count: number; cautionCount: number; isOpen: boolean; onToggle: () => void }) {
   return (
     <button
       type="button"
@@ -628,7 +628,7 @@ function ClosedCampaignsToggle({ count, isOpen, onToggle }: { count: number; isO
       onClick={onToggle}
       className="flex h-9 items-center justify-between rounded-lg px-2 text-left text-sm font-semibold text-slate-700 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
     >
-      <span>끝난 캠페인 <span className="font-medium tabular-nums text-slate-500">{count}</span></span>
+      <span>끝난 캠페인 <span className="font-medium tabular-nums text-slate-500">{count}</span>{cautionCount > 0 ? <StatusDot tone="caution" label={`확인 필요 ${cautionCount}`} className="ml-2" /> : null}</span>
       <ChevronDown className={`size-4 text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
     </button>
   );
@@ -1033,6 +1033,8 @@ export default function OrderDashboard() {
     ? sortForOrderList(campaigns)
     : [...campaigns.filter(c => !isClosedCampaign(c)), ...campaigns.filter(isClosedCampaign)];
   const closedCount = campaigns.filter(isClosedCampaign).length;
+  // 접힌 묶음 안에 주의 표시가 있으면 줄에서 알린다.
+  const closedCautionCount = campaigns.filter(c => isClosedCampaign(c) && !isCollapsedCampaign(c) && rankCampaignCardCautions(c).length > 0).length;
   // 진행 중인 캠페인이 하나도 없으면 접을 이유가 없다 — 빈 화면으로 보이지 않게 펼쳐 둔다.
   const canFoldClosed = !isListView && closedCount > 0 && closedCount < campaigns.length;
   const [openListCampaignId, setOpenListCampaignId] = useState<string | null>(null);
@@ -2041,7 +2043,7 @@ export default function OrderDashboard() {
             // 정산까지 끝난 캠페인은 서버가 요약만 내려보낸다(초기 로딩에서 제외). 펼치기 전에는
             // 한 줄로 두고, 눌렀을 때 그 캠페인만 받아 아래 카드로 교체한다.
             const foldSlot = canFoldClosed && index === campaigns.length - closedCount
-              ? [<ClosedCampaignsToggle key="closed-campaigns" count={closedCount} isOpen={isClosedOpen} onToggle={() => setIsClosedOpen(open => !open)} />]
+              ? [<ClosedCampaignsToggle key="closed-campaigns" count={closedCount} cautionCount={closedCautionCount} isOpen={isClosedOpen} onToggle={() => setIsClosedOpen(open => !open)} />]
               : [];
             // 접혀 있어도 방금 조회한 미리보기 표는 사라지지 않는다.
             if (canFoldClosed && isClosedCampaign(camp) && !isClosedOpen) return [...foldSlot, ...anchorSlot(camp.id)];

@@ -22,7 +22,7 @@ import { Dialog } from "@/components/ui/dialog";
 import type { SellerSummary } from "@/lib/crm-types";
 import { SellerCreationForm } from "./seller-creation-form";
 import { snsTypeLabels } from "@/lib/crm-types";
-import { sellerChannelHref } from "@/lib/channel-url";
+import { sellerChannelHref, formatSnsHandle } from "@/lib/channel-url";
 import { displayLabel } from "@/lib/display-label";
 import { filterNotionTemp } from "@/lib/notion-temp-filter";
 import { SellerDetailContent } from "./seller-detail-content";
@@ -120,7 +120,7 @@ export function SellersPanel({
   const sellerTitle = filterNotionTemp(seller.name) || seller.alias || "이름 없는 셀러";
   const sellerHandle = filterNotionTemp(seller.snsHandle);
   const channelHref = sellerChannelHref({ ...seller, snsHandle: sellerHandle });
-  const channelLabel = sellerHandle ? `@${sellerHandle}` : channelHref ? "채널 열기" : null;
+  const channelLabel = sellerHandle ? formatSnsHandle(seller.snsType, sellerHandle) : channelHref ? "채널 열기" : null;
   const sellerMeta = (
     <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
       <span className="shrink-0">{displayLabel(snsTypeLabels, seller.snsType)}</span>

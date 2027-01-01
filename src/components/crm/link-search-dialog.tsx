@@ -287,6 +287,7 @@ export function useEntitySearch({
 
   const debounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = React.useRef<AbortController | null>(null);
+  const searchSeqRef = React.useRef(0);
 
   const resetState = React.useCallback(() => {
     setQuery("");
@@ -361,6 +362,7 @@ export function useEntitySearch({
 
       if (nextQuery.length < 2) return;
 
+      const seq = ++searchSeqRef.current;
       debounceRef.current = setTimeout(async () => {
         setLoading(true);
         setError(null);
@@ -383,6 +385,8 @@ export function useEntitySearch({
           }
 
           const data = await response.json();
+          // 늦게 온 앞 검색의 답이 지금 결과를 덮지 않게 한다.
+          if (seq !== searchSeqRef.current) return;
           const items = normalizeSearchResults(
             entityType,
             ((data.results ?? []) as Array<Record<string, unknown>>).slice(
@@ -393,11 +397,12 @@ export function useEntitySearch({
           setResults(items);
           setHasSearched(true);
         } catch (err) {
+          if (seq !== searchSeqRef.current) return;
           setError(err instanceof Error ? err.message : "검색에 실패했습니다.");
           setResults([]);
           setHasSearched(true);
         } finally {
-          setLoading(false);
+          if (seq === searchSeqRef.current) setLoading(false);
         }
       }, 300);
 
@@ -414,6 +419,7 @@ export function useEntitySearch({
   const changeQuery = (nextValue: string) => {
     setQuery(nextValue);
     if (nextValue.length < 2) {
+      searchSeqRef.current += 1;
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
         debounceRef.current = null;
@@ -429,6 +435,7 @@ export function useEntitySearch({
 
   const reset = () => {
     abortRef.current?.abort();
+    searchSeqRef.current += 1;
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
       debounceRef.current = null;
@@ -762,9 +769,12 @@ export function EntityRowContent({
 export function PickRow({
   selected,
   onPick,
+  tabIndex,
   children,
 }: {
   selected: boolean;
+  /** 화살표로 오르내리는 목록은 -1 을 준다(Tab 한 번에 다음 칸으로 간다). */
+  tabIndex?: number;
   onPick: () => void;
   children: React.ReactNode;
 }) {
@@ -794,6 +804,7 @@ export function PickRow({
           ref={ref}
           type="button"
           aria-pressed={selected}
+          tabIndex={tabIndex}
           onClick={onPick}
           className={cn(
             "flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors duration-150",

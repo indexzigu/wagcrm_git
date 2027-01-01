@@ -48,6 +48,8 @@ export function InlineEntityPicker({
   const inputId = React.useId();
   const inputRef = React.useRef<HTMLInputElement>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const pointerRef = React.useRef(false);
   const changeRef = React.useRef<HTMLButtonElement>(null);
   const search = useEntitySearch({
     active: open,
@@ -60,6 +62,42 @@ export function InlineEntityPicker({
     search.reset();
     setOpen(false);
   };
+
+  const closeRef = React.useRef(close);
+  React.useEffect(() => {
+    closeRef.current = close;
+  });
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      pointerRef.current = false;
+      if (event.key !== "Escape" || event.isComposing) return;
+      // 창은 문서에서 Esc 를 먼저 받아 통째로 닫힌다. 그보다 앞에서 목록만 닫는다.
+      event.preventDefault();
+      event.stopPropagation();
+      closeRef.current();
+      requestAnimationFrame(() => (changeRef.current ?? inputRef.current)?.focus());
+    };
+    const onPointerDown = () => {
+      pointerRef.current = true;
+    };
+    const onClick = (event: MouseEvent) => {
+      // 목록을 연 그 클릭(「바꾸기」)은 세지 않는다. 연 뒤에 눌리기 시작한 클릭만 본다.
+      if (!pointerRef.current) return;
+      pointerRef.current = false;
+      if (!rootRef.current?.contains(event.target as Node)) closeRef.current();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("click", onClick);
+    return () => {
+      pointerRef.current = false;
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("click", onClick);
+    };
+  }, [open]);
 
   const pick = (item: SearchResultItem) => {
     onSelect(item);
@@ -88,11 +126,18 @@ export function InlineEntityPicker({
       </FieldLabel>
       {showPicker ? (
         <div
+          ref={rootRef}
           onBlur={(event) => {
+            // 마우스로 나갈 때 바로 접으면 아래 버튼이 눌리는 도중에 움직여 클릭이 사라진다.
+            // 그때는 클릭이 끝난 뒤 접는다.
+            if (pointerRef.current) return;
             if (!event.currentTarget.contains(event.relatedTarget as Node | null)) close();
           }}
           onKeyDown={(event) => {
-            if (event.key === "ArrowDown") moveFocus(event, 1);
+            if (event.key === "ArrowDown") {
+              setOpen(true);
+              moveFocus(event, 1);
+            }
             else if (event.key === "ArrowUp") moveFocus(event, -1);
           }}
           className="flex flex-col gap-1.5"
@@ -150,7 +195,7 @@ export function InlineEntityPicker({
                 ) : (
                   <TooltipProvider delayDuration={400}>
                     {search.items.map((item) => (
-                      <PickRow key={item.id} selected={item.id === selectedId} onPick={() => pick(item)}>
+                      <PickRow key={item.id} tabIndex={-1} selected={item.id === selectedId} onPick={() => pick(item)}>
                         <EntityRowContent item={item} entityType={entityType} currentId={selectedId} />
                       </PickRow>
                     ))}

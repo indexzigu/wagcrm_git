@@ -251,7 +251,10 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
     label: "채널",
     width: 144,
     render: (row) => {
-      const targetUrl = sellerChannelHref(row) ?? undefined;
+      const targetUrl = sellerChannelHref(row);
+      if (!targetUrl) {
+        return <span className="block truncate font-mono text-xs text-slate-600">{formatSnsHandle(row.snsType, row.snsHandle)}</span>;
+      }
       return (
         <a
           href={targetUrl}

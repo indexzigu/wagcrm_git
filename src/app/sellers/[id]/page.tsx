@@ -1,6 +1,7 @@
 // T3 전체 분석 리포트 (이식 스펙 §7) — 셀러 상세 시트(T2)의 딥다이브 확장.
 // 저장된 SellerAiProfile만 렌더(추가 API 호출 없음 — 스냅샷 서빙, 스펙 §8). RSC + loading.tsx 바운더리.
 // 원칙: 오디언스/도달 추정류 없음(측정 불가 명시), 신선도 라벨 필수, 썸네일은 인스타 CDN URL 참조(재호스팅 안 함).
+import { formatSnsHandle } from "@/lib/channel-url";
 import { ListSkeleton } from "@/components/crm/list-skeleton";
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
@@ -388,7 +389,7 @@ async function SellerAnalysisReport({ params }: Params) {
               )}
             </div>
             <div className="text-xs text-slate-500 font-mono">
-              @{seller.snsHandle} · 팔로워 {seller.currentFollowers.toLocaleString()}
+              {formatSnsHandle(seller.snsType, seller.snsHandle)} · 팔로워 {seller.currentFollowers.toLocaleString()}
               {seller.category ? ` · ${seller.category}` : ""}
             </div>
           </div>

@@ -53,13 +53,15 @@ describe("parseSellerChannelInput", () => {
     ["https://m.blog.naver.com/demo/1234", "BLOG", "demo"],
     ["https://blog.naver.com/PostList.naver?blogId=demo", "BLOG", "demo"],
     ["https://www.tiktok.com/@demo/", "OTHER", "tiktok.com/@demo"],
+    ["https://www.facebook.com/profile.php?id=100&fbclid=x", "OTHER", "facebook.com/profile.php?id=100"],
+    ["https://brunch.co.kr/데모", "OTHER", "brunch.co.kr/데모"],
     // 부분 일치로 X 가 되던 주소
     ["https://demo.wix.com/shop", "OTHER", "demo.wix.com/shop"],
   ])("%s", (input, snsType, snsHandle) => {
     expect(parseSellerChannelInput(input)).toMatchObject({ snsType, snsHandle });
   });
 
-  it.each(["", "demo", "두 단어", "https://instagram.com/", "https://blog.naver.com/"])("계정을 읽을 수 없으면 null: %s", (input) => {
+  it.each(["", "demo", "@jane.doe", "두 단어", "https://instagram.com/", "https://blog.naver.com/"])("계정을 읽을 수 없으면 null: %s", (input) => {
     expect(parseSellerChannelInput(input)).toBeNull();
   });
 

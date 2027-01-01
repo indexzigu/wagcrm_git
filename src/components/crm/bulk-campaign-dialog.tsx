@@ -1,5 +1,6 @@
 "use client";
 
+import { formatSnsHandle } from "@/lib/channel-url";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -220,7 +221,7 @@ export function BulkCampaignDialog({
                         />
                         <span className="flex-1 truncate">{seller.name}</span>
                         <span className="text-xs text-muted-foreground">
-                          @{seller.snsHandle}
+                          {formatSnsHandle(seller.snsType, seller.snsHandle)}
                         </span>
                       </label>
                     ))

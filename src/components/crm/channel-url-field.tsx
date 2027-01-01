@@ -62,7 +62,9 @@ export function ChannelUrlField({
       const parsedChannel = parseSellerChannelInput(url);
       const patchBody = {
         channelUrl: url,
-        ...(parsedChannel && {
+        // 모르는 주소(링크 모음, 자체 쇼핑몰)를 적었다고 인스타그램 셀러의 아이디를 덮어쓰면 자동 수집이
+        // 끊긴다. 그때는 주소만 바꾼다.
+        ...(parsedChannel && parsedChannel.snsType !== "OTHER" && {
           snsType: parsedChannel.snsType,
           snsHandle: parsedChannel.snsHandle,
         }),
@@ -82,12 +84,11 @@ export function ChannelUrlField({
       // 블로그와 기타 채널은 불러올 정보가 없으므로 주소만 저장하고 끝낸다.
       if (parsedChannel && !canCollectChannelInfo(parsedChannel.snsType)) {
         clearTimeout(timeoutId);
-        toast.success("채널 주소를 저장했습니다.");
-        onInfoApplied({
-          snsType: parsedChannel.snsType,
-          snsHandle: parsedChannel.snsHandle,
-          channelUrl: url,
-        });
+        onInfoApplied(
+          parsedChannel.snsType === "OTHER"
+            ? { channelUrl: url }
+            : { snsType: parsedChannel.snsType, snsHandle: parsedChannel.snsHandle, channelUrl: url },
+        );
         return;
       }
 

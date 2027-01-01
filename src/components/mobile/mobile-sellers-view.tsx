@@ -10,7 +10,7 @@ import { snsTypeLabels, type SellerSummary } from "@/lib/crm-types";
 import { formatNumber } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MobileTopBar } from "./mobile-top-bar";
-import { sellerChannelHref } from "@/lib/channel-url";
+import { sellerChannelHref, formatSnsHandle } from "@/lib/channel-url";
 import { displayLabel } from "@/lib/display-label";
 
 type MobileSellersViewProps = {
@@ -131,7 +131,7 @@ export function MobileSellersView({
                       {seller.alias || seller.name}
                     </div>
                     <div className="mt-1 truncate text-xs text-muted-foreground">
-                      @{seller.snsHandle}
+                      {formatSnsHandle(seller.snsType, seller.snsHandle)}
                     </div>
                   </div>
                   <Badge variant="outline" className="shrink-0 text-[10px]">
@@ -146,14 +146,16 @@ export function MobileSellersView({
                 </div>
               </button>
 
-              <div className="mt-3">
-                <Button type="button" variant="outline" size="sm" className="h-11 w-full rounded-xl" asChild>
-                  <a href={sellerChannelHref(seller) ?? undefined} target="_blank" rel="noreferrer">
-                    <ExternalLinkIcon data-icon="inline-start" />
-                    채널 열기
-                  </a>
-                </Button>
-              </div>
+              {sellerChannelHref(seller) ? (
+                <div className="mt-3">
+                  <Button type="button" variant="outline" size="sm" className="h-11 w-full rounded-xl" asChild>
+                    <a href={sellerChannelHref(seller) ?? undefined} target="_blank" rel="noreferrer">
+                      <ExternalLinkIcon data-icon="inline-start" />
+                      채널 열기
+                    </a>
+                  </Button>
+                </div>
+              ) : null}
             </article>
           ))
         )}
