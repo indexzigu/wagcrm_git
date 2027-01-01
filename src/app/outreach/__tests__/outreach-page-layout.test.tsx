@@ -82,6 +82,17 @@ function cardOrder(prefix: string): string[] {
 beforeEach(() => window.localStorage.clear());
 afterEach(cleanup);
 
+describe("영업 관리 — 보기 전환", () => {
+  it("목록으로 바꾸고 나갔다 오면 목록으로 열린다", async () => {
+    await renderPage([]);
+    expect(screen.getByRole("radio", { name: "칸반" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("radio", { name: "목록" }));
+    cleanup();
+    await renderPage([]);
+    expect(screen.getByRole("radio", { name: "목록" })).toHaveAttribute("aria-checked", "true");
+  });
+});
+
 describe("영업 관리 — 지표 접기", () => {
   it("처음엔 접혀 있고, 「오늘 할 일」 줄 오른쪽 끝 버튼으로 바로 아래에 펼친다", async () => {
     await renderPage([row("a1", "PROPOSED", 1), row("b1", "CONVERTED", 1), row("b2", "DROPPED", 1)]);

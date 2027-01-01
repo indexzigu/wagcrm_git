@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts";
 import { useReducedMotion } from "motion/react";
 
+import { useStoredView } from "@/hooks/use-stored-view";
 import { useUserRole } from "@/hooks/use-user-role";
 import {
   ChartContainer,
@@ -371,12 +372,14 @@ function ShortageGridRow({
   );
 }
 
+const SALES_CHART_VIEWS = ["recent6", "annual"] as const;
+
 export function DashboardHome({ initialData }: { initialData: DesktopDashboardData }) {
   const [agendaData, setAgendaData] = useState<AgendaData>({ tasks: [], settlements: [] });
   const [agendaLoading, setAgendaLoading] = useState(true);
   const [agendaError, setAgendaError] = useState<string | null>(null);
 
-  const [chartTab, setChartTab] = useState<"recent6" | "annual">("recent6");
+  const [chartTab, setChartTab] = useStoredView("wag-crm:dashboard:sales-chart", SALES_CHART_VIEWS);
 
   const priceOverview = usePriceOverview();
   const reducedMotion = useReducedMotion();
