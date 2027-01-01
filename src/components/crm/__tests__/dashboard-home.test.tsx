@@ -36,6 +36,8 @@ const hookState = vi.hoisted(() => ({
   approvalsCount: 0,
   automationWaiting: [] as unknown[] | undefined,
   automationError: false,
+  sheetFeedStall: null as unknown,
+  sheetFeedError: false,
 }));
 vi.mock("@/hooks/useOrderWorkSummary", () => ({
   useOrderWorkSummary: () => ({
@@ -51,6 +53,14 @@ vi.mock("@/hooks/useAutomationIncidents", () => ({
     data: hookState.automationError ? undefined : hookState.automationWaiting,
     isLoading: false,
     isError: hookState.automationError,
+    refetch: vi.fn(),
+  }),
+}));
+vi.mock("@/hooks/useLedgerSheetFeed", () => ({
+  useLedgerSheetFeedStall: () => ({
+    data: hookState.sheetFeedError ? undefined : hookState.sheetFeedStall,
+    isLoading: false,
+    isError: hookState.sheetFeedError,
     refetch: vi.fn(),
   }),
 }));
@@ -358,6 +368,21 @@ describe("DashboardHome", () => {
     expect(await screen.findByText("자동화 작업 조치대기 건수를 불러오지 못했습니다.")).toBeInTheDocument();
     expect(screen.queryByText("오늘 처리할 일이 없습니다")).not.toBeInTheDocument();
     hookState.automationError = false;
+  });
+
+  it("시트 연동이 끊기면 줄을 보이고, 상태를 못 읽으면 실패 원천에 싣는다", async () => {
+    hookState.orders = orderSummary();
+    hookState.approvalsCount = 0;
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ tasks: [], settlements: [] }) }));
+    hookState.sheetFeedStall = { kind: "no-arrival", at: "2026-12-17T16:30:00.000Z" };
+    const first = render(<DashboardHome initialData={data()} />);
+    expect(await screen.findByText(/통장 거래가 12-\u206018 이후 시트에서 오지 않았어요/)).toBeInTheDocument();
+    first.unmount();
+    hookState.sheetFeedStall = null;
+    hookState.sheetFeedError = true;
+    render(<DashboardHome initialData={data()} />);
+    expect(await screen.findByText("통장 연동 건수를 불러오지 못했습니다.")).toBeInTheDocument();
+    hookState.sheetFeedError = false;
   });
 
   // 오너 2026-10-06: 퍼널 트랙의 빈 구간이 slate-100(흰 카드 대비 1.09:1)이라 안 보였다 → slate-300.

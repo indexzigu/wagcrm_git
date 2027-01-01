@@ -245,3 +245,29 @@ describe("markUnverifiedOrderRows", () => {
     expect(pending).toMatchObject({ tone: "neutral", detail: "결제 후 2일 이상 5건" });
   });
 });
+
+describe("시트 연동 끊김 줄", () => {
+  const row = (ledgerFeedStall: TodayWorkInput["ledgerFeedStall"]) =>
+    buildTodayWorkRows(input({ ledgerFeedStall })).find((r) => r.key === "ledger-feed-stall");
+
+  it("끊김이 없거나 아직 모르면(없음·로딩·실패) 줄을 만들지 않는다", () => {
+    expect(row(null)).toBeUndefined();
+    expect(row(undefined)).toBeUndefined();
+  });
+
+  it("도착이 끊기면 마지막 도착일(KST)을 넣은 안내 문구를 낸다", () => {
+    expect(row({ kind: "no-arrival", at: "2026-12-17T16:30:00.000Z" })).toMatchObject({
+      count: 1,
+      tone: "caution",
+      href: "/cash-flow?tab=transactions",
+      detail: "통장 거래가 12-\u206018 이후 시트에서 오지 않았어요. 시트 스크립트의 매일 예약이 살아 있는지 확인해 주세요",
+    });
+  });
+
+  it("거래가 멈추면 최신 거래일을 넣은 안내 문구를 낸다", () => {
+    expect(row({ kind: "stale-data", at: "2026-12-10T01:00:00.000Z" })?.detail).toBe(
+      "시트는 매일 오지만 최신 거래가 12-\u206010에 멈춰 있어요. 은행DB 탭이 채워지고 있는지 확인해 주세요",
+    );
+  });
+});
+

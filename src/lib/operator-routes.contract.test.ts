@@ -111,6 +111,7 @@ const ADMIN_ONLY_APIS: Record<string, string> = {
   "/api/ledger/import": "POST",
   "/api/ledger/link": "PATCH",
   "/api/ledger": "PATCH",
+  "/api/ledger/sheet-feed": "GET",
   "/api/ledger/sheet-sync": "POST",
   "/api/ledger/spender": "PATCH",
   "/api/partners/[id]/monthly-settlement": "PATCH",
