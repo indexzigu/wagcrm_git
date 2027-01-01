@@ -178,7 +178,7 @@ export function SellersPanel({
       <DrawerContent className="max-h-[88vh] px-5 pb-5 duration-300 ease-in-out">
         <DrawerHeader className="flex-row items-center justify-between px-0">
           <div className="min-w-0">
-            <DrawerTitle className="break-words">{sellerTitle}</DrawerTitle>
+            <DrawerTitle className="break-words text-left">{sellerTitle}</DrawerTitle>
             {sellerMeta}
             <DrawerDescription className="sr-only">셀러 상세</DrawerDescription>
           </div>
