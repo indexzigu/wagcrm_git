@@ -293,6 +293,9 @@ export function CrmDashboard({
     [rows, effectiveStageFilter, teamFilter, searchQuery],
   );
 
+  // 검색·팀으로 목록에서 빠진 캠페인은 칸도 닫는다 — 안 보이는 캠페인의 단계를 옮기게 두지 않는다.
+  const docked = canDock && paneOpen && selected != null && filteredRows.some((row) => row.id === selected.id);
+
   // 휴대폰은 조합을 한 줄로 접으므로, 검색에 멤버 하나만 걸려도 조합 전체를 넘긴다.
   const mobileRows = useMemo(
     () =>
@@ -632,7 +635,7 @@ export function CrmDashboard({
                   <ExecutionKanbanBoard
                     campaigns={executionRows}
                     onRowOpen={openFromList}
-                    selectedId={canDock && paneOpen ? selected?.id : undefined}
+                    selectedId={docked ? selected?.id : undefined}
                     onRowDelete={setPendingDelete}
                     onRowDuplicate={duplicateCampaign}
                     onStatusChange={handleStatusChange}
@@ -645,7 +648,7 @@ export function CrmDashboard({
                     campaigns={filteredRows}
                     stageFilter={effectiveStageFilter}
                     onRowOpen={openFromList}
-                    selectedId={canDock && paneOpen ? selected?.id : undefined}
+                    selectedId={docked ? selected?.id : undefined}
                     onRowDelete={setPendingDelete}
                     onRowDuplicate={duplicateCampaign}
                     onStatusChange={handleStatusChange}
@@ -662,7 +665,7 @@ export function CrmDashboard({
                   stageFilter={effectiveStageFilter}
                   hideEmptyGroups={isListNarrowed}
                   onRowOpen={openFromList}
-                  selectedId={canDock && paneOpen ? selected?.id : undefined}
+                  selectedId={docked ? selected?.id : undefined}
                   onRowDelete={setPendingDelete}
                   onRowDuplicate={duplicateCampaign}
                   onStatusChange={(campaignId, status) => {
@@ -682,7 +685,7 @@ export function CrmDashboard({
               </div>
             )}
             </div>
-            {canDock && paneOpen && selected ? (
+            {docked && selected ? (
               <CampaignQuickPane
                 campaign={selected}
                 onClose={() => setPaneOpen(false)}

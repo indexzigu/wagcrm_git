@@ -1,5 +1,6 @@
 "use client";
 
+import { CURRENT_ROW_CLASS } from "./docked-pane";
 import { useMemo, useRef, useState, useEffect } from "react";
 import { ArrowUpDownIcon, ArrowUpIcon, ArrowDownIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -336,7 +337,7 @@ export function InlineDataGrid<T extends { id: string }>({
                 aria-current={currentId === row.id || undefined}
                 className={cn(
                   "border-b border-border transition-colors duration-150 hover:bg-primary-tint hover:shadow-soft-sm",
-                  currentId === row.id ? "bg-primary-tint" : isSelected ? "bg-primary/[0.08]" : "bg-card",
+                  currentId === row.id ? CURRENT_ROW_CLASS : isSelected ? "bg-primary/[0.08]" : "bg-card",
                   onRowClick && "cursor-pointer"
                 )}
                 onClick={() => onRowClick?.(row)}

@@ -1,5 +1,6 @@
 "use client";
 
+import { CURRENT_ROW_CLASS } from "./docked-pane";
 import { Check, FileSpreadsheet } from "lucide-react";
 import { Photo } from "@/components/mobile/mobile-campaign-parts";
 import { DataEmpty } from "@/components/ui/empty";
@@ -258,7 +259,7 @@ export function SettlementTable({
                       key={campaign.id}
                       aria-current={currentId === campaign.id || undefined}
                       className={`transition-colors ${
-                        currentId === campaign.id ? "bg-primary-tint" : isSelected ? "bg-primary/5 hover:bg-primary/5" : "hover:bg-slate-50/50"
+                        currentId === campaign.id ? CURRENT_ROW_CLASS : isSelected ? "bg-primary/5 hover:bg-primary/5" : "hover:bg-slate-50/50"
                       }`}
                     >
                       <td className="px-4 py-3 text-center">

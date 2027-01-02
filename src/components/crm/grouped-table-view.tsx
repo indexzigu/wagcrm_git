@@ -1,5 +1,6 @@
 "use client";
 
+import { CURRENT_ROW_CLASS } from "./docked-pane";
 import * as React from "react";
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, ChevronDown, ChevronRight } from "lucide-react";
 
@@ -133,7 +134,7 @@ type Column = {
   render: (campaign: CampaignRow, now: Date) => React.ReactNode;
 };
 
-const DATE_WIDTH = 78;
+const DATE_WIDTH = 72;
 const muted = (text: string) => <span className="tabular-nums text-muted-foreground">{text}</span>;
 
 const NEXT_ACTION: Column = {
@@ -159,7 +160,7 @@ const MONEY: Column[] = [
   {
     field: "actualSales",
     label: "총거래액",
-    width: 120,
+    width: 112,
     numeric: true,
     render: (campaign) => (
       <span className={cn("tabular-nums", campaign.actualSales ? "text-foreground" : "text-muted-foreground")}>
@@ -170,7 +171,7 @@ const MONEY: Column[] = [
   {
     field: "netMarginRate",
     label: "순수수료율",
-    width: 104,
+    width: 92,
     numeric: true,
     render: (campaign) => <span className="tabular-nums text-foreground">{formatRate(campaign.netMarginRate)}</span>,
   },
@@ -261,7 +262,7 @@ function CampaignLine({
           aria-current={selectedId === campaign.id || undefined}
           className={cn(
             "group/row h-10 cursor-pointer [&>*]:border-b [&>*]:border-slate-100",
-            selectedId === campaign.id ? "bg-primary-tint" : "bg-card hover:bg-slate-50",
+            selectedId === campaign.id ? CURRENT_ROW_CLASS : "bg-card hover:bg-slate-50",
           )}
           onClick={open}
         >

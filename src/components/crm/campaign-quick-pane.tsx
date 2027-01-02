@@ -176,6 +176,8 @@ export function SettlementQuickPane({
       }
     >
       <PaneFigure label={MONEY_TERMS.grossMerchandise.label}>{won(campaign.actualSales)}</PaneFigure>
+      {/* 처리할 일이 남은 동안은 금액보다 먼저 읽는다. */}
+      {completed ? null : <PaneRows title="할 일" rows={settlementTodos(campaign)} />}
       <PaneRows
         rows={[
           // 완료 표는 정산 리포트, 진행 표는 캠페인 값을 보인다 — 칸도 누른 표와 같은 값을 쓴다.
@@ -210,7 +212,7 @@ export function SettlementQuickPane({
           { label: "거래처", value: campaign.partnerName || "—" },
         ]}
       />
-      <PaneRows title={completed ? "처리 내역" : "할 일"} rows={settlementTodos(campaign)} />
+      {completed ? <PaneRows title="처리 내역" rows={settlementTodos(campaign)} /> : null}
     </DockedPane>
   );
 }

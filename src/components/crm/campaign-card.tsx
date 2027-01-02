@@ -1,5 +1,6 @@
 "use client";
 
+import { CURRENT_ROW_CLASS } from "./docked-pane";
 import * as React from "react";
 import {
   MoreHorizontal,
@@ -211,6 +212,12 @@ export function CampaignCard({
   onMove,
 }: CampaignCardProps) {
   const isOperator = useUserRole() === "operator";
+  // 옆 칸이 열리며 보드가 좁아지면 오른쪽 열의 카드가 가려진다 — 누른 카드가 보이게 당긴다.
+  React.useEffect(() => {
+    if (!isCurrent) return;
+    const card = document.querySelector(`[data-campaign-card-id="${campaign.id}"]`);
+    card?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [isCurrent, campaign.id]);
   // 정산 완료로 넘기거나 정산이 시작된 뒤 되돌리는 것은 관리자 몫이다(서버도 막는다).
   const canMove = Boolean(onMove) && !(isOperator && isSettlementLocked(campaign.status));
   const stageTargets = canMove
@@ -264,7 +271,7 @@ export function CampaignCard({
         !isOverlay && "hover:-translate-y-0.5 hover:shadow-soft-md hover:border-primary/15",
         // 원본은 드래그 중 흐리게(오버레이가 실제로 보이는 카드)
         isDragging && "opacity-40",
-        isCurrent && "border-primary/40 bg-primary-tint",
+        isCurrent && ["border-primary/40", CURRENT_ROW_CLASS],
         // 들린 카드: 살짝 떠서 기울어짐
         isOverlay && "cursor-grabbing rotate-1 scale-[1.02] shadow-soft-lg border-primary/20"
       )}

@@ -200,7 +200,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
   {
     key: "name",
     label: "이름",
-    width: 216,
+    width: 206,
     render: (row) => {
       const displayName = row.alias || row.name;
       const subName = row.alias ? ` (${row.name})` : "";
@@ -254,7 +254,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
   {
     key: "channelUrl",
     label: "채널",
-    width: ctx.compact ? 136 : 144,
+    width: 132,
     render: (row) => {
       const targetUrl = sellerChannelHref(row);
       if (!targetUrl) {
@@ -382,7 +382,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
     // 막대는 보여주기만 한다: 점수·정렬에 쓰지 않는다. 정렬 키는 합치기 전 두 칸의 것을 그대로 잇는다.
     key: "campaignCount",
     label: "최근 12개월 판매",
-    width: 328,
+    width: 292,
     header: {
       sortTitle: "누적 캠페인 수로 정렬",
       secondSort: { key: "lastRunStartAt", label: "지금", title: "마지막 진행 시작일로 정렬" },
@@ -509,12 +509,50 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
       );
     },
   },
+  {
+    key: "lastSyncedAt",
+    label: "정보 갱신일",
+    width: 116,
+    align: "center",
+    render: (row) => {
+      // 미수집: 한 번도 프로필/팔로워를 긁은 적 없음 → 재수집 최우선 후보로 caution 강조
+      if (!row.lastSyncedAt) {
+        return (
+          <span
+            className="text-xs font-medium text-[var(--status-caution-text)]"
+            title="한 번도 수집된 적이 없습니다. 재수집 후보"
+          >
+            미수집
+          </span>
+        );
+      }
+      const dateStr = row.lastSyncedAt.slice(0, 10); // "YYYY-MM-DD"
+      const yyMmDd = dateStr.length === 10 ? `${dateStr.slice(2, 4)}-${dateStr.slice(5, 7)}-${dateStr.slice(8, 10)}` : dateStr;
+      const days = Math.floor((Date.now() - new Date(row.lastSyncedAt).getTime()) / 86_400_000);
+      const isStale = days > STALE_SYNC_DAYS;
+      const ageLabel = days <= 0 ? "오늘" : `${days}일 전`;
+      // 경과일만 보이고 실제 날짜는 툴팁에 둔다(오너 2026-07-16 · 2026-12-28) — 이 컬럼의 판단은 "얼마나
+      // 오래됐나"(재수집 후보 선별)이지 달력 좌표가 아니다.
+      return (
+        <CellHint lines={[yyMmDd, isStale && `${STALE_SYNC_DAYS}일 이상 미수집: 재수집 후보`]}>
+          <span
+            className={cn(
+              "text-xs tabular-nums",
+              isStale ? "font-medium text-[var(--status-caution-text)]" : "text-slate-600",
+            )}
+          >
+            {ageLabel}
+          </span>
+        </CellHint>
+      );
+    },
+  },
   ];
   return ctx.compact ? columns.filter((column) => !COMPACT_HIDDEN.has(column.key)) : columns;
 }
 
 /** 옆 칸이 말하는 값이라 칸이 열린 동안 표에서 접는 열. */
-const COMPACT_HIDDEN: ReadonlySet<string> = new Set(["category", "aiComposite"]);
+const COMPACT_HIDDEN: ReadonlySet<string> = new Set(["category", "aiComposite", "lastSyncedAt"]);
 
 export function SellersManagement({
   initialSellers,

@@ -31,6 +31,18 @@ describe("DockedPane", () => {
     expect(screen.getByRole("button", { name: "지금 줄" })).toHaveFocus();
   });
 
+  it("글자를 쓰는 칸의 Esc 에는 닫히지 않는다", () => {
+    const onClose = vi.fn();
+    render(
+      <>
+        <input aria-label="검색" />
+        {pane(onClose)}
+      </>,
+    );
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "검색" }), { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("안쪽 창이 먼저 처리한 Esc 에는 닫히지 않는다", () => {
     const onClose = vi.fn();
     render(pane(onClose));

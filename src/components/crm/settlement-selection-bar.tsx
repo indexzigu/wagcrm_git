@@ -275,8 +275,8 @@ export function SettlementSelectionBar({
               선택됨: {selectedCampaigns.length}건
             </span>
             {/* 합산 4종의 값 색은 테이블 열과 같은 축을 탄다(P8 — 축 밖 신규색 금지):
-                판매 대행비 = 자금 방향(`--money-out`), 영업이익 = 손익 판정(profit-tone,
-                합산값의 부호), 나머지는 무채색. 열과 색이 갈라지면 같은 숫자가 두 의미로
+                영업이익 = 손익 판정(profit-tone,
+                합산값의 부호), 셀러지급액을 포함한 나머지는 무채색 — 빨강은 늦었거나 처리할 것에만 쓴다. 열과 색이 갈라지면 같은 숫자가 두 의미로
                 읽힌다. */}
             <div
               data-testid="settlement-selection-summary"
@@ -296,7 +296,7 @@ export function SettlementSelectionBar({
               </span>
               <span className="flex items-baseline gap-1.5">
                 <span className="text-muted-foreground">셀러지급액</span>
-                <span className="font-semibold tabular-nums text-money-out">
+                <span className="font-semibold tabular-nums text-foreground">
                   {formatCurrency(summary.sellerExpense)}
                 </span>
               </span>

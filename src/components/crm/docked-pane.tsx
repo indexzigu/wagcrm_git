@@ -59,7 +59,7 @@ export function DockedPane({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       // 안쪽 메뉴·창이 먼저 처리한 Esc 는 그것만 닫는다.
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || event.defaultPrevented || isTextEntry(event.target)) return;
       event.preventDefault();
       closeRef.current();
     };
@@ -76,7 +76,7 @@ export function DockedPane({
     >
       <div
         className={cn(
-          "flex flex-col overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-gutter:stable]",
+          "flex flex-col overflow-y-auto px-5 py-4 [scrollbar-gutter:stable]",
           sticky ? "sticky top-0 max-h-dvh" : "h-full",
         )}
       >
@@ -101,6 +101,15 @@ export function DockedPane({
     </aside>
   );
 }
+
+/** 지금 칸에 열린 줄 — 연한 청록 위에서는 보조 회색이 4.5:1 에 못 미쳐 한 단계 진하게 올린다. */
+export const CURRENT_ROW_CLASS =
+  "bg-primary-tint [&_.text-muted-foreground]:text-slate-600 [&_.text-slate-500]:text-slate-600";
+
+/** 글자를 쓰는 칸의 Esc 는 그 칸의 것이다(검색어 지우기 등). */
+const isTextEntry = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  target.matches("textarea, select, [contenteditable=true], input:not([type=checkbox]):not([type=radio])");
 
 /** 칸에서 가장 먼저 읽을 값 하나. */
 export function PaneFigure({ label, children, className }: { label: string; children: ReactNode; className?: string }) {

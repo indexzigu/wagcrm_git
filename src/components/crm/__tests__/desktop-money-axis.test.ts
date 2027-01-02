@@ -168,6 +168,7 @@ describe("밀도 축 — 초점 값은 양쪽 부호를 칠한다", () => {
   it("정산 선택 요약 바 (화면당 1개)", () => {
     expect(SELECTION_BAR).toContain("PROFIT_TONE_TEXT[summaryProfitTone]");
     expect(SELECTION_BAR).not.toContain("PROFIT_TONE_TEXT_DENSE");
+    expect(SELECTION_BAR).not.toContain("text-money-out");
   });
 });
 
