@@ -33,12 +33,14 @@ import { useCampaignDeepLink } from "@/hooks/use-campaign-deep-link";
 import { CampaignCreationSheet } from "./campaign-creation-sheet";
 import { BulkComboCampaignDialog } from "./bulk-combo-campaign-dialog";
 import { maybeSuggestGroupJoin } from "./campaign-group-join-toast";
+import { withGroupMates } from "@/components/mobile/mobile-campaign-parts";
 import { MobilePipelineView } from "@/components/mobile/mobile-pipeline-view";
 import {
   campaignRowsToGroupDetailData,
   MobileCampaignDetailSheet,
 } from "@/components/mobile/mobile-campaign-detail-sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { isMobileUserAgent } from "@/lib/mobile-user-agent";
 import { CampaignSidePanel } from "./campaign-side-panel";
 import { DeleteConfirmDialog } from "./delete-confirm-dialog";
 import { CrmShell } from "./crm-shell";
@@ -187,6 +189,12 @@ export function CrmDashboard({
       const res = await fetch(`/api/campaigns/${campaignId}`);
       if (!res.ok) return;
       const campaign = (await res.json()) as CampaignRow;
+      // 주소로 들어온 첫 렌더에서는 `isMobile` 이 아직 false 다. 휴대폰에 PC 옆 창이 뜨지 않게 기기를 직접 본다.
+      if (isMobileUserAgent(navigator.userAgent)) {
+        setMobileDetailCampaign(campaign);
+        setMobileDetailOpen(true);
+        return;
+      }
       openCampaign(campaign);
     } catch (e) {
       console.error("Failed to load campaign details", e);
@@ -271,6 +279,16 @@ export function CrmDashboard({
         savedView: "DEFAULT",
       }),
     [rows, effectiveStageFilter, teamFilter, searchQuery],
+  );
+
+  // 휴대폰은 조합을 한 줄로 접으므로, 검색에 멤버 하나만 걸려도 조합 전체를 넘긴다.
+  const mobileRows = useMemo(
+    () =>
+      withGroupMates(
+        applyPipelineFilters(rows, { stageFilter: effectiveStageFilter, teamId: teamFilter, searchQuery: "", savedView: "DEFAULT" }),
+        filteredRows,
+      ),
+    [rows, effectiveStageFilter, teamFilter, filteredRows],
   );
 
   // ---------------------------------------------------------------------------
@@ -465,12 +483,7 @@ export function CrmDashboard({
       <CrmShell variant="focus">
         {isMobile ? (
           <MobilePipelineView
-            campaigns={filteredRows}
-            stageFilter={effectiveStageFilter}
-            setStageFilter={setStageFilter}
-            counts={stageFilterCounts}
-            isStageLocked={Boolean(lockedStageFilter)}
-            overdueReminders={initialData.actionRequiredCounts?.overdueReminders ?? 0}
+            campaigns={mobileRows}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             onOpenCampaign={(campaign) => {

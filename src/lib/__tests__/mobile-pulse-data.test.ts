@@ -280,7 +280,7 @@ describe("computePulse — 매핑 기반 매칭", () => {
 });
 
 describe("computePulse — byCampaign 정렬·상한", () => {
-  it("sorts by today's orders desc and caps the list at 8 entries", () => {
+  it("오늘 매출이 큰 순서로 8건까지만 남긴다", () => {
     const campaigns = Array.from({ length: 10 }, (_, i) =>
       makeCampaign({
         id: `sc-${i}`,
@@ -307,6 +307,23 @@ describe("computePulse — byCampaign 정렬·상한", () => {
     expect(result.byCampaign[0]?.campaignId).toBe("sc-3");
     expect(result.byCampaign[0]?.todayOrders).toBe(2);
     expect(result.byCampaign[1]?.campaignId).toBe("sc-7");
+  });
+
+  it("주문 수가 적어도 매출이 크면 앞에 온다", () => {
+    const campaigns = ["a", "b"].map((id, i) =>
+      makeCampaign({
+        id,
+        dealName: id,
+        campaignDealIds: [`cd-${id}`],
+        orderCampaign: { id: `oc-${id}`, name: id, productId: `${3000 + i}`, mappings: [] },
+      }),
+    );
+    const orders = [
+      makeOrder({ orderId: "P-1", productId: "3000", productName: "a", totalPaymentAmount: 1000 }),
+      makeOrder({ orderId: "P-2", productId: "3000", productName: "a", totalPaymentAmount: 1000 }),
+      makeOrder({ orderId: "P-3", productId: "3001", productName: "b", totalPaymentAmount: 90000 }),
+    ];
+    expect(computePulse(campaigns, orders, TODAY_KEY).byCampaign.map((c) => c.campaignId)).toEqual(["b", "a"]);
   });
 });
 

@@ -36,6 +36,7 @@ export type OutreachRow = {
   sellerId: string;
   sellerName: string;
   sellerFollowers: number | null;
+  sellerImageUrl?: string | null;
   sellerCategory: string | null;
   snsType: string | null;
   snsHandle: string | null;

@@ -1,8 +1,11 @@
+import { PhoneLoading } from "@/components/crm/phone-loading";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto px-5 pb-5 pt-5 md:px-8">
+    <>
+    <PhoneLoading />
+    <div className="max-md:hidden flex min-h-0 flex-1 flex-col overflow-auto px-5 pb-5 pt-5 md:px-8">
       <div className="dashboard-section-gap">
         {/* KPI Cards skeleton grid */}
         <div className="dashboard-grid">
@@ -55,5 +58,6 @@ export default function Loading() {
         </div>
       </div>
     </div>
+    </>
   );
 }

@@ -1,42 +1,30 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { AlertCircleIcon, SearchIcon, ChevronDownIcon } from "lucide-react";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Badge } from "@/components/ui/badge";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import type { CampaignRow, CampaignStatus } from "@/lib/crm-types";
-import type { StageFilter } from "@/hooks/use-stage-filter";
-import { representativeStatus } from "@/lib/calendar-entities";
-import { getZoneForStatus } from "@/lib/zone-config";
-import { MobileCampaignCard } from "./mobile-campaign-card";
-import { MobileTopBar } from "./mobile-top-bar";
+import { useMemo, useState } from "react";
+import { RefreshCwIcon } from "lucide-react";
 
-/**
- * 모바일 캠페인 목록 뷰 (CEO Monitoring View)
- * - 기존 "진행캠페인 / 업무처리" 듀얼 탭 구조에서
- *   "캠페인 현황" 단일 모니터링 뷰로 간소화되었습니다.
- * - 오너 피드백(2026-07-15): 조합 캠페인(같은 groupId)은 개별 행이 아니라
- *   그룹 카드 1장으로 묶어 표시한다 — 캘린더(buildCalendarEntities)·상세 시트
- *   (campaignRowsToGroupDetailData)와 동일한 그룹 단위 세계관.
- */
+import { CARD_LIST, CampaignCard, CampaignPhoto, CampaignTags, Manwon, SearchHeader, sellerWithRound } from "./mobile-campaign-parts";
+import { PhoneEmpty } from "./mobile-cash-flow-parts";
+import { DailySalesRanking, DailySalesStrip, DailySalesSummary, useDailySales } from "./mobile-daily-sales";
+import { SettlementList, SettlementTotals } from "./mobile-settlement-board";
+import { CHIP_ROW, HEADER_BUTTON, SECTION_TITLE, chipClass } from "./mobile-top-bar";
+import { Button } from "@/components/ui/button";
+import { DataLoadError } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useMobilePulse } from "@/hooks/useMobilePulse";
+import { representativeStatus } from "@/lib/calendar-entities";
+import type { CampaignRow, CampaignStatus } from "@/lib/crm-types";
+import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
+
 type MobilePipelineViewProps = {
   campaigns: CampaignRow[];
-  stageFilter: StageFilter;
-  setStageFilter: (filter: StageFilter) => void;
-  /**
-   * @deprecated 캠페인 단위 카운트 — 그룹 단위 표시와 어긋나므로 더 이상 사용하지
-   * 않는다. 상단 영업/진행/정산 카운트는 뷰 내부에서 그룹 엔티티 기준으로 계산한다.
-   */
-  counts?: Record<StageFilter, number>;
-  isStageLocked?: boolean;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   onOpenCampaign: (campaign: CampaignRow) => void;
-  // Deprecated prop, keeping it optional for type safety if used elsewhere
-  overdueReminders?: number;
 };
 
+/** 조합 캠페인(같은 groupId)은 개별 행이 아니라 한 줄로 묶는다(오너 2026-07-15). 달력·상세 시트와 같은 단위다. */
 export type MobilePipelineEntity = {
   kind: "campaign" | "group";
   /** 렌더/선택 키: 캠페인 id 또는 `group:${groupId}` — 일정탭 ID 규약과 동일. */
@@ -51,6 +39,7 @@ export type MobilePipelineEntity = {
   /** 상세 열기용 실제 멤버 행 (그룹=첫딜 멤버). 합성 행을 밖으로 내보내지 않는다. */
   representative: CampaignRow;
   memberCount: number;
+  memberIds: string[];
 };
 
 /**
@@ -87,6 +76,7 @@ export function buildMobilePipelineEntities(campaigns: CampaignRow[]): MobilePip
         displayRow: campaign,
         representative: campaign,
         memberCount: 1,
+        memberIds: [campaign.id],
       });
       continue;
     }
@@ -132,179 +122,199 @@ export function buildMobilePipelineEntities(campaigns: CampaignRow[]): MobilePip
       },
       representative: first,
       memberCount: sorted.length,
+      memberIds: sorted.map((member) => member.id),
     });
   }
 
   return entities;
 }
 
-type Section = {
-  key: string;
-  title: string;
-  description: string;
-  items: MobilePipelineEntity[];
-};
+type StageTab = "ACTIVE" | "PREPARATION" | "SETTLEMENT" | "COMPLETED";
 
-/** 섹션(판매중/세팅대기/완료) — 머리는 그 섹션 카드 배지(campaignStatusLabels)와 같은 낱말. 귀속은 그룹 대표 상태 기준. */
-function buildActiveSections(entities: MobilePipelineEntity[]): Section[] {
-  return [
-    {
-      key: "selling",
-      title: "판매중",
-      description: "현재 판매가 진행되고 있는 캠페인",
-      items: entities.filter((entity) => entity.status === "ACTIVE"),
-    },
-    {
-      key: "preparation",
-      title: "세팅대기",
-      description: "오픈 대기 및 준비 단계 캠페인",
-      items: entities.filter((entity) => entity.status === "PREPARATION"),
-    },
-    {
-      key: "completed",
-      title: "완료 / 정산대기",
-      description: "판매 종료 후 처리 중인 캠페인",
-      items: entities.filter((entity) =>
-        ["CLOSED", "SETTLEMENT_WAIT", "SETTLEMENT_IN_PROGRESS", "COMPLETED"].includes(entity.status),
-      ),
-    }
-  ].filter((section) => section.items.length > 0);
-}
+/** 탭 이름은 상태 배지와 같은 낱말이다. 「판매마감」은 정산을 앞둔 상태라 정산대기 탭 아래에 둔다. */
+const STAGE_TABS: { id: StageTab; label: string; statuses: CampaignStatus[] }[] = [
+  { id: "ACTIVE", label: "판매중", statuses: ["ACTIVE"] },
+  { id: "PREPARATION", label: "세팅대기", statuses: ["PREPARATION"] },
+  { id: "SETTLEMENT", label: "정산대기", statuses: ["CLOSED", "SETTLEMENT_WAIT", "SETTLEMENT_IN_PROGRESS"] },
+  { id: "COMPLETED", label: "정산완료", statuses: ["COMPLETED"] },
+];
+
+const PAGE_SIZE = 20;
 
 /**
- * 상단 영업/진행/정산 카운트 — 그룹 단위 엔티티 기준(대표 상태의 zone 매핑).
- * crm-dashboard의 stageFilterCounts(SALES/PROGRESS=DEAL_EXECUTION/SETTLEMENT)와
- * 동일한 zone 구획을 쓰되, 분모만 캠페인 행 → 그룹 엔티티로 바꾼다.
+ * 휴대폰 캠페인 현황(오너가 고른 시안 E, 2027-01-02).
+ * 판매중은 「그날 얼마 팔렸고 얼마나 쌓였나」가 먼저이고, 기간은 상세에서 본다.
  */
-export function buildEntityStageCounts(
-  entities: MobilePipelineEntity[],
-): { SALES: number; PROGRESS: number; SETTLEMENT: number } {
-  const counts = { SALES: 0, PROGRESS: 0, SETTLEMENT: 0 };
-  for (const entity of entities) {
-    const zone = getZoneForStatus(entity.status);
-    if (zone === "SALES") counts.SALES += 1;
-    else if (zone === "DEAL_EXECUTION") counts.PROGRESS += 1;
-    else if (zone === "SETTLEMENT") counts.SETTLEMENT += 1;
-  }
-  return counts;
-}
-
-export function MobilePipelineView({
-  campaigns,
-  searchQuery,
-  setSearchQuery,
-  onOpenCampaign,
-}: MobilePipelineViewProps) {
-  const [visibleCount, setVisibleCount] = useState(20);
+export function MobilePipelineView({ campaigns, searchQuery, setSearchQuery, onOpenCampaign }: MobilePipelineViewProps) {
+  const [tab, setTab] = useState<StageTab>("ACTIVE");
+  const pulse = useMobilePulse();
   const entities = useMemo(() => buildMobilePipelineEntities(campaigns), [campaigns]);
-  const sections = useMemo(() => buildActiveSections(entities), [entities]);
-  const stageCounts = useMemo(() => buildEntityStageCounts(entities), [entities]);
-  const isEmpty = sections.length === 0;
-
-  // 전체 엔티티를 일렬로 펼친 후 visibleCount 만큼만 잘라서 보여주도록 합니다.
-  // 섹션 타이틀 유지를 위해, 보여질 목록에 포함된 아이템만 필터링합니다.
-  const flatItems = useMemo(() => sections.flatMap((s) => s.items), [sections]);
-  const visibleItems = new Set(flatItems.slice(0, visibleCount).map((item) => item.key));
-  const hasMore = visibleCount < flatItems.length;
-
-  const visibleSections = sections.map((section) => ({
-    ...section,
-    items: section.items.filter((item) => visibleItems.has(item.key))
-  })).filter((section) => section.items.length > 0);
+  const byTab = useMemo(
+    () =>
+      Object.fromEntries(
+        STAGE_TABS.map(({ id, statuses }) => [id, entities.filter((entity) => statuses.includes(entity.status))]),
+      ) as Record<StageTab, MobilePipelineEntity[]>,
+    [entities],
+  );
+  const sales = useDailySales(byTab.ACTIVE, pulse.data?.daily);
+  const refresh = async () => {
+    // 이미 보이는 숫자가 있으면 실패해도 화면이 그대로라, 말해 주지 않으면 새 숫자로 읽힌다.
+    const result = await pulse.refetch();
+    if (result.isError && sales) toast.error("매출을 새로고침하지 못했습니다.");
+  };
+  const showStrip = tab === "ACTIVE" && sales !== null && sales.hasSales;
 
   return (
-    <div className="mobile-tab-safe-top flex min-h-[calc(100dvh+1px)] flex-1 flex-col gap-4 bg-slate-50/50 px-5 pb-24">
-      {/* 상단바 — 일정탭 카드 디자인 공용 셸(오너 피드백: 3탭 통일).
-          N건 배지·영업/진행/정산 카운트 모두 그룹 단위(엔티티) 기준. */}
-      <MobileTopBar
-        title="캠페인 현황"
-        right={
-          <Badge variant="secondary" className="shrink-0 bg-slate-100 text-slate-600 border border-slate-200">
-            {entities.length}건
-          </Badge>
-        }
-      >
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs tabular-nums text-muted-foreground">
-          <span>
-            영업 <span className="font-semibold text-foreground">{stageCounts.SALES}</span>
-          </span>
-          <span aria-hidden="true" className="text-muted-foreground/40">
-            ·
-          </span>
-          <span>
-            진행 <span className="font-semibold text-foreground">{stageCounts.PROGRESS}</span>
-          </span>
-          <span aria-hidden="true" className="text-muted-foreground/40">
-            ·
-          </span>
-          <span>
-            정산 <span className="font-semibold text-foreground">{stageCounts.SETTLEMENT}</span>
-          </span>
-        </p>
-      </MobileTopBar>
-
-      {/* Search Bar */}
-      <InputGroup className="h-11 rounded-2xl border border-border bg-card shadow-soft-sm transition-[background-color,border-color,box-shadow] focus-within:bg-white focus-within:ring-2 focus-within:ring-focus-ring">
-        <InputGroupAddon>
-          <SearchIcon className="text-slate-400 size-4 ml-1" />
-        </InputGroupAddon>
-        <InputGroupInput
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="캠페인명, 셀러, 거래처 검색..."
-          aria-label="캠페인 검색"
-          className="h-full border-0 text-base focus-visible:ring-0 bg-transparent placeholder:text-slate-400"
-        />
-      </InputGroup>
-
-      {/* List */}
-      {!isEmpty ? (
-        <div className="flex flex-col gap-6 mt-1">
-          {visibleSections.map((section) => (
-            <section key={section.key} className="flex flex-col gap-3">
-              <div className="px-1">
-                <h2 className="text-sm font-bold text-slate-800">{section.title}</h2>
-                <p className="text-[11px] text-slate-500 mt-0.5">{section.description}</p>
-              </div>
-              <div className="flex flex-col gap-3">
-                {section.items.map((entity) => (
-                  <MobileCampaignCard
-                    key={entity.key}
-                    campaign={entity.displayRow}
-                    groupMemberCount={entity.kind === "group" ? entity.memberCount : undefined}
-                    variant="pipeline"
-                    // 그룹 카드는 합성 행이 아니라 실제 첫 멤버 행을 올려보낸다 —
-                    // crm-dashboard가 campaignRowsToGroupDetailData로 그룹 시트를 연다.
-                    onOpen={() => onOpenCampaign(entity.representative)}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
-          {hasMore && (
-            <button
-              onClick={() => setVisibleCount((prev) => prev + 20)}
-              className="mt-2 flex items-center justify-center gap-1.5 rounded-2xl bg-white border border-slate-200 py-3 text-[13px] font-medium text-slate-600 shadow-soft-sm transition-colors duration-150 active:bg-black/[0.06]"
-            >
-              더 보기 <ChevronDownIcon className="size-4 opacity-70" />
+    <div className={cn("min-h-[calc(100dvh+1px)] w-full bg-white", showStrip ? "pb-[calc(env(safe-area-inset-bottom,0px)+12.5rem)]" : "pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]")}>
+      <SearchHeader
+        title="캠페인"
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        searchLabel="캠페인 검색"
+        action={
+          tab === "ACTIVE" && (
+            <button type="button" onClick={() => void refresh()} disabled={pulse.isFetching} aria-label="매출 새로고침" className={HEADER_BUTTON}>
+              <RefreshCwIcon aria-hidden className={cn("size-5", pulse.isFetching && "animate-spin")} />
             </button>
-          )}
-        </div>
-      ) : (
-        <Empty className="border border-border bg-card shadow-soft-sm py-12 rounded-2xl mt-2">
-          <EmptyHeader>
-            <EmptyMedia variant="icon" className="bg-slate-100/50 text-slate-400">
-              <AlertCircleIcon />
-            </EmptyMedia>
-            <EmptyTitle className="text-sm font-semibold text-slate-700">
-              조회된 캠페인 없음
-            </EmptyTitle>
-            <EmptyDescription className="text-xs text-slate-500">
-              검색어를 변경하거나 등록된 캠페인을 확인해주세요.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      )}
+          )
+        }
+      />
+      <div role="group" aria-label="단계" className={CHIP_ROW}>
+        {STAGE_TABS.map((item) => {
+          const active = item.id === tab;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setTab(item.id);
+                window.scrollTo({ top: 0 });
+              }}
+              className={chipClass(active)}
+            >
+              {item.label} <span className="font-medium tabular-nums">{byTab[item.id].length}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="space-y-3.5 px-5">
+        {tab === "ACTIVE" ? (
+          sales ? (
+            <>
+              {sales.hasSales && <DailySalesSummary sales={sales} />}
+              <DailySalesRanking sales={sales} onOpen={onOpenCampaign} />
+              {showStrip && <DailySalesStrip sales={sales} />}
+            </>
+          ) : pulse.isError ? (
+            <DataLoadError title="매출을 불러오지 못했습니다." onRetry={() => void pulse.refetch()} retrying={pulse.isFetching} bordered={false} touch />
+          ) : (
+            <div role="status" aria-busy="true" className="space-y-2.5">
+              <span className="sr-only">불러오는 중</span>
+              {Array.from({ length: 5 }, (_, index) => (
+                <Skeleton key={index} aria-hidden className="h-[84px] w-full rounded-2xl" />
+              ))}
+            </div>
+          )
+        ) : tab === "PREPARATION" ? (
+          <PreparationList entities={byTab.PREPARATION} onOpen={onOpenCampaign} />
+        ) : tab === "SETTLEMENT" ? (
+          <>
+            <SettlementTotals campaigns={campaigns} />
+            <SettlementTab campaigns={campaigns} closed={byTab.SETTLEMENT.filter((entity) => entity.status === "CLOSED")} onOpen={onOpenCampaign} />
+          </>
+        ) : (
+          <SalesList entities={byTab.COMPLETED} empty="정산완료된 캠페인이 없습니다." onOpen={onOpenCampaign} />
+        )}
+      </div>
     </div>
+  );
+}
+
+type ListProps = { entities: MobilePipelineEntity[]; onOpen: (campaign: CampaignRow) => void };
+
+/** 먼저 여는 순서. 날짜는 달력 낱장처럼 오른쪽에 세운다. */
+function PreparationList({ entities, onOpen }: ListProps) {
+  if (entities.length === 0) return <PhoneEmpty>세팅대기 캠페인이 없습니다.</PhoneEmpty>;
+  const order = (entity: MobilePipelineEntity) => (entity.displayRow.periodUnset ? "9999" : entity.displayRow.startDate);
+  return (
+    <ul className={CARD_LIST}>
+      {[...entities]
+        .sort((a, b) => order(a).localeCompare(order(b)))
+        .map((entity) => (
+          <CampaignCard
+            key={entity.key}
+            photo={<CampaignPhoto row={entity.representative} />}
+            name={entity.displayRow.dealName}
+            seller={sellerWithRound(entity.representative)}
+            tags={<CampaignTags campaign={entity.displayRow} isGroup={entity.kind === "group"} />}
+            right={<OpenDate row={entity.displayRow} />}
+            onOpen={() => onOpen(entity.representative)}
+          />
+        ))}
+    </ul>
+  );
+}
+
+function OpenDate({ row }: { row: CampaignRow }) {
+  return (
+    <span className="grid size-11 content-center rounded-xl bg-slate-100 text-center text-foreground">
+      {row.periodUnset ? (
+        <span className="text-[13px] font-semibold">미정</span>
+      ) : (
+        <>
+          <span className="sr-only">오픈 </span>
+          <span className="text-[11px] font-medium leading-[14px] text-slate-600">{Number(row.startDate.slice(5, 7))}월</span>
+          <span className="text-base font-bold leading-[18px] tabular-nums">{Number(row.startDate.slice(8, 10))}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+function SettlementTab({ campaigns, closed, onOpen }: { campaigns: CampaignRow[]; closed: MobilePipelineEntity[]; onOpen: (campaign: CampaignRow) => void }) {
+  return (
+    <>
+      <SettlementList campaigns={campaigns} onOpen={onOpen} />
+      {closed.length > 0 && (
+        <section aria-label="판매마감">
+          <h2 className={cn(SECTION_TITLE, "px-1 pb-2.5 pt-2")}>판매마감</h2>
+          <SalesList entities={closed} empty="" onOpen={onOpen} />
+        </section>
+      )}
+    </>
+  );
+}
+
+/** 최근에 끝난 순서 */
+function SalesList({ entities, empty, onOpen }: ListProps & { empty: string }) {
+  const [visible, setVisible] = useState(PAGE_SIZE);
+  if (entities.length === 0) return <PhoneEmpty>{empty}</PhoneEmpty>;
+  const rows = [...entities].sort((a, b) => b.displayRow.endDate.localeCompare(a.displayRow.endDate));
+  return (
+    <>
+      <ul className={CARD_LIST}>
+        {rows.slice(0, visible).map((entity) => {
+          const amount = entity.displayRow.actualSales;
+          return (
+            <CampaignCard
+              key={entity.key}
+              photo={<CampaignPhoto row={entity.representative} />}
+              value={amount == null ? <span className="text-sm font-semibold text-status-caution-text">총거래액미입력</span> : <Manwon amount={amount} />}
+              name={entity.displayRow.dealName}
+              seller={sellerWithRound(entity.representative)}
+              tags={<CampaignTags campaign={entity.displayRow} isGroup={entity.kind === "group"} />}
+              onOpen={() => onOpen(entity.representative)}
+            />
+          );
+        })}
+      </ul>
+      {visible < rows.length && (
+        <Button type="button" variant="outline" className="h-11 w-full rounded-xl text-sm" onClick={() => setVisible((count) => count + PAGE_SIZE)}>
+          더 보기
+        </Button>
+      )}
+    </>
   );
 }

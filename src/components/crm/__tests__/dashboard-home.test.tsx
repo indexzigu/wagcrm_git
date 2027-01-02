@@ -7,10 +7,6 @@ import { DashboardHome, formatAxisWon } from "../dashboard-home";
 import type { DesktopDashboardData } from "@/lib/desktop-dashboard";
 import { buildTaxableRevenueTracker } from "@/lib/taxable-revenue-tracker";
 import type { OrderWorkSummary } from "@/lib/order-converter/order-work";
-import {
-  DASHBOARD_SCOPE_CAPTION,
-  DASHBOARD_YTD_SCOPE_CAPTION,
-} from "@/lib/dashboard-scope";
 
 vi.mock("recharts", () => ({
   ComposedChart: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -472,9 +468,7 @@ describe("DashboardHome", () => {
     const stack = container.querySelector("main > div.space-y-6")!;
     expect(stack.firstElementChild?.getAttribute("data-band")).toBe("kpi-strip");
     expect(container.textContent).not.toContain("드랍 캠페인 제외");
-    // 히어로 짧은 캡션 두 개(모바일 히어로가 여전히 쓴다)도 데스크톱에는 없다.
-    expect(container.textContent).not.toContain(DASHBOARD_SCOPE_CAPTION);
-    expect(container.textContent).not.toContain(DASHBOARD_YTD_SCOPE_CAPTION);
+    expect(container.textContent).not.toContain("드랍 제외");
   });
 
   it("거래액 차트에 범례가 있다 — 계열을 색만으로 가르지 않는다", () => {

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MobileHomePulseCard } from "../mobile-home-pulse-card";
+import { MobileHomeSalesCard, MobileHomeTopCampaigns } from "../mobile-home-pulse-card";
 import { MobileTodaySummaryBar } from "../mobile-today-summary-bar";
 import type { MobilePulseResponse } from "@/lib/mobile-pulse-data";
 
@@ -19,6 +19,7 @@ function makePulse(overrides: Partial<MobilePulseResponse> = {}): MobilePulseRes
       { campaignId: "camp-4", dealName: "오메가3", sellerName: "바다맘", todayOrders: 1, todayRevenue: 55_000 },
     ],
     fulfillment: { ordered: 12, shipping: 5, completed: 23 },
+    daily: { today: "2026-07-15", truncated: false, campaigns: [] },
     ...overrides,
   };
 }
@@ -43,20 +44,32 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("MobileHomePulseCard (홈 재구성 안 C — 오너 승인 2026-07-15)", () => {
-  it("오늘 판매금액·오늘 주문 2칸 스탯을 렌더한다", async () => {
-    renderWithClient(<MobileHomePulseCard />);
-    await waitFor(() => expect(screen.getByText("오늘 판매금액")).toBeInTheDocument());
-    expect(screen.getByText("₩1,240,000")).toBeInTheDocument();
-    expect(screen.getByText("오늘 주문")).toBeInTheDocument();
-    expect(screen.getByText("8건")).toBeInTheDocument();
+const GOALS = [
+  { label: "이번 달", actual: 42_000_000, target: 100_000_000 },
+  { label: "올해", actual: 480_000_000, target: null },
+];
+const HomePulse = () => (
+  <>
+    <MobileHomeSalesCard goals={GOALS} />
+    <MobileHomeTopCampaigns />
+  </>
+);
+
+describe("홈의 오늘 판매와 잘 팔리는 공구", () => {
+  it("오늘 판매가 만원 단위로, 그 아래 목표까지의 비율이 나온다", async () => {
+    renderWithClient(<HomePulse />);
+    const card = screen.getByRole("region", { name: "판매" });
+    await waitFor(() => expect(card).toHaveTextContent("오늘 판매124만원주문 8건"));
+    expect(card).toHaveTextContent("이번 달 4,200만원목표 1억원의 42%");
+    expect(card).toHaveTextContent("올해 4억 8,000만원목표 미설정");
   });
 
-  it("byCampaign 상위 3건만 딜명·셀러명·오늘 판매금액로 노출한다(4번째 행 제외)", async () => {
-    renderWithClient(<MobileHomePulseCard />);
+  it("byCampaign 상위 3건만 사진 옆에 보이고 누르면 그 캠페인이 열린다", async () => {
+    renderWithClient(<HomePulse />);
     await waitFor(() => expect(screen.getByText("비타민C 앰플")).toBeInTheDocument());
     expect(screen.getByText("하늘맘")).toBeInTheDocument();
-    expect(screen.getByText("₩312,000")).toBeInTheDocument();
+    expect(screen.getByText("비타민C 앰플").closest("li")).toHaveTextContent("31만원");
+    expect(screen.getByText("비타민C 앰플").closest("a")).toHaveAttribute("href", "/pipeline?campaignId=camp-1");
     expect(screen.getByText("콜라겐 젤리")).toBeInTheDocument();
     expect(screen.getByText("유산균 스틱")).toBeInTheDocument();
     // 4번째 캠페인은 상위 3건 밖 — 미노출
@@ -71,16 +84,16 @@ describe("MobileHomePulseCard (홈 재구성 안 C — 오너 승인 2026-07-15)
         ],
       }),
     );
-    renderWithClient(<MobileHomePulseCard />);
-    await waitFor(() => expect(screen.getByText("오늘 판매금액")).toBeInTheDocument());
+    renderWithClient(<HomePulse />);
+    await waitFor(() => expect(screen.getByRole("region", { name: "판매" })).toHaveTextContent("124만원"));
     expect(screen.queryByText("비타민C 앰플")).not.toBeInTheDocument();
     expect(screen.getByText("오늘 들어온 주문이 아직 없습니다")).toBeInTheDocument();
   });
 
   it("마운트 시 1회만 fetch 한다(자동 폴링 금지)", async () => {
     const fetchMock = stubFetch(makePulse());
-    renderWithClient(<MobileHomePulseCard />);
-    await waitFor(() => expect(screen.getByText("오늘 판매금액")).toBeInTheDocument());
+    renderWithClient(<HomePulse />);
+    await waitFor(() => expect(screen.getByRole("region", { name: "판매" })).toHaveTextContent("124만원"));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith("/api/mobile/pulse", { cache: "no-store" });
   });
@@ -89,30 +102,30 @@ describe("MobileHomePulseCard (홈 재구성 안 C — 오너 승인 2026-07-15)
     const fetchMock = stubFetch(makePulse());
     renderWithClient(
       <>
-        <MobileHomePulseCard />
+        <HomePulse />
         <MobileTodaySummaryBar />
       </>,
     );
-    await waitFor(() => expect(screen.getByText("오늘 판매금액")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("region", { name: "판매" })).toHaveTextContent("124만원"));
     await waitFor(() => expect(screen.getByText("배송중")).toBeInTheDocument());
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("새로고침 버튼으로 수동 재조회한다", async () => {
     const fetchMock = stubFetch(makePulse());
-    renderWithClient(<MobileHomePulseCard />);
-    await waitFor(() => expect(screen.getByText("오늘 판매금액")).toBeInTheDocument());
+    renderWithClient(<HomePulse />);
+    await waitFor(() => expect(screen.getByRole("region", { name: "판매" })).toHaveTextContent("124만원"));
 
-    await userEvent.click(screen.getByRole("button", { name: "오늘의 펄스 새로고침" }));
+    await userEvent.click(screen.getByRole("button", { name: "오늘 판매 새로고침" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
 
   it("펄스 실패 시 실패 문구를 명시한다(에러 삼킴 금지)", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500 }));
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    renderWithClient(<MobileHomePulseCard />);
+    renderWithClient(<HomePulse />);
     await waitFor(() => {
-      expect(screen.getByText("오늘의 펄스를 불러오지 못했습니다")).toBeInTheDocument();
+      expect(screen.getByText("오늘 판매를 불러오지 못했습니다")).toBeInTheDocument();
     });
     expect(consoleSpy).toHaveBeenCalled();
     consoleSpy.mockRestore();

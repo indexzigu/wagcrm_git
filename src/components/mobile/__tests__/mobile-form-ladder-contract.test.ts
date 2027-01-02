@@ -305,8 +305,8 @@ describe("모바일 행 여백 — 좌우 24 (오너 결정 2026-07-22, TDS List
       why: "품목별 매출 상세 — 4열 데이터 표와 그 토글 헤더. 24 면 열이 눌리고 헤더만 올리면 표와 어긋난다",
     },
     {
-      file: "mobile-home-risk-card.tsx",
-      why: "홈 리스크 카드 안 점검 줄 — 카드 머리·유형 칩 줄 아래의 보조 목록이라 같은 카드 여백(px-4)에 맞춘다. 24 면 바로 위 칩 줄과 8px 어긋난다(홈 카드는 모두 px-4)",
+      file: "mobile-home-tasks-card.tsx",
+      why: "홈 「확인할 일」 카드 안 줄 — 홈의 카드는 모두 안쪽 여백이 20 이라 24 면 위아래 카드의 글자와 4px 어긋난다",
     },
   ];
 
@@ -378,13 +378,7 @@ describe("모바일 구분선 — 2단 위계", () => {
    */
   const ALLOWED_DIVIDER = /^(slate-100|slate-200\/60)$/;
 
-  const EXCEPTIONS: { file: string; token: string; why: string }[] = [
-    {
-      file: "src/components/mobile/mobile-home-view.tsx",
-      token: "white/10",
-      why: "매출 목표 히어로의 네이비 표면 — 흰 카드가 아니라서 slate 헤어라인이 보이지 않는다(P8 '토큰은 표면 종속')",
-    },
-  ];
+  const EXCEPTIONS: { file: string; token: string; why: string }[] = [];
 
   it("행/섹션 구분선이 2단 위계 밖 토큰을 쓰지 않는다", () => {
     const offenders: string[] = [];

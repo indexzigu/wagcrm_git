@@ -84,6 +84,7 @@ export const CAMPAIGN_DETAIL_INCLUDE = {
   notes: { orderBy: { createdAt: "desc" } },
   checklistItems: { orderBy: [{ status: "asc" }, { sortOrder: "asc" }] },
   settlementItems: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
+  orderCampaign: { select: { thumbnailUrl: true } },
   // ⚠️ `_count` 를 빼지 말 것 — `toCampaignRow` 의 `groupMemberCount`(카드의 조합 그룹
   // 배지 숫자)가 이 값에서만 나온다. 종전 `group: true` 는 스칼라만 실어서, 단건 재조회
   // 응답을 받은 행은 배지 숫자를 **잃었다**(목록 읽기 경로 `dashboard-data.ts` 만
@@ -242,6 +243,7 @@ export const campaignService = {
         // 정산 워크스페이스의 재무 카드가 목록 응답만으로 렌더된다(상세를 다시 조회하지
         // 않는다) — 여기 빠지면 부가 항목이 **조용히 빈 배열**로 내려가 카드가 항목을
         // 통째로 못 보여준다. 행 수가 적고 필드가 작아 egress 영향은 checklistItems 수준이다.
+        orderCampaign: { select: { thumbnailUrl: true } },
         settlementItems: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
         group: true,
       },

@@ -47,7 +47,7 @@ describe("휴대폰 자금 일정", () => {
   it("보낼 줄을 누르면 계좌와 지급 처리가 나오고, 누르면 완료로 저장한다", async () => {
     const user = userEvent.setup();
     render(<MobileCashFlowView data={data} initialTab="schedule" />);
-    await user.click(screen.getByRole("button", { name: /^3\.9.*가상셀러/ }));
+    await user.click(screen.getByRole("button", { name: /가상셀러.*3\.9/ }));
     const sheet = screen.getByRole("dialog");
     expect(sheet).toHaveTextContent("가상은행 000-000");
     await user.click(within(sheet).getByRole("button", { name: "지급 처리" }));
@@ -62,7 +62,7 @@ describe("휴대폰 자금 일정", () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 500 }));
     const user = userEvent.setup();
     render(<MobileCashFlowView data={data} initialTab="schedule" />);
-    await user.click(screen.getByRole("button", { name: /^3\.9.*가상셀러/ }));
+    await user.click(screen.getByRole("button", { name: /가상셀러.*3\.9/ }));
     await user.click(screen.getByRole("button", { name: "지급 처리" }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -93,7 +93,7 @@ describe("휴대폰 자금 일정", () => {
     const { container } = render(<MobileCashFlowView data={toOperatorView(data)} initialTab={tab} />);
     expect(container.textContent).not.toMatch(/잔액|가장 적은 날/);
     expect(screen.queryByRole("group", { name: /카드 사용자/ })).toBeNull();
-    await user.click(screen.getByRole("button", { name: tab === "schedule" ? /^3\.9.*가상셀러/ : /가나상회/ }));
+    await user.click(screen.getByRole("button", { name: tab === "schedule" ? /가상셀러.*3\.9/ : /가나상회/ }));
     const sheet = screen.getByRole("dialog");
     expect(sheet).not.toHaveTextContent(/계좌|가상은행/);
     expect(within(sheet).getAllByRole("button").map((button) => button.textContent)).toEqual(["닫기"]);

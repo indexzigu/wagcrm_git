@@ -1,17 +1,15 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ExternalLinkIcon, SearchIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { CARD_LIST, CampaignCard, Photo } from "./mobile-campaign-parts";
+import { PhoneEmpty } from "./mobile-cash-flow-parts";
 import { snsTypeLabels, type SellerSummary } from "@/lib/crm-types";
 import { formatNumber } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MobileTopBar } from "./mobile-top-bar";
-import { sellerChannelHref, formatSnsHandle } from "@/lib/channel-url";
+import { HomeLink, MobileTopBar, SEARCH_INPUT } from "./mobile-top-bar";
+import { formatSnsHandle } from "@/lib/channel-url";
 import { displayLabel } from "@/lib/display-label";
+import { cn } from "@/lib/utils";
 
 type MobileSellersViewProps = {
   sellers: SellerSummary[];
@@ -44,24 +42,12 @@ export function MobileSellersView({
   linkFilterSlot,
 }: MobileSellersViewProps) {
   return (
-    <section className="mobile-tab-safe-top flex min-h-[calc(100dvh+1px)] flex-1 flex-col gap-4 px-5 pb-24">
-      <MobileTopBar
-        title="셀러 검색"
-        right={
-          // 전체 인원은 아래 집계 줄에 있으므로, 검색·필터로 좁혀졌을 때만 결과 수를 보인다.
-          sellers.length !== totalCount ? (
-            <Badge variant="secondary" className="shrink-0">{sellers.length}명</Badge>
-          ) : null
-        }
-      />
-
-      {linkFilterSlot}
-
-      <InputGroup className="h-11 rounded-2xl border border-border bg-card shadow-soft-sm">
-        <InputGroupAddon>
-          <SearchIcon />
-        </InputGroupAddon>
-        <InputGroupInput
+    <section className="flex min-h-[calc(100dvh+1px)] flex-1 flex-col bg-white pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
+      <MobileTopBar title="셀러" left={<HomeLink />} />
+      <div className="px-5 pt-1.5">
+        <input
+          type="search"
+          enterKeyHint="search"
           value={localQuery}
           onChange={(event) => {
             const value = event.target.value;
@@ -70,96 +56,59 @@ export function MobileSellersView({
           }}
           placeholder="이름, 핸들, 카테고리 검색"
           aria-label="셀러 검색"
-          className="h-full border-0 text-base focus-visible:ring-0"
+          className={SEARCH_INPUT}
         />
-      </InputGroup>
-
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span>전체 {totalCount}명</span>
-        <span>Instagram {instagramCount}</span>
-        <span>YouTube {youtubeCount}</span>
-        <span>X (Twitter) {xCount}</span>
-        <span>캠페인 {totalCampaigns}건</span>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 py-3 text-[13px] tabular-nums text-slate-600">
+          <span className="font-semibold text-foreground">{sellers.length === totalCount ? `전체 ${totalCount}명` : `${totalCount}명 중 ${sellers.length}명`}</span>
+          {instagramCount > 0 && <span>Instagram {instagramCount}</span>}
+          {youtubeCount > 0 && <span>YouTube {youtubeCount}</span>}
+          {xCount > 0 && <span>X {xCount}</span>}
+          <span>캠페인 {totalCampaigns}건</span>
+        </div>
       </div>
 
-      <div className="flex flex-col gap-3">
-        {isLoading ? (
-          Array.from({ length: 3 }).map((_, i) => (
-            <article
-              key={`skeleton-seller-${i}`}
-              className="rounded-2xl border border-border bg-card p-3 shadow-soft-sm space-y-3 animate-pulse"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-2 flex-1">
-                  <Skeleton className="h-4 w-1/2" />
-                  <Skeleton className="h-3 w-1/3" />
-                </div>
-                <Skeleton className="h-5 w-12 rounded-full" />
-              </div>
-              <div className="flex gap-3">
-                <Skeleton className="h-3 w-16" />
-                <Skeleton className="h-3 w-16" />
-                <Skeleton className="h-3 w-16" />
-              </div>
-              <Skeleton className="h-11 w-full rounded-xl" />
-            </article>
-          ))
-        ) : (
-          sellers.map((seller) => (
-            <article
-              key={seller.id}
-              className="rounded-2xl border border-border bg-card p-3 shadow-soft-sm"
-            >
-              <button
-                type="button"
-                onClick={() => onOpenSeller(seller)}
-                // 프레스 틴트 — 카드 하단 "채널 열기" 버튼이 별도 탭 대상이라 카드 scale 대신
-                // 이 영역만 틴트한다(outreach 카드와 동일 패턴, 네거티브 마진 = 레이아웃 불변).
-                className="-m-1.5 flex w-full flex-col gap-2.5 rounded-xl p-1.5 text-left transition-colors duration-150 active:bg-black/[0.06]"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-foreground">
-                      {seller.alias || seller.name}
-                    </div>
-                    <div className="mt-1 truncate text-xs text-muted-foreground">
-                      {formatSnsHandle(seller.snsType, seller.snsHandle)}
-                    </div>
-                  </div>
-                  <Badge variant="outline" className="shrink-0 text-[10px]">
-                    {displayLabel(snsTypeLabels, seller.snsType)}
-                  </Badge>
-                </div>
+      {linkFilterSlot && <div className="px-5 pb-3 empty:hidden">{linkFilterSlot}</div>}
 
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  <span>팔로워 {formatNumber(seller.currentFollowers)}</span>
-                  <span>캠페인 {seller.campaignCount ?? seller.campaigns?.length ?? 0}회</span>
-                  <span className="line-clamp-1">{seller.category || "미분류"}</span>
-                </div>
-              </button>
-
-              {sellerChannelHref(seller) ? (
-                <div className="mt-3">
-                  <Button type="button" variant="outline" size="sm" className="h-11 w-full rounded-xl" asChild>
-                    <a href={sellerChannelHref(seller) ?? undefined} target="_blank" rel="noreferrer">
-                      <ExternalLinkIcon data-icon="inline-start" />
-                      채널 열기
-                    </a>
-                  </Button>
-                </div>
-              ) : null}
-            </article>
-          ))
-        )}
-
-        {!isLoading && sellers.length === 0 ? (
-          <Empty className="border border-border/70 bg-background py-8">
-            <EmptyHeader>
-              <EmptyTitle>조건에 맞는 셀러 없음</EmptyTitle>
-            </EmptyHeader>
-          </Empty>
-        ) : null}
-      </div>
+      {isLoading ? (
+        <div role="status" aria-busy="true" className="space-y-2.5 px-5">
+          <span className="sr-only">불러오는 중</span>
+          {Array.from({ length: 6 }, (_, index) => (
+            <Skeleton key={index} aria-hidden className="h-[70px] w-full rounded-2xl" />
+          ))}
+        </div>
+      ) : sellers.length === 0 ? (
+        <PhoneEmpty>조건에 맞는 셀러 없음</PhoneEmpty>
+      ) : (
+        // 줄을 누르면 셀러 상세가 열린다. 채널은 상세의 계정 이름에서 연다(오너: 인스타그램보다 셀러 정보가 먼저).
+        <ul className={cn(CARD_LIST, "px-5")}>
+          {sellers.map((seller) => {
+            const name = seller.alias || seller.name;
+            return (
+              <CampaignCard
+                key={seller.id}
+                photo={<Photo src={seller.profilePicUrl} name={name} className="size-12 rounded-full text-base" />}
+                name={name}
+                seller={
+                  <>
+                    {formatSnsHandle(seller.snsType, seller.snsHandle)}
+                    <span className="block truncate">
+                      {displayLabel(snsTypeLabels, seller.snsType)} · {seller.category || "미분류"}
+                    </span>
+                  </>
+                }
+                right={
+                  <>
+                    <span className="block text-[15px] font-bold leading-5 tabular-nums text-foreground">{formatNumber(seller.currentFollowers)}</span>
+                    <span className="block text-xs leading-[18px] text-slate-600">팔로워</span>
+                    <span className="block text-xs leading-[18px] tabular-nums text-slate-600">캠페인 {seller.campaignCount ?? seller.campaigns?.length ?? 0}회</span>
+                  </>
+                }
+                onOpen={() => onOpenSeller(seller)}
+              />
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }

@@ -87,7 +87,6 @@ const TARGETS: Record<string, readonly string[]> = {
   "components/crm/story-inbox-grid.tsx": SURFACE_TOKENS,
   "components/crm/approvals/approvals-page-body.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-approvals-view.tsx": SURFACE_TOKENS,
-  "components/mobile/mobile-home-approvals-card.tsx": SURFACE_TOKENS,
   "components/crm/approvals/approval-detail.tsx": SURFACE_TOKENS,
   "app/settings/layout.tsx": SURFACE_TOKENS,
   "components/crm/operations-settings-client.tsx": SURFACE_TOKENS,
@@ -139,15 +138,16 @@ const TARGETS: Record<string, readonly string[]> = {
   "components/crm/seller-er-chart.tsx": SURFACE_TOKENS,
   "components/crm/margin-policy-form.tsx": SURFACE_TOKENS,
   "components/crm/step-metric-card.tsx": SURFACE_TOKENS,
-  // 묶음 3 B — 모바일(아이폰) 콘텐츠 면 전부. 크롬(탭 바·상태바 베일)과 설치 안내 화면은 아래 EXCEPTIONS 에 정확한 개수로.
+  // 묶음 3 B — 모바일(아이폰) 콘텐츠 면 전부. 설치 안내 화면은 아래 EXCEPTIONS 에 정확한 개수로.
   "components/mobile/mobile-bottom-nav.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-standalone-gate.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-calendar-home.tsx": SURFACE_TOKENS,
-  "components/mobile/mobile-campaign-card.tsx": SURFACE_TOKENS,
+  "components/mobile/mobile-campaign-parts.tsx": SURFACE_TOKENS,
+  "components/mobile/mobile-daily-sales.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-campaign-detail-sheet.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-draft-campaign-sheet.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-home-pulse-card.tsx": SURFACE_TOKENS,
-  "components/mobile/mobile-home-risk-card.tsx": SURFACE_TOKENS,
+  "components/mobile/mobile-home-tasks-card.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-cash-flow-parts.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-cash-flow-schedule.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-cash-flow-transactions.tsx": SURFACE_TOKENS,
@@ -155,12 +155,14 @@ const TARGETS: Record<string, readonly string[]> = {
   "components/mobile/mobile-home-cash-card.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-home-view.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-outreach-view.tsx": SURFACE_TOKENS,
+  "components/mobile/mobile-period-bar.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-pipeline-view.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-purchase-order-sheet.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-schedule-calendar.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-schedule-day-list.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-schedule-gap-bars.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-sellers-view.tsx": SURFACE_TOKENS,
+  "components/mobile/mobile-settlement-board.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-settlement-pending-sheet.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-settlement-view.tsx": SURFACE_TOKENS,
   "components/mobile/mobile-sheet-card.tsx": SURFACE_TOKENS,
@@ -180,11 +182,6 @@ const TARGETS: Record<string, readonly string[]> = {
 type Exception = { token: string; cls: string; context: string; count: number; reason: string };
 
 const EXCEPTIONS: Record<string, readonly Exception[]> = {
-  "components/mobile/mobile-bottom-nav.tsx": [
-    { token: "bg-card/", cls: "bg-card/85", context: "fixed inset-x-3", count: 1, reason: "떠 있는 탭 바 — 크롬이라 반투명(콘텐츠가 아래로 비친다). 재질은 nav 자신에만(#192 — 조상에 filter·transform·backdrop-filter 금지)" },
-    { token: "backdrop-blur", cls: "backdrop-blur-xl", context: "fixed inset-x-3", count: 1, reason: "떠 있는 탭 바의 흐림 재질 — 위와 같은 사유" },
-    { token: "backdrop-blur", cls: "backdrop-blur-sm", context: "safe-area-inset-top", count: 1, reason: "스탠드얼론 상태바 베일 — 상태바 아래로 지나가는 콘텐츠를 흐려 시계·배터리 글자를 읽히게 한다" },
-  ],
   "components/mobile/mobile-standalone-gate.tsx": [
     { token: "bg-[#", cls: "bg-[#080B11]", context: "min-h-dvh", count: 1, reason: "설치 안내 다크 화면 — 앱 본문 밖(앱 설치 전 한 번 보는 화면), 브랜드 마크 대비 표(P8 §7)의 기준 바탕" },
     { token: "border-white/", cls: "border-white/10", context: "bg-white/[0.03]", count: 1, reason: "다크 화면 위 안내 상자 테두리 — 흰 카드 토큰은 다크 바탕에서 면·선이 되지 않는다(P8 §5)" },
@@ -201,22 +198,6 @@ const EXCEPTIONS: Record<string, readonly Exception[]> = {
     { token: "bg-white/", cls: "bg-white/10", context: "", count: 2, reason: "진한 청록 거래액 목표 히어로 위 — 흰 카드 토큰·slate 헤어라인은 진한 바탕에서 면·선이 되지 않는다(P8 §5 토큰은 표면 종속) · 진행 막대 홈" },
     { token: "bg-white/", cls: "bg-white/50", context: "", count: 1, reason: "진한 청록 거래액 목표 히어로 위 — 흰 카드 토큰·slate 헤어라인은 진한 바탕에서 면·선이 되지 않는다(P8 §5 토큰은 표면 종속) · 진행 막대 위 기준선" },
     { token: "border-white/", cls: "border-white/10", context: "", count: 2, reason: "진한 청록 거래액 목표 히어로 위 — 흰 카드 토큰·slate 헤어라인은 진한 바탕에서 면·선이 되지 않는다(P8 §5 토큰은 표면 종속) · 칸 사이·지난 달 줄 위 구분선" },
-  ],
-  "components/mobile/mobile-home-view.tsx": [
-    {
-      token: "bg-white/",
-      cls: "bg-white/10",
-      context: "",
-      count: 2,
-      reason: "진한 청록 히어로 위 진행 막대 홈·구분 면 — 흰 카드 토큰은 진한 바탕에서 면이 되지 않는다(P8 §5 토큰은 표면 종속)",
-    },
-    {
-      token: "border-white/",
-      cls: "border-white/10",
-      context: "",
-      count: 1,
-      reason: "진한 청록 히어로 안 구분선 — slate 헤어라인은 진한 바탕에서 보이지 않는다(P8 구분선 2단의 히어로 예외)",
-    },
   ],
   "components/crm/reference-inbox/reference-inbox-client.tsx": [
     {

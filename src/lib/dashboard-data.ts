@@ -117,6 +117,7 @@ export async function getDashboardData(
           // 걸린다) — 이 관계는 pipeline 페이로드에도 함께 실린다. 행 수가 적고 필드가 작아
           // egress 영향은 이미 같은 방식으로 공유되는 checklistItems 수준이다.
           settlementItems: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
+          orderCampaign: { select: { thumbnailUrl: true } },
           group: {
             select: {
               _count: { select: { members: true } },

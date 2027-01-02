@@ -12,6 +12,8 @@ export type MobileCalendarCampaign = {
   dealName: string;
   sellerName: string;
   sellerId: string;
+  sellerImageUrl?: string | null;
+  productImageUrl?: string | null;
   /** CG-3: 조합 캠페인 그룹 — 같은 그룹 멤버는 캘린더에서 충돌로 취급하지 않는다. */
   groupId: string | null;
   groupName: string | null;
@@ -94,7 +96,8 @@ export async function getCalendarMonthCampaigns(
     },
     include: {
       deal: { select: { dealName: true } },
-      seller: { select: { name: true, alias: true } },
+      seller: { select: { name: true, alias: true, profilePicUrl: true } },
+      orderCampaign: { select: { thumbnailUrl: true } },
       group: true,
     },
     orderBy: { startDate: "asc" },
@@ -134,6 +137,8 @@ export async function getCalendarMonthCampaigns(
       dealName: c.deal.dealName,
       sellerName: c.seller.alias || c.seller.name,
       sellerId: c.sellerId,
+      sellerImageUrl: c.seller.profilePicUrl ?? null,
+      productImageUrl: c.orderCampaign?.thumbnailUrl ?? null,
       groupId: c.groupId ?? null,
       groupName: c.group?.name ?? null,
       roundNumber: c.roundNumber ?? null,

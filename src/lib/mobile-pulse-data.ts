@@ -39,6 +39,8 @@ export type PulseCampaignEntry = {
   dealName: string;
   /** 셀러 alias 우선(P2 규칙), 없으면 name */
   sellerName: string;
+  sellerImageUrl?: string | null;
+  productImageUrl?: string | null;
   todayOrders: number;
   todayRevenue: number;
 };
@@ -57,6 +59,16 @@ export type PulseFulfillment = {
   completed: number;
 };
 
+/** 진행중 캠페인의 일별 매출 — 캠페인 현황 화면의 날짜 막대와 그날 순위용. */
+export type PulseDaily = {
+  /** 오늘(KST, YYYY-MM-DD). 기기 시계가 아니라 이 값이 마지막 막대다. */
+  today: string;
+  /** 조회 상한에 걸려 캠페인 초반을 못 읽었다 — 누적을 전 기간으로 말하면 안 된다. */
+  truncated: boolean;
+  /** 네이버 주문이 연결된 캠페인만 있다. 목록에 없으면 「0원」이 아니라 「모름」이다. */
+  campaigns: { campaignId: string; days: [date: string, revenue: number][] }[];
+};
+
 export type MobilePulseResponse = {
   /** 최신 스냅샷 lastCallTime ISO — 스냅샷이 전무하면 null */
   asOf: string | null;
@@ -66,6 +78,7 @@ export type MobilePulseResponse = {
   byCampaign: PulseCampaignEntry[];
   /** 진행중 전 캠페인 배송 진행 상태 합계(배타 3단계) — 상단바 요약용 */
   fulfillment: PulseFulfillment;
+  daily: PulseDaily;
 };
 
 /** computePulse 입력용 매핑 행 (ProductMapping 부분집합) */
@@ -449,8 +462,8 @@ export function computePulse(
     }))
     .sort(
       (a, b) =>
-        b.todayOrders - a.todayOrders ||
         b.todayRevenue - a.todayRevenue ||
+        b.todayOrders - a.todayOrders ||
         a.dealName.localeCompare(b.dealName, "ko"),
     )
     .slice(0, 8);

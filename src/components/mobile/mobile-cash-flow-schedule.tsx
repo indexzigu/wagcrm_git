@@ -3,6 +3,7 @@
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
+import { CARD_LIST, Photo } from "./mobile-campaign-parts";
 import {
   DetailLine,
   DetailSheet,
@@ -60,25 +61,23 @@ export function MobileCashFlowSchedule({ data, query }: { data: CashFlowPageData
         <PhoneEmpty>{query.trim() ? "찾는 거래처가 없습니다" : filter === "unknown" ? "채울 날짜나 금액이 없습니다" : "오갈 돈이 없습니다"}</PhoneEmpty>
       )}
       {groups.map((group) => (
-        <section key={group.key} aria-label={group.label}>
+        <section key={group.key} aria-label={group.label} className="px-5">
           <GroupHead>
             <span>
-              <strong className={cn("font-bold text-slate-700", group.key === "due" && "text-status-urgent-text", group.key === "none" && "text-status-caution-text")}>
+              <strong className={cn("text-base font-bold tracking-tight text-foreground", group.key === "due" && "text-status-urgent-text", group.key === "none" && "text-status-caution-text")}>
                 {group.label}
               </strong>
-              {group.range && ` ${shortDay(group.range.from)} ~ ${shortDay(group.range.to)}`}
+              {group.range && <span className="ml-1.5">{`${shortDay(group.range.from)} ~ ${shortDay(group.range.to)}`}</span>}
             </span>
             {group.balance != null && (
               <span className={cn(group.balance < 0 && "font-semibold text-status-urgent-text")}>주말 잔액 {won(group.balance)}</span>
             )}
           </GroupHead>
-          {group.rows.map((item) => (
-            <Row
-              key={item.key}
-              row={item}
-              onOpen={() => setPicked({ row: item, open: true })}
-            />
-          ))}
+          <div className={CARD_LIST}>
+            {group.rows.map((item) => (
+              <Row key={item.key} row={item} onOpen={() => setPicked({ row: item, open: true })} />
+            ))}
+          </div>
         </section>
       ))}
       {row && (
@@ -112,14 +111,14 @@ function BalanceSummary({ plan, today }: { plan: CashFlowPlan; today: string }) 
       <div className="flex items-end justify-between gap-3">
         <div>
           <span className="block text-xs text-slate-600">통장 잔액</span>
-          <strong className={cn("block text-2xl font-bold leading-[30px] tracking-tight", balance < 0 && "text-status-urgent-text")}>{won(balance)}</strong>
+          <strong className={cn("block text-[22px] font-bold leading-7 tracking-tight", balance < 0 && "text-status-urgent-text")}>{won(balance)}</strong>
         </div>
         {lowest && (
           <div className={cn("text-right", short && "text-status-urgent-text")}>
             <span className={cn("block text-xs", !short && "text-slate-600")}>
               {short ? "모자라는 날" : "가장 적은 날"} · {lowest.date === today ? "오늘" : dayLabel(lowest.date)}
             </span>
-            <strong className="block text-base font-semibold leading-[26px]">{won(lowest.balance)}</strong>
+            <strong className="block text-[15px] font-semibold leading-6">{won(lowest.balance)}</strong>
           </div>
         )}
       </div>
@@ -154,7 +153,7 @@ function BalanceLine({ plan, today }: { plan: CashFlowPlan; today: string }) {
       className="mt-1 block h-[68px] w-full"
     >
       {[
-        { key: "above", y: 0, height: zero, tone: "text-primary" },
+        { key: "above", y: 0, height: zero, tone: "text-foreground" },
         { key: "below", y: zero, height: 68 - zero, tone: "text-status-urgent" },
       ].map(({ key, y, height, tone }) => (
         <g key={key} className={tone} clipPath={`url(#${id}-${key})`}>
@@ -166,7 +165,7 @@ function BalanceLine({ plan, today }: { plan: CashFlowPlan; today: string }) {
         </g>
       ))}
       <line x1={0} x2={WIDTH} y1={zero} y2={zero} className="stroke-slate-200" />
-      <circle cx={points[0][0]} cy={points[0][1]} r={4} strokeWidth={2.5} className={cn("fill-white", values[0] < 0 ? "stroke-status-urgent" : "stroke-primary")} />
+      <circle cx={points[0][0]} cy={points[0][1]} r={4} strokeWidth={2.5} className={cn("fill-white", values[0] < 0 ? "stroke-status-urgent" : "stroke-foreground")} />
       {days.map((day, i) =>
         i === 0 || (weekday(day) === "월" && i > 2 && i < count - 1) ? (
           <text
@@ -174,7 +173,7 @@ function BalanceLine({ plan, today }: { plan: CashFlowPlan; today: string }) {
             x={i === 0 ? 0 : xOf(i)}
             y={64}
             textAnchor={i === 0 ? "start" : "middle"}
-            className={cn("text-[11px]", i === 0 ? "fill-primary font-semibold" : "fill-slate-500")}
+            className={cn("text-[11px]", i === 0 ? "fill-foreground font-semibold" : "fill-slate-500")}
           >
             {i === 0 ? "오늘" : shortDay(day)}
           </text>
@@ -211,28 +210,25 @@ function Row({ row, onOpen }: { row: CashFlowRow; onOpen: () => void }) {
       ? `${shortDay(row.seenInBank)} 통장에 ${row.direction === "in" ? "들어온" : "나간"} 기록`
       : kindText(row);
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={cn("grid min-h-[60px] w-full grid-cols-[50px_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-slate-100 bg-white px-5 py-2 text-left", PRESS, PHONE_FOCUS)}
-    >
-      <span className="leading-[18px] tabular-nums">
+    <button type="button" onClick={onOpen} className={cn("phone-card flex w-full items-center gap-3 py-2.5 pl-3 pr-4 text-left", PRESS, PHONE_FOCUS)}>
+      <Photo name={row.counterparty} className="size-10 rounded-full text-[15px]" />
+      <span className="min-w-0 flex-1">
+        <PhoneAmount amount={row.amount} income={row.direction === "in"} done={row.done} className="block text-left text-base leading-5" />
+        <span className={cn("mt-0.5 block truncate text-[13px] leading-[18px]", row.done ? "text-muted-foreground" : "text-slate-700")}>{row.counterparty}</span>
+        <span className="block truncate text-xs leading-4 text-slate-600">{[status, row.title].filter(Boolean).join(" · ")}</span>
+      </span>
+      <span className="shrink-0 text-right leading-[18px] tabular-nums">
         {row.date ? (
           <>
             <strong className={cn("block text-sm font-semibold", row.overdue ? "text-status-urgent-text" : row.done ? "text-muted-foreground" : "text-foreground")}>
               {shortDay(row.date)}
             </strong>
-            <span className="text-xs text-muted-foreground">{weekday(row.date)}</span>
+            <span className="text-xs text-slate-600">{weekday(row.date)}</span>
           </>
         ) : (
           <strong className="text-sm font-semibold text-status-caution-text">미정</strong>
         )}
       </span>
-      <span className="min-w-0 leading-5">
-        <strong className={cn("block truncate text-[15px] font-semibold", row.done ? "text-muted-foreground" : "text-foreground")}>{row.counterparty}</strong>
-        <span className="block truncate text-xs text-muted-foreground">{[status, row.title].filter(Boolean).join(" · ")}</span>
-      </span>
-      <PhoneAmount amount={row.amount} income={row.direction === "in"} done={row.done} className="text-base" />
     </button>
   );
 }
