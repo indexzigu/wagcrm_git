@@ -65,7 +65,7 @@ describe("MobileSettlementView", () => {
     const onOpenCampaign = vi.fn();
     const target = row("one", { roundNumber: 3, settlementSales: 2_500_000, sellerExpense: 1_500_000 });
     renderView({ campaigns: [target], onOpenCampaign });
-    expect(screen.getByText("쁘띠 오가명 3차")).toBeInTheDocument();
+    expect(screen.getByText("3차").parentElement).toHaveTextContent("쁘띠 오가명 3차");
     expect(screen.getByText("매출총이익").previousSibling).toHaveTextContent("100만원");
     // 자사몰은 입금 칸이 없다 — 공급사 지급과 셀러 지급뿐이다.
     expect(screen.getByText("공급사에 보내기")).toBeInTheDocument();

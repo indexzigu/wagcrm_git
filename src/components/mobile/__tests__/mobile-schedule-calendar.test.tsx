@@ -346,7 +346,7 @@ describe("MobileScheduleDayList", () => {
     expect(screen.getByText("7월 8일 (수)")).toBeInTheDocument();
     expect(screen.getByText("오늘")).toBeInTheDocument();
     expect(screen.getByText("프리미엄 마린콜라겐")).toBeInTheDocument();
-    expect(screen.getByText(/ 2차$/)).toBeInTheDocument();
+    expect(screen.getByText("2차")).toBeInTheDocument();
     // 기간 가운데 날은 막대가 말한다. 시작일과 마감일에만 글자가 붙는다.
     expect(screen.queryByText("진행중")).not.toBeInTheDocument();
     // 배지는 상대를 병기한다 — 자사몰의 두 지급을 가르는 유일한 표기라 전 채널 공통

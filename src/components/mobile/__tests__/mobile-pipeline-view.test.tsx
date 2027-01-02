@@ -103,6 +103,14 @@ describe("buildMobilePipelineEntities — 조합 캠페인 그룹 1카드 병합
     expect(entities[0].memberCount).toBe(1);
   });
 
+  it("판매 중인 멤버가 있으면 나머지가 준비 중이어도 팔리는 묶음이다", () => {
+    const [entity] = buildMobilePipelineEntities([
+      makeCampaign({ id: "a", groupId: "g1", status: "ACTIVE" }),
+      makeCampaign({ id: "b", groupId: "g1", status: "PREPARATION" }),
+    ]);
+    expect(entity).toMatchObject({ status: "PREPARATION", selling: true });
+  });
+
   it("멤버 실매출이 전부 null이면 그룹 실매출도 null을 유지한다", () => {
     const entities = buildMobilePipelineEntities([
       makeCampaign({ id: "a", groupId: "g1", actualSales: null }),

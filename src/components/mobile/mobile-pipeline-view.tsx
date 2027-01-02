@@ -40,6 +40,8 @@ export type MobilePipelineEntity = {
   representative: CampaignRow;
   memberCount: number;
   memberIds: string[];
+  /** 멤버 하나라도 판매 중이다. 대표 상태는 가장 덜 진행된 멤버라, 나머지가 준비 중이면 판매중이 아니다. */
+  selling: boolean;
 };
 
 /**
@@ -77,6 +79,7 @@ export function buildMobilePipelineEntities(campaigns: CampaignRow[]): MobilePip
         representative: campaign,
         memberCount: 1,
         memberIds: [campaign.id],
+        selling: campaign.status === "ACTIVE",
       });
       continue;
     }
@@ -123,6 +126,7 @@ export function buildMobilePipelineEntities(campaigns: CampaignRow[]): MobilePip
       representative: first,
       memberCount: sorted.length,
       memberIds: sorted.map((member) => member.id),
+      selling: sorted.some((member) => member.status === "ACTIVE"),
     });
   }
 
@@ -139,6 +143,10 @@ const STAGE_TABS: { id: StageTab; label: string; statuses: CampaignStatus[] }[] 
   { id: "COMPLETED", label: "정산완료", statuses: ["COMPLETED"] },
 ];
 
+/** 팔리고 있는 묶음은 일부가 준비 중이어도 판매중 탭에 둔다. 빼면 그 매출이 오늘 판매 합계에서 사라진다. */
+const inTab = (entity: MobilePipelineEntity, { id, statuses }: (typeof STAGE_TABS)[number]) =>
+  entity.selling ? id === "ACTIVE" : statuses.includes(entity.status);
+
 const PAGE_SIZE = 20;
 
 /**
@@ -152,7 +160,7 @@ export function MobilePipelineView({ campaigns, searchQuery, setSearchQuery, onO
   const byTab = useMemo(
     () =>
       Object.fromEntries(
-        STAGE_TABS.map(({ id, statuses }) => [id, entities.filter((entity) => statuses.includes(entity.status))]),
+        STAGE_TABS.map((stage) => [stage.id, entities.filter((entity) => inTab(entity, stage))]),
       ) as Record<StageTab, MobilePipelineEntity[]>,
     [entities],
   );

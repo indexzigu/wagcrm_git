@@ -135,6 +135,9 @@ function MobileOutreachCard({
   );
 }
 
+/** 휴대폰에서는 급한 것부터 이만큼만 펼친다. 건수는 전부 센다. */
+const VISIBLE = 5;
+
 const PAGE = "flex min-h-[calc(100dvh+1px)] flex-1 flex-col bg-white pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]";
 
 export function MobileOutreachView({
@@ -147,16 +150,13 @@ export function MobileOutreachView({
 }: MobileOutreachViewProps) {
   const reminderDueTasks = tasks
     .filter((task) => isReminderDue(task))
-    .sort((left, right) => (left.nextReminderAt ?? "").localeCompare(right.nextReminderAt ?? ""))
-    .slice(0, 5);
+    .sort((left, right) => (left.nextReminderAt ?? "").localeCompare(right.nextReminderAt ?? ""));
   const pendingApprovalTasks = tasks
     .filter((task) => isPendingApproval(task))
-    .sort((left, right) => (left.updatedAt ?? left.proposedAt).localeCompare(right.updatedAt ?? right.proposedAt))
-    .slice(0, 5);
+    .sort((left, right) => (left.updatedAt ?? left.proposedAt).localeCompare(right.updatedAt ?? right.proposedAt));
   const responseGapTasks = tasks
     .filter((task) => isAwaitingResponse(task))
-    .filter((task) => !reminderDueTasks.some((reminderTask) => reminderTask.id === task.id))
-    .slice(0, 5);
+    .filter((task) => !reminderDueTasks.some((reminderTask) => reminderTask.id === task.id));
   const visibleCount = reminderDueTasks.length + pendingApprovalTasks.length + responseGapTasks.length;
 
   if (loading) {
@@ -201,7 +201,7 @@ export function MobileOutreachView({
               <section key={group.action}>
                 <h2 className={cn(SECTION_TITLE, "px-1 pb-2.5")}>{group.title}</h2>
                 <ul className={CARD_LIST}>
-                  {group.tasks.map((task) => (
+                  {group.tasks.slice(0, VISIBLE).map((task) => (
                     <MobileOutreachCard
                       key={task.id}
                       task={task}
@@ -213,6 +213,7 @@ export function MobileOutreachView({
                     />
                   ))}
                 </ul>
+                {group.tasks.length > VISIBLE && <p className="px-1 pt-2.5 text-[13px] text-slate-600">급한 {VISIBLE}건만 보입니다. 나머지는 PC에서 확인하세요.</p>}
               </section>
             ),
         )}

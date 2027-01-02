@@ -120,6 +120,18 @@ describe("홈의 오늘 판매와 잘 팔리는 공구", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
 
+  it("새로고침에 실패하면 전 숫자를 오늘 판매로 남겨 두지 않는다", async () => {
+    renderWithClient(<HomePulse />);
+    const card = screen.getByRole("region", { name: "판매" });
+    await waitFor(() => expect(card).toHaveTextContent("124만원"));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500 }));
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await userEvent.click(screen.getByRole("button", { name: "오늘 판매 새로고침" }));
+    await waitFor(() => expect(card).toHaveTextContent("오늘 판매를 불러오지 못했습니다"));
+    expect(card).not.toHaveTextContent("124만원");
+    consoleSpy.mockRestore();
+  });
+
   it("펄스 실패 시 실패 문구를 명시한다(에러 삼킴 금지)", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500 }));
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});

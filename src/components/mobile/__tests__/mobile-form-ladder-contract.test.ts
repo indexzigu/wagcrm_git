@@ -343,27 +343,26 @@ describe("모바일 행 여백 — 좌우 24 (오너 결정 2026-07-22, TDS List
     // 4px 까지 좁힌다. 24 로 완전히 맞추지 않은 이유는 카드 폭 손실(358→342px)이
     // 긴 셀러·딜명의 말줄임을 늘리기 때문 — 20 이면 손실 8px 로 절반이다.
     //
-    // `app/pipeline/loading.tsx` 도 대상이다. 로딩↔본문 높이·여백이 어긋나면 iOS 가
-    // 하단 nav 의 position:fixed 를 스테일 오프셋으로 그리는 회귀(#192)가 재발한다.
-    const targets = [
-      ...listMobileSourceFiles(),
-      join(process.cwd(), "src/app/pipeline/loading.tsx"),
-    ];
-    const offenders: string[] = [];
-
-    for (const file of targets) {
-      const source = stripComments(readFileSync(file, "utf8"));
-      source.split("\n").forEach((line, index) => {
-        if (!line.includes("mobile-tab-safe-top")) return;
-        const pad = line.match(/\bpx-([\d.]+)\b/);
-        if (!pad || pad[1] === "5") return;
-        offenders.push(
-          `${relative(file)}:${index + 1} — px-${pad[1]} — 탭 화면 거터는 px-5(20px)다.`,
-        );
-      });
+    // 화면 머리가 부품 하나(`MobileTopBar`)로 모였으므로, 머리·칩 줄·불러오는 화면의 여백과
+    // 화면 본문의 첫 여백을 함께 본다.
+    const frames = [
+      ["src/components/mobile/mobile-top-bar.tsx", /h-12 items-center px-([\d.]+)/],
+      ["src/components/mobile/mobile-top-bar.tsx", /overflow-x-auto px-([\d.]+)/],
+      ["src/components/crm/phone-loading.tsx", /h-12 items-center px-([\d.]+)/],
+      ["src/components/crm/phone-loading.tsx", /space-y-2\.5 px-([\d.]+)/],
+      ["src/components/mobile/mobile-home-view.tsx", /<main className="space-y-6 px-([\d.]+)/],
+      ["src/components/mobile/mobile-calendar-home.tsx", /gap-3\.5 px-([\d.]+)/],
+      ["src/components/mobile/mobile-pipeline-view.tsx", /space-y-3\.5 px-([\d.]+)/],
+      ["src/components/mobile/mobile-settlement-view.tsx", /<div className="space-y-3\.5 px-([\d.]+)/],
+      ["src/components/mobile/mobile-cash-flow-schedule.tsx", /className="px-([\d.]+)">\s*<GroupHead>/],
+      ["src/components/mobile/mobile-approvals-view.tsx", /space-y-6 px-([\d.]+)/],
+      ["src/components/mobile/mobile-sellers-view.tsx", /cn\(CARD_LIST, "px-([\d.]+)"\)/],
+      ["src/components/mobile/mobile-outreach-view.tsx", /space-y-6 px-([\d.]+)/],
+    ] as const;
+    for (const [file, pattern] of frames) {
+      const found = readFileSync(join(process.cwd(), file), "utf8").match(pattern);
+      expect(found?.[1], `${file} 의 거터를 찾지 못했거나 px-5(20px)가 아니다`).toBe("5");
     }
-
-    expect(offenders).toEqual([]);
   });
 });
 

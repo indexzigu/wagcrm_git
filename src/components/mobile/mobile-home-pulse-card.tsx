@@ -25,7 +25,8 @@ export function MobileHomeSalesCard({ goals }: { goals: HomeGoal[] }) {
   return (
     <section aria-label="판매" className="phone-card relative px-5 pb-4 pt-3.5">
       <h2 className={HERO_LABEL}>오늘 판매</h2>
-      {data ? (
+      {/* 다시 읽기에 실패하면 전 숫자가 남아 있다. 그것을 「오늘」이라고 보이지 않는다. */}
+      {data && !error ? (
         <p className="flex items-end justify-between gap-3">
           <Manwon amount={data.today.revenue} className={HERO_NUMBER} />
           <span className="pb-1 text-[13px] text-slate-600">
@@ -75,8 +76,8 @@ export function MobileHomeSalesCard({ goals }: { goals: HomeGoal[] }) {
 
 /** 오늘 많이 판 공구 셋. 0원인 공구는 판단에 쓸 데가 없어 뺀다. 누르면 그 캠페인 상세가 열린다. */
 export function MobileHomeTopCampaigns() {
-  const { data } = useMobilePulse();
-  if (!data) return null;
+  const { data, error } = useMobilePulse();
+  if (!data || error) return null;
   const top = data.byCampaign.filter((entry) => entry.todayOrders > 0 || entry.todayRevenue > 0).slice(0, 3);
   return (
     <section aria-label="잘 팔리는 공구">

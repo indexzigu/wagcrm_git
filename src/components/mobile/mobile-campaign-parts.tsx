@@ -100,9 +100,18 @@ export function SearchHeader({
   );
 }
 
-/** 셀러 이름과 회차. 같은 셀러가 여러 번 나와도 어느 회차인지 갈린다. */
-export const sellerWithRound = (row: Pick<CampaignRow, "sellerName" | "roundNumber">) =>
-  row.roundNumber ? `${row.sellerName} ${row.roundNumber}차` : row.sellerName;
+/** 셀러 이름과 그 오른쪽의 회차 배지. 같은 셀러가 여러 번 나와도 어느 회차인지 갈린다. */
+export const sellerWithRound = (row: Pick<CampaignRow, "sellerName" | "roundNumber">) => (
+  <>
+    {row.sellerName}
+    {row.roundNumber ? (
+      <>
+        {" "}
+        <span className="rounded-md bg-slate-100 px-1 py-px text-[11px] font-medium text-slate-700">{row.roundNumber}차</span>
+      </>
+    ) : null}
+  </>
+);
 
 /** 캠페인·셀러·거래처 이름으로 찾는다. */
 export function matchesQuery(row: Pick<CampaignRow, "dealName" | "sellerName" | "partnerName">, query: string): boolean {
