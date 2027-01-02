@@ -21,6 +21,7 @@ function makePulse(overrides: Partial<MobilePulseResponse> = {}): MobilePulseRes
       },
     ],
     fulfillment: { ordered: 12, shipping: 5, completed: 23 },
+    daily: { today: "2026-07-15", truncated: false, campaigns: [] },
     ...overrides,
   };
 }

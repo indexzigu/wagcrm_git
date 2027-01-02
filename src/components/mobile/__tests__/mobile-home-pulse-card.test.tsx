@@ -19,6 +19,7 @@ function makePulse(overrides: Partial<MobilePulseResponse> = {}): MobilePulseRes
       { campaignId: "camp-4", dealName: "오메가3", sellerName: "바다맘", todayOrders: 1, todayRevenue: 55_000 },
     ],
     fulfillment: { ordered: 12, shipping: 5, completed: 23 },
+    daily: { today: "2026-07-15", truncated: false, campaigns: [] },
     ...overrides,
   };
 }
