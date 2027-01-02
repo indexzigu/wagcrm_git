@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ExternalLinkIcon, SearchIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { snsTypeLabels, type SellerSummary } from "@/lib/crm-types";
 import { formatNumber } from "@/lib/format";
@@ -48,20 +48,12 @@ export function MobileSellersView({
       <MobileTopBar
         title="셀러 검색"
         right={
-          <Badge variant="secondary" className="shrink-0">
-            {sellers.length}명
-          </Badge>
+          // 전체 인원은 아래 집계 줄에 있으므로, 검색·필터로 좁혀졌을 때만 결과 수를 보인다.
+          sellers.length !== totalCount ? (
+            <Badge variant="secondary" className="shrink-0">{sellers.length}명</Badge>
+          ) : null
         }
-      >
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          연락처와 채널 접근이 필요한 셀러를 빠르게 찾습니다.
-        </p>
-        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span>Instagram {instagramCount}</span>
-          <span>YouTube {youtubeCount}</span>
-          <span>X {xCount}</span>
-        </div>
-      </MobileTopBar>
+      />
 
       {linkFilterSlot}
 
@@ -164,7 +156,6 @@ export function MobileSellersView({
           <Empty className="border border-border/70 bg-background py-8">
             <EmptyHeader>
               <EmptyTitle>조건에 맞는 셀러 없음</EmptyTitle>
-              <EmptyDescription>이름, 핸들, 카테고리로 다시 검색해보세요.</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : null}

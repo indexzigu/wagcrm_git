@@ -3,7 +3,7 @@
 import { AlertCircleIcon, CheckCircle2Icon, Clock3Icon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EntityIdentity } from "@/components/crm/entity-identity";
 import { SellerIdentityInfo } from "@/components/crm/seller-identity-info";
@@ -274,19 +274,18 @@ export function MobileOutreachView({
       <MobileTopBar
         title="영업 확인"
         right={
-          <Badge variant={visibleCount > 0 ? "status-pending" : "secondary"} className="shrink-0">
-            {visibleCount > 0 ? `${visibleCount}건` : "안정"}
-          </Badge>
+          visibleCount > 0 ? (
+            <Badge variant="status-pending" className="shrink-0">{visibleCount}건</Badge>
+          ) : null
         }
       >
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          제안 보드가 아니라 응답·리마인드·전환 판단만 봅니다.
-        </p>
-        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span>{OUTREACH_ATTENTION_LABELS.REMINDER_DUE} {reminderDueTasks.length}건</span>
-          <span>{OUTREACH_ATTENTION_LABELS.PENDING_APPROVAL} {pendingApprovalTasks.length}건</span>
-          <span>{OUTREACH_ATTENTION_LABELS.RESPONSE_GAP} {responseGapTasks.length}건</span>
-        </div>
+        {visibleCount > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>{OUTREACH_ATTENTION_LABELS.REMINDER_DUE} {reminderDueTasks.length}건</span>
+            <span>{OUTREACH_ATTENTION_LABELS.PENDING_APPROVAL} {pendingApprovalTasks.length}건</span>
+            <span>{OUTREACH_ATTENTION_LABELS.RESPONSE_GAP} {responseGapTasks.length}건</span>
+          </div>
+        ) : null}
       </MobileTopBar>
 
       {visibleCount === 0 ? (
@@ -296,7 +295,6 @@ export function MobileOutreachView({
               <CheckCircle2Icon />
             </EmptyMedia>
             <EmptyTitle>지금 확인할 영업 큐 없음</EmptyTitle>
-            <EmptyDescription>리마인드나 전환 판단이 필요한 항목이 생기면 표시됩니다.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : null}
@@ -305,10 +303,7 @@ export function MobileOutreachView({
         <section className="mobile-briefing-section flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <Clock3Icon className="size-4 text-muted-foreground" />
-            <div>
-              <h2 className="text-base font-semibold text-foreground">리마인드 기한</h2>
-              <p className="text-xs text-muted-foreground">다음 연락 여부를 판단해야 하는 제안입니다.</p>
-            </div>
+            <h2 className="text-base font-semibold text-foreground">리마인드 기한</h2>
           </div>
           <div className="flex flex-col gap-3">
             {reminderDueTasks.map((task) => (
@@ -328,10 +323,7 @@ export function MobileOutreachView({
 
       {pendingApprovalTasks.length > 0 ? (
         <section className="mobile-briefing-section flex flex-col gap-3">
-          <div>
             <h2 className="text-base font-semibold text-foreground">캠페인 전환 대기</h2>
-            <p className="text-xs text-muted-foreground">조건이 정리되어 운영 캠페인으로 넘길 후보입니다.</p>
-          </div>
           <div className="flex flex-col gap-3">
             {pendingApprovalTasks.map((task) => (
               <MobileOutreachCard
@@ -352,10 +344,7 @@ export function MobileOutreachView({
         <section className="mobile-briefing-section flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <AlertCircleIcon className="size-4 text-muted-foreground" />
-            <div>
-              <h2 className="text-base font-semibold text-foreground">응답 공백</h2>
-              <p className="text-xs text-muted-foreground">상태가 멈춘 영업 항목입니다.</p>
-            </div>
+            <h2 className="text-base font-semibold text-foreground">응답 공백</h2>
           </div>
           <div className="flex flex-col gap-3">
             {responseGapTasks.map((task) => (

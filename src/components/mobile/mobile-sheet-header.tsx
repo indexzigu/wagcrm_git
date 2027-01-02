@@ -25,11 +25,14 @@ import { cn } from "@/lib/utils";
 export function MobileSheetHeader({
   title,
   description,
+  descriptionHidden = false,
   closeLabel,
   className,
 }: {
   title: string;
   description: string;
+  /** 화면에 이미 보이는 내용이면 낭독용으로만 남긴다 */
+  descriptionHidden?: boolean;
   /** 닫기 칩 aria-label — 시트마다 다르게 준다 */
   closeLabel: string;
   className?: string;
@@ -49,7 +52,7 @@ export function MobileSheetHeader({
           <SheetTitle className="text-lg font-semibold tracking-tight text-foreground">
             {title}
           </SheetTitle>
-          <SheetDescription className="mt-0.5 text-xs text-muted-foreground">
+          <SheetDescription className={descriptionHidden ? "sr-only" : "mt-0.5 text-xs text-muted-foreground"}>
             {description}
           </SheetDescription>
         </div>

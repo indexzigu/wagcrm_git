@@ -202,6 +202,7 @@ export function MobileDraftCampaignSheet({
         <MobileSheetHeader
           title="예비 일정 만들기"
           description="셀러·판매 조건·기간만 정하면 이름과 차수는 자동으로 붙습니다"
+          descriptionHidden
           closeLabel="예비 일정 만들기 닫기"
         />
 
@@ -251,7 +252,7 @@ export function MobileDraftCampaignSheet({
             {selectedSeller ? (
               <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 <CheckIcon aria-hidden="true" className="size-3 text-primary" />
-                {sellerLabel(selectedSeller)} 선택됨
+                선택됨
               </p>
             ) : null}
           </div>
@@ -296,7 +297,7 @@ export function MobileDraftCampaignSheet({
             {selectedDeal ? (
               <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 <CheckIcon aria-hidden="true" className="size-3 text-primary" />
-                {selectedDeal.dealName} 선택됨
+                선택됨
               </p>
             ) : null}
           </div>
