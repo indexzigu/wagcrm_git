@@ -216,16 +216,16 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
                 <span className="flex items-center gap-1.5 min-w-0 max-w-full">
                   <Photo src={row.profilePicUrl} name={displayName} className="mr-1 size-7.5 rounded-full text-xs" />
                   {row.isMonitored && (
-                    <span className="relative flex h-2 w-2 shrink-0">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-status-success opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-status-success"></span>
+                    // 줄마다 깜박이면 목록 전체가 계속 움직인다 — 멈춘 점으로 두고 뜻은 글로도 남긴다.
+                    <span className="size-2 shrink-0 rounded-full bg-status-success">
+                      <span className="sr-only">모니터링 중</span>
                     </span>
                   )}
                   {/* 이름이 먼저다 — 본명 칩은 통째로 들어갈 자리가 없으면 다음 줄로 밀려 숨는다(전체 이름은 툴팁). */}
                   <span className="flex h-4.5 min-w-0 flex-wrap content-start items-center gap-x-1.5 gap-y-2 overflow-hidden">
                     <span className="font-semibold text-slate-900 truncate block max-w-full">{displayName}</span>
                     {row.alias && (
-                      <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-normal truncate max-w-[80px]">
+                      <span className="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-normal truncate max-w-[80px]">
                         {row.name}
                       </span>
                     )}
@@ -235,7 +235,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
                   {isRecentlyRegistered(row.createdAt, Date.now()) && (
                     <span
                       title={`등록 ${NEW_SELLER_WINDOW_DAYS}일 이내`}
-                      className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded font-semibold shrink-0"
+                      className="text-[11px] bg-primary/10 text-primary px-2 py-0.5 rounded font-semibold shrink-0"
                     >
                       신규
                     </span>
@@ -258,7 +258,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
     render: (row) => {
       const targetUrl = sellerChannelHref(row);
       if (!targetUrl) {
-        return <span className="block truncate font-mono text-xs text-slate-600">{formatSnsHandle(row.snsType, row.snsHandle)}</span>;
+        return <span className="block truncate text-xs text-slate-600">{formatSnsHandle(row.snsType, row.snsHandle)}</span>;
       }
       return (
         <a
@@ -267,14 +267,14 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
           title={formatSnsHandle(row.snsType, row.snsHandle)}
-          className="inline-flex max-w-full items-center gap-1.5 text-xs text-slate-600 hover:text-primary hover:underline font-mono overflow-hidden"
+          className="inline-flex max-w-full items-center gap-1.5 text-xs text-slate-600 hover:text-primary hover:underline overflow-hidden"
         >
           {row.snsType === "INSTAGRAM" ? (
             <InstagramIcon className="size-3.5 text-muted-foreground shrink-0" />
           ) : row.snsType === "YOUTUBE" ? (
             <YoutubeIcon className="size-3.5 text-muted-foreground shrink-0" />
           ) : row.snsType === "X" ? (
-            <span className="text-[10px] font-bold text-slate-800 border border-slate-300 px-1 rounded bg-slate-50 mr-0.5 select-none shrink-0">X</span>
+            <span className="text-[11px] font-bold text-slate-800 border border-slate-300 px-1 rounded bg-slate-50 mr-0.5 select-none shrink-0">X</span>
           ) : (
             <SnsIcon snsType={row.snsType} className="size-3.5" />
           )}
@@ -351,11 +351,11 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
             // 과거 진행 0건은 '판정 불가'다 — 0일(=건강)로 취급하지 않는다. 「—」는 건강(할 일 없음)에
             // 쓰므로 판정불가는 낱말로 구분한다(같은 열에서 둘이 같아 보이지 않게).
             // ⚠️ 원인을 "이력 없음"으로 단정하지 않는다 — 미래 시작일뿐인 셀러도 여기로 온다.
-            <span className="text-[10px] text-slate-500">{rhythm.unknownLabel}</span>
+            <span className="text-[11px] text-slate-500">{rhythm.unknownLabel}</span>
           ) : badge ? (
             <span
               className={cn(
-                "inline-flex items-center rounded px-2 py-0.5 text-[10px] font-semibold shrink-0",
+                "inline-flex items-center rounded px-2 py-0.5 text-[11px] font-semibold shrink-0",
                 rhythm.dormantLabel
                   ? "bg-status-caution-bg text-status-caution"
                   : "border border-slate-200 bg-slate-100 text-slate-600",
@@ -424,7 +424,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
       };
 
       return (
-        <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold ${badgeColors[fit] ?? badgeColors.미진행} shrink-0`}>
+        <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${badgeColors[fit] ?? badgeColors.미진행} shrink-0`}>
           {fit}
         </span>
       );

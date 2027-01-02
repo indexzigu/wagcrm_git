@@ -76,7 +76,7 @@ export function DockedPane({
     >
       <div
         className={cn(
-          "flex flex-col overflow-y-auto px-5 py-4 [scrollbar-gutter:stable]",
+          "flex flex-col overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-gutter:stable]",
           sticky ? "sticky top-0 max-h-dvh" : "h-full",
         )}
       >
@@ -86,7 +86,7 @@ export function DockedPane({
         <div className="flex items-start gap-3">
           {photo}
           <div className="min-w-0 flex-1">
-            <h2 className="line-clamp-2 break-keep text-[15px] font-bold leading-5 text-foreground" title={title}>
+            <h2 className="line-clamp-2 text-pretty break-keep text-[15px] font-bold leading-5 text-foreground" title={title}>
               {title}
             </h2>
             {meta ? <div className="mt-0.5 truncate text-xs text-muted-foreground">{meta}</div> : null}
@@ -124,6 +124,7 @@ export function PaneRows({ title, rows }: { title?: string; rows: PaneRow[] }) {
           <div key={row.label} className="flex items-baseline justify-between gap-3 py-1.5 text-[13px]">
             <dt className="shrink-0 text-muted-foreground">{row.label}</dt>
             <dd
+              title={typeof row.value === "string" ? row.value : undefined}
               className={cn(
                 "min-w-0 truncate text-right font-semibold tabular-nums",
                 row.tone === "urgent"

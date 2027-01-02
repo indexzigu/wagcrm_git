@@ -98,7 +98,7 @@ function SettlementStep({
       <span
         aria-hidden="true"
         title={[fullText, date].filter(Boolean).join(" · ")}
-        className={cn("block whitespace-nowrap text-[10px] leading-4 tracking-tight", STEP_TEXT_CLASS[tone])}
+        className={cn("block whitespace-nowrap text-[11px] leading-4 tracking-tight", STEP_TEXT_CLASS[tone])}
       >
         <span className="flex items-center gap-0.5">
           {tone === "done" ? <Check className="size-2.5 shrink-0 text-status-success" strokeWidth={3} /> : null}
@@ -144,7 +144,7 @@ const datePart = (value: string | null | undefined) => {
 const formatMonthDay = (day: string) => day.slice(5).replace("-", ".");
 
 /** 판매 기간 「12.07 ~ 12.23」. 날짜 해석은 종전과 같은 `formatDate`(YY-MM-DD)에 맡기고 연도만 뗀다. */
-const periodText = (campaign: Pick<CampaignRow, "startDate" | "endDate">) =>
+export const periodText = (campaign: Pick<CampaignRow, "startDate" | "endDate">) =>
   [campaign.startDate, campaign.endDate].map((value) => formatDate(value).replace(/^\d{2}-(\d{2})-(\d{2})$/, "$1.$2")).join(" ~ ");
 
 export function SettlementTable({
@@ -238,7 +238,7 @@ export function SettlementTable({
                   <th className="py-3 pl-0.5 pr-2">입금·지급</th>
                   <th className="px-2 py-3 text-right">총거래액</th>
                   <th className="px-2 py-3 text-right">셀러지급액</th>
-                  <th className="px-2 py-3 text-right">영업이익</th>
+                  <th className="pl-2 pr-4 py-3 text-right">영업이익</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -420,15 +420,13 @@ export function SettlementTable({
                       <td className="px-2 py-3 text-right text-[13px] font-semibold tabular-nums text-foreground">
                         {formatCurrency(campaign.actualSales)}
                       </td>
-                      {/* 판매 대행비 = 실제로 나가는 돈 → 자금 방향축. 이 표는 매출·비용·이익
-                          4열이 나란해 열 식별 자체가 과제라 방향색이 일한다(값은 기존 rose-600
-                          과 동일 — 리터럴을 토큰으로 옮긴 것). */}
-                      <td className="px-2 py-3 text-right text-[13px] font-medium tabular-nums text-money-out">
+                      {/* 셀러지급액 — 이 화면에서 빨간 글자는 처리할 돈(지급대기)에만 쓴다. 나가는 돈인지는 머리글이 말한다. */}
+                      <td className="px-2 py-3 text-right text-[13px] font-medium tabular-nums text-foreground">
                         {formatCurrency(campaign.sellerExpense)}
                       </td>
                       {/* 영업이익은 부호를 따른다 — 이전엔 무조건 emerald-600 이라 적자 캠페인도
                           초록으로 떴다. 규칙은 profit-tone SSOT 소유(여기서 삼항을 새로 쓰지 않는다). */}
-                      <td className={`px-2 py-3 text-right text-[13px] font-medium tabular-nums ${(profitTone && PROFIT_TONE_TEXT_DENSE[profitTone]) || ""}`}>
+                      <td className={`pl-2 pr-4 py-3 text-right text-[13px] font-medium tabular-nums ${(profitTone && PROFIT_TONE_TEXT_DENSE[profitTone]) || ""}`}>
                         {formatCurrency(campaign.operatingProfit)}
                       </td>
                     </tr>

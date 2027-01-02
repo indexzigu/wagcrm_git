@@ -678,7 +678,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
           <div className="min-w-0 flex-1">
             <section className="flex flex-col gap-2 py-4">
               <div className="flex items-baseline gap-1.5 px-5">
-                <h2 ref={activeHeadingRef} tabIndex={-1} className="text-base font-semibold text-slate-800 outline-none">정산중 캠페인</h2>
+                <h2 ref={activeHeadingRef} tabIndex={-1} className="text-base font-semibold text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">정산중 캠페인</h2>
                 {loading || reportPending ? null : (
                   <span className="text-sm font-semibold tabular-nums text-muted-foreground">
                     {activeCampaigns.length}건

@@ -191,7 +191,7 @@ function StockTrendIndicator({
   const percent = (change / previous) * 100;
 
   if (change === 0) {
-    return <span className="text-muted-foreground text-[10px]">변동 없음</span>;
+    return <span className="text-muted-foreground text-[11px]">변동 없음</span>;
   }
 
   const isUp = change > 0;
@@ -204,7 +204,7 @@ function StockTrendIndicator({
 
   return (
     <span
-      className={cn("min-w-0 max-w-full truncate whitespace-nowrap text-[10px] font-semibold", colorClass)}
+      className={cn("min-w-0 max-w-full truncate whitespace-nowrap text-[11px] font-semibold", colorClass)}
       title={`${sign} ${diffText}${suffix} ${percentText}`}
     >
       {sign} {diffText}{suffix} <span className="opacity-70">{percentText}</span>
@@ -240,7 +240,7 @@ function Sparkline({ points, months, type }: { points: number[]; months: string[
           <span
             key={m}
             className={cn(
-              "flex-1 text-center text-[8px] leading-none tabular-nums",
+              "flex-1 whitespace-nowrap text-center text-[10px] leading-none tracking-tight xl:text-[11px] tabular-nums",
               isFocus ? "font-bold text-[var(--primary)]" : "text-muted-foreground"
             )}
           >
@@ -356,8 +356,8 @@ function ShortageGridRow({
       <p className="text-xs font-medium text-slate-600 text-left">{formatCurrency(actual)}</p>
       {hasTarget ? (
         <>
-          <span className={`text-[10px] font-semibold text-center ${bandClass}`}>{sign}</span>
-          <span className={`text-[10px] font-semibold text-right ${bandClass}`}>{formatCurrency(absChange)}</span>
+          <span className={`text-[11px] font-semibold text-center ${bandClass}`}>{sign}</span>
+          <span className={`text-[11px] font-semibold text-right ${bandClass}`}>{formatCurrency(absChange)}</span>
         </>
       ) : (
         <>
@@ -963,7 +963,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                         }}
                       />
                     </div>
-                    <span className="w-[36px] shrink-0 text-right text-[10px] tabular-nums text-muted-foreground">
+                    <span className="w-[36px] shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
                       {row.showRate ? ratioText(row.count, row.base) : ""}
                     </span>
                     <span className="w-[32px] shrink-0 text-right text-xs font-semibold text-foreground tabular-nums">

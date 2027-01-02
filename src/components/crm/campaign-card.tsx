@@ -427,7 +427,7 @@ export function CampaignCard({
           ) : null}
           <span
             className={cn(
-              "text-[10px] font-medium flex items-center min-w-0 truncate",
+              "text-[11px] font-medium flex items-center min-w-0 truncate",
               // 기간 미정 준비 카드(T-313)는 「볼 것 없음」 회색이 아니다 — 날짜를 정해야 다음 단계로 간다.
               // 새 색을 들이지 않고 제목과 같은 진한 글자로 올린다(종료 임박 주황과 섞지 않는다).
               campaign.periodUnset && campaign.status === "PREPARATION"
@@ -444,7 +444,7 @@ export function CampaignCard({
           </span>
         </div>
         {hasSignals || settlementProgress ? (
-          <div className="mt-2 rounded-lg bg-slate-50 px-2 py-2">
+          <div className="mt-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {/* 기한 배지 — 지연·오늘을 틴트 색만으로 말하지 않는다(WCAG 1.4.1). 문구가 같은 신호를
                 진다: 오늘이면 날짜 대신 「오늘」, 지났으면 날짜 뒤에 「지연」(압축 문체 「정체 N일」과 같다).
@@ -500,7 +500,7 @@ export function CampaignCard({
               </span>
             ) : null}
             {settlementProgress ? (
-              <div className="min-w-0 flex-1 truncate text-right text-[10px] font-medium text-foreground">
+              <div className="min-w-0 flex-1 truncate text-right text-[11px] font-medium text-foreground">
                 {settlementProgress.next ? `다음 ${settlementProgress.next.label}` : "정산 항목 모두 완료"}
               </div>
             ) : null}
@@ -515,7 +515,7 @@ export function CampaignCard({
                   style={{ width: `${settlementPercent}%` }}
                 />
               </div>
-              <div className="shrink-0 text-[10px] text-muted-foreground">
+              <div className="shrink-0 text-[11px] text-muted-foreground">
                 {settlementProgress.doneCount}/{settlementProgress.totalCount} 완료
               </div>
             </div>

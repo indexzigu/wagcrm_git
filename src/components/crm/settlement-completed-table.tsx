@@ -14,6 +14,7 @@ import {
   settlementTableStyle,
 } from "./settlement-table-layout";
 import { ListSkeleton } from "@/components/crm/list-skeleton";
+import { periodText } from "@/components/crm/settlement-table";
 
 interface SettlementCompletedTableProps {
   campaigns: CampaignRow[];
@@ -123,7 +124,7 @@ export function SettlementCompletedTable({
                   <th className="py-3 pl-2 pr-2">판매 기간</th>
                   <th className="px-2 py-3 text-right">총거래액</th>
                   <th className="px-2 py-3 text-right">셀러지급액</th>
-                  <th className="px-2 py-3 text-right">영업이익</th>
+                  <th className="pl-2 pr-4 py-3 text-right">영업이익</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -188,22 +189,22 @@ export function SettlementCompletedTable({
                         </td>
                       )}
 
-                      <td className="whitespace-nowrap py-3 pl-2 pr-2 tabular-nums text-slate-600">
-                        {formatDate(campaign.startDate)} ~ {formatDate(campaign.endDate)}
+                      <td className="whitespace-nowrap py-3 pl-2 pr-2 tabular-nums text-slate-600" title={`${formatDate(campaign.startDate)} ~ ${formatDate(campaign.endDate)}`}>
+                        {periodText(campaign)}
                       </td>
 
                       <td className="px-2 py-3 text-right text-[13px] font-semibold tabular-nums text-foreground">
                         {formatCurrency(campaign.actualSales)}
                       </td>
 
-                      {/* 셀러지급액 — 실제로 나가는 돈이라 자금 방향축 */}
-                      <td className="px-2 py-3 text-right text-[13px] font-medium tabular-nums text-money-out">
+                      {/* 셀러지급액 — 진행 표와 같은 본문색 */}
+                      <td className="px-2 py-3 text-right text-[13px] font-medium tabular-nums text-foreground">
                         {reportCampaign ? formatCurrency(reportCampaign.sellerPayoutAmount) : "-"}
                       </td>
 
                       {/* 영업이익 — 부호를 따른다(profit-tone SSOT). 이전엔 무조건 emerald-600 이라
                           적자 캠페인도 초록이었고, 그 값(#059669)은 흰 배경 3.77:1 로 AA 미달이었다. */}
-                      <td className={`px-2 py-3 text-right text-[13px] font-medium tabular-nums ${(profitTone && PROFIT_TONE_TEXT_DENSE[profitTone]) || ""}`}>
+                      <td className={`pl-2 pr-4 py-3 text-right text-[13px] font-medium tabular-nums ${(profitTone && PROFIT_TONE_TEXT_DENSE[profitTone]) || ""}`}>
                         {formatCurrency(campaign.operatingProfit)}
                       </td>
                     </tr>

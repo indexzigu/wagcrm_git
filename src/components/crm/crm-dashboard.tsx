@@ -347,7 +347,7 @@ export function CrmDashboard({
     !lockedStageFilter && stageFilter !== "ALL"
       ? `단계 ${stageFilter === "SALES" ? "영업" : stageFilter === "PROGRESS" ? "진행" : "정산"}`
       : null,
-    searchQuery.trim() ? `검색 "${searchQuery.trim().length > 20 ? searchQuery.trim().slice(0, 20) + "..." : searchQuery.trim()}"` : null,
+    searchQuery.trim() ? `검색 "${searchQuery.trim().length > 20 ? searchQuery.trim().slice(0, 20) + "…" : searchQuery.trim()}"` : null,
     teamFilter
       ? `팀 ${(initialData.teams ?? []).find((t) => t.id === teamFilter)?.name ?? teamFilter}`
       : null,
