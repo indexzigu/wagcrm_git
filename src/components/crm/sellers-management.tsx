@@ -41,7 +41,6 @@ import { SellersPanel } from "./sellers-panel";
 import { SellerBulkCreateDialog } from "./seller-bulk-create-dialog";
 import { ReferralNetworkDialog } from "./referral-network-dialog";
 import { SegmentToggle, textTabClass } from "./segment-toggle";
-import { FigureStrip } from "./money-summary-strip";
 import { SellerQuickPane } from "./seller-quick-pane";
 import { Photo } from "@/components/mobile/mobile-campaign-parts";
 import { useWideScreen } from "@/hooks/use-wide-screen";
@@ -223,7 +222,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
                   )}
                   {/* 이름이 먼저다 — 본명 칩은 통째로 들어갈 자리가 없으면 다음 줄로 밀려 숨는다(전체 이름은 툴팁). */}
                   <span className="flex h-4.5 min-w-0 flex-wrap content-start items-center gap-x-1.5 gap-y-2 overflow-hidden">
-                    <span className="font-semibold text-slate-900 truncate block max-w-full">{displayName}</span>
+                    <span className="font-medium text-slate-900 truncate block max-w-full">{displayName}</span>
                     {row.alias && (
                       <span className="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-normal truncate max-w-[80px]">
                         {row.name}
@@ -235,7 +234,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
                   {isRecentlyRegistered(row.createdAt, Date.now()) && (
                     <span
                       title={`등록 ${NEW_SELLER_WINDOW_DAYS}일 이내`}
-                      className="text-[11px] bg-primary/10 text-primary px-2 py-0.5 rounded font-semibold shrink-0"
+                      className="text-[11px] bg-primary/10 text-primary px-2 py-0.5 rounded font-medium shrink-0"
                     >
                       신규
                     </span>
@@ -274,7 +273,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
           ) : row.snsType === "YOUTUBE" ? (
             <YoutubeIcon className="size-3.5 text-muted-foreground shrink-0" />
           ) : row.snsType === "X" ? (
-            <span className="text-[11px] font-bold text-slate-800 border border-slate-300 px-1 rounded bg-slate-50 mr-0.5 select-none shrink-0">X</span>
+            <span className="text-[11px] font-medium text-slate-800 border border-slate-300 px-1 rounded bg-slate-50 mr-0.5 select-none shrink-0">X</span>
           ) : (
             <SnsIcon snsType={row.snsType} className="size-3.5" />
           )}
@@ -355,10 +354,8 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
           ) : badge ? (
             <span
               className={cn(
-                "inline-flex items-center rounded px-2 py-0.5 text-[11px] font-semibold shrink-0",
-                rhythm.dormantLabel
-                  ? "bg-status-caution-bg text-status-caution"
-                  : "border border-slate-200 bg-slate-100 text-slate-600",
+                "text-xs font-medium",
+                rhythm.dormantLabel ? "text-status-caution" : "text-slate-600",
               )}
             >
               {badge}
@@ -417,14 +414,14 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
       // 상세(`app/sellers/[id]/page.tsx` FIT_BADGE)의 미진행도 `border-slate-200` 을 그대로 두므로
       // 두 표면이 어긋나지 않는다. 상태 3종만 무테다(정본의 `border-transparent` 와 같은 결과).
       const badgeColors: Record<string, string> = {
-        추천: "bg-status-success-bg text-status-success",
-        보류: "bg-status-caution-bg text-status-caution",
-        비추천: "bg-status-urgent-bg text-status-urgent-text",
-        미진행: "border border-slate-200 bg-slate-100 text-slate-600",
+        추천: "text-status-success",
+        보류: "text-status-caution",
+        비추천: "text-status-urgent-text",
+        미진행: "text-slate-600",
       };
 
       return (
-        <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${badgeColors[fit] ?? badgeColors.미진행} shrink-0`}>
+        <span className={`inline-flex items-center text-[13px] font-medium ${badgeColors[fit] ?? badgeColors.미진행} shrink-0`}>
           {fit}
         </span>
       );
@@ -497,7 +494,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
         >
           <span
             className={cn(
-              "text-xs font-bold tabular-nums",
+              "text-xs font-medium tabular-nums",
               scoreBand ? SELLER_SCORE_BAND_TEXT[scoreBand] : SELLER_SCORE_BAND_TEXT_UNSET,
               (lowConfidence || staleLabel) &&
                 "cursor-help underline decoration-dotted decoration-slate-400 underline-offset-2",
@@ -915,23 +912,55 @@ export function SellersManagement({
       {/* 이 구획에는 overflow 를 걸지 않는다 — hidden 이면 판 그림자가 잘리고, 스크롤 컨테이너가 생겨
           아래 비교 선택 바의 sticky bottom-0 이 CrmShell 의 실제 스크롤 영역에 붙지 못한다. */}
       <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
-        {/* 채널별 인원은 범주라 색을 받지 않는다(D2, 오너 승인 2026-07-16) — 여기에 플랫폼 색을 넣지 말 것. */}
-        <FigureStrip
-          label="셀러 요약"
-          className="mb-4 shrink-0"
-          groups={[
-            [
-              { key: "total", label: "전체 셀러", value: `${sellers.length}명` },
-              { key: "instagram", label: "Instagram", value: `${sellerStats.instagramCount}명` },
-              { key: "youtube", label: "YouTube", value: `${sellerStats.youtubeCount}명` },
-              ...(sellerStats.xCount > 0 ? [{ key: "x", label: "X (Twitter)", value: `${sellerStats.xCount}명` }] : []),
-              ...(sellerStats.otherCount > 0
-                ? [{ key: "other", label: "그 외 채널", value: `${sellerStats.otherCount}명` }]
-                : []),
-              { key: "campaigns", label: "총 캠페인", value: `${sellerStats.totalCampaigns}건` },
-            ],
-          ]}
-        />
+        {/* 1줄 통계 요약 바 (유리 박스 외부 상단 배치)
+
+            플랫폼별 hue(인스타=emerald · 유튜브=red · X=sky · 총캠페인=amber)를 회수했다 —
+            D2, 오너 승인 2026-07-16. 라벨이 이미 "Instagram:"이라고 말하므로 색은 라벨을 반복할 뿐이고,
+            숫자가 84가 되든 3이 되든 늘 같은 색이라 **색이 값의 함수가 아니었다**(범주는 색을 받지 않는다).
+            게다가 그 4색 중 3개가 12px 본문 대비 AA 미달이었다(emerald-600 3.77 · amber-600 3.19 ·
+            sky-600 4.10 / red-600 4.83만 통과). 회수 대상 slate-800 은 14.63 — 가독성도 같이 개선된다.
+            색은 판단 지점인 AI 점수 밴드(seller-score-band.ts)로 옮겼다. 여기에 hue 를 다시 넣지 말 것.
+
+            `dark:` 분기도 함께 제거했다 — 이 파일의 dark: 는 전부 이 바 안에 있었고, 전부 **발화 불가능**했다:
+            globals.css 의 dark 는 클래스 variant(`&:is(.dark *)`)인데 layout.tsx 의 <html> 에 dark 클래스가
+            없고, ThemeProvider 도 classList 토글도 없다(globals.css 주석도 ".dark는 현재 미사용(확인됨)").
+            회수한 줄을 새로 쓰면서 죽은 분기를 같이 저술할 이유가 없어 뺐다. 레포의 나머지 dark: 는
+            이 작업 범위가 아니다 — 다크모드를 켜게 되면 그때 일괄로 다룰 일이다. */}
+        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-panel-edge bg-card px-4 py-2.5 text-xs text-slate-600 shadow-soft-sm shrink-0 [--font-weight-semibold:650]">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="font-medium">전체 셀러:</span>
+            <span className="font-semibold text-slate-800">{sellers.length}명</span>
+          </div>
+          <span className="hidden md:inline text-slate-200">|</span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="font-medium">Instagram:</span>
+            <span className="font-semibold text-slate-800">{sellerStats.instagramCount}</span>
+          </div>
+          <span className="hidden md:inline text-slate-200">|</span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="font-medium">YouTube:</span>
+            <span className="font-semibold text-slate-800">{sellerStats.youtubeCount}</span>
+          </div>
+          <span className="hidden md:inline text-slate-200">|</span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="font-medium">X (Twitter):</span>
+            <span className="font-semibold text-slate-800">{sellerStats.xCount}</span>
+          </div>
+          {sellerStats.otherCount > 0 ? (
+            <>
+              <span className="hidden md:inline text-slate-200">|</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="font-medium">그 외 채널:</span>
+                <span className="font-semibold text-slate-800">{sellerStats.otherCount}</span>
+              </div>
+            </>
+          ) : null}
+          <span className="hidden md:inline text-slate-200">|</span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="font-medium">총 캠페인:</span>
+            <span className="font-semibold text-slate-800">{sellerStats.totalCampaigns}건</span>
+          </div>
+        </div>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-clip rounded-2xl border border-panel-edge bg-card shadow-ambient">
           {dataSource === "mock" && dataSourceMessage ? (
@@ -1091,7 +1120,7 @@ export function SellersManagement({
           {compareIds.length > 0 && (
             <div className="sticky bottom-0 z-10 flex shrink-0 items-center gap-3 border-t border-border bg-card px-5 py-3 shadow-soft-lg">
               <p role="status" aria-live="polite" className="flex-1 text-[13px] text-slate-700">
-                <span className="font-semibold tabular-nums">{compareIds.length}명 선택</span>
+                <span className="font-medium tabular-nums">{compareIds.length}명 선택</span>
                 <span className="ml-1 text-slate-500">(최대 {SELLER_COMPARE_MAX}명)</span>
                 {compareLimitHit ? (
                   <span className="ml-2 text-status-caution-text">

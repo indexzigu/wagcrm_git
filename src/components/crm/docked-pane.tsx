@@ -86,7 +86,7 @@ export function DockedPane({
         <div className="flex items-start gap-3">
           {photo}
           <div className="min-w-0 flex-1">
-            <h2 className="line-clamp-2 text-pretty break-keep text-[15px] font-bold leading-5 text-foreground" title={title}>
+            <h2 className="line-clamp-2 text-pretty break-keep text-[15px] font-medium leading-5 text-foreground" title={title}>
               {title}
             </h2>
             {meta ? <div className="mt-0.5 truncate text-xs text-muted-foreground">{meta}</div> : null}
@@ -116,7 +116,7 @@ export function PaneFigure({ label, children, className }: { label: string; chil
   return (
     <div className="mt-4">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("text-2xl font-bold leading-8 tracking-tight tabular-nums text-foreground", className)}>{children}</p>
+      <p className={cn("text-2xl font-[600] leading-8 tracking-tight tabular-nums text-foreground", className)}>{children}</p>
     </div>
   );
 }
@@ -127,7 +127,7 @@ export function PaneRows({ title, rows }: { title?: string; rows: PaneRow[] }) {
   if (rows.length === 0) return null;
   return (
     <section className="mt-3">
-      {title ? <h3 className="mb-0.5 text-[13px] font-bold text-foreground">{title}</h3> : null}
+      {title ? <h3 className="mb-0.5 text-[13px] font-medium text-foreground">{title}</h3> : null}
       <dl>
         {rows.map((row) => (
           <div key={row.label} className="flex items-baseline justify-between gap-3 py-1.5 text-[13px]">
@@ -135,7 +135,7 @@ export function PaneRows({ title, rows }: { title?: string; rows: PaneRow[] }) {
             <dd
               title={typeof row.value === "string" ? row.value : undefined}
               className={cn(
-                "min-w-0 truncate text-right font-semibold tabular-nums",
+                "min-w-0 truncate text-right font-medium tabular-nums",
                 row.tone === "urgent"
                   ? "text-status-urgent-text"
                   : row.tone === "caution"

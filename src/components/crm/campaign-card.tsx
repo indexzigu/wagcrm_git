@@ -128,9 +128,9 @@ const urgencySrText: Partial<Record<DateUrgency, string>> = {
 type RenderableActionTone = Exclude<CampaignActionTone, "done">;
 
 const actionToneClass: Record<RenderableActionTone, string> = {
-  overdue: "bg-status-urgent-bg text-status-urgent-text",
-  today: "bg-status-caution-bg text-status-caution",
-  upcoming: "bg-slate-100 text-slate-700",
+  overdue: "text-status-urgent-text",
+  today: "text-status-caution",
+  upcoming: "text-slate-600",
 };
 
 function InstagramIcon({ className }: { className?: string }) {
@@ -288,14 +288,14 @@ export function CampaignCard({
         }
       }}
     >
-      <div className="px-2.5 pb-2.5 pt-2.5">
+      <div className="p-3.5">
         {/* 머리 — 상품명이 한 줄을 다 쓰고(길면 두 줄), 셀러·차수·그룹은 그다음 줄이다.
             한 줄에 몰면 둘 다 잘려 어느 상품인지 알 수 없었다(오너 승인 2027-01-01). */}
         <div className="flex min-w-0 items-start gap-2.5">
         <Photo src={campaign.productImageUrl} name={campaign.dealName} className="size-10 rounded-lg text-sm" />
         <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-start justify-between gap-1">
-          <div className="flex min-w-0 flex-1 items-start gap-1.5 text-[13px] font-semibold leading-5 text-foreground">
+          <div className="flex min-w-0 flex-1 items-start gap-1.5 text-[13px] font-medium leading-5 text-foreground">
             {/* 라이브 도트의 초록은 **오너 확정 예외다(2026-07-16) — 토큰으로 정렬하지 말 것.**
                 정본의 ACTIVE 는 청록(--status-active #0F5F67)라 얼핏 "리터럴이 정본에서 갈라진 것"
                 처럼 보이지만 아니다: 이 도트가 말하는 건 생애주기 등급이 아니라 **"지금 살아 움직인다"**
@@ -380,9 +380,7 @@ export function CampaignCard({
             {campaign.sellerName}
           </span>
           {campaign.roundNumber ? (
-            <Badge variant="secondary" size="compact" className="font-semibold bg-slate-100 text-slate-600 border-none shrink-0">
-              {campaign.roundNumber}차
-            </Badge>
+            <span className="shrink-0">{campaign.roundNumber}차</span>
           ) : null}
           {/* CG-1 그룹 배지(ⓓ): 네이비 틴트 + Boxes. 비인터랙티브 인디케이터(카드 전체가 이미 button). */}
           {campaign.groupId != null ? (
@@ -392,7 +390,7 @@ export function CampaignCard({
                   ? `이 셀러의 조합 그룹 · ${campaign.groupMemberCount}건`
                   : "이 셀러의 조합 그룹"
               }
-              className={`inline-flex shrink-0 items-center gap-0.5 ${badgeSizeClassName.compact} font-semibold bg-primary/10 text-primary`}
+              className={`inline-flex shrink-0 items-center gap-0.5 ${badgeSizeClassName.compact} font-medium bg-primary/10 text-primary`}
             >
               <Boxes className="size-2.5 shrink-0" aria-hidden="true" />
               {typeof campaign.groupMemberCount === "number"
@@ -415,9 +413,7 @@ export function CampaignCard({
           {/* 채널은 범주라 색을 받지 않는다(P8 색 원칙 4) — 손익 리포트가 이미 쓰는 맨
               outline 배지와 같은 형태다. 이 카드에 남은 색은 전부 판단색(지연·정체·
               최저가 위반·총거래액 미입력)이라, 채널색을 걷어내면 그것들이 더 또렷해진다. */}
-          <Badge variant="outline" size="compact" className="shrink-0">
-            {salesChannelLabels[campaign.salesChannel]}
-          </Badge>
+          <span className="shrink-0 text-xs text-muted-foreground">{salesChannelLabels[campaign.salesChannel]}</span>
           {campaign.hasPriceViolation ? (
             <span title={`최저가 위반 판매 조건 ${campaign.violatedDealCount ?? 0}건`}>
               {/* 리터럴 red → status-urgent 변형. mobile-campaign-parts 가 같은 배지에 대해 이미
@@ -434,11 +430,11 @@ export function CampaignCard({
           ) : null}
           <span
             className={cn(
-              "text-[11px] font-medium flex items-center min-w-0 truncate",
+              "text-xs font-medium flex items-center min-w-0 truncate",
               // 기간 미정 준비 카드(T-313)는 「볼 것 없음」 회색이 아니다 — 날짜를 정해야 다음 단계로 간다.
               // 새 색을 들이지 않고 제목과 같은 진한 글자로 올린다(종료 임박 주황과 섞지 않는다).
               campaign.periodUnset && campaign.status === "PREPARATION"
-                ? "text-foreground font-semibold"
+                ? "text-foreground font-medium"
                 : urgencyTextClass[urgency],
             )}
             title={dateRange}
@@ -452,7 +448,7 @@ export function CampaignCard({
         </div>
         {hasSignals || settlementProgress ? (
           <div className="mt-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             {/* 기한 배지 — 지연·오늘을 틴트 색만으로 말하지 않는다(WCAG 1.4.1). 문구가 같은 신호를
                 진다: 오늘이면 날짜 대신 「오늘」, 지났으면 날짜 뒤에 「지연」(압축 문체 「정체 N일」과 같다).
                 `tone !== "done"` 은 타입 좁히기다 — actionToneClass 가 도달 가능한 3개만 갖는 근거. */}
@@ -468,7 +464,7 @@ export function CampaignCard({
                 />
                 <span
                   className={cn(
-                    "text-xs font-bold tabular-nums",
+                    "text-xs font-medium tabular-nums",
                     remaining.isSoon ? "text-status-caution" : "text-foreground",
                   )}
                 >
@@ -479,7 +475,7 @@ export function CampaignCard({
                 </span>
               </span>
             ) : showDue && action.dueDate && action.tone !== "done" ? (
-              <span className={cn("shrink-0", badgeSizeClassName.compact, actionToneClass[action.tone])}>
+              <span className={cn("shrink-0 text-xs font-medium tabular-nums", actionToneClass[action.tone])}>
                 {action.label}{" "}
                 {action.tone === "today" ? "오늘" : formatCampaignActionDate(action.dueDate)}
                 {action.tone === "overdue" ? " 지연" : null}
@@ -490,12 +486,12 @@ export function CampaignCard({
                 (상태 표시 기준 ①) — 조작은 카드 자체(눌러서 패널 열기)가 맡고, 카드가 눌리는 요소라
                 설명창은 달지 않는다(풀이는 패널 「빠진 것」 목록에 있다). */}
             {setupGap ? (
-              <span className={cn("shrink-0", badgeSizeClassName.compact, "text-status-caution bg-status-caution-bg")}>
+              <span className="shrink-0 text-xs font-medium text-status-caution">
                 {setupGap.label}
               </span>
             ) : showStagnant ? (
               /* 정체 = 같은 caution 티어. 일정 앵커가 없는 단계(PROPOSAL 등)에만 남은 약한 신호다. */
-              <span className={cn("shrink-0", badgeSizeClassName.compact, "text-status-caution bg-status-caution-bg")}>
+              <span className="shrink-0 text-xs font-medium text-status-caution">
                 정체 {action.stagnantDays}일
               </span>
             ) : null}

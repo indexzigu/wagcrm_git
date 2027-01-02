@@ -154,8 +154,8 @@ export function SellerSalesTrackCell({
             <span className={cn(TEXT_COLUMN, "flex")}>
               <span
                 className={cn(
-                  "max-w-full truncate rounded px-2 py-0.5 text-[10px] tabular-nums",
-                  dormant ? "bg-status-caution-bg font-semibold text-status-caution" : "bg-slate-100 font-medium text-slate-600",
+                  "max-w-full truncate text-xs tabular-nums",
+                  dormant ? "font-medium text-status-caution" : "font-medium text-slate-600",
                 )}
               >
                 {state}
@@ -186,7 +186,7 @@ export function SellerSalesTrackScale({ now }: { now: Date }) {
           </span>
         ))}
         <span
-          className="absolute top-0 whitespace-nowrap font-bold text-primary"
+          className="absolute top-0 whitespace-nowrap font-medium text-primary"
           style={{ left: `${SALES_TRACK_TODAY_PCT}%` }}
         >
           오늘

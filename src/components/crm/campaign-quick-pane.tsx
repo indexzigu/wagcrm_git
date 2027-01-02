@@ -88,8 +88,8 @@ export function CampaignQuickPane({
         <p
           className={
             action.tone === "overdue"
-              ? "mt-4 text-xl font-bold leading-7 tracking-tight tabular-nums text-status-urgent-text"
-              : "mt-4 text-xl font-bold leading-7 tracking-tight tabular-nums text-foreground"
+              ? "mt-4 text-xl font-[600] leading-7 tracking-tight tabular-nums text-status-urgent-text"
+              : "mt-4 text-xl font-[600] leading-7 tracking-tight tabular-nums text-foreground"
           }
         >
           {action.text}
@@ -107,7 +107,7 @@ export function CampaignQuickPane({
       />
       {gaps.length > 0 ? (
         <section className="mt-3">
-          <h3 className="text-[13px] font-bold text-foreground">빠진 것</h3>
+          <h3 className="text-[13px] font-medium text-foreground">빠진 것</h3>
           <ul>
             {gaps.map((gap) => (
               <li key={gap.key} className="py-1 text-[13px] font-medium text-status-caution-text">

@@ -62,7 +62,7 @@ const STEP_BAR_CLASS: Record<StepTone, string> = {
 
 const STEP_TEXT_CLASS: Record<StepTone, string> = {
   done: "text-slate-600",
-  next: "font-semibold text-primary",
+  next: "font-medium text-primary",
   todo: "text-slate-600",
   na: "text-slate-600",
 };
@@ -222,7 +222,7 @@ export function SettlementTable({
                 <col style={settlementFluidCol(80, docked)} />
               </colgroup>
               <thead>
-                <tr className="border-b border-border bg-muted/60 font-semibold text-muted-foreground">
+                <tr className="border-b border-border text-muted-foreground [&>th]:font-medium">
                   <th className="px-4 py-3 text-center">
                     <input
                       type="checkbox"
@@ -283,7 +283,7 @@ export function SettlementTable({
                         >
                           <Photo src={campaign.productImageUrl} name={campaign.dealName} className="size-7.5 rounded-lg text-xs" />
                           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span className="block w-full truncate text-[13px] font-semibold text-foreground group-hover:underline">
+                          <span className="block w-full truncate text-[13px] font-medium text-foreground group-hover:underline">
                             {campaign.dealName}
                           </span>
                           <span className="flex w-full min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
@@ -418,7 +418,7 @@ export function SettlementTable({
                                  지연 경고를 되살리지도 말 것.** 위 ①②③ 은 여전히 이 칸에 그대로 유효하다. */}
                         </ol>
                       </td>
-                      <td className="px-2 py-3 text-right text-[13px] font-semibold tabular-nums text-foreground">
+                      <td className="px-2 py-3 text-right text-[13px] font-medium tabular-nums text-foreground">
                         {formatCurrency(campaign.actualSales)}
                       </td>
                       {/* 셀러지급액 — 이 화면에서 빨간 글자는 처리할 돈(지급대기)에만 쓴다. 나가는 돈인지는 머리글이 말한다. */}

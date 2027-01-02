@@ -50,16 +50,16 @@ describe("D2: 셀러 화면이 라이브다 (렌더 도달 — 그렙 계약의 
   });
 });
 
-describe("D2: 맨 위 숫자 띠 — 플랫폼별 hue 재유입 금지", () => {
+describe("D2: 스탯바 — 플랫폼별 hue 재유입 금지", () => {
   // 끝 앵커는 스탯바 **다음** 블록(유리 박스 컨테이너)의 클래스다 — 시작 주석과 같은 줄의 단어를
   // 쓰면 구간이 즉시 끝나 빈 문자열이 되고, "hue 없음" 단언이 전부 공허하게 통과한다(실제로 겪음).
-  const statBar = slice(SELLERS, "<FigureStrip", "shadow-ambient");
+  const statBar = slice(SELLERS, "1줄 통계 요약 바", "shadow-ambient");
 
   it("스탯바 구간을 실제로 찾았다", () => {
-    expect(statBar).toContain("Instagram");
-    expect(statBar).toContain("YouTube");
-    expect(statBar).toContain("X (Twitter)");
-    expect(statBar).toContain("총 캠페인");
+    expect(statBar).toContain("Instagram:");
+    expect(statBar).toContain("YouTube:");
+    expect(statBar).toContain("X (Twitter):");
+    expect(statBar).toContain("총 캠페인:");
   });
 
   it.each(["emerald", "sky", "amber", "text-red-", "indigo", "purple", "violet"])(

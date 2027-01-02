@@ -254,7 +254,7 @@ function ExecutionColumn({
         <div className="flex min-h-7 items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <h3 className="truncate text-[12px] font-semibold text-foreground">
+              <h3 className="truncate text-[12px] font-medium text-foreground">
                 {meta.title}
               </h3>
               <span className="inline-flex shrink-0 items-center rounded-full bg-slate-100 pointer-fine:bg-card px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-600">
@@ -263,12 +263,12 @@ function ExecutionColumn({
               {/* 0건은 알려 주는 것이 없어 그리지 않는다 — 있을 때만 제목 줄에 붙인다. */}
               {delayedCount > 0 ? (
                 <span className="shrink-0 text-[11px] text-slate-600">
-                  지연 <span className="font-semibold tabular-nums">{delayedCount}</span>
+                  지연 <span className="font-medium tabular-nums">{delayedCount}</span>
                 </span>
               ) : null}
               {missingSalesCount > 0 ? (
                 <span className="shrink-0 text-[11px] text-slate-600">
-                  미입력 <span className="font-semibold tabular-nums">{missingSalesCount}</span>
+                  미입력 <span className="font-medium tabular-nums">{missingSalesCount}</span>
                 </span>
               ) : null}
             </div>

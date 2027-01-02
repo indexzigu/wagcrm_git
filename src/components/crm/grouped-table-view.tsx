@@ -4,7 +4,6 @@ import { CURRENT_ROW_CLASS } from "./docked-pane";
 import * as React from "react";
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, ChevronDown, ChevronRight } from "lucide-react";
 
-import { badgeSizeClassName } from "@/components/ui/badge";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { getCampaignAction } from "@/lib/campaign-actions";
 import { getTimelineWindow } from "@/lib/campaign-timeline";
@@ -279,7 +278,7 @@ function CampaignLine({
                 title={campaign.sellerName ?? undefined}
                 className={cn(
                   SELLER_CLASS,
-                  "truncate rounded-sm text-left text-[13px] font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
+                  "truncate rounded-sm text-left text-[13px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
                 )}
               >
                 {campaign.sellerName}
@@ -290,14 +289,7 @@ function CampaignLine({
                 {campaign.dealName}
               </span>
               {campaign.roundNumber ? (
-                <span
-                  className={cn(
-                    "inline-flex shrink-0 items-center bg-slate-100 text-slate-600",
-                    badgeSizeClassName.compact,
-                  )}
-                >
-                  {campaign.roundNumber}차
-                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">{campaign.roundNumber}차</span>
               ) : null}
             </div>
           </th>
@@ -371,7 +363,7 @@ export function GroupedTableView({
         onClick={() => cycleSort(field)}
         className={cn(
           "inline-flex h-7 items-center gap-1 rounded-md text-[11px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
-          active ? "font-bold text-foreground" : "font-medium text-muted-foreground",
+          active ? "font-medium text-foreground" : "font-medium text-muted-foreground",
           className,
         )}
       >
@@ -438,20 +430,20 @@ export function GroupedTableView({
           return (
             <tbody key={status}>
               <tr className="h-9">
-                <th scope="rowgroup" className="border-b border-border bg-slate-50 p-0 text-left">
+                <th scope="rowgroup" className="border-b border-border p-0 text-left">
                   <button
                     type="button"
                     aria-expanded={expanded}
                     aria-label={`${title} ${rows.length}건 ${expanded ? "접기" : "펼치기"}`}
                     onClick={() => toggle(status)}
-                    className="ml-2 inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-foreground hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="ml-2 inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     <Chevron className="size-3.5 text-slate-500" aria-hidden="true" />
                     {title}
                     <span className="font-medium tabular-nums text-slate-600">{rows.length}</span>
                   </button>
                 </th>
-                <td key={tableMode} colSpan={span} className="h-9 border-b border-border bg-slate-50 p-0">
+                <td key={tableMode} colSpan={span} className="h-9 border-b border-border p-0">
                   {isTimeline ? <TimelineGroupTrack window={timeline} /> : null}
                 </td>
               </tr>

@@ -40,6 +40,7 @@ import type {
 } from "@/lib/settlement-report";
 import { CrmShell } from "@/components/crm/crm-shell";
 import { SegmentToggle } from "@/components/crm/segment-toggle";
+import { MONEY_DIRECTION_ICON } from "@/lib/money-direction";
 import { MoneySummaryStrip, moneyFlowGroup } from "@/components/crm/money-summary-strip";
 import { SettlementQuickPane } from "@/components/crm/campaign-quick-pane";
 import {
@@ -559,8 +560,8 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
             grossProfit: reportData?.summary.totalMargin ?? null,
           }),
           [
-            { key: "pendingDeposit", label: "입금대기", value: pendingDepositAmount },
-            { key: "pendingPayout", label: "지급대기", value: pendingPayoutAmount, actionable: true },
+            { key: "pendingDeposit", label: "입금대기", value: pendingDepositAmount, icon: MONEY_DIRECTION_ICON.in },
+            { key: "pendingPayout", label: "지급대기", value: pendingPayoutAmount, icon: MONEY_DIRECTION_ICON.out },
           ],
         ]}
       />

@@ -15,7 +15,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
+import { UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 import { TRAY_SURFACE } from "@/lib/depth-tone";
 
 export type SegmentOption<T extends string> = {
@@ -35,12 +35,12 @@ export const textTabClass = (selected: boolean) =>
   cn(
     "inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap border-b-2 text-[13px] transition-colors",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
-    selected ? "border-foreground font-bold text-foreground" : "border-transparent font-medium text-slate-600 hover:text-foreground",
+    selected ? "border-foreground font-medium text-foreground" : "border-transparent font-medium text-slate-600 hover:text-foreground",
   );
 
 export function TabCount({ count, urgent }: { count: number; urgent?: boolean }) {
   return (
-    <span className={cn("text-xs font-semibold tabular-nums", urgent && count > 0 && "text-status-urgent-text")}>{count}</span>
+    <span className={cn("text-xs font-medium tabular-nums", urgent && count > 0 && "text-status-urgent-text")}>{count}</span>
   );
 }
 
@@ -124,8 +124,7 @@ export function SegmentToggle<T extends string>({
         <span
           aria-hidden="true"
           className={cn(
-            SELECTED_TOGGLE,
-            "bg-primary-tint absolute left-1 top-[3px] h-7 w-16 rounded-md",
+            "bg-card shadow-soft-sm absolute left-1 top-[3px] h-7 w-16 rounded-md",
             still
               ? "transition-none"
               : "transition-transform duration-200 ease-[cubic-bezier(.23,1,.32,1)] motion-reduce:transition-none",
@@ -153,7 +152,7 @@ export function SegmentToggle<T extends string>({
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
               slide && "relative w-16 px-0",
               selected
-                ? cn(SELECTED_TOGGLE, slide ? "bg-transparent" : "bg-primary-tint")
+                ? cn("font-medium text-foreground", slide ? "bg-transparent" : "bg-card shadow-soft-sm")
                 : cn(UNSELECTED_TOGGLE, "text-slate-600 hover:text-slate-900")
             )}
           >

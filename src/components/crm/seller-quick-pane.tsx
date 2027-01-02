@@ -81,7 +81,7 @@ export function SellerQuickPane({
       />
       {campaigns.length > 0 ? (
         <section className="mt-3">
-          <h3 className="mb-0.5 text-[13px] font-bold text-foreground">캠페인</h3>
+          <h3 className="mb-0.5 text-[13px] font-medium text-foreground">캠페인</h3>
           <ul>
             {campaigns.slice(0, RECENT_LIMIT).map((campaign) => (
               <li key={campaign.id} className="flex items-baseline justify-between gap-3 py-1.5 text-[13px]">

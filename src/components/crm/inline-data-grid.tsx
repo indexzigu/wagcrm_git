@@ -220,11 +220,11 @@ export function InlineDataGrid<T extends { id: string }>({
         size="xs"
         title={title}
         className={cn(
-          "h-8 rounded-md px-2 text-[11px] font-semibold hover:bg-muted hover:text-foreground transition-colors",
+          "h-8 rounded-md px-2 text-[11px] font-medium hover:bg-muted hover:text-foreground transition-colors",
           // 아랫줄이 있으면 머리글 높이(44px)를 지키려고 버튼만 24px 로 낮춘다.
           column.header?.below && "h-6",
           isSorted
-            ? "text-primary font-bold bg-primary/5"
+            ? "text-primary font-medium bg-primary/5"
             : "text-muted-foreground",
           column.align === "right" && "ml-auto -mr-1",
           column.align === "center" && "mx-auto",
@@ -261,7 +261,7 @@ export function InlineDataGrid<T extends { id: string }>({
             {onDelete ? <col style={{ width: 80 }} /> : null}
           </colgroup>
           <thead>
-            <tr className="border-b border-border bg-muted/60">
+            <tr className="border-b border-border">
               {/* 전체 선택은 두지 않는다 — 비교는 상한(8명)이 있는 고르기라 「전부」가 의미 없다. */}
               {selectable ? (
                 <th className="w-11">
@@ -274,7 +274,7 @@ export function InlineDataGrid<T extends { id: string }>({
                   <th
                     key={column.key}
                     className={cn(
-                      "group relative h-11 px-3 text-[11px] font-semibold text-muted-foreground",
+                      "group relative h-11 px-3 text-[11px] font-medium text-muted-foreground",
                       column.align === "right" && "text-right",
                       column.align === "center" && "text-center",
                       (!column.align || column.align === "left") && "text-left"
