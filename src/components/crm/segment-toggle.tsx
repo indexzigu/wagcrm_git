@@ -15,10 +15,34 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
+import { UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 import { TRAY_SURFACE } from "@/lib/depth-tone";
 
-export type SegmentOption<T extends string> = { value: T; label: string };
+export type SegmentOption<T extends string> = {
+  value: T;
+  label: string;
+  /** 글자 탭 전용 — 이름 뒤 건수. */
+  count?: number;
+  /** 건수가 처리할 일이면(지연) 빨간 숫자. */
+  urgent?: boolean;
+};
+
+/**
+ * 거르기용 글자 탭의 모양(오너 승인 2027-01-02) — 거르기는 글자, 실행은 버튼으로 가른다.
+ * 밑줄·굵기 이중 단서라 색만으로 선택을 말하지 않는다. 켜고 끄는 단추(`aria-pressed`)도 같은 모양을 쓴다.
+ */
+export const textTabClass = (selected: boolean) =>
+  cn(
+    "inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap border-b-2 text-[13px] transition-colors",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
+    selected ? "border-foreground font-medium text-foreground" : "border-transparent font-medium text-slate-600 hover:text-foreground",
+  );
+
+export function TabCount({ count, urgent }: { count: number; urgent?: boolean }) {
+  return (
+    <span className={cn("text-xs font-medium tabular-nums", urgent && count > 0 && "text-status-urgent-text")}>{count}</span>
+  );
+}
 
 /** 무엇으로 바꿨나 — 키보드로 바꿀 때는 화면 전환 효과를 끄는 소비처가 읽는다. */
 export type SegmentChangeSource = "pointer" | "keyboard";
@@ -30,6 +54,7 @@ export function SegmentToggle<T extends string>({
   ariaLabel,
   className,
   slide = false,
+  variant = "segment",
 }: {
   options: ReadonlyArray<SegmentOption<T>>;
   value: T;
@@ -41,6 +66,8 @@ export function SegmentToggle<T extends string>({
    * 화살표 키로 옮길 때는 움직이지 않고 바로 바뀐다.
    */
   slide?: boolean;
+  /** `text` = 거르기용 글자 탭, `segment` = 보기·단위 전환. */
+  variant?: "segment" | "text";
 }) {
   const btnRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const [still, setStill] = React.useState(false);
@@ -87,8 +114,8 @@ export function SegmentToggle<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex h-9 shrink-0 items-center rounded-lg border p-1",
-        TRAY_SURFACE,
+        "inline-flex h-9 shrink-0 items-center",
+        variant === "text" ? "gap-5" : cn("rounded-lg border p-1", TRAY_SURFACE),
         slide && "relative",
         className
       )}
@@ -97,8 +124,7 @@ export function SegmentToggle<T extends string>({
         <span
           aria-hidden="true"
           className={cn(
-            SELECTED_TOGGLE,
-            "bg-primary-tint absolute left-1 top-[3px] h-7 w-16 rounded-md",
+            "bg-card shadow-soft-sm absolute left-1 top-[3px] h-7 w-16 rounded-md",
             still
               ? "transition-none"
               : "transition-transform duration-200 ease-[cubic-bezier(.23,1,.32,1)] motion-reduce:transition-none",
@@ -121,16 +147,22 @@ export function SegmentToggle<T extends string>({
             // Enter·Space 로 누른 click 은 detail 이 0 이다.
             onClick={(e) => change(opt.value, e.detail === 0 ? "keyboard" : "pointer")}
             onKeyDown={(e) => handleKeyDown(e, i)}
-            className={cn(
+            className={variant === "text" ? textTabClass(selected) : cn(
               "h-7 rounded-md px-3 text-xs transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
               slide && "relative w-16 px-0",
               selected
-                ? cn(SELECTED_TOGGLE, slide ? "bg-transparent" : "bg-primary-tint")
+                ? cn("font-medium text-foreground", slide ? "bg-transparent" : "bg-card shadow-soft-sm")
                 : cn(UNSELECTED_TOGGLE, "text-slate-600 hover:text-slate-900")
             )}
           >
             {opt.label}
+            {opt.count !== undefined ? (
+              <>
+                {" "}
+                <TabCount count={opt.count} urgent={opt.urgent} />
+              </>
+            ) : null}
           </button>
         );
       })}

@@ -181,7 +181,7 @@ describe("CrmDashboard view mode switching", () => {
     const { container } = render(
       <CrmDashboard initialData={makeInitialData(sampleCampaigns)} lockedStageFilter="PROGRESS" />,
     );
-    const quick = screen.getByRole("button", { name: /^전체 처리/ });
+    const quick = screen.getByRole("button", { name: /^전체 \d/ });
     const toolbar = quick.parentElement!.parentElement as HTMLElement;
     expect(within(toolbar).getByRole("textbox", { name: "캠페인 검색" })).toBeInTheDocument();
     expect(within(toolbar).getByRole("button", { name: /조합 캠페인/ })).toBeInTheDocument();
@@ -196,7 +196,7 @@ describe("CrmDashboard view mode switching", () => {
   it("/pipeline(진행 고정·칸반): 보기 전환·캠페인 등록은 정확히 한 벌이고 도구줄 안에만 있다", () => {
     mockStageFilter = "PROGRESS";
     render(<CrmDashboard initialData={makeInitialData(sampleCampaigns)} lockedStageFilter="PROGRESS" />);
-    const toolbar = screen.getByRole("button", { name: /^전체 처리/ }).parentElement!.parentElement as HTMLElement;
+    const toolbar = screen.getByRole("button", { name: /^전체 \d/ }).parentElement!.parentElement as HTMLElement;
     const toggles = screen.getAllByRole("radiogroup", { name: "보기 전환" });
     const creates = screen.getAllByRole("button", { name: "캠페인 등록" });
     expect(toggles).toHaveLength(1);
@@ -213,7 +213,7 @@ describe("CrmDashboard view mode switching", () => {
     const { container } = render(
       <CrmDashboard initialData={makeInitialData(sampleCampaigns)} lockedStageFilter="PROGRESS" />,
     );
-    const quick = screen.getByRole("button", { name: /^전체 처리/ });
+    const quick = screen.getByRole("button", { name: /^전체 \d/ });
     const toolbar = quick.parentElement!.parentElement as HTMLElement;
     expect(within(toolbar).getByText("조건에 맞는 캠페인 없음")).toBeInTheDocument();
     expect(within(toolbar).getByRole("button", { name: "필터 초기화" })).toBeInTheDocument();
@@ -287,25 +287,25 @@ describe("CrmDashboard view mode switching", () => {
       const toggle = within(toolbar).getByRole("radiogroup", { name: "보기 전환" });
       expect(toolbar.firstElementChild).toBe(toggle);
       expect(within(toggle).getAllByRole("radio").map((r) => r.textContent)).toEqual(["칸반", "테이블", "타임라인"]);
-      expect(within(toolbar).getAllByRole("button", { name: /^(전체 처리|오늘 처리|지연|총거래액미입력) \d+$/ })).toHaveLength(4);
+      expect(within(toolbar).getAllByRole("button", { name: /^(전체|오늘 처리|지연) \d+$/ })).toHaveLength(3);
       expect(toolbar.lastElementChild!.lastElementChild).toBe(within(toolbar).getByRole("button", { name: "캠페인 등록" }));
       expect(screen.getAllByRole("radiogroup", { name: "보기 전환" })).toHaveLength(1);
       expect(container.querySelector('[data-slot="pipeline-card-head"]')).toBeNull();
       // 칸반의 열을 바꾸는 조작이라 칸반에만 있다.
-      expect(Boolean(within(toolbar).queryByRole("button", { name: "정산 및 종료 캠페인 보기" }))).toBe(view === "kanban");
+      expect(Boolean(within(toolbar).queryByRole("button", { name: "정산·종료 캠페인 보기" }))).toBe(view === "kanban");
     });
 
-    it("칸반도 빠른 필터와 「정산 및 종료」 버튼에 따라 카드가 바뀐다", async () => {
+    it("칸반도 빠른 필터와 「정산·종료」 탭에 따라 카드가 바뀐다", async () => {
       const user = userEvent.setup();
       const done = makeCampaign({ id: "c9", status: "COMPLETED", sellerName: "셀러9", actualSales: 1000 });
       render(board(makeInitialData([...data.campaigns, done])));
       expect(screen.getByText("셀러5")).toBeInTheDocument();
       expect(screen.queryByText("셀러9")).toBeNull();
-      await user.click(screen.getByRole("button", { name: "정산 및 종료 캠페인 보기" }));
+      await user.click(screen.getByRole("button", { name: "정산·종료 캠페인 보기" }));
       expect(screen.getByText("셀러9")).toBeInTheDocument();
       // 열을 통째로 바꾸는 버튼이라, 거르기는 진행 열로 돌아와서 본다.
       expect(screen.queryByText("셀러5")).toBeNull();
-      await user.click(screen.getByRole("button", { name: "진행 중인 캠페인 보기" }));
+      await user.click(screen.getByRole("button", { name: "정산·종료 캠페인 보기", pressed: true }));
       await user.click(screen.getByRole("button", { name: "총거래액미입력 1" }));
       expect(screen.getByText("셀러3")).toBeInTheDocument();
       expect(screen.queryByText("셀러5")).toBeNull();
@@ -325,10 +325,16 @@ describe("CrmDashboard view mode switching", () => {
     it("빠른 필터 결과가 비면 안내와 초기화가 나오고, 초기화하면 줄이 돌아온다", async () => {
       const user = userEvent.setup();
       mockViewMode = "table";
-      render(board(makeInitialData([data.campaigns[1]])));
-      await user.click(screen.getByRole("button", { name: "총거래액미입력 0" }));
+      const { rerender } = render(board());
+      await user.click(screen.getByRole("button", { name: "총거래액미입력 1" }));
+      // 검색이 겹쳐 0건이 돼도, 지금 고른 거르기는 줄에 남아 있어야 되돌릴 수 있다.
+      mockSearchQuery = "존재하지않는검색어";
+      rerender(board());
+      expect(screen.getByRole("button", { name: /^총거래액미입력/ })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByText("필터 조건에 맞는 캠페인 없음")).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "전체 필터 초기화" }));
+      mockSearchQuery = "";
+      rerender(board());
       expect(screen.getByRole("button", { name: "셀러5" })).toBeInTheDocument();
     });
 

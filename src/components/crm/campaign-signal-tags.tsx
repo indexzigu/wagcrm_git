@@ -7,19 +7,19 @@ import { cn } from "@/lib/utils";
 
 // 칸반 카드(`campaign-card.tsx`)와 같은 색 짝이다. 색만으로 말하지 않는다 — 「지연」·「N일 남음」이 글자로 있다.
 const actionToneClass: Record<CampaignActionSummary["tone"], string> = {
-  overdue: "bg-status-urgent-bg text-status-urgent-text",
-  soon: "bg-status-caution-bg text-status-caution",
-  plain: "bg-slate-100 text-slate-700",
+  overdue: "text-status-urgent-text",
+  soon: "text-status-caution",
+  plain: "text-slate-600",
 };
 
 const gapToneClass: Record<CampaignGapTone, string> = {
-  caution: "bg-status-caution-bg text-status-caution",
-  info: "bg-status-info/10 text-status-info",
+  caution: "text-status-caution",
+  info: "text-status-info",
 };
 
 function Tag({ className, children }: { className: string; children: ReactNode }) {
   return (
-    <span className={cn("inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-xs font-medium tabular-nums", className)}>
+    <span className={cn("inline-flex h-5 shrink-0 items-center text-xs font-medium tabular-nums", className)}>
       {children}
     </span>
   );
@@ -44,7 +44,7 @@ export function CampaignSignalTags({ campaign, now }: { campaign: CampaignRow; n
 
   if (!summary && gaps.length === 0 && !showStagnant) return <span className="text-muted-foreground">—</span>;
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-2.5">
       {summary ? <Tag className={actionToneClass[summary.tone]}>{summary.text}</Tag> : null}
       <CampaignGapTags campaign={campaign} now={now} />
       {showStagnant ? <Tag className={gapToneClass.caution}>정체 {action.stagnantDays}일</Tag> : null}

@@ -46,6 +46,8 @@ export interface StageKanbanBoardProps {
   campaigns: CampaignRow[];
   stageFilter: StageFilter;
   onRowOpen: (campaign: CampaignRow) => void;
+  /** 옆 정보 칸에 열려 있는 캠페인. */
+  selectedId?: string;
   onRowDelete: (campaign: CampaignRow) => void;
   onRowDuplicate: (campaign: CampaignRow) => void;
   onStatusChange: (campaignId: string, status: CampaignStatus) => Promise<void>;
@@ -73,6 +75,7 @@ export function StageKanbanBoard({
   campaigns,
   stageFilter,
   onRowOpen,
+  selectedId,
   onRowDelete,
   onRowDuplicate,
   onStatusChange,
@@ -185,6 +188,7 @@ export function StageKanbanBoard({
             zone={zone}
             campaigns={campaignsByZone[zone]}
             onRowOpen={onRowOpen}
+            selectedId={selectedId}
             onRowDelete={onRowDelete}
             onRowDuplicate={onRowDuplicate}
             onAddCampaign={onAddCampaign}

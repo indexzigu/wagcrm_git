@@ -32,7 +32,7 @@ export function moneyFlowGroup(values: {
 
 /** 요약띠의 틀 — 칸을 눌러 쓰는 화면(자금 일정)도 같은 띠로 보이게 나눠 쓴다. */
 export const MONEY_STRIP_CLASS =
-  "flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-panel-edge bg-card px-4 py-2.5 text-xs text-muted-foreground shadow-soft-sm";
+  "flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-panel-edge bg-card px-4 py-2.5 text-xs text-muted-foreground shadow-soft-sm [--font-weight-semibold:650] [--foreground:var(--color-slate-900)]";
 
 /**
  * 화면 위 금액 요약띠 — 정산 관리·판매 관리 공용(애플 UI 리뉴얼 묶음 2).

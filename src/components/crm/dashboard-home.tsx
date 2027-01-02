@@ -34,23 +34,22 @@ import { formatCurrency } from "@/lib/format";
 import {
   resolveGoalBand,
   goalBarWidth,
-  GOAL_BAND_TEXT_ON_NAVY,
-  GOAL_BAND_FILL_ON_NAVY,
-  GOAL_BAND_TEXT_UNSET_ON_NAVY,
+  GOAL_BAND_TEXT_ON_WHITE,
+  GOAL_BAND_TEXT_UNSET_ON_WHITE,
 } from "@/lib/goal-band";
 
 /**
  * WAG CRM 대시보드 — 4줄 구조(2026-11-26 「대시보드 느낌」 되살림)
  *
- * 1줄 data-band="kpi-strip": 진한 청록 목표 판(이번 달 거래액 · 연간 매출 누적 · 지난 두 달) + 흰 지표 2칸
- *   (예상 매출총이익 · 월 환산 캠페인 수). 목표 판만 shadow-soft-lg — 화면의 단일 초점.
+ * 1줄 data-band="kpi-strip": 흰 판 하나에 숫자 네 개(이번 달 거래액 · 연간 매출 누적 · 예상 매출총이익 ·
+ *   월 환산 캠페인 수) + 지난 두 달. 초점은 바탕색이 아니라 첫 칸의 숫자 크기가 만든다(오너 승인 2027-01-02).
  * 2줄 data-band="ops-core": 거래액 추이 차트(왼쪽) · 오늘 처리할 일(오른쪽) — 두 카드 높이가 같다
  *   데이터 점검·최저가 감시는 「오늘 처리할 일」 안에서 펼쳐 본다(따로 카드를 두지 않는다)
  * 3줄 data-band="schedule-row": 일정 커버리지 → 다가올 14일 일정(전폭, 위아래)
  * 4줄 data-band="aux-metrics": 과세기준매출 · 최근 90일 영업 전환(탭 없이 항상 노출)
  *
  * 표면은 전부 `ui/Card` 가 아니라 평범한 요소다 — Card 는 shadow-soft-md + hover 그림자를 주입하고 `cn` 은
- * 그 그림자를 지우지 못해(shadow-none 이 먹지 않았다) 흰 패널이 목표 판과 같은 높이로 떴다. 흰 패널 = PANEL.
+ * 그 그림자를 지우지 못해(shadow-none 이 먹지 않았다) 흰 패널이 제각각의 높이로 떴다. 흰 패널 = PANEL.
  */
 
 /** 흰 패널 표면 — sm 그림자 + 헤어라인(P8 Elevation Ladder: 화면에 여러 개 = sm). */
@@ -83,7 +82,7 @@ function TrendTooltip({
   const marginRate = revenue && revenue > 0 && margin != null ? (margin / revenue) * 100 : null;
   return (
     <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-soft-md text-xs min-w-[150px]">
-      <p className="text-[11px] font-semibold text-primary mb-1">
+      <p className="text-[11px] font-medium text-primary mb-1">
         {label ? `${parseInt(String(label).slice(5), 10)}월` : ""}
       </p>
       {revenue != null && (
@@ -92,7 +91,7 @@ function TrendTooltip({
             <span className="size-2 rounded-[2px]" style={{ backgroundColor: "var(--chart-1)" }} />
             총거래액
           </span>
-          <span className="font-semibold text-foreground tabular-nums">{formatCurrency(revenue)}</span>
+          <span className="font-medium text-foreground tabular-nums">{formatCurrency(revenue)}</span>
         </div>
       )}
       {margin != null && (
@@ -104,13 +103,13 @@ function TrendTooltip({
             />
             매출총이익
           </span>
-          <span className="font-semibold text-foreground tabular-nums">{formatCurrency(margin)}</span>
+          <span className="font-medium text-foreground tabular-nums">{formatCurrency(margin)}</span>
         </div>
       )}
       {marginRate != null && (
         <div className="flex items-center justify-between gap-4 py-0.5 mt-0.5 border-t border-slate-100 pt-1">
           <span className="text-muted-foreground">매출총이익률</span>
-          <span className="font-semibold text-foreground tabular-nums">{marginRate.toFixed(1)}%</span>
+          <span className="font-medium text-foreground tabular-nums">{marginRate.toFixed(1)}%</span>
         </div>
       )}
     </div>
@@ -192,7 +191,7 @@ function StockTrendIndicator({
   const percent = (change / previous) * 100;
 
   if (change === 0) {
-    return <span className="text-muted-foreground text-[10px]">변동 없음</span>;
+    return <span className="text-muted-foreground text-[11px]">변동 없음</span>;
   }
 
   const isUp = change > 0;
@@ -205,7 +204,7 @@ function StockTrendIndicator({
 
   return (
     <span
-      className={cn("min-w-0 max-w-full truncate whitespace-nowrap text-[10px] font-semibold", colorClass)}
+      className={cn("min-w-0 max-w-full truncate whitespace-nowrap text-[11px] font-medium", colorClass)}
       title={`${sign} ${diffText}${suffix} ${percentText}`}
     >
       {sign} {diffText}{suffix} <span className="opacity-70">{percentText}</span>
@@ -241,7 +240,7 @@ function Sparkline({ points, months, type }: { points: number[]; months: string[
           <span
             key={m}
             className={cn(
-              "flex-1 text-center text-[8px] leading-none tabular-nums",
+              "flex-1 whitespace-nowrap text-center text-[10px] leading-none tracking-tight xl:text-[11px] tabular-nums",
               isFocus ? "font-bold text-[var(--primary)]" : "text-muted-foreground"
             )}
           >
@@ -347,18 +346,18 @@ function ShortageGridRow({
   // 서로 다른 규칙을 써서 초과=골드·미달=흐림으로 뒤집혀 있었다 — 조치가 필요한 쪽이
   // 방치해도 되는 쪽보다 흐렸다. 방향은 부호(▲▼)가, 심각도는 밴드 색이 맡는다.
   const band = resolveGoalBand(rateVal);
-  const bandClass = band ? GOAL_BAND_TEXT_ON_NAVY[band] : GOAL_BAND_TEXT_UNSET_ON_NAVY;
+  const bandClass = band ? GOAL_BAND_TEXT_ON_WHITE[band] : GOAL_BAND_TEXT_UNSET_ON_WHITE;
   const sign = isUp ? "▲" : "▼";
   const absChange = Math.abs(change);
 
   return (
     <div className="inline-grid grid-cols-[24px_72px_10px_65px_auto] items-baseline gap-x-1.5">
-      <span className="text-[11px] text-white/60 shrink-0">{monthLabel(monthKey)}</span>
-      <p className="text-xs font-medium text-white/60 text-left">{formatCurrency(actual)}</p>
+      <span className="text-[11px] text-muted-foreground shrink-0">{monthLabel(monthKey)}</span>
+      <p className="text-xs font-medium text-slate-600 text-left">{formatCurrency(actual)}</p>
       {hasTarget ? (
         <>
-          <span className={`text-[10px] font-semibold text-center ${bandClass}`}>{sign}</span>
-          <span className={`text-[10px] font-semibold text-right ${bandClass}`}>{formatCurrency(absChange)}</span>
+          <span className={`text-[11px] font-medium text-center ${bandClass}`}>{sign}</span>
+          <span className={`text-[11px] font-medium text-right ${bandClass}`}>{formatCurrency(absChange)}</span>
         </>
       ) : (
         <>
@@ -447,14 +446,8 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
   const monthBand = resolveGoalBand(monthRate);
   const annualBand = resolveGoalBand(annualRate);
 
-  // 목표 판은 진한 청록 표면이다 — 흰 카드용 색(--status-urgent·primary)은 거기서 대비가 안 나온다(P8 §5).
-  const monthBandTextClass = monthBand ? GOAL_BAND_TEXT_ON_NAVY[monthBand] : GOAL_BAND_TEXT_UNSET_ON_NAVY;
-  const annualBandTextClass = annualBand ? GOAL_BAND_TEXT_ON_NAVY[annualBand] : GOAL_BAND_TEXT_UNSET_ON_NAVY;
-  // 미설정이면 fill 클래스를 아예 주지 않는다(모바일 히어로와 같은 처리). "미설정인데 normal
-  // 색을 칠하고 너비 0으로 가린다"로 두면, 이 클래스가 폭과 분리된 곳에 재사용될 때 되살아난다.
-  const monthFillClass = monthBand ? GOAL_BAND_FILL_ON_NAVY[monthBand] : "";
-  const annualFillClass = annualBand ? GOAL_BAND_FILL_ON_NAVY[annualBand] : "";
-
+  const monthBandTextClass = monthBand ? GOAL_BAND_TEXT_ON_WHITE[monthBand] : GOAL_BAND_TEXT_UNSET_ON_WHITE;
+  const annualBandTextClass = annualBand ? GOAL_BAND_TEXT_ON_WHITE[annualBand] : GOAL_BAND_TEXT_UNSET_ON_WHITE;
   const currentMonthKey = initialData.selectedMonth;
   const year = currentMonthKey.slice(0, 4);
 
@@ -526,31 +519,24 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
       <main className="min-h-full bg-ground px-5 pb-8 pt-5 md:px-8">
         <div className="space-y-6">
           {/* =========================================================================
-             ROW 1: 목표 판(진한 청록) + 흰 지표 2칸 (data-band="kpi-strip")
-             숫자 4개 한 줄 훑기를 유지하되, 왼쪽 두 칸(거래액·연간 누적)만 진한 청록 한 덩어리로
-             묶어 화면의 단일 초점(shadow-soft-lg, 페이지당 1개)으로 띄운다. xl 미만에서는 판과
-             지표가 위아래로 쌓인다(1024~1279 도 정식 배치).
+             ROW 1: 흰 판 하나에 핵심 숫자 네 개 (data-band="kpi-strip"). xl 미만은 두 칸씩 두 줄.
              ========================================================================= */}
           <section
             data-band="kpi-strip"
             aria-label="핵심 실적 요약"
-            className="grid gap-4 items-stretch xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
           >
-            <div
-              data-slot="goal-hero"
-              className="flex flex-col rounded-2xl bg-hero-deep text-white shadow-soft-lg overflow-hidden"
-            >
-              <div className="grid flex-1 grid-cols-1 sm:grid-cols-2">
+            <div data-slot="goal-hero" className={cn(PANEL, "flex flex-col")}>
+              <div className="grid flex-1 grid-cols-2 gap-y-px xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
                 {/* 이번 달 거래액 */}
                 <div data-slot="card" data-goal="month" className="flex flex-col gap-2.5 px-5 pt-4 pb-3.5">
-                  <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-white/90">이번 달 거래액</h2>
+                  <h2 className="text-[15px] font-medium tracking-[-0.01em] text-foreground">이번 달 거래액</h2>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                    <span className="text-[28px] font-bold leading-none tracking-[-0.025em] tabular-nums">
+                    <span className="text-[30px] font-[600] leading-9 tracking-[-0.025em] tabular-nums text-foreground">
                       <AnimatedNumber value={initialData.goals.monthActual} format="currency" />
                     </span>
                     <span
                       data-slot="goal-rate"
-                      className={cn("text-2xl font-bold leading-none tabular-nums", monthBandTextClass)}
+                      className={cn("text-base font-medium leading-none tabular-nums", monthBandTextClass)}
                     >
                       {monthRate == null ? (
                         "미설정"
@@ -559,31 +545,31 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                       )}
                     </span>
                   </div>
-                  <div className="relative h-1.5 rounded-full bg-white/10" title={`오늘 경과 ${monthElapsedPct}%`}>
+                  <div className="relative mt-auto h-1.5 rounded-full bg-slate-100" title={`오늘 경과 ${monthElapsedPct}%`}>
                     <div
                       data-slot="goal-fill"
-                      className={cn("h-full rounded-full animate-grow-x", monthFillClass)}
+                      className="h-full rounded-full bg-primary animate-grow-x"
                       style={{ width: `${goalBarWidth(monthRate)}%` }}
                     />
                     <div
-                      className="absolute top-[-3px] bottom-[-3px] w-[1.5px] bg-white rounded-full cursor-default"
+                      className="absolute top-[-3px] bottom-[-3px] w-[1.5px] bg-foreground rounded-full cursor-default"
                       style={{ left: `${monthElapsedPct}%` }}
                       title={`오늘 경과 ${monthElapsedPct}%`}
                     />
                   </div>
-                  <div className="flex items-baseline justify-between gap-2 text-[11px] text-white/60">
+                  <div className="flex items-baseline justify-between gap-2 text-[11px] text-muted-foreground">
                     <span className="tabular-nums">
                       목표 {initialData.goals.monthTarget == null ? "미설정" : formatCurrency(initialData.goals.monthTarget)}
                       {!isOperator && (
                         <Link
                           href="/settings/operations?section=goals"
-                          className="ml-1 underline text-white/70 hover:text-white rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+                          className="ml-1 underline text-muted-foreground hover:text-foreground rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                         >
                           설정
                         </Link>
                       )}
                     </span>
-                    <span className="leading-none text-white/80">
+                    <span className="leading-none text-slate-600">
                       {monthlyActionHint(monthRate, initialData.goals.monthTarget != null)}
                     </span>
                   </div>
@@ -593,16 +579,16 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                 <div
                   data-slot="card"
                   data-goal="annual"
-                  className="flex flex-col gap-2.5 px-5 pt-4 pb-3.5 border-t border-white/10 sm:border-t-0 sm:border-l"
+                  className="flex flex-col gap-2.5 px-5 pt-4 pb-3.5 border-l border-border"
                 >
-                  <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-white/90">연간 매출 누적</h2>
+                  <h2 className="text-[15px] font-medium tracking-[-0.01em] text-foreground">연간 매출 누적</h2>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                    <span className="text-[28px] font-bold leading-none tracking-[-0.025em] tabular-nums">
+                    <span className="text-2xl font-[600] leading-9 tracking-[-0.025em] tabular-nums text-foreground">
                       <AnimatedNumber value={currentYtd} format="currency" />
                     </span>
                     <span
                       data-slot="goal-rate"
-                      className={cn("text-2xl font-bold leading-none tabular-nums", annualBandTextClass)}
+                      className={cn("text-base font-medium leading-none tabular-nums", annualBandTextClass)}
                     >
                       {annualRate == null ? (
                         "미설정"
@@ -611,10 +597,10 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                       )}
                     </span>
                   </div>
-                  <div className="relative h-1.5 rounded-full bg-white/10" title={`연간 목표 대비 ${displayRate(annualRate)}`}>
+                  <div className="relative mt-auto h-1.5 rounded-full bg-slate-100" title={`연간 목표 대비 ${displayRate(annualRate)}`}>
                     <div
                       data-slot="goal-fill"
-                      className={cn("h-full rounded-full animate-grow-x", annualFillClass)}
+                      className="h-full rounded-full bg-primary animate-grow-x"
                       style={{ width: `${goalBarWidth(annualRate)}%` }}
                     />
                     {initialData.ytdHistory && initialData.goals.annualTarget && initialData.ytdHistory.slice(0, -1).map((h) => {
@@ -623,34 +609,112 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                       return (
                         <div
                           key={h.month}
-                          className="absolute top-0 bottom-0 w-0.5 bg-white/50 cursor-default"
+                          className="absolute top-0 bottom-0 w-0.5 bg-slate-400 cursor-default"
                           style={{ left: `${p}%` }}
                           title={`${monthLabel(h.month)} 누적: ${formatCurrency(h.ytd)}`}
                         />
                       );
                     })}
                     <div
-                      className="absolute top-[-3px] bottom-[-3px] w-[1.5px] bg-white rounded-full cursor-default"
+                      className="absolute top-[-3px] bottom-[-3px] w-[1.5px] bg-foreground rounded-full cursor-default"
                       style={{ left: `${yearElapsedPct}%` }}
                       title={`연중 경과 ${yearElapsedPct}%`}
                     />
                   </div>
-                  <div className="flex items-baseline justify-between gap-2 text-[11px] text-white/60">
+                  <div className="flex items-baseline justify-between gap-2 text-[11px] text-muted-foreground">
                     <span className="tabular-nums">
                       목표 {initialData.goals.annualTarget == null ? "미설정" : formatCurrency(initialData.goals.annualTarget)}
                     </span>
-                    <span className="font-medium text-white/90 tabular-nums">
+                    <span className="font-medium text-slate-600 tabular-nums">
                       {remainingAnnual !== null ? `잔여 ${formatCurrency(remainingAnnual)}` : ""}
                     </span>
                   </div>
                 </div>
+
+              {/* 예상 매출총이익 */}
+              <div data-slot="card" className="flex flex-col gap-2 border-t border-border px-5 pt-4 pb-3.5 xl:border-l xl:border-t-0">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[15px] font-medium tracking-[-0.01em] text-foreground">
+                    예상 매출총이익
+                  </h2>
+                </div>
+                <div data-slot="metric-current-row" className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-2xl font-[600] leading-9 tracking-[-0.025em] tabular-nums text-foreground">
+                      <AnimatedNumber value={initialData.profitability.expectedMargin} format="currency" />
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-auto flex items-end justify-between gap-2 xl:flex-col xl:items-stretch xl:gap-1.5">
+                  <div data-slot="metric-delta" className="flex flex-wrap items-baseline justify-between gap-x-2 text-[11px] tabular-nums text-muted-foreground leading-tight">
+                    {lossMonths.length > 0 ? (
+                      <span className="font-medium text-status-urgent-text">
+                        {lossMonths.map(monthLabel).join("·")} 적자
+                      </span>
+                    ) : (
+                      <span>전월 {formatCurrency(initialData.profitability.prevExpectedMargin)}</span>
+                    )}
+                    <StockTrendIndicator
+                      current={initialData.profitability.expectedMargin}
+                      previous={initialData.profitability.prevExpectedMargin}
+                      isCurrency={true}
+                    />
+                  </div>
+                  <div className="w-[120px] shrink-0 xl:order-first xl:w-full">
+                    <Sparkline
+                      points={initialData.trend.map((t) => t.expectedMargin)}
+                      months={initialData.trend.map((t) => t.month)}
+                      type="line"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 월 환산 캠페인 수 */}
+              <div data-slot="card" className="flex flex-col gap-2 border-l border-t border-border px-5 pt-4 pb-3.5 xl:border-t-0">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[15px] font-medium tracking-[-0.01em] text-foreground">
+                    월 환산 캠페인 수
+                  </h2>
+                  <HelpTip label="월 환산 캠페인 수" text="조합 캠페인은 묶음 전체를 1건으로 셉니다." className="-my-1" />
+                </div>
+                <div data-slot="metric-current-row" className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-2xl font-[600] leading-9 tracking-[-0.025em] tabular-nums text-foreground">
+                      <AnimatedNumber
+                        value={initialData.scale.weightedCampaignCount}
+                        format="raw"
+                        suffix="건"
+                        decimalPlaces={1}
+                      />
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-auto flex items-end justify-between gap-2 xl:flex-col xl:items-stretch xl:gap-1.5">
+                  <div data-slot="metric-delta" className="flex flex-wrap items-baseline justify-between gap-x-2 text-[11px] tabular-nums text-muted-foreground leading-tight">
+                    <span>전월 {initialData.scale.prevWeightedCampaignCount.toFixed(1)}건</span>
+                    <StockTrendIndicator
+                      current={initialData.scale.weightedCampaignCount}
+                      previous={initialData.scale.prevWeightedCampaignCount}
+                      suffix="건"
+                    />
+                  </div>
+                  <div className="w-[120px] shrink-0 xl:order-first xl:w-full">
+                    <Sparkline
+                      points={initialData.trend.map((t) => t.campaignCount)}
+                      months={initialData.trend.map((t) => t.month)}
+                      type="bars"
+                    />
+                  </div>
+                </div>
+              </div>
               </div>
 
               {/* 지난 두 달 실적 · 목표 대비 부족/초과 · 달성률 — 같은 해일 때만(연간 누적 맥락) */}
               {showPrevYtd || showPrevPrevYtd ? (
                 <div
                   data-slot="goal-history"
-                  className="flex flex-wrap items-baseline gap-x-8 gap-y-1 border-t border-white/10 px-5 py-2.5"
+                  className="flex flex-wrap items-baseline gap-x-8 gap-y-1 border-t border-border px-5 py-2.5"
                 >
                   <ShortageGridRow
                     monthKey={prevMonthKey}
@@ -667,90 +731,6 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                 </div>
               ) : null}
             </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              {/* 예상 매출총이익 */}
-              <div data-slot="card" className={`${PANEL} p-4 flex flex-col gap-2`}>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
-                    예상 매출총이익
-                  </h2>
-                </div>
-                <div data-slot="metric-current-row" className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-[22px] font-semibold tracking-[-0.025em] tabular-nums text-foreground">
-                      <AnimatedNumber value={initialData.profitability.expectedMargin} format="currency" />
-                    </span>
-                  </div>
-                  <div className="flex min-w-0 flex-auto flex-row-reverse flex-wrap items-baseline justify-start gap-x-1.5">
-                    <StockTrendIndicator
-                      current={initialData.profitability.expectedMargin}
-                      previous={initialData.profitability.prevExpectedMargin}
-                      isCurrency={true}
-                    />
-                  </div>
-                </div>
-                <div className="mt-auto flex items-end justify-between gap-2 xl:flex-col xl:items-stretch xl:gap-1.5">
-                  <div className="text-[11px] tabular-nums text-muted-foreground leading-tight">
-                    {lossMonths.length > 0 ? (
-                      <span className="font-semibold text-status-urgent-text">
-                        {lossMonths.map(monthLabel).join("·")} 적자
-                      </span>
-                    ) : (
-                      <span>전월 {formatCurrency(initialData.profitability.prevExpectedMargin)}</span>
-                    )}
-                  </div>
-                  <div className="w-[120px] shrink-0 xl:order-first xl:w-full">
-                    <Sparkline
-                      points={initialData.trend.map((t) => t.expectedMargin)}
-                      months={initialData.trend.map((t) => t.month)}
-                      type="line"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* 월 환산 캠페인 수 */}
-              <div data-slot="card" className={`${PANEL} p-4 flex flex-col gap-2`}>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
-                    월 환산 캠페인 수
-                  </h2>
-                  <HelpTip label="월 환산 캠페인 수" text="조합 캠페인은 묶음 전체를 1건으로 셉니다." className="-my-1" />
-                </div>
-                <div data-slot="metric-current-row" className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-[22px] font-semibold tracking-[-0.025em] tabular-nums text-foreground">
-                      <AnimatedNumber
-                        value={initialData.scale.weightedCampaignCount}
-                        format="raw"
-                        suffix="건"
-                        decimalPlaces={1}
-                      />
-                    </span>
-                  </div>
-                  <div className="flex min-w-0 flex-auto flex-row-reverse flex-wrap items-baseline justify-start gap-x-1.5">
-                    <StockTrendIndicator
-                      current={initialData.scale.weightedCampaignCount}
-                      previous={initialData.scale.prevWeightedCampaignCount}
-                      suffix="건"
-                    />
-                  </div>
-                </div>
-                <div className="mt-auto flex items-end justify-between gap-2 xl:flex-col xl:items-stretch xl:gap-1.5">
-                  <div className="text-[11px] tabular-nums text-muted-foreground leading-tight">
-                    <span>전월 {initialData.scale.prevWeightedCampaignCount.toFixed(1)}건</span>
-                  </div>
-                  <div className="w-[120px] shrink-0 xl:order-first xl:w-full">
-                    <Sparkline
-                      points={initialData.trend.map((t) => t.campaignCount)}
-                      months={initialData.trend.map((t) => t.month)}
-                      type="bars"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
           </section>
 
           {/* =========================================================================
@@ -763,7 +743,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
             {/* 좌측: 거래액 추이 (최근 6개월 / 연간 월별) */}
             <div data-band="sales-chart" className={`${PANEL} flex min-w-0 flex-col`}>
               <div className="px-4 pt-3.5 pb-0">
-                <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
+                <h2 className="text-[15px] font-medium tracking-[-0.01em] text-foreground">
                   거래액 추이
                 </h2>
               </div>
@@ -776,7 +756,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                   className={cn(
                     "relative py-2 text-xs font-medium transition-colors cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
                     chartTab === "recent6"
-                      ? "text-foreground font-semibold after:absolute after:bottom-[-1px] after:left-0 after:right-0 after:h-[2px] after:bg-primary"
+                      ? "text-foreground font-medium after:absolute after:bottom-[-1px] after:left-0 after:right-0 after:h-[2px] after:bg-primary"
                       : "text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -790,7 +770,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                   className={cn(
                     "relative py-2 text-xs font-medium transition-colors cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
                     chartTab === "annual"
-                      ? "text-foreground font-semibold after:absolute after:bottom-[-1px] after:left-0 after:right-0 after:h-[2px] after:bg-primary"
+                      ? "text-foreground font-medium after:absolute after:bottom-[-1px] after:left-0 after:right-0 after:h-[2px] after:bg-primary"
                       : "text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -914,7 +894,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
               {initialData.scheduleGapBriefing ? (
                 <div data-slot="card" className={`${PANEL} p-4`}>
                   <div className="flex items-center justify-between pb-2.5">
-                    <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
+                    <h2 className="text-[15px] font-medium tracking-[-0.01em] text-foreground">
                       일정 커버리지
                     </h2>
                   </div>
@@ -924,7 +904,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
               <div data-band="schedule" className={`${PANEL} flex min-w-0 flex-1 flex-col`}>
                 <div className="p-4 flex flex-1 flex-col">
                   <div className="flex items-center justify-between pb-2">
-                    <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
+                    <h2 className="text-[15px] font-medium tracking-[-0.01em] text-foreground">
                       다가올 14일 일정
                     </h2>
                   </div>
@@ -956,7 +936,7 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
 
             <div data-slot="card" className={`${PANEL} p-4 flex flex-col`}>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pb-2 mb-3 border-b border-slate-100">
-                <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">최근 90일 영업 전환</h2>
+                <h2 className="text-[15px] font-medium tracking-[-0.01em] text-foreground">최근 90일 영업 전환</h2>
                 <p
                   className="min-w-[8rem] flex-1 break-keep text-[11px] text-muted-foreground"
                   title={`확정 ${initialData.outreach90d.confirmed}건 · 확정률 ${ratioText(initialData.outreach90d.confirmed, initialData.outreach90d.total)}`}
@@ -983,10 +963,10 @@ export function DashboardHome({ initialData }: { initialData: DesktopDashboardDa
                         }}
                       />
                     </div>
-                    <span className="w-[36px] shrink-0 text-right text-[10px] tabular-nums text-muted-foreground">
+                    <span className="w-[36px] shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
                       {row.showRate ? ratioText(row.count, row.base) : ""}
                     </span>
-                    <span className="w-[32px] shrink-0 text-right text-xs font-semibold text-foreground tabular-nums">
+                    <span className="w-[32px] shrink-0 text-right text-xs font-medium text-foreground tabular-nums">
                       {row.count}
                     </span>
                   </div>

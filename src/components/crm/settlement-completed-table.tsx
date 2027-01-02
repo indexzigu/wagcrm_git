@@ -1,6 +1,8 @@
 "use client";
 
+import { CURRENT_ROW_CLASS } from "./docked-pane";
 import { FileSpreadsheet } from "lucide-react";
+import { Photo } from "@/components/mobile/mobile-campaign-parts";
 import { DataEmpty } from "@/components/ui/empty";
 import { formatDate } from "@/lib/format";
 import type { CampaignRow } from "@/lib/crm-types";
@@ -13,9 +15,14 @@ import {
   settlementTableStyle,
 } from "./settlement-table-layout";
 import { ListSkeleton } from "@/components/crm/list-skeleton";
+import { periodText } from "@/components/crm/settlement-table";
 
 interface SettlementCompletedTableProps {
   campaigns: CampaignRow[];
+  /** 옆 정보 칸이 열려 있는가 — 브랜드·거래처·공제세액·기타비용 열을 접는다(칸에 있다). */
+  docked?: boolean;
+  /** 옆 정보 칸에 열려 있는 캠페인. */
+  currentId?: string;
   reportCampaigns: SettlementReportCampaign[];
   onSelectCampaign: (campaign: CampaignRow) => void;
   loading?: boolean;
@@ -36,6 +43,8 @@ const formatCurrency = (val: number | null | undefined) => {
 
 export function SettlementCompletedTable({
   campaigns,
+  docked = false,
+  currentId,
   reportCampaigns,
   onSelectCampaign,
   loading = false,
@@ -55,7 +64,7 @@ export function SettlementCompletedTable({
           label="정산완료 목록 불러오는 중"
           rows={4}
           rowClassName="h-10"
-          className="rounded-xl border border-border bg-card p-4"
+          className="p-4"
         />
       ) : campaigns.length === 0 ? (
         <DataEmpty
@@ -65,14 +74,14 @@ export function SettlementCompletedTable({
           className="flex-1 justify-center py-16"
         />
       ) : (
-        <div className="crm-horizontal-accent crm-horizontal-accent-settlement overflow-hidden rounded-xl border border-border bg-card shadow-soft-sm">
+        <div>
           <div className="overflow-x-auto pt-1">
             {/* 폭 규약의 정본은 `settlement-table-layout.ts` 다 — 진행 표와 **같은 모듈**을 써야
                 체크박스 폭·캠페인명 시작 좌표·오른쪽 끝이 어긋나지 않는다.
                 🪤 종전 `max-w-[1060px]` 상한은 제거됐다(오너 요청 2026-08-28) — 근거는 그 모듈 주석. */}
             <table
               className="w-full border-collapse text-left text-xs table-fixed"
-              style={settlementTableStyle}
+              style={settlementTableStyle(docked)}
             >
               <colgroup>
                 {/* ⛔ **모든 열에 폭을 지정하지 말 것** — `table-fixed w-full` 은 지정폭 합이
@@ -89,31 +98,30 @@ export function SettlementCompletedTable({
                     넓어지면 이름이 더 보이고(현재 잘리는 표다) 좁아져도 레이아웃이 깨지지 않는다. */}
                 <col style={settlementCheckboxCol} />
                 <col />
-                <col style={settlementFluidCol(80)} />
-                <col style={settlementFluidCol(80)} />
-                {/* 금액 8열은 **여백을 `px-4`→`px-2`(32→16px)로 줄이고** 선언폭을 실측 필요폭에
-                    맞췄다(오너 승인 2026-08-26). 거기서 나온 폭이 전부 흡수 열인 캠페인명으로 간다.
-                    ⚠️ **여백과 선언폭은 한 벌이다** — 여백만 되돌리면 금액이 잘리고, 폭만 되돌리면
-                    캠페인명이 다시 좁아진다. 아래 `px-2` 와 짝으로만 수정할 것.
-
-                    왜 필요했나(실측, 1280px 뷰포트 · 프로덕션 38행): 이 표는 11열이 고정폭이고
-                    캠페인명 1열만 남는 폭을 흡수하는 구조라, 사이드바 기본이 펼침으로 바뀌며
-                    (#455) 생긴 **112px 손실이 캠페인명 한 열에 100% 몰렸다**(236→124px). 그 결과
-                    캠페인명이 38행 중 36행, 기간 줄이 38행 전부 잘렸다(종료일이 통째로 소실).
-                    ⛔ 「판매 대행비」·「영업이익율」은 헤더가 내용보다 길어 **헤더 필요폭이 하한**이다
-                    (여백 16px 기준 각 70 · 67px) — 이 둘을 내용 기준으로 더 줄이면 헤더가 두 줄로
-                    감긴다(흡수 열 도입 때 실제로 겪었다). 아래 값은 그 하한에 여유를 얹은 것이다. */}
-                <col style={settlementFluidCol(80)} />
-                <col style={settlementFluidCol(76)} />
-                <col style={settlementFluidCol(76)} />
-                <col style={settlementFluidCol(68)} />
-                <col style={settlementFluidCol(64)} />
-                <col style={settlementFluidCol(58)} />
-                <col style={settlementFluidCol(70)} />
-                <col style={settlementFluidCol(74)} />
+                {/* 금액 8열은 **여백(px-2)과 선언폭이 한 벌**이다 — 여백만 늘리면 금액이 잘리고, 폭만 늘리면
+                    캠페인명이 좁아진다. 「영업이익률」·「수수료매출」은 헤더가 내용보다 길어 헤더 필요폭이 하한이다.
+                    옆 정보 칸이 열려도 줄끼리 비교하는 금액은 남기고 브랜드·거래처·공제세액·기타비용만 접는다. */}
+                {docked ? null : (
+                  <>
+                    <col style={settlementFluidCol(80)} />
+                    <col style={settlementFluidCol(80)} />
+                  </>
+                )}
+                <col style={settlementFluidCol(80, docked)} />
+                <col style={settlementFluidCol(76, docked)} />
+                <col style={settlementFluidCol(76, docked)} />
+                <col style={settlementFluidCol(68, docked)} />
+                {docked ? null : (
+                  <>
+                    <col style={settlementFluidCol(64)} />
+                    <col style={settlementFluidCol(58)} />
+                  </>
+                )}
+                <col style={settlementFluidCol(70, docked)} />
+                <col style={settlementFluidCol(82, docked)} />
               </colgroup>
               <thead>
-                <tr className="border-b border-border bg-muted/60 font-semibold text-muted-foreground select-none">
+                <tr className="border-b border-border text-muted-foreground [&>th]:font-medium select-none">
                   <th className="px-4 py-3 text-center">
                     <input
                       type="checkbox"
@@ -126,16 +134,24 @@ export function SettlementCompletedTable({
                     />
                   </th>
                   <th className="px-4 py-3">캠페인명</th>
-                  <th className="px-4 py-3">브랜드</th>
-                  <th className="px-4 py-3">거래처</th>
+                  {docked ? null : (
+                    <>
+                      <th className="px-4 py-3">브랜드</th>
+                      <th className="px-4 py-3">거래처</th>
+                    </>
+                  )}
                   <th className="px-2 py-3 text-right">총거래액</th>
                   <th className="px-2 py-3 text-right">수수료매출</th>
                   <th className="px-2 py-3 text-right">셀러지급액</th>
                   <th className="px-2 py-3 text-right">운영비</th>
-                  <th className="px-2 py-3 text-right">공제세액</th>
-                  <th className="px-2 py-3 text-right">기타비용</th>
+                  {docked ? null : (
+                    <>
+                      <th className="px-2 py-3 text-right">공제세액</th>
+                      <th className="px-2 py-3 text-right">기타비용</th>
+                    </>
+                  )}
                   <th className="px-2 py-3 text-right">영업이익률</th>
-                  <th className="px-2 py-3 text-right">영업이익</th>
+                  <th className="pl-2 pr-4 py-3 text-right">영업이익</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -148,8 +164,9 @@ export function SettlementCompletedTable({
                   return (
                     <tr
                       key={campaign.id}
+                      aria-current={currentId === campaign.id || undefined}
                       className={`transition-colors ${
-                        isSelected ? "bg-primary/5 hover:bg-primary/5" : "hover:bg-slate-50/50"
+                        currentId === campaign.id ? CURRENT_ROW_CLASS : isSelected ? "bg-primary/5 hover:bg-primary/5" : "hover:bg-slate-50/50"
                       }`}
                     >
                       {/* 선택 — 진행 중 표와 같은 체크박스 계약(라벨만 다르다) */}
@@ -164,89 +181,77 @@ export function SettlementCompletedTable({
                       </td>
 
                       {/* 캠페인명 */}
-                      <td className="px-4 py-3 min-w-0">
-                        <div className="flex flex-col gap-1 min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => onSelectCampaign(campaign)}
-                            className="max-w-full text-left hover:underline truncate"
-                          >
-                            <span className="font-medium text-slate-800">
-                              {campaign.dealName} - {campaign.sellerName}
+                      <td className="min-w-0 py-2 pl-4 pr-1">
+                        <button
+                          type="button"
+                          onClick={() => onSelectCampaign(campaign)}
+                          title={`${campaign.dealName} - ${campaign.sellerName}${campaign.roundNumber ? ` (${campaign.roundNumber}차)` : ""} · ${formatDate(campaign.startDate)} ~ ${formatDate(campaign.endDate)}`}
+                          className="group flex w-full min-w-0 items-center gap-2.5 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                        >
+                          <Photo src={campaign.productImageUrl} name={campaign.dealName} className="size-7.5 rounded-lg text-xs" />
+                          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="block w-full truncate text-[13px] font-medium text-foreground group-hover:underline">
+                              {campaign.dealName}
                             </span>
-                            {campaign.roundNumber ? (
-                              <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
-                                ({campaign.roundNumber}차)
-                              </span>
-                            ) : null}
-                          </button>
-                          {/* 개인 셀러(원천징수 대상)는 **라벨**로 구분한다. 종전 행 틴트 amber-50 은
-                              좋고 나쁨이 없는 세무 범주에 주의(caution) 계열 hue 를 준 것이었고(P8 §4),
-                              색만으로 전달돼 무엇을 뜻하는지 화면 어디에도 적혀 있지 않았다(WCAG 1.4.1).
-                              칩은 P8 §4 가 허용한 중립 태그 캐리어(브랜드 청록 틴트 — 셀러 목록 「신규」
-                              마커 선례, ss-ux-designer 판정). 대비 #0F5F67 on primary/10 합성 6.31:1. */}
-                          <span className="flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground">
-                            {isIndividual ? (
-                              <span
-                                className="shrink-0 rounded-md bg-primary/10 px-1.5 font-medium text-primary"
-                                title="개인 셀러 · 원천징수 대상"
-                              >
-                                개인
-                              </span>
-                            ) : null}
-                            <span className="truncate">
-                              {formatDate(campaign.startDate)} ~ {formatDate(campaign.endDate)}
+                            <span className="flex w-full min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
+                              <span className="truncate">{campaign.sellerName}</span>
+                              {campaign.roundNumber ? <span className="shrink-0">({campaign.roundNumber}차)</span> : null}
+                              <span aria-hidden="true" className="shrink-0">·</span>
+                              <span className="shrink-0 whitespace-nowrap tabular-nums">{periodText(campaign)}</span>
+                              {/* 개인 셀러(원천징수 대상)는 색이 아니라 라벨로 구분한다(WCAG 1.4.1). */}
+                              {isIndividual ? (
+                                <span
+                                  className="shrink-0 rounded-md bg-primary/10 px-1.5 font-medium text-primary"
+                                  title="개인 셀러 · 원천징수 대상"
+                                >
+                                  개인
+                                </span>
+                              ) : null}
                             </span>
                           </span>
-                        </div>
+                        </button>
                       </td>
 
-                      {/* 브랜드 */}
-                      <td className="px-4 py-3 min-w-0">
-                        <span className="block truncate text-[11px] font-medium text-slate-700">
-                          {campaign.deal?.brandName || "-"}
-                        </span>
-                      </td>
+                      {docked ? null : (
+                        <>
+                          <td className="min-w-0 px-4 py-3">
+                            <span className="block truncate text-slate-600" title={campaign.deal?.brandName || undefined}>{campaign.deal?.brandName || "-"}</span>
+                          </td>
+                          <td className="min-w-0 px-4 py-3">
+                            <span className="block truncate text-slate-600" title={campaign.partnerName || undefined}>{campaign.partnerName || "-"}</span>
+                          </td>
+                        </>
+                      )}
 
-                      {/* 거래처 */}
-                      <td className="px-4 py-3 min-w-0">
-                        <span className="block truncate text-[11px] font-medium text-slate-700">
-                          {campaign.partnerName || "-"}
-                        </span>
-                      </td>
-
-                      {/* 실매출 */}
-                      <td className="px-2 py-3 text-right font-medium text-slate-500 tabular-nums">
+                      <td className="px-2 py-3 text-right font-medium tabular-nums text-foreground">
                         {formatCurrency(campaign.actualSales)}
                       </td>
 
-                      {/* 수수료 매출 (총 수수료 매출) */}
-                      <td className="px-2 py-3 text-right font-medium text-slate-600 tabular-nums">
+                      <td className="px-2 py-3 text-right tabular-nums text-slate-600">
                         {reportCampaign ? formatCurrency(reportCampaign.totalMarginAmount) : "-"}
                       </td>
 
-                      {/* 셀러 수수료액 — 실제로 나가는 돈이라 자금 방향축(값은 rose-600 과 동일) */}
-                      <td className="px-2 py-3 text-right font-medium text-money-out tabular-nums">
+                      {/* 셀러지급액 — 진행 표와 같은 본문색 */}
+                      <td className="px-2 py-3 text-right font-medium tabular-nums text-foreground">
                         {reportCampaign ? formatCurrency(reportCampaign.sellerPayoutAmount) : "-"}
                       </td>
 
-                      {/* 운영비 */}
-                      <td className="px-2 py-3 text-right font-medium text-slate-500 tabular-nums">
+                      <td className="px-2 py-3 text-right tabular-nums text-slate-600">
                         {reportCampaign ? formatCurrency(reportCampaign.operatingExpense) : "-"}
                       </td>
 
-                      {/* 공제세액 */}
-                      <td className="px-2 py-3 text-right font-medium text-slate-500 tabular-nums">
-                        {reportCampaign ? formatCurrency(reportCampaign.taxExpense) : "-"}
-                      </td>
+                      {docked ? null : (
+                        <>
+                          <td className="px-2 py-3 text-right tabular-nums text-slate-600">
+                            {reportCampaign ? formatCurrency(reportCampaign.taxExpense) : "-"}
+                          </td>
+                          <td className="px-2 py-3 text-right tabular-nums text-slate-600">
+                            {reportCampaign ? formatCurrency(reportCampaign.miscExpense) : "-"}
+                          </td>
+                        </>
+                      )}
 
-                      {/* 기타비용 */}
-                      <td className="px-2 py-3 text-right font-medium text-slate-500 tabular-nums">
-                        {reportCampaign ? formatCurrency(reportCampaign.miscExpense) : "-"}
-                      </td>
-
-                      {/* 영업이익율 */}
-                      <td className="px-2 py-3 text-right font-medium text-slate-500 tabular-nums">
+                      <td className="px-2 py-3 text-right tabular-nums text-slate-600">
                         {campaign.operatingProfit != null && campaign.actualSales && campaign.actualSales > 0
                           ? `${(Number(campaign.operatingProfit) / Number(campaign.actualSales) * 100).toFixed(1)}%`
                           : "-"}
@@ -254,7 +259,7 @@ export function SettlementCompletedTable({
 
                       {/* 영업이익 — 부호를 따른다(profit-tone SSOT). 이전엔 무조건 emerald-600 이라
                           적자 캠페인도 초록이었고, 그 값(#059669)은 흰 배경 3.77:1 로 AA 미달이었다. */}
-                      <td className={`px-2 py-3 text-right font-medium tabular-nums ${(profitTone && PROFIT_TONE_TEXT_DENSE[profitTone]) || ""}`}>
+                      <td className={`pl-2 pr-4 py-3 text-right font-medium tabular-nums ${(profitTone && PROFIT_TONE_TEXT_DENSE[profitTone]) || ""}`}>
                         {formatCurrency(campaign.operatingProfit)}
                       </td>
                     </tr>

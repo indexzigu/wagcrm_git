@@ -1,15 +1,16 @@
 "use client";
 
+import { CURRENT_ROW_CLASS } from "./docked-pane";
 import * as React from "react";
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, ChevronDown, ChevronRight } from "lucide-react";
 
-import { badgeSizeClassName } from "@/components/ui/badge";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { getCampaignAction } from "@/lib/campaign-actions";
 import { getTimelineWindow } from "@/lib/campaign-timeline";
 import { campaignStatusLabels, type CampaignRow, type CampaignStatus } from "@/lib/crm-types";
 import { formatCurrency, formatRate } from "@/lib/format";
 import type { StageFilter } from "@/lib/pipeline-filters";
+import { Photo } from "@/components/mobile/mobile-campaign-parts";
 import { cn } from "@/lib/utils";
 import { sortCampaignsByStatus, ZONE_SUB_STATUS_ORDER } from "@/lib/zone-config";
 import { CampaignSignalTags } from "./campaign-signal-tags";
@@ -61,6 +62,8 @@ export interface GroupedTableViewProps {
   /** 검색·필터로 줄어든 목록이면 0건 묶음을 숨긴다 — 결과가 빈 제목 사이에 묻히지 않게. */
   hideEmptyGroups?: boolean;
   onRowOpen: (campaign: CampaignRow) => void;
+  /** 옆 정보 칸에 열려 있는 캠페인. */
+  selectedId?: string;
   onRowDelete: (campaign: CampaignRow) => void;
   onRowDuplicate: (campaign: CampaignRow) => void;
   onStatusChange: (campaignId: string, status: CampaignStatus) => void;
@@ -130,7 +133,7 @@ type Column = {
   render: (campaign: CampaignRow, now: Date) => React.ReactNode;
 };
 
-const DATE_WIDTH = 78;
+const DATE_WIDTH = 72;
 const muted = (text: string) => <span className="tabular-nums text-muted-foreground">{text}</span>;
 
 const NEXT_ACTION: Column = {
@@ -156,7 +159,7 @@ const MONEY: Column[] = [
   {
     field: "actualSales",
     label: "총거래액",
-    width: 120,
+    width: 112,
     numeric: true,
     render: (campaign) => (
       <span className={cn("tabular-nums", campaign.actualSales ? "text-foreground" : "text-muted-foreground")}>
@@ -167,7 +170,7 @@ const MONEY: Column[] = [
   {
     field: "netMarginRate",
     label: "순수수료율",
-    width: 104,
+    width: 92,
     numeric: true,
     render: (campaign) => <span className="tabular-nums text-foreground">{formatRate(campaign.netMarginRate)}</span>,
   },
@@ -188,8 +191,11 @@ const SETTLED_COLUMNS: Column[] = [
   ...MONEY,
 ];
 
+/** 옆에 정보 칸이 열려 있을 때 — 날짜와 요율은 그 칸이 보여 주므로, 총거래액이 가려지지 않게 둘만 남긴다. */
+const DOCKED_COLUMNS: Column[] = [NEXT_ACTION, MONEY[0]];
+
 /** 왼쪽 칸 너비 — 미리보기 창의 시작 위치도 이 값을 쓴다. */
-const LEFT_WIDTH = 336;
+const LEFT_WIDTH = 372;
 const SELLER_CLASS = "w-24 shrink-0";
 /** 「다음 할 일」만 남는 너비를 받는다 — 좁은 창에서 태그가 잘리지 않게 200px 은 지키고 나머지는 옆으로 민다. */
 const tableMinWidth = (columns: Column[]) =>
@@ -205,12 +211,15 @@ function CampaignLine({
   campaign,
   mode,
   onRowOpen,
+  selectedId,
   now,
   children,
 }: {
   campaign: CampaignRow;
   mode: GroupedRowsMode;
   onRowOpen: (campaign: CampaignRow) => void;
+  /** 옆 정보 칸에 열려 있는 캠페인. */
+  selectedId?: string;
   now: Date;
   /** 오른쪽 칸(`td`). */
   children: React.ReactNode;
@@ -249,7 +258,11 @@ function CampaignLine({
       >
         <tr
           // 표가 border-separate 라 tr 의 테두리는 그려지지 않는다 — 줄 선은 칸이 진다.
-          className="group/row h-9 cursor-pointer bg-card hover:bg-slate-50 [&>*]:border-b [&>*]:border-slate-100"
+          aria-current={selectedId === campaign.id || undefined}
+          className={cn(
+            "group/row h-10 cursor-pointer [&>*]:border-b [&>*]:border-slate-100",
+            selectedId === campaign.id ? CURRENT_ROW_CLASS : "bg-card hover:bg-slate-50",
+          )}
           onClick={open}
         >
           <th scope="row" className="p-0 text-left font-normal">
@@ -265,23 +278,18 @@ function CampaignLine({
                 title={campaign.sellerName ?? undefined}
                 className={cn(
                   SELLER_CLASS,
-                  "truncate rounded-sm text-left text-[13px] font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
+                  "truncate rounded-sm text-left text-[13px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
                 )}
               >
                 {campaign.sellerName}
               </button>
+              {/* 상품 사진은 판매 조건 칸에 붙는다 — 셀러명 앞에 두면 셀러 얼굴로 읽히고 머리글과 어긋난다. */}
+              <Photo src={campaign.productImageUrl} name={campaign.dealName} className="size-7 rounded-lg text-xs" />
               <span className="min-w-0 truncate text-xs text-slate-600" title={campaign.dealName ?? undefined}>
                 {campaign.dealName}
               </span>
               {campaign.roundNumber ? (
-                <span
-                  className={cn(
-                    "inline-flex shrink-0 items-center bg-slate-100 text-slate-600",
-                    badgeSizeClassName.compact,
-                  )}
-                >
-                  {campaign.roundNumber}차
-                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">{campaign.roundNumber}차</span>
               ) : null}
             </div>
           </th>
@@ -312,6 +320,7 @@ export function GroupedTableView({
   enterClassName,
   hideEmptyGroups = false,
   onRowOpen,
+  selectedId,
 }: GroupedTableViewProps) {
   const [collapsed, setCollapsed] = React.useState<ReadonlySet<CampaignStatus>>(new Set());
   // 정렬은 묶음 안에서만 적용된다. 같은 칸을 세 번 누르면 칸반과 같은 기본 순서로 돌아온다.
@@ -325,7 +334,9 @@ export function GroupedTableView({
     hideEmptyGroups ? statuses.filter((status) => byStatus(status).length > 0) : statuses;
   const visibleRunning = visible(running);
   const visibleSettled = visible(settled);
-  const minWidth = tableMinWidth(visibleSettled.length > 0 ? SETTLED_COLUMNS : RUNNING_COLUMNS);
+  const runningColumns = selectedId ? DOCKED_COLUMNS : RUNNING_COLUMNS;
+  const settledColumns = selectedId ? DOCKED_COLUMNS : SETTLED_COLUMNS;
+  const minWidth = tableMinWidth(visibleSettled.length > 0 ? settledColumns : runningColumns);
 
   const toggle = (status: CampaignStatus) =>
     setCollapsed((previous) => {
@@ -352,7 +363,7 @@ export function GroupedTableView({
         onClick={() => cycleSort(field)}
         className={cn(
           "inline-flex h-7 items-center gap-1 rounded-md text-[11px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
-          active ? "font-bold text-foreground" : "font-medium text-muted-foreground",
+          active ? "font-medium text-foreground" : "font-medium text-muted-foreground",
           className,
         )}
       >
@@ -369,8 +380,8 @@ export function GroupedTableView({
     return (
       <table
         aria-label={label}
-        className="w-full min-w-[960px] table-fixed border-separate border-spacing-0 text-xs"
-        style={isTimeline ? undefined : { minWidth }}
+        className="w-full table-fixed border-separate border-spacing-0 text-xs"
+        style={{ minWidth: isTimeline ? 960 : minWidth }}
       >
         <colgroup>
           <col style={{ width: LEFT_WIDTH }} />
@@ -419,20 +430,20 @@ export function GroupedTableView({
           return (
             <tbody key={status}>
               <tr className="h-9">
-                <th scope="rowgroup" className="border-b border-border bg-slate-50 p-0 text-left">
+                <th scope="rowgroup" className="border-b border-border p-0 text-left">
                   <button
                     type="button"
                     aria-expanded={expanded}
                     aria-label={`${title} ${rows.length}건 ${expanded ? "접기" : "펼치기"}`}
                     onClick={() => toggle(status)}
-                    className="ml-2 inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-foreground hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="ml-2 inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     <Chevron className="size-3.5 text-slate-500" aria-hidden="true" />
                     {title}
                     <span className="font-medium tabular-nums text-slate-600">{rows.length}</span>
                   </button>
                 </th>
-                <td key={tableMode} colSpan={span} className="h-9 border-b border-border bg-slate-50 p-0">
+                <td key={tableMode} colSpan={span} className="h-9 border-b border-border p-0">
                   {isTimeline ? <TimelineGroupTrack window={timeline} /> : null}
                 </td>
               </tr>
@@ -443,6 +454,7 @@ export function GroupedTableView({
                       campaign={campaign}
                       mode={tableMode}
                       onRowOpen={onRowOpen}
+                      selectedId={selectedId}
                       now={now}
                     >
                       {isTimeline ? (
@@ -482,9 +494,9 @@ export function GroupedTableView({
   }
   return (
     <>
-      {visibleRunning.length > 0 ? renderTable(visibleRunning, RUNNING_COLUMNS, "table", "진행 캠페인") : null}
+      {visibleRunning.length > 0 ? renderTable(visibleRunning, runningColumns, "table", "진행 캠페인") : null}
       {visibleRunning.length > 0 && visibleSettled.length > 0 ? <div className="h-4" /> : null}
-      {visibleSettled.length > 0 ? renderTable(visibleSettled, SETTLED_COLUMNS, "table", "정산 캠페인") : null}
+      {visibleSettled.length > 0 ? renderTable(visibleSettled, settledColumns, "table", "정산 캠페인") : null}
     </>
   );
 }

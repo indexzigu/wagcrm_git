@@ -104,11 +104,10 @@ describe("바뀐 자리 고정 — 실행 버튼은 청록 채움, 선택 표시
   it("선택 토글 — 공용 상수(옅은 청록 + 굵기 차이, WCAG 1.4.1)를 쓰고 문자열을 손으로 복사하지 않는다", () => {
     const tone = read("lib/selection-tone.ts");
     expect(tone).toContain('SELECTED_TOGGLE = "bg-primary/10 font-bold text-primary"');
-    expect(tone).toContain('UNSELECTED_TOGGLE = "font-medium text-slate-500"');
+    expect(tone).toContain('UNSELECTED_TOGGLE = "font-medium pointer-fine:font-normal text-slate-500"');
     for (const rel of [
       "components/crm/story-inbox-grid.tsx",
       "components/crm/deals-panel.tsx",
-      "components/crm/segment-toggle.tsx",
       "components/crm/claim-list.tsx",
       "components/crm/stage-filter-bar.tsx",
       "app/outreach/page.tsx",
@@ -121,6 +120,10 @@ describe("바뀐 자리 고정 — 실행 버튼은 청록 채움, 선택 표시
       }
       expect(values, `${rel} 에 선택 표시 문자열 사본`).not.toContain("bg-primary/10 font-bold text-primary");
     }
+    // 공용 분할 버튼은 회색 자리 위 흰 칸이다 — 색이 아니라 면과 그림자로 선택을 말한다(WCAG 1.4.1).
+    const segment = read("components/crm/segment-toggle.tsx");
+    expect(segment).toContain("TRAY_SURFACE");
+    expect(segment.match(/bg-card shadow-soft-sm/g)).toHaveLength(2);
   });
 
   it("발송처리 안 N 표시는 청록 버튼 위 흰 칩(녹색 칩은 청록에 1.34:1 로 녹는다)", () => {

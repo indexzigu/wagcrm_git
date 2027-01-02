@@ -416,13 +416,16 @@ describe("DashboardHome", () => {
     expect(firstBand.contains(screen.getByRole("heading", { name: "연간 매출 누적" }))).toBe(true);
     expect(firstBand.contains(screen.getByRole("heading", { name: "예상 매출총이익" }))).toBe(true);
     expect(firstBand.contains(screen.getByRole("heading", { name: "월 환산 캠페인 수" }))).toBe(true);
-    // 진한 청록 목표 판이 거래액·연간 누적 두 칸을 한 덩어리로 묶고, 페이지에서 유일하게 가장 높이 뜬다.
+    // 흰 카드 한 장이 네 숫자를 모두 묶는다(오너 승인 2027-01-02) — 진한 판·가장 높은 그림자를 쓰지 않는다.
     const hero = firstBand.querySelector('[data-slot="goal-hero"]')!;
     expect(hero).not.toBeNull();
     expect(hero.contains(screen.getByRole("heading", { name: "이번 달 거래액" }))).toBe(true);
     expect(hero.contains(screen.getByRole("heading", { name: "연간 매출 누적" }))).toBe(true);
-    expect(hero).toHaveClass("bg-hero-deep", "shadow-soft-lg");
-    expect(container.querySelectorAll(".shadow-soft-lg")).toHaveLength(1);
+    expect(hero.contains(screen.getByRole("heading", { name: "예상 매출총이익" }))).toBe(true);
+    expect(hero.contains(screen.getByRole("heading", { name: "월 환산 캠페인 수" }))).toBe(true);
+    expect(hero).toHaveClass("bg-card");
+    expect(hero).not.toHaveClass("bg-hero-deep");
+    expect(container.querySelectorAll(".shadow-soft-lg")).toHaveLength(0);
   });
 
   it("밴드 순서 — 목표 판·지표 → 차트·오늘 처리할 일 → 일정 → 과세기준·영업 전환", () => {
@@ -516,13 +519,13 @@ describe("DashboardHome", () => {
     expect(schedule).toHaveClass("flex-1");
   });
 
-  it("실적 카드 당월 줄은 증감을 값 아래로 내릴 수 있다 — 월 라벨과 겹치지 않게", () => {
+  it("실적 카드 증감은 값 옆이 아니라 아랫줄에 서고, 좁으면 줄을 바꾼다", () => {
     const { container } = render(<DashboardHome initialData={data({ trend: trend6() })} />);
-    const rows = [...container.querySelectorAll('[data-slot="metric-current-row"]')];
-    expect(rows.length).toBeGreaterThan(0);
+    const rows = [...container.querySelectorAll('[data-slot="metric-delta"]')];
+    expect(rows).toHaveLength(2);
     for (const row of rows) {
-      const group = row.lastElementChild!;
-      expect(group).toHaveClass("flex-wrap", "min-w-0");
+      expect(row).toHaveClass("flex-wrap");
+      expect(row.textContent).toContain("전월");
     }
   });
 
@@ -585,11 +588,11 @@ describe("DashboardHome", () => {
     expect(container.querySelector('[data-testid="taxable-revenue-card"]')).not.toBeNull();
   });
 
-  it("목표 판 달성률 색 — 달성 모래색 · 정상 무채색 · 심각 분홍, 숫자와 진행 막대가 같은 밴드를 탄다", () => {
+  it("목표 판 달성률 색 — 달성은 청록, 나머지는 본문색이고 진행 막대는 늘 청록이다", () => {
     const cases: Array<[number | null, string, string]> = [
-      [115_000_000, "text-accent-achieve-soft", "bg-accent-achieve"],
-      [64_000_000, "text-goal-miss", "bg-goal-miss"],
-      [88_000_000, "text-white/70", "bg-white/50"],
+      [115_000_000, "text-primary", "bg-primary"],
+      [64_000_000, "text-foreground", "bg-primary"],
+      [88_000_000, "text-foreground", "bg-primary"],
     ];
     for (const [monthActual, textClass, fillClass] of cases) {
       const { container, unmount } = render(
@@ -606,7 +609,7 @@ describe("DashboardHome", () => {
     const { container } = render(<DashboardHome initialData={data()} />);
     const unsetRate = container.querySelector('[data-goal="month"] [data-slot="goal-rate"]')!;
     expect(unsetRate).toHaveTextContent("미설정");
-    expect(unsetRate).toHaveClass("text-white/60");
+    expect(unsetRate).toHaveClass("text-muted-foreground");
   });
 
   it("목표 판 아래 줄은 같은 해의 지난 두 달을 보이고, 보일 달이 없으면(1월) 줄 자체가 없다", () => {

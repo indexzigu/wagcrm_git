@@ -364,6 +364,21 @@
     /* 판은 테두리 대신 옅은 접촉 그림자로 바탕과 나눈다(판 높이 1). */
     --shadow-ambient: 0 24px 80px rgba(66, 82, 110, 0.08), 0 1px 2px rgba(15, 35, 42, 0.08), 0 1px 3px rgba(15, 35, 42, 0.04);
   }
+  /* 운영 화면(데스크톱) 글자와 누르는 면 — 토스 PC 처럼 굵기는 한 가지로 고르고, 강조는 크기와 색이 맡는다.
+     굵은 글자는 화면 맨 위 핵심 숫자와 옆 칸의 대표 값(`font-figure`)뿐이다. 버튼은 그림자 없이
+     얇은 선 하나, 검색칸·분할 버튼은 옅은 회색 면이다. 셀러 포털·로그인·휴대폰에는 걸리지 않는다. */
+  html:has([data-crm-shell]) {
+    --font-weight-semibold: 500;
+    --font-weight-bold: 500;
+    --foreground: #29323D;
+    --key-edge: #DDE3E7;
+    --shadow-key: 0 0 #0000;
+    --shadow-key-primary: 0 0 #0000;
+    --shadow-well: 0 0 #0000;
+    --well: #EEF2F4;
+    --well-edge: transparent;
+    --tray: #EEF2F4;
+  }
 }
 
 .dark {
@@ -420,7 +435,7 @@
     @apply font-sans;
   }
   h1, h2, h3, h4 {
-    font-weight: 650;
+    font-weight: var(--font-weight-semibold);
     letter-spacing: -0.01em;
   }
   /* 크기별 자간·행간 — 크기 토큰(--font-size-display/caption)은 그대로 두고 소비 규칙만 붙인다. */

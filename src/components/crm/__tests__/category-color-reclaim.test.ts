@@ -126,14 +126,13 @@ describe("D2: 평가 배지 — 리터럴이 아니라 상태 토큰을 가리�
     expect(badge).toContain("text-status-urgent-text");
   });
 
-  it("미진행은 상태 토큰을 쓰지 않고 원래 모습 그대로다 — '판단 불가'는 의미축의 값이 아니다", () => {
-    // 테두리 포함해 목록·상세가 같아야 한다(base 에서 border 를 뺀 부수효과로 목록만 무테가 됐던 걸 되돌림).
-    // 글자는 slate-600 — 회색 칩(slate-100) 위 slate-500 은 4.34:1 로 본문 기준 미달(T-214).
-    expect(badge).toContain("미진행: \"border border-slate-200 bg-slate-100 text-slate-600\"");
+  it("미진행은 상태 토큰을 쓰지 않는다 — '판단 불가'는 의미축의 값이 아니다", () => {
+    // 목록은 바탕 없는 색 글자, 상세는 칩이다. 글자색은 둘 다 slate-600.
+    expect(badge).toContain("미진행: \"text-slate-600\"");
     expect(slice(DETAIL_PAGE, "const FIT_BADGE", "};")).toContain("미진행: \"bg-slate-100 text-slate-600 border-slate-200\"");
   });
 
-  it("StatusBadge 정본(P8 가드레일 2)과 같은 토큰 짝을 쓴다", () => {
+  it("StatusBadge 정본(P8 가드레일 2)과 같은 글자색 토큰을 쓰고, 목록에서는 바탕을 깔지 않는다", () => {
     // 이 배지가 상태 배지 정본에서 다시 갈라지는 걸 막는다. 정본이 hue 를 바꾸면 여기서 깨져
     // "같은 의미 다른 색"이 조용히 재발하는 대신 알려준다.
     const canonical = read("components/crm/status-badge.tsx");
@@ -144,8 +143,9 @@ describe("D2: 평가 배지 — 리터럴이 아니라 상태 토큰을 가리�
     ]) {
       const joined = pair.join(" ");
       expect(canonical, `정본이 "${joined}" 를 더는 안 쓴다 — 평가 배지 정렬 근거가 무너졌다`).toContain(joined);
-      expect(badge).toContain(joined);
+      expect(badge).toContain(`"${pair[1]}"`);
     }
+    expect(badge).not.toMatch(/bg-/);
   });
 
   it("목록과 상세의 평가 배지가 같은 토큰을 쓴다 (prod 에서 두 빨강으로 갈라져 있던 것)", () => {

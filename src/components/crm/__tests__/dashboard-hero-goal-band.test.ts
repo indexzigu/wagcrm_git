@@ -3,8 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   resolveGoalBand,
-  GOAL_BAND_TEXT_ON_NAVY,
-  GOAL_BAND_FILL_ON_NAVY,
+  GOAL_BAND_TEXT_ON_WHITE,
 } from "@/lib/goal-band";
 
 /**
@@ -51,42 +50,32 @@ describe("데스크톱 홈 히어로 — 달성 밴드 SSOT 소비", () => {
     expect(SOURCE).toContain("goalBarWidth(monthRate)");
   });
 
-  it("진한 청록 목표 판에서 달성률 밴드를 SSOT(*_ON_NAVY)로 칠한다 — 흰 카드용 색 맵을 두지 않는다", () => {
+  it("흰 목표 판에서 달성률 밴드를 SSOT(*_ON_WHITE)로 칠한다 — 화면 전용 색 맵을 두지 않는다", () => {
     // 다크 히어로 역전의 원인이던 두 규칙(isUp 삼항 색 · 달성률 고정 white/50)이 사라졌는지
     expect(SOURCE).not.toContain('const colorClass = isUp ? "text-[#E3C27A]" : "text-white/60"');
     expect(SOURCE).not.toContain('<p className="text-xs font-medium text-white/50">{displayRate(rateVal)}</p>');
     expect(SOURCE).toContain("resolveGoalBand(monthRate)");
     expect(SOURCE).toContain("resolveGoalBand(annualRate)");
-    // 목표 판·지난 두 달 줄 모두 진한 청록 표면 맵을 소비한다
-    expect(SOURCE).toContain("GOAL_BAND_TEXT_ON_NAVY");
-    expect(SOURCE).toContain("GOAL_BAND_FILL_ON_NAVY");
-    expect(SOURCE).toContain("GOAL_BAND_TEXT_UNSET_ON_NAVY");
+    // 목표 판·지난 두 달 줄 모두 흰 표면 맵을 소비한다(오너 승인 2027-01-02)
+    expect(SOURCE).toContain("GOAL_BAND_TEXT_ON_WHITE");
+    expect(SOURCE).toContain("GOAL_BAND_TEXT_UNSET_ON_WHITE");
     expect(SOURCE).toContain("const bandClass = band");
-    // 흰 표면 시절의 화면 전용 맵(달성=primary)이 되살아나지 않는다
-    expect(SOURCE).not.toContain("GOAL_BAND_TEXT_ON_WHITE");
+    // 화면이 자기만의 맵(달성=primary)을 다시 쓰지 않는다
     expect(SOURCE).not.toContain('achieved: "text-primary"');
   });
 });
 
 describe("밴드 계약 — 데스크톱이 의존하는 부분", () => {
-  it("달성/정상/심각이 서로 다른 색을 준다", () => {
-    const bands = ["achieved", "normal", "missed"] as const;
-    const texts = bands.map((b) => GOAL_BAND_TEXT_ON_NAVY[b]);
-    const fills = bands.map((b) => GOAL_BAND_FILL_ON_NAVY[b]);
-    expect(new Set(texts).size).toBe(3);
-    expect(new Set(fills).size).toBe(3);
-  });
-
   it("112%(초과)와 64%(심각 미달)가 같은 색이 아니다 — 고친 버그의 핵심", () => {
     const over = resolveGoalBand(112);
     const under = resolveGoalBand(64);
     expect(over).toBe("achieved");
     expect(under).toBe("missed");
-    expect(GOAL_BAND_TEXT_ON_NAVY[over!]).not.toBe(GOAL_BAND_TEXT_ON_NAVY[under!]);
+    expect(GOAL_BAND_TEXT_ON_WHITE[over!]).not.toBe(GOAL_BAND_TEXT_ON_WHITE[under!]);
   });
 
   it("88%(정상)는 무채색 — 늘 있는 상태라 칠하지 않는다", () => {
     expect(resolveGoalBand(88)).toBe("normal");
-    expect(GOAL_BAND_TEXT_ON_NAVY.normal).toContain("white");
+    expect(GOAL_BAND_TEXT_ON_WHITE.normal).toBe("text-foreground");
   });
 });

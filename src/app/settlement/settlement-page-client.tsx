@@ -3,8 +3,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useFilterParams } from "@/hooks/use-filter-params";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronLeft, ChevronRight, FileText, RefreshCw, Search } from "lucide-react";
-import { MONEY_DIRECTION_ICON } from "@/lib/money-direction";
+import { ChevronLeft, ChevronRight, FileText, RefreshCw, Search } from "lucide-react";
+import { useWideScreen } from "@/hooks/use-wide-screen";
 import { SettlementTable } from "@/components/crm/settlement-table";
 import { SettlementCompletedTable } from "@/components/crm/settlement-completed-table";
 import { SettlementSelectionBar } from "@/components/crm/settlement-selection-bar";
@@ -40,7 +40,9 @@ import type {
 } from "@/lib/settlement-report";
 import { CrmShell } from "@/components/crm/crm-shell";
 import { SegmentToggle } from "@/components/crm/segment-toggle";
+import { MONEY_DIRECTION_ICON } from "@/lib/money-direction";
 import { MoneySummaryStrip, moneyFlowGroup } from "@/components/crm/money-summary-strip";
+import { SettlementQuickPane } from "@/components/crm/campaign-quick-pane";
 import {
   formatSettlementMonth,
   getCurrentMonth,
@@ -183,6 +185,8 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
 
   const [selectedCampaign, setSelectedCampaign] = useState<CampaignRow | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const canDock = useWideScreen() && !isMobile;
+  const [paneOpen, setPaneOpen] = useState(false);
 
   // 정산 일정·재무 편집 state 는 여기 없다 — 그 폼은 `CampaignSidePanel` 이 소유한다.
   // 이 파일에 있던 사본은 비활성으로 방치돼 있던 레거시 시트 전용이었고, 그 시트와 함께
@@ -267,6 +271,8 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
         ...prev,
         campaigns: campaignsData.campaigns,
       }));
+      // 옆 정보 칸은 새로고침 단추를 가리지 않는다 — 열어 둔 칸도 새 값으로 맞춘다.
+      campaignsData.campaigns.forEach(syncUpdatedCampaign);
       const reportOk = await refreshReport();
       if (reportOk) toast.success("정산 데이터가 갱신되었습니다.");
     } catch (err: unknown) {
@@ -274,7 +280,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
     } finally {
       setLoading(false);
     }
-  }, [refreshReport]);
+  }, [refreshReport, syncUpdatedCampaign]);
 
   // 캠페인이 바뀌면 리포트를 다시 읽는다. ⚠️ 상위 콜백은 **행 하나**를 넘기는 계약이라
   // (`lib/campaign-row-refresh`) 그룹 묶기·합류·제외처럼 한 조작이 여러 행을 바꾸면
@@ -338,6 +344,12 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
     const allowedIds = new Set(reportData?.campaigns.map((campaign) => campaign.id) ?? []);
     return data.campaigns.filter((c) => allowedIds.has(c.id));
   }, [data.campaigns, reportData]);
+  // 달이나 검색을 바꿔 목록에서 빠진 캠페인은 칸도 닫는다 — 그 달 리포트에 값이 없어 금액이 「—」로 남는다.
+  const docked =
+    canDock &&
+    paneOpen &&
+    selectedCampaign != null &&
+    (reportPending || filteredCampaigns.some((campaign) => campaign.id === selectedCampaign.id));
   const activeCampaigns = useMemo(
     () => filteredCampaigns
       .filter((campaign) => campaign.status !== "COMPLETED")
@@ -397,7 +409,9 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
     selectionSeqRef.current += 1;
     setPanelFromUrl(false);
     selectCampaign(campaign);
-    setPanelOpen(true);
+    // 목록에서 누르면 옆 칸이 먼저 열린다. 주소로 온 캠페인과 좁은 창은 종전 창으로 연다.
+    if (canDock) setPaneOpen(true);
+    else setPanelOpen(true);
   };
 
   // ── 주소로 캠페인 상세 열기: `/settlement?campaign=<id>` ─────────────────────────────
@@ -552,7 +566,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
         ]}
       />
 
-      <div className="flex flex-col rounded-2xl border border-panel-edge bg-card shadow-ambient">
+      <div className="flex flex-col overflow-clip rounded-2xl border border-panel-edge bg-card shadow-ambient">
         <div className="flex min-h-12 shrink-0 flex-col gap-3 border-b border-border px-5 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             {/* 기간 단위 — 기간 이동(‹ ›)이 이 값을 읽어 단위를 정한다. 리뉴얼 전처럼 카드 도구줄 왼쪽 끝(페이지 머리 없음). */}
@@ -632,7 +646,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
                 <FileText data-icon="inline-start" />
                 세무 처리
                 {taxPendingCount != null && taxPendingCount > 0 ? (
-                  <span className="ml-1.5 rounded-full bg-status-caution/15 px-2 py-0.5 text-[10px] font-semibold text-status-caution-text">
+                  <span className="text-xs font-bold tabular-nums text-status-caution-text">
                     {taxPendingCount}
                     {taxNextDueDate ? ` · ${formatDDay(taxNextDueDate)}` : ""}
                   </span>
@@ -661,13 +675,13 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
             />
           </section>
         ) : (
-          <>
-            <section className="flex flex-col gap-4 px-5 py-4">
-              <div className="flex items-center gap-2">
-                <ChevronDown className="size-4 text-slate-500" />
-                <h2 ref={activeHeadingRef} tabIndex={-1} className="text-base font-semibold text-slate-800 outline-none">정산중 캠페인</h2>
+          <div className="flex">
+          <div className="min-w-0 flex-1">
+            <section className="flex flex-col gap-2 py-4">
+              <div className="flex items-baseline gap-1.5 px-5">
+                <h2 ref={activeHeadingRef} tabIndex={-1} className="text-base font-semibold text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">정산중 캠페인</h2>
                 {loading || reportPending ? null : (
-                  <span className="rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold text-slate-500">
+                  <span className="text-sm font-semibold tabular-nums text-muted-foreground">
                     {activeCampaigns.length}건
                   </span>
                 )}
@@ -679,17 +693,16 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
                 selectedIds={selectedIds}
                 onToggleRow={handleToggleRow}
                 onToggleAll={handleToggleAll}
+                docked={docked}
+                currentId={docked ? selectedCampaign?.id : undefined}
               />
             </section>
 
-            <div className="border-t border-slate-200" />
-
-            <section className="flex flex-col gap-4 px-5 py-4">
-              <div className="flex items-center gap-2">
-                <ChevronDown className="size-4 text-slate-500" />
+            <section className="flex flex-col gap-2 py-4">
+              <div className="flex items-baseline gap-1.5 px-5">
                 <h2 className="text-base font-semibold text-slate-800">정산완료 캠페인</h2>
                 {loading || reportPending ? null : (
-                  <span className="rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold text-slate-500">
+                  <span className="text-sm font-semibold tabular-nums text-muted-foreground">
                     {completedCampaigns.length}건
                   </span>
                 )}
@@ -702,9 +715,21 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
                 selectedIds={selectedIds}
                 onToggleRow={handleToggleRow}
                 onToggleAll={handleToggleAll}
+                docked={docked}
+                currentId={docked ? selectedCampaign?.id : undefined}
               />
             </section>
-          </>
+          </div>
+          {docked && selectedCampaign ? (
+            <SettlementQuickPane
+              campaign={selectedCampaign}
+              report={reportData?.campaigns.find((row) => row.id === selectedCampaign.id) ?? null}
+              selecting={selectedCampaigns.length > 0}
+              onClose={() => setPaneOpen(false)}
+              onOpenFull={() => setPanelOpen(true)}
+            />
+          ) : null}
+          </div>
         )}
       </div>
 

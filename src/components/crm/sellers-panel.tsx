@@ -62,15 +62,16 @@ export function SellersPanel({
 }: SellersPanelProps) {
   const isDesktop = useDesktop();
 
-  // ESC key handler
+  // 닫혀 있을 때는 듣지 않는다 — 목록 옆 정보 칸의 Esc 와 겹친다.
   useEffect(() => {
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       // 안쪽 메뉴·창이 먼저 처리한 Esc(기본 동작이 막힌 것)는 그것만 닫는다.
       if (event.key === "Escape" && !event.defaultPrevented) onOpenChange(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onOpenChange]);
+  }, [open, onOpenChange]);
 
   if (mode === "create") {
     const createBody = (

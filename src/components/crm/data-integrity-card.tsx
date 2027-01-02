@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { DesktopDashboardData } from "@/lib/desktop-dashboard";
 import { INTEGRITY_ISSUE_WORD } from "@/lib/data-integrity-words";
+import { Photo } from "@/components/mobile/mobile-campaign-parts";
 import { StatusDot } from "./status-dot";
 
 type Issue = DesktopDashboardData["dataIntegrityIssues"][number];
@@ -44,6 +45,7 @@ function IssueRow({ issue }: { issue: Issue }) {
     <li className="flex items-center justify-between py-1.5 border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors">
       <div className="flex items-center gap-2 min-w-0">
         <span className={`w-2 h-2 rounded-full shrink-0 ${s.dot}`} aria-hidden="true" />
+        <Photo src={issue.productImageUrl} name={issue.campaignName} className="size-7 rounded-lg text-xs" />
         {/* 이름을 누르면 그 캠페인 상세가 열린다 — 모바일 리스크 카드와 같은 목적지. */}
         <Link
           href={`/settlement?campaign=${encodeURIComponent(issue.campaignId)}`}

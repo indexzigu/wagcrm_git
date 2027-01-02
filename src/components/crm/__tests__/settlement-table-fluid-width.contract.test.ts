@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   SETTLEMENT_TABLE_CHECKBOX_WIDTH,
+  SETTLEMENT_TABLE_DOCKED_MIN_WIDTH,
   SETTLEMENT_TABLE_MIN_WIDTH,
   settlementCheckboxCol,
   settlementFluidCol,
@@ -33,7 +34,7 @@ describe("정산 표 유동폭 규약", () => {
   });
 
   it("유동폭은 최소폭에 대한 백분율이다 — 최소폭에서 원래 픽셀과 정확히 일치한다", () => {
-    // 분모가 최소폭 전체(994)여야 한다. ⛔ `calc(100% - 48px)` 로 체크박스를 빼는 식은
+    // 분모가 최소폭 전체여야 한다. ⛔ `calc(100% - 48px)` 로 체크박스를 빼는 식은
     // table-layout:fixed 의 열 폭으로 적용되지 않는다(모듈 주석의 🪤).
     expect(settlementFluidCol(86).width).toBe(
       `${((86 / SETTLEMENT_TABLE_MIN_WIDTH) * 100).toFixed(4)}%`,
@@ -42,7 +43,10 @@ describe("정산 표 유동폭 규약", () => {
       (parseFloat(settlementFluidCol(basePx).width) / 100) * SETTLEMENT_TABLE_MIN_WIDTH;
     expect(px(86)).toBeCloseTo(86, 2);
     expect(px(128)).toBeCloseTo(128, 2);
-    expect(settlementTableStyle.minWidth).toBe(`${SETTLEMENT_TABLE_MIN_WIDTH}px`);
+    expect(settlementTableStyle().minWidth).toBe(`${SETTLEMENT_TABLE_MIN_WIDTH}px`);
+    // 옆에 정보 칸이 열리면 분모도 좁은 최소폭으로 함께 바뀐다.
+    expect(settlementTableStyle(true).minWidth).toBe(`${SETTLEMENT_TABLE_DOCKED_MIN_WIDTH}px`);
+    expect((parseFloat(settlementFluidCol(86, true).width) / 100) * SETTLEMENT_TABLE_DOCKED_MIN_WIDTH).toBeCloseTo(86, 2);
   });
 
   it.each(["settlement-table.tsx", "settlement-completed-table.tsx"])(

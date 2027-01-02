@@ -2,12 +2,9 @@
 
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
 import type { ViewMode } from "@/hooks/use-stage-filter";
 import type { ExecutionQuickFilter } from "@/lib/execution-quick-filters";
-import { SELECTED_FLAT, SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
-import { cn } from "@/lib/utils";
-import { SegmentToggle, type SegmentChangeSource } from "./segment-toggle";
+import { SegmentToggle, TabCount, textTabClass, type SegmentChangeSource } from "./segment-toggle";
 
 const VIEW_OPTIONS = [
   { value: "kanban", label: "칸반" },
@@ -16,7 +13,7 @@ const VIEW_OPTIONS = [
 ] as const satisfies readonly { value: ViewMode; label: string }[];
 
 const QUICK_FILTER_OPTIONS: readonly { value: ExecutionQuickFilter; label: string }[] = [
-  { value: "ALL", label: "전체 처리" },
+  { value: "ALL", label: "전체" },
   { value: "TODAY", label: "오늘 처리" },
   { value: "DELAYED", label: "지연" },
   { value: "MISSING_SALES", label: "총거래액미입력" },
@@ -55,33 +52,37 @@ export function PipelineToolbar({
       className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-3"
     >
       <SegmentToggle options={VIEW_OPTIONS} value={view} onValueChange={onViewChange} ariaLabel="보기 전환" slide />
-      <div role="group" aria-label="빠른 필터" className="flex flex-wrap items-center gap-2">
-        {QUICK_FILTER_OPTIONS.map((filter) => {
-          const selected = quickFilter === filter.value;
-          return (
-            <Button
-              key={filter.value}
-              variant="outline"
-              size="sm"
-              aria-pressed={selected}
-              className={cn("h-9 px-4 rounded-lg text-xs", selected ? cn(SELECTED_TOGGLE, SELECTED_FLAT, "hover:text-primary") : cn(UNSELECTED_TOGGLE, "text-slate-700"))}
-              onClick={() => onQuickFilterChange(filter.value)}
+      {/* 거르기는 글자 탭, 실행은 오른쪽 버튼(오너 승인 2027-01-02). 건수가 없는 거르기는 숨기되 지금 고른 것은 남긴다. */}
+      <div role="group" aria-label="빠른 필터" className="ml-2 flex flex-wrap items-center gap-x-5">
+        {QUICK_FILTER_OPTIONS.filter(
+          (filter) => filter.value === "ALL" || filter.value === quickFilter || counts[filter.value] > 0,
+        ).map((filter) => (
+          <button
+            key={filter.value}
+            type="button"
+            aria-pressed={quickFilter === filter.value}
+            className={textTabClass(quickFilter === filter.value)}
+            onClick={() => onQuickFilterChange(filter.value)}
+          >
+            {filter.label} <TabCount count={counts[filter.value]} urgent={filter.value === "DELAYED"} />
+          </button>
+        ))}
+        {/* 칸반의 열을 바꾸는 조작이라 빠른 필터와 함께 걸린다 — 세로선으로 갈라 둔다. */}
+        {view === "kanban" ? (
+          <>
+            <span aria-hidden="true" className="h-4 w-px bg-border" />
+            <button
+              type="button"
+              aria-pressed={showSettled}
+              aria-label="정산·종료 캠페인 보기"
+              className={textTabClass(showSettled)}
+              onClick={() => onShowSettledChange(!showSettled)}
             >
-              {filter.label} <span className="tabular-nums">{counts[filter.value]}</span>
-            </Button>
-          );
-        })}
+              정산·종료
+            </button>
+          </>
+        ) : null}
       </div>
-      {view === "kanban" ? (
-        <Button
-          variant={showSettled ? "secondary" : "outline"}
-          size="sm"
-          className="h-9 px-4 rounded-lg text-xs"
-          onClick={() => onShowSettledChange(!showSettled)}
-        >
-          {showSettled ? "진행 중인 캠페인 보기" : "정산 및 종료 캠페인 보기"}
-        </Button>
-      ) : null}
       {end}
     </div>
   );

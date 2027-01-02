@@ -35,8 +35,8 @@ describe("정산 목록 표 — 손익 열", () => {
     expect(SETTLEMENT_TABLE).not.toContain("tabular-nums text-emerald-600");
   });
 
-  it("판매 대행비는 자금 방향축 토큰을 쓴다 (리터럴 rose-600 폐기)", () => {
-    expect(SETTLEMENT_TABLE).toContain("text-money-out");
+  it("셀러지급액은 본문색이다 — 빨강은 처리할 돈에만(오너 승인 2027-01-02)", () => {
+    expect(SETTLEMENT_TABLE).not.toContain("text-money-out");
     expect(SETTLEMENT_TABLE).not.toContain("tabular-nums text-rose-600");
   });
 });
@@ -51,8 +51,8 @@ describe("정산 완료 표 — 활성 표의 자매(같은 페이지에 나란�
     expect(COMPLETED_TABLE).not.toContain("text-emerald-600");
   });
 
-  it("셀러 수수료액은 자금 방향축 토큰", () => {
-    expect(COMPLETED_TABLE).toContain("text-money-out");
+  it("셀러지급액은 활성 표와 같은 본문색", () => {
+    expect(COMPLETED_TABLE).not.toContain("text-money-out");
     expect(COMPLETED_TABLE).not.toContain("text-rose-600");
   });
 });
@@ -168,6 +168,7 @@ describe("밀도 축 — 초점 값은 양쪽 부호를 칠한다", () => {
   it("정산 선택 요약 바 (화면당 1개)", () => {
     expect(SELECTION_BAR).toContain("PROFIT_TONE_TEXT[summaryProfitTone]");
     expect(SELECTION_BAR).not.toContain("PROFIT_TONE_TEXT_DENSE");
+    expect(SELECTION_BAR).not.toContain("text-money-out");
   });
 });
 

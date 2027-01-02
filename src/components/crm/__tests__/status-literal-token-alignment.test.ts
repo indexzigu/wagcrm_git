@@ -77,17 +77,13 @@ describe("campaign-card — 심각도 배지가 리터럴이 아니라 토큰을
     expect(tone).not.toContain('overdue: "text-status-urgent"');
   });
 
-  it("slate-50 박스 위 배지는 알파 틴트가 아니라 불투명 -bg 토큰을 쓴다 (P8 §5 표면 종속)", () => {
-    // 원색/10 을 slate-50 에 합성하면 caution 이 4.47 로 AA 미달이다(흰 배경 4.65 는 통과).
-    // badge.tsx 의 status-pending 변형(bg-status-pending/10)이 이 표면에 오면 안 되는 이유.
-    expect(tone).toContain('today: "bg-status-caution-bg text-status-caution"');
-    expect(tone).toContain('overdue: "bg-status-urgent-bg text-status-urgent-text"');
-    expect(tone).not.toContain("bg-status-caution/10");
-    expect(tone).not.toContain("bg-status-pending/10");
+  it("신호는 바탕 없는 색 글자다 — 상자를 깔지 않는다", () => {
+    expect(tone).toContain('today: "text-status-caution"');
+    expect(tone).not.toMatch(/bg-status-/);
   });
 
   it("upcoming 은 무채색을 유지한다 — '볼 것 없음' 등급 선언이다(P8 §2)", () => {
-    expect(tone).toContain('upcoming: "bg-slate-100 text-slate-700"');
+    expect(tone).toContain('upcoming: "text-slate-600"');
   });
 
   it("톤 맵에 죽은 done 키가 없다 (2026-07-16 제거) — 도달 불가한 색은 근거를 오염시킨다", () => {
@@ -106,7 +102,6 @@ describe("campaign-card — 심각도 배지가 리터럴이 아니라 토큰을
 
   it("정체·총거래액 미입력 배지가 토큰을 쓴다", () => {
     const badges = slice(CARD, "{setupGap ? (", "{salesGap.label}");
-    expect(classText(badges)).toContain("bg-status-caution-bg");
     expect(classText(badges)).toContain("text-status-caution");
     // 오너 결정 2026-07-16 — indigo 는 globals.css 에 없는 hue 였다(가드레일 2 부채).
     expect(classText(badges)).toContain("bg-status-info/10");
@@ -199,10 +194,10 @@ describe("StatusBadge 정본(P8 가드레일 2)과 같은 토큰 짝을 쓴다 �
     expect(CANONICAL, `정본이 "${joined}" 를 더는 안 쓴다 — 정렬 근거가 무너졌다`).toContain(joined);
   });
 
-  it("카드의 톤 맵이 정본의 짝을 그대로 쓴다 (도달 가능한 2개)", () => {
+  it("카드의 톤 맵이 정본과 같은 글자색을 쓴다 (도달 가능한 2개)", () => {
     const tone = slice(CARD, "const actionToneClass", "};");
-    expect(tone).toContain("bg-status-urgent-bg text-status-urgent-text");
-    expect(tone).toContain("bg-status-caution-bg text-status-caution");
+    expect(tone).toContain('"text-status-urgent-text"');
+    expect(tone).toContain('"text-status-caution"');
   });
 
   it("정산 표의 완료색은 정본과 같은 success 계열이다 (막대·체크라 배경 짝 없이 원색만 쓴다)", () => {

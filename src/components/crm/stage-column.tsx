@@ -24,6 +24,7 @@ export interface StageColumnProps {
   zone: PipelineZone;
   campaigns: CampaignRow[];
   onRowOpen: (campaign: CampaignRow) => void;
+  selectedId?: string;
   onRowDelete: (campaign: CampaignRow) => void;
   onRowDuplicate: (campaign: CampaignRow) => void;
   onAddCampaign?: (defaultStatus?: CampaignStatus) => void;
@@ -48,6 +49,7 @@ interface DraggableCampaignCardProps {
   campaign: CampaignRow;
   zone: PipelineZone;
   onRowOpen: (campaign: CampaignRow) => void;
+  selectedId?: string;
   onRowDelete: (campaign: CampaignRow) => void;
   onRowDuplicate: (campaign: CampaignRow) => void;
 }
@@ -56,6 +58,7 @@ function DraggableCampaignCard({
   campaign,
   zone,
   onRowOpen,
+  selectedId,
   onRowDelete,
   onRowDuplicate,
 }: DraggableCampaignCardProps) {
@@ -69,6 +72,7 @@ function DraggableCampaignCard({
     <CampaignCard
       campaign={campaign}
       onOpen={onRowOpen}
+      isCurrent={selectedId === campaign.id}
       onDelete={onRowDelete}
       onDuplicate={onRowDuplicate}
       dragRef={setNodeRef}
@@ -136,6 +140,7 @@ export function StageColumn({
   zone,
   campaigns,
   onRowOpen,
+  selectedId,
   onRowDelete,
   onRowDuplicate,
   onAddCampaign,
@@ -168,6 +173,7 @@ export function StageColumn({
       campaign={campaign}
       zone={zone}
       onRowOpen={onRowOpen}
+      selectedId={selectedId}
       onRowDelete={onRowDelete}
       onRowDuplicate={onRowDuplicate}
     />

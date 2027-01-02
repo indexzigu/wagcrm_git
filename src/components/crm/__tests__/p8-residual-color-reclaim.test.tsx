@@ -239,8 +239,8 @@ describe("② 후보 2 — settlement-table 입금/지급: 가드레일 2 정렬
     expect(region).not.toContain("money-in");
   });
 
-  it("같은 표의 방향축 소비처는 그대로다 — 회수가 축 자체를 지운 게 아니다", () => {
-    expect(CODE.settlement).toContain("text-money-out"); // 판매 대행비 열
+  it("같은 표에서 색을 받는 금액은 적자인 영업이익뿐이다(오너 승인 2027-01-02)", () => {
+    expect(CODE.settlement).not.toContain("text-money-out"); // 셀러지급액 열
     // 영업이익 열 — 2026-08-26 부터 **밀집 강도**다(흑자 무채색·적자만 색). 표라서
     // 초점 맵을 쓰면 흑자 행마다 초록이 깔린다(P8 §3). 소비처가 SSOT 라는 사실은 그대로다.
     expect(CODE.settlement).toContain("PROFIT_TONE_TEXT_DENSE[profitTone]"); // 영업이익 열

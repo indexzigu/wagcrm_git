@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** 셀러 관리 「다음 캠페인 없는 셀러만」 토글 — 검색·보기·주소 조건과 함께 걸리고, 안 보이는 곳에서는 걸리지 않는다. */
+/** 셀러 관리 「다음 캠페인 없음」 글자 탭 — 검색·보기·주소 조건과 함께 걸리고, 안 보이는 곳에서는 걸리지 않는다. */
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SellerSummary } from "@/lib/crm-types";
@@ -49,7 +49,7 @@ const names = () =>
     .getAllByRole("checkbox")
     .map((el) => el.getAttribute("aria-label")!.replace(" 비교에 담기", ""))
     .sort();
-const toggle = () => screen.queryByRole("button", { name: "다음 캠페인 없는 셀러만" });
+const toggle = () => screen.queryByRole("button", { name: "다음 캠페인 없음" });
 const pick = (label: string) => fireEvent.click(screen.getByRole("radio", { name: label }));
 
 beforeEach(() => {

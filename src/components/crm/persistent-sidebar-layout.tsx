@@ -44,7 +44,7 @@ export function PersistentSidebarLayout({ children }: { children: React.ReactNod
             `has-[.mobile-tab-safe-top]` — 휴대폰 전용 화면은 아래 여백을 스스로 갖는다. 여기서 또 주면
             흰 화면 밑에 회색 띠가 생긴다.
             ⚠️ 사이드바를 `variant="inset"` 으로 바꾸면 `m-2` 만큼 다시 넘친다. */}
-        <SidebarInset className="min-w-0 flex-1 animate-fade-in-up bg-background pb-20 has-[.mobile-tab-safe-top]:pb-0 md:h-svh md:pb-0">
+        <SidebarInset className="min-w-0 flex-1 animate-fade-in-up bg-background pb-20 has-[.mobile-tab-safe-top]:pb-0 md:h-svh md:pb-0" data-crm-shell>
           {children}
         </SidebarInset>
       </SidebarProvider>

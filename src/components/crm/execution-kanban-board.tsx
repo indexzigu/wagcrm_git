@@ -42,6 +42,16 @@ const SETTLED_VIEW_STATUS_ORDER: CampaignStatus[] = [
   "DROPPED",
 ];
 
+/** 지금 보드에 카드가 보이는가 — 옆 정보 칸이 안 보이는 캠페인을 붙들지 않게 페이지도 이 판정을 쓴다. */
+export function isOnExecutionBoard(
+  campaign: CampaignRow,
+  { quickFilter, showSettled }: { quickFilter: ExecutionQuickFilter; showSettled: boolean },
+): boolean {
+  const columns = showSettled ? SETTLED_VIEW_STATUS_ORDER : EXECUTION_STATUS_ORDER;
+  // 중단 칸은 필터와 무관하게 늘 보인다(건수에서는 빠진다).
+  return columns.includes(campaign.status) && (campaign.status === "DROPPED" || matchesExecutionQuickFilter(campaign, quickFilter));
+}
+
 /**
  * 드롭을 받는 상태 컬럼(=상태 전이 목적지). DROPPED는 드래그로 진입시키지 않는다
  * (종료는 명시적 드랍 플로우로만) → droppable 비활성.
@@ -107,6 +117,8 @@ const EXECUTION_COLUMN_META: Record<
 type ExecutionKanbanBoardProps = {
   campaigns: CampaignRow[];
   onRowOpen: (campaign: CampaignRow) => void;
+  /** 옆 정보 칸에 열려 있는 캠페인. */
+  selectedId?: string;
   onRowDelete: (campaign: CampaignRow) => void;
   onRowDuplicate: (campaign: CampaignRow) => void;
   onStatusChange: (campaignId: string, status: CampaignStatus) => Promise<void>;
@@ -127,6 +139,8 @@ type ExecutionKanbanBoardProps = {
 interface DraggableExecutionCardProps {
   campaign: CampaignRow;
   onRowOpen: (campaign: CampaignRow) => void;
+  /** 옆 정보 칸에 열려 있는 캠페인. */
+  selectedId?: string;
   onRowDelete: (campaign: CampaignRow) => void;
   onRowDuplicate: (campaign: CampaignRow) => void;
   moveTargets: readonly CampaignStageMoveTarget[];
@@ -136,6 +150,7 @@ interface DraggableExecutionCardProps {
 function DraggableExecutionCard({
   campaign,
   onRowOpen,
+  selectedId,
   onRowDelete,
   onRowDuplicate,
   moveTargets,
@@ -149,6 +164,7 @@ function DraggableExecutionCard({
     <CampaignCard
       campaign={campaign}
       onOpen={onRowOpen}
+      isCurrent={selectedId === campaign.id}
       onDelete={onRowDelete}
       onDuplicate={onRowDuplicate}
       dragRef={setNodeRef}
@@ -169,6 +185,8 @@ interface ExecutionColumnProps {
   status: CampaignStatus;
   column: CampaignRow[];
   onRowOpen: (campaign: CampaignRow) => void;
+  /** 옆 정보 칸에 열려 있는 캠페인. */
+  selectedId?: string;
   onRowDelete: (campaign: CampaignRow) => void;
   onRowDuplicate: (campaign: CampaignRow) => void;
   onAddCampaign?: (defaultStatus?: CampaignStatus) => void;
@@ -186,6 +204,7 @@ function ExecutionColumn({
   status,
   column,
   onRowOpen,
+  selectedId,
   onRowDelete,
   onRowDuplicate,
   onAddCampaign,
@@ -245,21 +264,21 @@ function ExecutionColumn({
         <div className="flex min-h-7 items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <h3 className="truncate text-[12px] font-semibold text-foreground">
+              <h3 className="truncate text-[12px] font-medium text-foreground">
                 {meta.title}
               </h3>
-              <span className="inline-flex shrink-0 items-center rounded-full bg-slate-100 pointer-fine:bg-card px-2 py-0.5 text-[10px] font-medium tabular-nums text-slate-600">
+              <span className="inline-flex shrink-0 items-center rounded-full bg-slate-100 pointer-fine:bg-card px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-600">
                 {column.length}
               </span>
               {/* 0건은 알려 주는 것이 없어 그리지 않는다 — 있을 때만 제목 줄에 붙인다. */}
               {delayedCount > 0 ? (
-                <span className="shrink-0 text-[10px] text-slate-600">
-                  지연 <span className="font-semibold tabular-nums">{delayedCount}</span>
+                <span className="shrink-0 text-[11px] text-slate-600">
+                  지연 <span className="font-medium tabular-nums">{delayedCount}</span>
                 </span>
               ) : null}
               {missingSalesCount > 0 ? (
-                <span className="shrink-0 text-[10px] text-slate-600">
-                  미입력 <span className="font-semibold tabular-nums">{missingSalesCount}</span>
+                <span className="shrink-0 text-[11px] text-slate-600">
+                  미입력 <span className="font-medium tabular-nums">{missingSalesCount}</span>
                 </span>
               ) : null}
             </div>
@@ -290,6 +309,7 @@ function ExecutionColumn({
                 key={campaign.id}
                 campaign={campaign}
                 onRowOpen={onRowOpen}
+                selectedId={selectedId}
                 onRowDelete={onRowDelete}
                 onRowDuplicate={onRowDuplicate}
                 moveTargets={moveTargets}
@@ -340,6 +360,7 @@ function ExecutionColumn({
                     key={campaign.id}
                     campaign={campaign}
                     onRowOpen={onRowOpen}
+                    selectedId={selectedId}
                     onRowDelete={onRowDelete}
                     onRowDuplicate={onRowDuplicate}
                     moveTargets={moveTargets}
@@ -367,6 +388,7 @@ function ExecutionColumn({
 export function ExecutionKanbanBoard({
   campaigns,
   onRowOpen,
+  selectedId,
   onRowDelete,
   onRowDuplicate,
   onStatusChange,
@@ -536,6 +558,7 @@ export function ExecutionKanbanBoard({
               status={status}
               column={campaignsByStatus[status]}
               onRowOpen={onRowOpen}
+              selectedId={selectedId}
               onRowDelete={onRowDelete}
               onRowDuplicate={onRowDuplicate}
               onAddCampaign={onAddCampaign}
