@@ -173,7 +173,7 @@ function BalanceLine({ plan, today }: { plan: CashFlowPlan; today: string }) {
             x={i === 0 ? 0 : xOf(i)}
             y={64}
             textAnchor={i === 0 ? "start" : "middle"}
-            className={cn("text-[13px]", i === 0 ? "fill-foreground font-semibold" : "fill-slate-500")}
+            className={cn("text-[14px]", i === 0 ? "fill-foreground font-semibold" : "fill-slate-500")}
           >
             {i === 0 ? "오늘" : shortDay(day)}
           </text>

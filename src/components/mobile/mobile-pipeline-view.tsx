@@ -36,6 +36,8 @@ export type MobilePipelineEntity = {
    * 라벨 `첫딜명 외 N-1`, 기간 min~max, 대표 상태, 실매출 멤버 합산.
    */
   displayRow: CampaignRow;
+  /** 꼬리표를 판정할 행. 판매중과 세팅대기가 섞인 묶음은 이미 팔고 있는 멤버로 본다 — 합성 행은 상태와 시작일의 주인이 달라 「오픈준비 지남」을 지어낸다. */
+  tagRow: CampaignRow;
   /** 상세 열기용 실제 멤버 행 (그룹=첫딜 멤버). 합성 행을 밖으로 내보내지 않는다. */
   representative: CampaignRow;
   memberCount: number;
@@ -76,6 +78,7 @@ export function buildMobilePipelineEntities(campaigns: CampaignRow[]): MobilePip
         key: campaign.id,
         status: campaign.status,
         displayRow: campaign,
+        tagRow: campaign,
         representative: campaign,
         memberCount: 1,
         memberIds: [campaign.id],
@@ -108,25 +111,29 @@ export function buildMobilePipelineEntities(campaigns: CampaignRow[]): MobilePip
       .filter((value): value is number => value != null);
     const status = representativeStatus(sorted.map((member) => member.status));
 
+    const selling = sorted.find((member) => member.status === "ACTIVE");
+    const displayRow: CampaignRow = {
+      ...first,
+      dealName: `${first.dealName} 외 ${sorted.length - 1}`,
+      status,
+      startDate,
+      endDate,
+      periodUnset: dated.length === 0,
+      actualSales: salesValues.length > 0 ? salesValues.reduce((sum, value) => sum + value, 0) : null,
+      hasPriceViolation: sorted.some((member) => member.hasPriceViolation),
+      violatedDealCount: sorted.reduce((sum, member) => sum + (member.violatedDealCount ?? 0), 0),
+    };
+
     entities.push({
       kind: "group",
       key: `group:${groupId}`,
       status,
-      displayRow: {
-        ...first,
-        dealName: `${first.dealName} 외 ${sorted.length - 1}`,
-        status,
-        startDate,
-        endDate,
-        periodUnset: dated.length === 0,
-        actualSales: salesValues.length > 0 ? salesValues.reduce((sum, value) => sum + value, 0) : null,
-        hasPriceViolation: sorted.some((member) => member.hasPriceViolation),
-        violatedDealCount: sorted.reduce((sum, member) => sum + (member.violatedDealCount ?? 0), 0),
-      },
+      displayRow,
+      tagRow: selling && status !== "ACTIVE" ? { ...selling, hasPriceViolation: displayRow.hasPriceViolation } : displayRow,
       representative: first,
       memberCount: sorted.length,
       memberIds: sorted.map((member) => member.id),
-      selling: sorted.some((member) => member.status === "ACTIVE"),
+      selling: selling != null,
     });
   }
 
@@ -220,6 +227,7 @@ export function MobilePipelineView({ campaigns, searchQuery, setSearchQuery, onO
           ) : pulse.isError ? (
             <>
               <DataLoadError title="매출을 불러오지 못했습니다." onRetry={() => void pulse.refetch()} retrying={pulse.isFetching} bordered={false} touch />
+              {searching && byTab.ACTIVE.length === 0 && <PhoneEmpty>{NOT_FOUND}</PhoneEmpty>}
               <ul className={CARD_LIST}>
                 {byTab.ACTIVE.map((entity) => (
                   <CampaignCard
@@ -228,7 +236,7 @@ export function MobilePipelineView({ campaigns, searchQuery, setSearchQuery, onO
                     name={entity.representative.dealName}
                     extra={entity.memberCount - 1}
                     seller={sellerWithRound(entity.representative)}
-                    tags={<CampaignTags campaign={entity.displayRow} isGroup={entity.kind === "group"} />}
+                    tags={<CampaignTags campaign={entity.tagRow} isGroup={entity.kind === "group"} />}
                     onOpen={() => onOpenCampaign(entity.representative)}
                   />
                 ))}
@@ -272,9 +280,9 @@ function PreparationList({ entities, empty, onOpen }: ListProps) {
             key={entity.key}
             photo={<CampaignPhoto row={entity.representative} />}
             name={entity.representative.dealName}
-          extra={entity.memberCount - 1}
+            extra={entity.memberCount - 1}
             seller={sellerWithRound(entity.representative)}
-            tags={<CampaignTags campaign={entity.displayRow} isGroup={entity.kind === "group"} />}
+            tags={<CampaignTags campaign={entity.tagRow} isGroup={entity.kind === "group"} />}
             right={<OpenDate row={entity.displayRow} />}
             onOpen={() => onOpen(entity.representative)}
           />
@@ -329,9 +337,9 @@ function SalesList({ entities, empty, onOpen }: ListProps) {
               photo={<CampaignPhoto row={entity.representative} />}
               value={amount == null ? <span className="text-sm font-semibold text-status-caution-text">총거래액미입력</span> : <Manwon amount={amount} />}
               name={entity.representative.dealName}
-          extra={entity.memberCount - 1}
+              extra={entity.memberCount - 1}
               seller={sellerWithRound(entity.representative)}
-              tags={<CampaignTags campaign={entity.displayRow} isGroup={entity.kind === "group"} />}
+              tags={<CampaignTags campaign={entity.tagRow} isGroup={entity.kind === "group"} />}
               onOpen={() => onOpen(entity.representative)}
             />
           );

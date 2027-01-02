@@ -109,6 +109,8 @@ describe("buildMobilePipelineEntities — 조합 캠페인 그룹 1카드 병합
       makeCampaign({ id: "b", groupId: "g1", status: "PREPARATION" }),
     ]);
     expect(entity).toMatchObject({ status: "PREPARATION", selling: true });
+    // 꼬리표는 이미 팔고 있는 멤버로 판정한다. 합성 행이면 지난 시작일이 「오픈준비 지남」이 된다.
+    expect(entity.tagRow.status).toBe("ACTIVE");
   });
 
   it("멤버 실매출이 전부 null이면 그룹 실매출도 null을 유지한다", () => {

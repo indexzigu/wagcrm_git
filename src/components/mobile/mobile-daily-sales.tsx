@@ -122,7 +122,7 @@ export function DailySalesRanking({ sales, searching, onOpen }: { sales: DailySa
           name={entity.representative.dealName}
           extra={entity.memberCount - 1}
           seller={sellerWithRound(entity.representative)}
-          tags={<CampaignTags campaign={entity.displayRow} isGroup={entity.kind === "group"} />}
+          tags={<CampaignTags campaign={entity.tagRow} isGroup={entity.kind === "group"} />}
           right={
             <>
               <Manwon amount={total} className="block text-sm leading-5 text-slate-700" />
@@ -150,7 +150,7 @@ export function DailySalesRanking({ sales, searching, onOpen }: { sales: DailySa
           name={entity.representative.dealName}
           extra={entity.memberCount - 1}
           seller={sellerWithRound(entity.representative)}
-          tags={<CampaignTags campaign={entity.displayRow} isGroup={entity.kind === "group"} />}
+          tags={<CampaignTags campaign={entity.tagRow} isGroup={entity.kind === "group"} />}
           right={<span className="text-[13px] text-slate-600">하루 매출 모름</span>}
           onOpen={() => onOpen(entity.representative)}
         />
@@ -205,7 +205,7 @@ export function DailySalesStrip({ sales }: { sales: DailySales }) {
           return (
             <span key={bar.date} className="flex min-w-0 flex-1 flex-col justify-end px-px">
               <span
-                className={cn("mx-auto block w-full max-w-8 rounded-t-md", selected ? "bg-foreground" : "bg-slate-400")}
+                className={cn("mx-auto block w-full max-w-8 rounded-t-md", selected ? "bg-foreground" : "bg-slate-500")}
                 style={{ height: Math.max(2, (bar.total / max) * 46) }}
               />
               <span className={cn("h-5 text-center text-[11px] leading-5 tabular-nums", selected ? "font-bold text-foreground" : "text-slate-600")}>
