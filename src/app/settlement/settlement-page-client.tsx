@@ -724,6 +724,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
             <SettlementQuickPane
               campaign={selectedCampaign}
               report={reportData?.campaigns.find((row) => row.id === selectedCampaign.id) ?? null}
+              selecting={selectedCampaigns.length > 0}
               onClose={() => setPaneOpen(false)}
               onOpenFull={() => setPanelOpen(true)}
             />

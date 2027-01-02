@@ -105,6 +105,21 @@ export function CampaignQuickPane({
           { label: "순수수료율", value: formatRate(campaign.netMarginRate) },
         ]}
       />
+      {/* 정산에 들어간 캠페인은 표의 입금일·지급일·회계마감을 접으므로 여기서 보인다. */}
+      {campaign.status === "SETTLEMENT_IN_PROGRESS" || campaign.status === "COMPLETED" ? (
+        <PaneRows
+          title="정산"
+          rows={[
+            ...settlementTodos(campaign),
+            {
+              label: "회계마감",
+              value: campaign.accountingCompletedAt
+                ? formatCampaignActionDate(campaign.accountingCompletedAt.slice(0, 10))
+                : "—",
+            },
+          ]}
+        />
+      ) : null}
       {gaps.length > 0 ? (
         <section className="mt-3">
           <h3 className="text-[13px] font-medium text-foreground">빠진 것</h3>
@@ -156,15 +171,21 @@ function settlementTodos(campaign: CampaignRow): PaneRow[] {
 export function SettlementQuickPane({
   campaign,
   report,
+  selecting = false,
   onClose,
   onOpenFull,
-}: Common & { report: SettlementReportCampaign | null }) {
+}: Common & {
+  report: SettlementReportCampaign | null;
+  /** 줄을 골라 화면 아래 합계 바가 떠 있는가 — 바에 가리지 않게 아래를 비운다. */
+  selecting?: boolean;
+}) {
   const completed = campaign.status === "COMPLETED";
   const sales = Number(campaign.actualSales ?? 0);
   return (
     <DockedPane
       sticky
       label="정산 정보"
+      className={selecting ? "pb-24" : undefined}
       photo={productPhoto(campaign)}
       title={campaign.dealName}
       meta={`${sellerText(campaign)}, ${periodText(campaign)}`}

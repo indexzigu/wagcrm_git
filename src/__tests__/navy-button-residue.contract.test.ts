@@ -104,7 +104,7 @@ describe("바뀐 자리 고정 — 실행 버튼은 청록 채움, 선택 표시
   it("선택 토글 — 공용 상수(옅은 청록 + 굵기 차이, WCAG 1.4.1)를 쓰고 문자열을 손으로 복사하지 않는다", () => {
     const tone = read("lib/selection-tone.ts");
     expect(tone).toContain('SELECTED_TOGGLE = "bg-primary/10 font-bold text-primary"');
-    expect(tone).toContain('UNSELECTED_TOGGLE = "font-medium text-slate-500"');
+    expect(tone).toContain('UNSELECTED_TOGGLE = "font-medium pointer-fine:font-normal text-slate-500"');
     for (const rel of [
       "components/crm/story-inbox-grid.tsx",
       "components/crm/deals-panel.tsx",

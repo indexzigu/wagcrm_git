@@ -42,6 +42,16 @@ const SETTLED_VIEW_STATUS_ORDER: CampaignStatus[] = [
   "DROPPED",
 ];
 
+/** 지금 보드에 카드가 보이는가 — 옆 정보 칸이 안 보이는 캠페인을 붙들지 않게 페이지도 이 판정을 쓴다. */
+export function isOnExecutionBoard(
+  campaign: CampaignRow,
+  { quickFilter, showSettled }: { quickFilter: ExecutionQuickFilter; showSettled: boolean },
+): boolean {
+  const columns = showSettled ? SETTLED_VIEW_STATUS_ORDER : EXECUTION_STATUS_ORDER;
+  // 중단 칸은 필터와 무관하게 늘 보인다(건수에서는 빠진다).
+  return columns.includes(campaign.status) && (campaign.status === "DROPPED" || matchesExecutionQuickFilter(campaign, quickFilter));
+}
+
 /**
  * 드롭을 받는 상태 컬럼(=상태 전이 목적지). DROPPED는 드래그로 진입시키지 않는다
  * (종료는 명시적 드랍 플로우로만) → droppable 비활성.

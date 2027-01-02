@@ -31,6 +31,36 @@ describe("DockedPane", () => {
     expect(screen.getByRole("button", { name: "지금 줄" })).toHaveFocus();
   });
 
+  it("키보드로 연 줄이면 칸으로 포커스를 옮기고, 그 밖에서는 그대로 둔다", () => {
+    const row = (current: boolean) => (
+      <div aria-current={current || undefined}>
+        <button type="button">줄</button>
+      </div>
+    );
+    const { rerender, unmount } = render(row(true));
+    const button = screen.getByRole("button", { name: "줄" });
+    // jsdom 은 「키보드로 온 포커스」를 구분하지 못한다 — 브라우저가 줄 답을 흉내 낸다.
+    button.matches = (selector: string) => selector === ":focus-visible" || Element.prototype.matches.call(button, selector);
+    button.focus();
+    rerender(
+      <>
+        {row(true)}
+        {pane(vi.fn())}
+      </>,
+    );
+    expect(screen.getByRole("complementary", { name: "정보" })).toHaveFocus();
+    unmount();
+
+    render(
+      <>
+        {row(true)}
+        <input aria-label="검색" autoFocus />
+        {pane(vi.fn())}
+      </>,
+    );
+    expect(screen.getByRole("textbox", { name: "검색" })).toHaveFocus();
+  });
+
   it("글자를 쓰는 칸의 Esc 에는 닫히지 않는다", () => {
     const onClose = vi.fn();
     render(

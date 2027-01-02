@@ -50,7 +50,7 @@ import { MoneySummaryStrip, moneyFlowGroup } from "./money-summary-strip";
 import { CampaignQuickPane } from "./campaign-quick-pane";
 import { useWideScreen } from "@/hooks/use-wide-screen";
 import { DataSourceBanner } from "./data-source-banner";
-import { ExecutionKanbanBoard } from "./execution-kanban-board";
+import { ExecutionKanbanBoard, isOnExecutionBoard } from "./execution-kanban-board";
 import { StageFilterBar } from "./stage-filter-bar";
 import { StageKanbanBoard } from "./stage-kanban-board";
 import { GroupedTableView } from "./grouped-table-view";
@@ -293,9 +293,6 @@ export function CrmDashboard({
     [rows, effectiveStageFilter, teamFilter, searchQuery],
   );
 
-  // 검색·팀으로 목록에서 빠진 캠페인은 칸도 닫는다 — 안 보이는 캠페인의 단계를 옮기게 두지 않는다.
-  const docked = canDock && paneOpen && selected != null && filteredRows.some((row) => row.id === selected.id);
-
   // 휴대폰은 조합을 한 줄로 접으므로, 검색에 멤버 하나만 걸려도 조합 전체를 넘긴다.
   const mobileRows = useMemo(
     () =>
@@ -382,6 +379,12 @@ export function CrmDashboard({
         : filteredRows,
     [filteredRows, isExecutionWorkspace, quickFilter],
   );
+  // 지금 보기에 없는 캠페인은 칸도 닫는다 — 안 보이는 캠페인의 단계를 옮기게 두지 않는다. 보드와 표가 보이는 줄이
+  // 다르므로(정산·종료·드랍 칸은 보드에만 있다) 지금 보기가 실제로 그리는 줄로 가른다.
+  const shownRows = useExecutionKanban
+    ? executionRows.filter((row) => isOnExecutionBoard(row, { quickFilter, showSettled }))
+    : listRows;
+  const docked = canDock && paneOpen && selected != null && shownRows.some((row) => row.id === selected.id);
   const isListNarrowed = hasActiveFilters || (isExecutionWorkspace && quickFilter !== "ALL");
 
   const kanbanSummary = useMemo(() => {

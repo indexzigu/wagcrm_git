@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
  * 목록 옆에 붙는 정보 칸(오너 승인 2027-01-02, 「토스 PC처럼」). 목록을 덮지 않으므로 다음 줄을 바로 누를 수 있다.
  *
  * 핵심만 보이고 고치는 일은 「전체 정보」가 여는 기존 창이 맡는다 — 편집 칸을 여기에 옮겨 오지 말 것.
- * 덮는 창이 아니라서 포커스를 가져가지 않는다. 닫으면 누른 줄로 포커스를 돌려준다.
+ * 덮는 창이 아니라서 마우스로 열 때는 포커스를 가져가지 않는다. 키보드로 열면 칸으로 옮겨 준다 — 칸이 목록 뒤에
+ * 있어 남은 줄을 모두 지나야 닿기 때문이다. 닫으면 누른 줄로 포커스를 돌려준다.
  */
 export function DockedPane({
   label,
@@ -21,6 +22,7 @@ export function DockedPane({
   children,
   footer,
   sticky = false,
+  className,
 }: {
   label: string;
   photo: ReactNode;
@@ -31,6 +33,7 @@ export function DockedPane({
   footer: ReactNode;
   /** 화면 전체가 스크롤하는 목록(셀러·정산)에서는 칸이 화면에 붙어 따라온다. */
   sticky?: boolean;
+  className?: string;
 }) {
   const rootRef = useRef<HTMLElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -40,6 +43,10 @@ export function DockedPane({
     const active = document.activeElement;
     if (active instanceof HTMLElement && active !== document.body && !rootRef.current?.contains(active)) {
       openerRef.current = active;
+      // 검색칸에 글을 쓰는 중에 내용만 바뀐 경우는 건드리지 않는다 — 고른 줄에서 키보드로 연 때만 옮긴다.
+      if (active.closest('[aria-current="true"]') && active.matches(":focus-visible")) {
+        rootRef.current?.focus({ preventScroll: true });
+      }
     }
   }, [title, meta]);
 
@@ -72,12 +79,14 @@ export function DockedPane({
       ref={rootRef}
       aria-label={label}
       data-slot="docked-pane"
-      className="w-[352px] shrink-0 border-l border-border bg-card"
+      tabIndex={-1}
+      className="w-[352px] shrink-0 border-l border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring"
     >
       <div
         className={cn(
           "flex flex-col overflow-y-auto px-5 py-4 [scrollbar-gutter:stable]",
           sticky ? "sticky top-0 max-h-dvh" : "h-full",
+          className,
         )}
       >
         <span role="status" className="sr-only">
