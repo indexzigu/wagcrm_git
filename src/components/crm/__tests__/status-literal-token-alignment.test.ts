@@ -136,7 +136,7 @@ describe("campaign-card — 심각도 배지가 리터럴이 아니라 토큰을
     expect(violation).toContain('variant="status-urgent"');
     expect(classText(violation)).not.toContain("red-");
     // 모바일이 먼저 끝낸 스왑 — 여기서 갈라지면 다시 두 빨강이 된다.
-    expect(read("components/mobile/mobile-campaign-card.tsx")).toContain('variant="status-urgent"');
+    expect(read("components/mobile/mobile-campaign-parts.tsx")).toContain('text: "최저가위반", variant: "status-urgent"');
   });
 });
 

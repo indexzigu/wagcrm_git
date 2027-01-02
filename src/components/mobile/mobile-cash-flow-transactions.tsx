@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, type LucideIcon } from "lucide-react";
 
+import { CARD_LIST, Photo } from "./mobile-campaign-parts";
 import {
   DetailLine,
   DetailSheet,
@@ -70,7 +71,7 @@ export function MobileCashFlowTransactions({
   const stat = (label: string, amount: number, className?: string) => (
     <div>
       <span className="block text-xs text-slate-600">{label}</span>
-      <strong className={cn("block text-base font-semibold", className)}>{won(amount)}</strong>
+      <strong className={cn("block text-[15px] font-semibold", className)}>{won(amount)}</strong>
     </div>
   );
 
@@ -78,7 +79,7 @@ export function MobileCashFlowTransactions({
     <div className={cn(loading && "opacity-60")} aria-busy={loading}>
       <div className={SUMMARY_CLASS}>
         <MonthNav month={ledger.month} today={today} disabled={loading} onChange={onMonth} />
-        <div className="flex justify-between gap-3 pt-4">
+        <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 pt-3">
           {stat("들어온 돈", totals.in, MONEY_DIRECTION_TEXT.in)}
           {stat("나간 돈", totals.out)}
           {stat("직원 카드", totals.staff)}
@@ -95,24 +96,26 @@ export function MobileCashFlowTransactions({
       />
       {shown.length === 0 && <PhoneEmpty>{ledger.items.length === 0 ? "이 달의 통장 거래가 없습니다" : "찾는 거래가 없습니다"}</PhoneEmpty>}
       {[...days].map(([date, items]) => (
-        <section key={date} aria-label={dayLabel(date)}>
+        <section key={date} aria-label={dayLabel(date)} className="px-5">
           <GroupHead>
             <span>
-              <strong className="font-semibold text-slate-700">{shortDay(date)}</strong> {weekday(date)}
+              <strong className="text-base font-bold tracking-tight text-foreground">{shortDay(date)}</strong> {weekday(date)}
             </span>
           </GroupHead>
-          {items.map((row) => (
-            <Row
-              key={row.id}
-              item={row}
-              isOperator={isOperator}
-              onSpender={() => keep(row.id)}
-              onOpen={() => {
-                setPicked(row);
-                setOpen(true);
-              }}
-            />
-          ))}
+          <div className={CARD_LIST}>
+            {items.map((row) => (
+              <Row
+                key={row.id}
+                item={row}
+                isOperator={isOperator}
+                onSpender={() => keep(row.id)}
+                onOpen={() => {
+                  setPicked(row);
+                  setOpen(true);
+                }}
+              />
+            ))}
+          </div>
         </section>
       ))}
       {item && <TransactionSheet key={item.id} item={item} isOperator={isOperator} open={open} onSpender={() => keep(item.id)} onClose={() => setOpen(false)} />}
@@ -152,20 +155,20 @@ function MonthNav({ month, today, disabled, onChange }: { month: string; today: 
 function Row({ item, isOperator, onSpender, onOpen }: { item: LedgerItem; isOperator: boolean; onSpender: () => void; onOpen: () => void }) {
   const { spentBy, saving, pick } = useSpender(item);
   const asks = !isOperator && hasSpender(item) && !spentBy;
-  const amount = <PhoneAmount amount={Math.abs(item.amount)} income={item.amount > 0} className="text-[15px]" />;
   return (
-    <div className="flex min-h-[60px] items-stretch border-b border-slate-100 bg-white">
-      <button type="button" onClick={onOpen} className={cn("flex min-w-0 flex-1 items-center gap-2 py-2 pl-5 text-left", !asks && "pr-5", PRESS, PHONE_FOCUS)}>
-        <span className="min-w-0 flex-1 leading-5">
-          <strong className="block truncate text-[15px] font-semibold text-foreground">{item.counterparty}</strong>
-          <span className="block truncate text-xs text-muted-foreground">
+    <div className="phone-card flex items-stretch overflow-hidden">
+      <button type="button" onClick={onOpen} className={cn("flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 text-left", !asks && "pr-4", PRESS, PHONE_FOCUS)}>
+        <Photo name={item.counterparty} className="size-10 rounded-full text-[15px]" />
+        <span className="min-w-0 flex-1">
+          <PhoneAmount amount={Math.abs(item.amount)} income={item.amount > 0} className="block text-left text-base leading-5" />
+          <span className="mt-0.5 block truncate text-[13px] leading-[18px] text-slate-700">{item.counterparty}</span>
+          <span className="block truncate text-xs leading-4 text-slate-600">
             {[categoryName(item), spentBy && SPENDERS[spentBy], item.linkedShortTitle].filter(Boolean).join(" · ")}
           </span>
         </span>
-        {!asks && amount}
       </button>
       {asks && (
-        <div className="flex shrink-0 items-center gap-1 pr-5">
+        <div className="flex shrink-0 items-center pr-3">
           <span role="group" aria-label={`${item.counterparty} 카드 사용자`} className="flex">
             {SPENDER_KEYS.map((key) => (
               <button
@@ -182,8 +185,6 @@ function Row({ item, isOperator, onSpender, onOpen }: { item: LedgerItem; isOper
               </button>
             ))}
           </span>
-          {/* 금액은 버튼이 없는 줄과 같은 오른쪽 끝에 선다. */}
-          <span className="min-w-[74px] text-right">{amount}</span>
         </div>
       )}
     </div>
@@ -231,7 +232,7 @@ function TransactionSheet({
                     onSpender();
                     pick(spentBy === key ? null : key);
                   }}
-                  className={cn("h-11 w-[68px] rounded-xl", PHONE_FOCUS, spentBy === key ? "bg-primary text-primary-foreground" : cn("bg-slate-100 text-slate-700", PRESS))}
+                  className={cn("h-11 w-[68px] rounded-xl", PHONE_FOCUS, spentBy === key ? "bg-foreground text-white" : cn("bg-slate-100 text-slate-700", PRESS))}
                 >
                   {SPENDERS[key]}
                 </button>

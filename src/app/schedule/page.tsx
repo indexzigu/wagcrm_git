@@ -31,15 +31,13 @@ export default async function SchedulePage() {
   const mobileCampaigns = await getCalendarMonthCampaigns(year, monthIndex + 1);
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 pb-[calc(env(safe-area-inset-bottom)+3.5rem)]">
-      <main className="flex-1 overflow-y-auto">
-        <MobileCalendarHome
-          gapBriefing={gapBriefing}
-          initialYear={year}
-          initialMonthIndex={monthIndex}
-          initialCampaigns={mobileCampaigns}
-        />
-      </main>
-    </div>
+    <main>
+      <MobileCalendarHome
+        gapBriefing={gapBriefing}
+        initialYear={year}
+        initialMonthIndex={monthIndex}
+        initialCampaigns={mobileCampaigns}
+      />
+    </main>
   );
 }

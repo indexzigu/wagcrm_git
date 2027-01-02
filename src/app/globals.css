@@ -105,6 +105,9 @@
   --shadow-soft-sm: var(--shadow-soft-sm);
   --shadow-soft-md: var(--shadow-soft-md);
   --shadow-soft-lg: var(--shadow-soft-lg);
+  --shadow-phone-card: var(--shadow-phone-card);
+  --shadow-phone-chip: var(--shadow-phone-chip);
+  --shadow-phone-float: var(--shadow-phone-float);
   --shadow-soft-hover: var(--shadow-soft-hover);
   --shadow-ambient: var(--shadow-ambient);
   --shadow-overlay: var(--shadow-overlay);
@@ -251,6 +254,11 @@
      (#42526E)인 것도 의도다 — 순색 네이비를 이 블러(80px)에 얹으면 헤일로가 무겁게
      깔린다. 새 값이 아니라 이름 없던 관례에 이름을 준 것이다. */
   --shadow-ambient: 0 24px 80px rgba(66, 82, 110, 0.08);
+  /* 휴대폰 화면 전용(오너 선택 2027-01-02 「떠 있는 카드」). 흰 바닥 위의 흰 카드라 테두리 없이 그림자만으로
+     면이 갈린다. 세 층 = 가장자리 1px + 닿는 그림자 + 아래로 깊게 떨어지는 그림자. 한 화면에 여러 장 놓아도 된다. */
+  --shadow-phone-card: 0 0 1px rgb(0 27 55 / 0.16), 0 2px 5px rgb(0 27 55 / 0.05), 0 10px 24px -6px rgb(0 27 55 / 0.16);
+  --shadow-phone-chip: 0 0 1px rgb(0 27 55 / 0.18), 0 2px 8px rgb(0 27 55 / 0.1);
+  --shadow-phone-float: 0 0 1px rgb(0 27 55 / 0.18), 0 2px 6px rgb(0 27 55 / 0.08), 0 14px 34px -6px rgb(0 27 55 / 0.28);
   /* 누르는 맛 (오너 선택 2026-12-30, 2027-01-01 에 「그림자 한 겹」으로 낮춤).
      높이(elevation)와 다른 축이다 — 볼록(key)은 「누를 수 있다」, 오목(well)은 「담는 자리」(검색칸·입력칸)를 말한다.
      표시용 숫자 칸·막대·배지에는 쓰지 않는다. 선택된 토글은 볼록하지 않다(selection-tone.ts).
@@ -469,6 +477,20 @@
   to { transform: scale(2.2); opacity: 0; }
 }
 
+/* components 레이어여야 누름 표시(`active:bg-black/[0.06]`)가 바탕색을 이긴다. */
+@layer components {
+  /* 휴대폰의 흰 카드 한 장. 모서리 20px 은 오너가 고른 시안의 값이고, 카드마다 따로 적지 않게 여기 한 곳에 둔다. */
+  .phone-card {
+    border-radius: 20px;
+    background-color: var(--card);
+    box-shadow: var(--shadow-phone-card);
+  }
+  /* 아래에서 올라오는 시트. 카드보다 커서 모서리도 한 단 크다. */
+  .phone-sheet {
+    border-radius: 24px 24px 0 0;
+  }
+}
+
 @layer utilities {
   .crm-hit-area,
   .crm-hit-area-wide {
@@ -577,19 +599,10 @@
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem) !important;
   }
 
-  /* 모바일 탭 본문 스크롤 컨테이너의 상단 — 스탠드얼론 웹앱은 viewportFit:"cover" 라
-     콘텐츠가 상태바/다이내믹 아일랜드 **밑까지** 깔린다. 기존 pt-2(8px)로는 인셋(~59px)을
-     못 덮어 MobileTopBar 카드의 캡션이 시계와 겹쳐 보였다(오너 실기기 확인 2026-07-16).
-
-     **카드가 아니라 컨테이너에 건다** — MobileTopBar 는 rounded-2xl + border + shadow 를
-     가진 "떠 있는 카드"라, 카드 자신의 padding 을 키우면 둥근 상단 모서리·테두리가 상태바에
-     걸린 채 카드 안에만 빈 여백이 생긴다. 로그인 화면(#188)이 카드 자신에 건 것과 다른 이유:
-     그쪽은 화면을 꽉 채우는 배경면(크롬)이라 배경이 상태바 밑에 깔려도 자연스럽다.
-     .mobile-sheet-safe-top / .crm-topbar 도 크롬 계열이라 같은 이유로 자신에 건다.
-
-     값은 기존 pt-2 와 동일한 0.5rem — 노치 없는 기기/일반 브라우저는 env()=0 이라 시각 변화 0.
-     클래스로 빼는 이유: 소비처가 7곳이라 매직넘버를 복붙하면 하나 빠뜨려도 안 드러난다
-     (실제로 6곳이 제각각 pt-2 / pt 없음으로 갈려 있었다). */
+  /* 휴대폰 화면의 머리가 상태바(시계)에 가리지 않게 하는 위쪽 여백. 흰 상태바(`default`)로 설치된 앱은 인셋이
+     0 이지만, 전에 `black-translucent` 로 설치한 앱은 콘텐츠가 상태바 밑까지 깔린다. 기존 pt-2(8px)로는 인셋(~59px)을 못 덮어 제목이 시계와 겹쳐 보였다
+     (오너 실기기 확인 2026-07-16). **화면 머리 부품(`MobileTopBar`)이 갖는다** — 화면 컨테이너에 또 걸면
+     두 번 더해진다. 로딩 자리(`phone-loading.tsx`)도 같은 클래스로 머리 높이를 맞춘다. */
   .mobile-tab-safe-top {
     padding-top: calc(env(safe-area-inset-top, 0px) + 0.5rem) !important;
   }
@@ -620,13 +633,6 @@
     box-shadow:
       0 10px 24px rgba(15, 23, 42, 0.045),
       inset 0 1px 0 rgba(255, 255, 255, 0.72);
-  }
-
-  .mobile-briefing-section {
-    position: relative;
-    border-left: 4px solid rgba(15, 95, 103, 0.72);
-    padding-block: 0.15rem 0.85rem;
-    padding-left: 0.75rem;
   }
 
   .today-section-accent {

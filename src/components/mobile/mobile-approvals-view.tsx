@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { ArrowRightIcon, ChevronLeftIcon } from "lucide-react";
+import { useState } from "react";
+import { ArrowRightIcon } from "lucide-react";
 
+import { CARD_LIST } from "./mobile-campaign-parts";
 import { DetailLine, DetailSheet, PHONE_FOCUS, PRESS, PhoneEmpty } from "./mobile-cash-flow-parts";
-import { MobileTopBar } from "./mobile-top-bar";
+import { CHIP_ROW, HomeLink, MobileTopBar, SECTION_TITLE, chipClass } from "./mobile-top-bar";
 import type { ApprovalInboxItem } from "@/components/crm/approvals/approval-cards";
 import type { ApprovalInboxHook } from "@/components/crm/approvals/approval-hub-types";
 import { APPROVALS_TABS, EMPTY_MESSAGES, getTabDef, parseTab, type ApprovalsTab } from "@/components/crm/approvals/approvals-tabs";
@@ -62,41 +63,27 @@ export function MobileApprovalsView({
   };
 
   return (
-    <div className="min-h-[calc(100dvh+1px)] bg-slate-50 pb-[calc(env(safe-area-inset-bottom)+5rem)]">
-      <div className="mobile-tab-safe-top border-b border-slate-200/60 bg-white">
-        <MobileTopBar
-          title="결재함"
-          className="rounded-none border-0 px-2 py-0 shadow-none!"
-          left={
-            <Link href="/" aria-label="홈으로" className={cn("-mr-3 grid size-11 shrink-0 place-items-center rounded-xl text-slate-700", PRESS, PHONE_FOCUS)}>
-              <ChevronLeftIcon aria-hidden className="size-6" />
+    <div className="min-h-[calc(100dvh+1px)] bg-white pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
+      <MobileTopBar title="결재함" left={<HomeLink />} />
+      <nav aria-label="결재함 탭" className={CHIP_ROW}>
+        {PHONE_TABS.map((item) => {
+          const active = item.id === tab;
+          const count = counts[item.id] ?? 0;
+          return (
+            <Link
+              key={item.id}
+              href={`/approvals?tab=${item.id}`}
+              replace
+              scroll={false}
+              aria-current={active ? "page" : undefined}
+              className={chipClass(active)}
+            >
+              {`${item.label} `}
+              {count > 0 && <span className="tabular-nums">{count}</span>}
             </Link>
-          }
-        />
-        <nav aria-label="결재함 탭" className="flex h-11 gap-5 px-5">
-          {PHONE_TABS.map((item) => {
-            const active = item.id === tab;
-            const count = counts[item.id] ?? 0;
-            return (
-              <Link
-                key={item.id}
-                href={`/approvals?tab=${item.id}`}
-                replace
-                scroll={false}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex min-w-11 items-center justify-center gap-1 border-b-2 text-[15px] font-semibold transition-opacity duration-150 active:opacity-60",
-                  PHONE_FOCUS,
-                  active ? "border-primary text-primary" : "border-transparent text-muted-foreground",
-                )}
-              >
-                {`${item.label} `}
-                {count > 0 && <span className={cn("tabular-nums", item.id === "failed" && "text-status-urgent-text")}>{count}</span>}
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
+          );
+        })}
+      </nav>
       <ProposalList key={tab} tab={tab} useInbox={useInbox} />
     </div>
   );
@@ -115,7 +102,7 @@ function ProposalList({ tab, useInbox }: { tab: ApprovalsTab; useInbox: Approval
   const open = (item: ApprovalInboxItem) => setPicked({ item, open: true });
   // 30초마다 다시 읽는다. 보던 목록이 있으면 한 번의 실패로 지우지 않는다.
   return (
-    <div className="space-y-5 px-5 pt-4">
+    <div className="space-y-6 px-5 pt-1">
       {items.length === 0 ? (
         isError ? (
           <DataLoadError title={LOAD_ERROR_MESSAGE} onRetry={() => refetch()} bordered={false} touch />
@@ -125,9 +112,9 @@ function ProposalList({ tab, useInbox }: { tab: ApprovalsTab; useInbox: Approval
       ) : tab === "pending" ? (
         groupProposals(items).map((group) => (
           <section key={group.key} aria-label={group.label}>
-            <h2 className="flex items-baseline gap-1.5 px-6 pb-2 text-[13px] font-semibold text-slate-700">
+            <h2 className={cn(SECTION_TITLE, "flex items-baseline gap-1.5 px-1 pb-2.5")}>
               {group.label}
-              {group.items.length > 1 && <span className="font-medium tabular-nums text-muted-foreground">{group.items.length}</span>}
+              {group.items.length > 1 && <span className="text-[13px] font-medium tabular-nums text-slate-600">{group.items.length}</span>}
             </h2>
             <Rows items={group.items} tab={tab} onOpen={open} />
           </section>
@@ -150,9 +137,9 @@ function ProposalList({ tab, useInbox }: { tab: ApprovalsTab; useInbox: Approval
 
 function Rows({ items, tab, onOpen }: { items: ApprovalInboxItem[]; tab: ApprovalsTab; onOpen: (item: ApprovalInboxItem) => void }) {
   return (
-    <ul className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft-sm">
+    <ul className={CARD_LIST}>
       {items.map((item) => (
-        <li key={item.id} className="border-b border-slate-100 last:border-b-0">
+        <li key={item.id}>
           <ProposalRow item={item} tab={tab} onOpen={() => onOpen(item)} />
         </li>
       ))}
@@ -164,10 +151,10 @@ function ProposalRow({ item, tab, onOpen }: { item: ApprovalInboxItem; tab: Appr
   const line = proposalLine(item);
   const note = tab === "failed" && item.alreadyApplied ? "반영완료" : tab === "rejected" && item.closedFromFailure ? "종결됨" : null;
   return (
-    <button type="button" onClick={onOpen} className={cn("block min-h-[60px] w-full px-6 py-3 text-left", PRESS, PHONE_FOCUS)}>
+    <button type="button" onClick={onOpen} className={cn("phone-card block min-h-14 w-full px-5 py-3 text-left", PRESS, PHONE_FOCUS)}>
       <span className="flex items-baseline justify-between gap-3">
         {/* 셀러와 차수가 이름 끝에 있다. 한 줄로 자르면 어느 캠페인인지 모른다. */}
-        <strong className="line-clamp-2 min-w-0 break-words text-[15px] font-semibold text-foreground">{line.name}</strong>
+        <strong className="line-clamp-2 min-w-0 break-keep [overflow-wrap:anywhere] text-[15px] font-semibold text-foreground">{line.name}</strong>
         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatShortDateTime(item.createdAt)}</span>
       </span>
       {/* 대기 탭은 묶음 제목이 종류를 말한다. 나머지 탭은 시간순이라 줄마다 적는다. */}
@@ -195,7 +182,7 @@ function ChangeLine({ line, className }: { line: Pick<ReturnType<typeof proposal
           <ArrowRightIcon aria-label="바꿀 값" className="size-3.5 shrink-0 text-muted-foreground" />
         </>
       )}
-      <span className="line-clamp-2 min-w-0 break-words font-semibold text-slate-800">{line.after}</span>
+      <span className="line-clamp-2 min-w-0 break-keep [overflow-wrap:anywhere] font-semibold text-slate-800">{line.after}</span>
     </span>
   );
 }
@@ -236,10 +223,10 @@ function ProposalSheet({ item, tab, open, onClose }: { item: ApprovalInboxItem; 
 
 function ListSkeleton() {
   return (
-    <div role="status" aria-busy="true" className="px-5 pt-4">
+    <div role="status" aria-busy="true" className="px-5 pt-1">
       <span className="sr-only">불러오는 중</span>
       <Skeleton aria-hidden className="mb-2 h-5 w-24 rounded-md" />
-      <Skeleton aria-hidden className="h-48 w-full rounded-2xl" />
+      <Skeleton aria-hidden className="h-40 w-full rounded-2xl" />
     </div>
   );
 }

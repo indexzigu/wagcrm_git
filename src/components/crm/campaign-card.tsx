@@ -78,7 +78,7 @@ export interface CampaignCardProps {
 
 // 심각도 축(P8 §1)에 이미 올바르게 앉아 있던 색을 리터럴이 아니라 --status-* 토큰으로 표현한다.
 // 흰 카드 위 text-[10px] 소형 텍스트라 원색이 아니라 어두운 변형을 쓴다 — status-badge.tsx 가
-// 12px 배지에 대해 같은 규칙을 이미 명문화했고, mobile-campaign-card 의 마진 숫자도 같은 근거로
+// 12px 배지에 대해 같은 규칙을 이미 명문화했고, mobile-campaign-parts 의 마진 숫자도 같은 근거로
 // 같은 선택을 했다. 실측: overdue #8F3C3C 7.29(구 red-600 4.83) ·
 // imminent #B45309 5.02 — 구 orange-500 은 2.80 으로 AA 미달이었다(교정).
 const urgencyTextClass: Record<DateUrgency, string> = {
@@ -401,7 +401,7 @@ export function CampaignCard({
           </Badge>
           {campaign.hasPriceViolation ? (
             <span title={`최저가 위반 판매 조건 ${campaign.violatedDealCount ?? 0}건`}>
-              {/* 리터럴 red → status-urgent 변형. mobile-campaign-card 가 같은 배지에 대해 이미
+              {/* 리터럴 red → status-urgent 변형. mobile-campaign-parts 가 같은 배지에 대해 이미
                   같은 스왑을 마쳐서, 같은 "최저가 위반"이 두 표면에서 다른 빨강이던 상태였다.
                   이 배지는 흰 카드 위라 변형의 알파 틴트(/10 → #F9EEEE)로도 6.42 로 통과한다. */}
               <Badge

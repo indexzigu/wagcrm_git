@@ -248,11 +248,12 @@ export function MobileCalendarHome({
 
   return (
     <>
-      <section className="mobile-tab-safe-top flex min-h-[calc(100dvh+1px)] flex-1 flex-col gap-3 bg-slate-50 px-5 pb-24">
+      <section className="flex min-h-[calc(100dvh+1px)] flex-1 flex-col bg-white pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
         {/* v3.2(소유자 피드백 A): 리스크 브리핑+펄스 한 줄 → 오늘 판매 요약 통합 바.
             리스크 항목은 "업무 처리" 탭(/pipeline/tasks)이 담당한다. */}
         <MobileTodaySummaryBar />
 
+        <div className="flex flex-col gap-3.5 px-5 pt-3.5">
         <MobileScheduleCalendar
           year={month.year}
           monthIndex={month.monthIndex}
@@ -289,7 +290,8 @@ export function MobileCalendarHome({
 
         {/* 오너 피드백(2026-07-15): 최하단 "다가오는 일정" — 오늘 이후 시작일이
             가장 가까운 일정 3건(그룹은 1건). 탭하면 기존 상세 시트로 진입. */}
-        <MobileUpcomingSchedule items={upcomingItems} onOpenCampaign={handleOpenCampaignById} />
+        <MobileUpcomingSchedule items={upcomingItems} todayYmd={todayYmd} onOpenCampaign={handleOpenCampaignById} />
+        </div>
       </section>
 
       {/* 예비 캠페인 생성 시트(§4) — 선택일 프리필, 성공 시 월 캐시 낙관 반영 */}

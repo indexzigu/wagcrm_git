@@ -91,7 +91,7 @@ function settlementNotStartedLabel(daysOverdue: number, memberCount: number): st
   // 형태를 형제 라벨과 맞춘다 — `본문(멤버 N건)`, 괄호는 접미사 자리 하나뿐.
   // ⛔ 본문에 괄호를 다시 넣지 말 것: 초판이 `…(22일 경과)(멤버 2건)` 으로 괄호 두 쌍을
   //    붙여 오타처럼 읽혔다(ss-ux 지적). 경과일은 괄호 없이 본문에 둔다.
-  // ⚠️ **길이가 이 라벨의 제약이다.** 소비 행(`data-integrity-card` · `mobile-home-risk-card`)은
+  // ⚠️ **길이가 이 라벨의 제약이다.** 소비 행(`data-integrity-card` · `mobile-home-tasks-card`)은
   //    라벨 쪽 컨테이너가 `shrink-0` 이고 `truncate` 는 캠페인명에만 걸려 있다 — 라벨이 길수록
   //    **어느 캠페인인지가 대신 잘린다.** 형제 최장 라벨(`정산완료 처리됐으나 셀러 지급 미확인`)
   //    보다 길어지지 않게 유지할 것.

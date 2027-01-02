@@ -1,10 +1,12 @@
+import { PhoneLoading } from "@/components/crm/phone-loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CrmShell } from "@/components/crm/crm-shell";
 
 export default function SettlementLoading() {
   return (
     <CrmShell>
-      <div className="flex min-h-[calc(100dvh+1px)] md:min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
+      <PhoneLoading />
+      <div className="flex min-h-[calc(100dvh+1px)] md:min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8 max-md:hidden">
         {/* Statistics Summary Bar Skeleton */}
         <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-panel-edge bg-card px-4 py-2.5 shadow-soft-sm shrink-0">
           <div className="flex items-center gap-1.5">

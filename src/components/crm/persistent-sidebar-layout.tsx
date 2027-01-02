@@ -41,8 +41,10 @@ export function PersistentSidebarLayout({ children }: { children: React.ReactNod
             사이드바 없는 화면(/login·/privacy 등)은 이 요소를 거치지 않아 영향이 없다.
             `flex-1` 과 공존해도 된다 — 부모가 가로 flex 라 `flex-1` 은 폭을, `h-svh` 는 높이를 정한다.
             `md:` 는 모바일 하단 nav 자리(`pb-20`)를 뷰포트 높이가 무시하지 않게 하려는 것.
+            `has-[.mobile-tab-safe-top]` — 휴대폰 전용 화면은 아래 여백을 스스로 갖는다. 여기서 또 주면
+            흰 화면 밑에 회색 띠가 생긴다.
             ⚠️ 사이드바를 `variant="inset"` 으로 바꾸면 `m-2` 만큼 다시 넘친다. */}
-        <SidebarInset className="min-w-0 flex-1 animate-fade-in-up bg-background pb-20 md:h-svh md:pb-0">
+        <SidebarInset className="min-w-0 flex-1 animate-fade-in-up bg-background pb-20 has-[.mobile-tab-safe-top]:pb-0 md:h-svh md:pb-0">
           {children}
         </SidebarInset>
       </SidebarProvider>

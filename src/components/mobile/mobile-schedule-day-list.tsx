@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { UserRoundIcon } from "lucide-react";
+import { CARD_LIST, CampaignCard, CampaignPhoto, itemPhoto, sellerWithRound } from "./mobile-campaign-parts";
+import { MobilePeriodBar } from "./mobile-period-bar";
+import { SECTION_TITLE } from "./mobile-top-bar";
 import { Badge } from "@/components/ui/badge";
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { formatCurrency } from "@/lib/format";
 import {
   MONEY_DIRECTION_ICON,
@@ -19,6 +20,7 @@ import {
   resolveMoneySlotsForChannels,
   type CampaignMoneySlot,
 } from "@/lib/tax-filing-board";
+import { cn } from "@/lib/utils";
 
 const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"] as const;
 
@@ -49,10 +51,10 @@ function formatDayHeader(ymd: string): string {
   return `${m}월 ${d}일 (${weekday})`;
 }
 
-function campaignPhaseLabel(campaign: MobileCalendarItem, ymd: string): string {
-  if (campaign.startDate.slice(0, 10) === ymd) return "시작";
-  if (campaign.endDate.slice(0, 10) === ymd) return "마감";
-  return "진행중";
+/** 그 날이 첫날이거나 마지막 날일 때만 말한다. 그 사이는 기간 막대가 이미 보여 준다. */
+function DayPhase({ campaign, ymd }: { campaign: MobileCalendarItem; ymd: string }) {
+  const label = campaign.startDate.slice(0, 10) === ymd ? "시작" : campaign.endDate.slice(0, 10) === ymd ? "마감" : null;
+  return label && <Badge variant="status-active" className="rounded-md text-[11px]">{label}</Badge>;
 }
 
 export const MobileScheduleDayList = React.memo(function MobileScheduleDayList({
@@ -108,61 +110,45 @@ export const MobileScheduleDayList = React.memo(function MobileScheduleDayList({
   const isEmpty = dayCampaigns.length === 0 && moneyEvents.length === 0;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft-sm">
-      <div className="flex min-h-11 items-center gap-2 px-6 py-2">
-        <span className="text-[13px] font-medium text-foreground">
-          {formatDayHeader(selectedYmd)}
-        </span>
-        {selectedYmd === todayYmd ? <Badge variant="secondary">오늘</Badge> : null}
+    <section aria-label={formatDayHeader(selectedYmd)}>
+      <div className="flex h-11 items-center gap-2 px-1 pb-1">
+        <h2 className={SECTION_TITLE}>{formatDayHeader(selectedYmd)}</h2>
+        {selectedYmd === todayYmd ? <Badge variant="secondary" className="rounded-md">오늘</Badge> : null}
         {onCreateDraft ? (
           <button
             type="button"
             onClick={onCreateDraft}
-            // 배경도 테두리도 없는 텍스트 링크(계층 ④)라 라디우스가 렌더에 영향이
-            // 없다 — 죽은 클래스라 뺀다. 나중에 가시적 배경을 주면 그때 xl 로 올릴 것.
-            className="ml-auto min-h-11 shrink-0 px-2 text-xs font-medium text-primary transition-opacity duration-150 active:opacity-60"
+            className="ml-auto min-h-11 shrink-0 text-[13px] font-semibold text-primary transition-opacity duration-150 active:opacity-60"
           >
             + 예비 일정
           </button>
         ) : null}
       </div>
 
-      {isEmpty ? (
-        <Empty className="border-t border-slate-100 py-5">
-          <EmptyHeader>
-            <EmptyTitle>이 날짜에 예정된 일정 없음</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        <div>
+      {isEmpty ? <p className="phone-card px-5 py-4 text-sm text-slate-600">이 날짜에 예정된 일정 없음</p> : null}
+      {dayCampaigns.length > 0 ? (
+        <ul className={CARD_LIST}>
           {dayCampaigns.map((campaign) => (
-            <button
+            <CampaignCard
               key={campaign.key}
-              type="button"
-              onClick={() => onOpenCampaign(campaign.key)}
-              className="flex min-h-11 w-full items-center gap-2 border-t border-slate-100 px-6 py-3 text-left transition-colors duration-150 active:bg-black/[0.06]"
-            >
-              <span className="truncate text-[13px] font-medium text-foreground">
-                {campaign.dealName}
-              </span>
-              <UserRoundIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="truncate text-xs text-muted-foreground">{campaign.sellerName}</span>
-              {campaign.roundNumber ? (
-                <Badge className="shrink-0 bg-primary/10 text-primary hover:bg-primary/10">
-                  {campaign.roundNumber}차
-                </Badge>
-              ) : null}
-              <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
-                {campaignPhaseLabel(campaign, selectedYmd)}
-              </span>
-            </button>
+              photo={<CampaignPhoto row={itemPhoto(campaign)} />}
+              name={campaign.dealName}
+              seller={sellerWithRound(campaign)}
+              right={<DayPhase campaign={campaign} ymd={selectedYmd} />}
+              below={<MobilePeriodBar startDate={campaign.startDate} endDate={campaign.endDate} onYmd={selectedYmd} className="ml-[70px] mt-1.5" />}
+              onOpen={() => onOpenCampaign(campaign.key)}
+            />
           ))}
+        </ul>
+      ) : null}
+      {orderedMoneyEvents.length > 0 ? (
+        <div className={cn("phone-card overflow-hidden", dayCampaigns.length > 0 && "mt-2.5")}>
           {orderedMoneyEvents.map((event) => (
             <button
               key={event.key}
               type="button"
               onClick={() => onOpenCampaign(event.campaign.key)}
-              className="flex min-h-11 w-full items-center gap-2 border-t border-slate-100 px-6 py-3 text-left transition-colors duration-150 active:bg-black/[0.06]"
+              className="flex min-h-11 w-full items-center gap-2 border-t border-slate-100 px-6 py-3 text-left first:border-t-0 transition-colors duration-150 active:bg-black/[0.06]"
             >
               {/* 방향 색은 규칙 SSOT(lib/money-direction) — 이전에는 입금·지급이 둘 다
                   text-primary 라 같은 네이비였다(방향이 색으로 구분되지 않음).
@@ -180,7 +166,7 @@ export const MobileScheduleDayList = React.memo(function MobileScheduleDayList({
                   className={`size-4 shrink-0 ${event.done ? MONEY_ROW_SETTLED_MUTED : MONEY_DIRECTION_TEXT.out}`}
                 />
               )}
-              <span className="truncate text-xs text-muted-foreground">
+              <span className="truncate text-xs text-slate-600">
                 {event.campaign.dealName} · {event.campaign.sellerName}
               </span>
               {/* 완료는 데스크톱 캘린더 도트·정산 칸(#483)·StatusBadge 의 COMPLETED 와 같은
@@ -189,7 +175,7 @@ export const MobileScheduleDayList = React.memo(function MobileScheduleDayList({
                   둘 다 칠하면 한 줄에 색 캐리어가 둘이 되어 위계가 흐려진다(P8 §2·§3). */}
               <Badge
                 variant={event.done ? "status-success" : "secondary"}
-                className="shrink-0 text-[11px]"
+                className="shrink-0 rounded-md text-[11px]"
               >
                 {event.slot.verb} {event.done ? "완료" : "예정"} ({event.slot.counterpartLabel})
               </Badge>
@@ -231,12 +217,12 @@ export const MobileScheduleDayList = React.memo(function MobileScheduleDayList({
                 }`}
               >
                 {/* 정산이 정할 금액이 아직이면 「금액미확정」(붙여 쓴 한 낱말, 2026-10-08) */}
-                {event.amount == null ? "금액미확정" : `₩${formatCurrency(event.amount)}`}
+                {event.amount == null ? "금액미확정" : `${formatCurrency(event.amount)}원`}
               </span>
             </button>
           ))}
         </div>
-      )}
+      ) : null}
     </section>
   );
 });

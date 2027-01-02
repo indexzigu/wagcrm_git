@@ -7,7 +7,7 @@ import {
   fetchIcloudFinanceEvents,
   type IcloudFinanceEvent,
 } from "@/lib/icloud-finance-schedule";
-import { DASHBOARD_SCOPE_CAPTION, isCountedForDashboard } from "./dashboard-scope";
+import { isCountedForDashboard } from "./dashboard-scope";
 import { buildEffectiveCampaignPeriods } from "@/lib/campaign-group-count";
 import { findRevenueGoalsSafe } from "@/lib/revenue-goals";
 import { getScheduleGapBriefing } from "./schedule-gap-briefing";
@@ -91,7 +91,7 @@ function recentMonthKeys(now: Date, count: number) {
   });
 }
 
-export { DASHBOARD_SCOPE_CAPTION, isCountedForDashboard };
+export { isCountedForDashboard };
 
 function campaignSales(campaign: CampaignMetricSource) {
   return numberValue(campaign.actualSales);

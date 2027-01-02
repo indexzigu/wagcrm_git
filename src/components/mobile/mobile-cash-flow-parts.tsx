@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { won } from "@/components/crm/cash-flow-parts";
 import { MONEY_DIRECTION_TEXT, MONEY_ROW_AMOUNT_NEUTRAL, MONEY_ROW_SETTLED_MUTED } from "@/lib/money-direction";
-import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
+import { UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 import { cn } from "@/lib/utils";
 
 /** 두 탭의 요약 높이. 같아야 탭을 바꿔도 아래 목록이 움직이지 않는다. */
-export const SUMMARY_CLASS = "h-[148px] bg-white px-5 pt-3.5 tabular-nums";
+export const SUMMARY_CLASS = "phone-card mx-5 h-[148px] overflow-hidden px-5 pt-3 tabular-nums";
 export const PRESS = "transition-colors duration-150 active:bg-black/[0.06]";
 export const PHONE_FOCUS = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring";
 
@@ -50,7 +50,7 @@ export function PhoneChips<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="flex h-[52px] items-center overflow-x-auto border-b border-slate-100 bg-white px-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex h-[52px] items-center overflow-x-auto px-3 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {items.map(([key, text]) => (
         <button
@@ -60,20 +60,20 @@ export function PhoneChips<T extends string>({
           onClick={() => onChange(key)}
           className={cn("grid h-11 shrink-0 place-items-center rounded-xl", PHONE_FOCUS)}
         >
-          <span className={cn("rounded-md px-2.5 py-1.5 text-sm", value === key ? SELECTED_TOGGLE : UNSELECTED_TOGGLE)}>{text}</span>
+          <span className={cn("rounded-md px-2.5 py-1 text-[13px]", value === key ? "bg-slate-100 font-bold text-foreground" : UNSELECTED_TOGGLE)}>{text}</span>
         </button>
       ))}
     </div>
   );
 }
 
-/** 목록 사이의 회색 머리줄. */
+/** 카드 묶음의 제목. 바닥 위에 바로 놓인다. */
 export function GroupHead({ children }: { children: ReactNode }) {
-  return <h2 className="flex min-h-9 items-center justify-between gap-3 bg-slate-100 px-5 text-[13px] font-normal tabular-nums text-slate-600">{children}</h2>;
+  return <h2 className="flex items-baseline justify-between gap-3 px-1 pb-2.5 pt-4 text-[13px] font-normal tabular-nums text-slate-600">{children}</h2>;
 }
 
 export function PhoneEmpty({ children }: { children: ReactNode }) {
-  return <p className="px-5 py-12 text-center text-sm text-muted-foreground">{children}</p>;
+  return <p className="px-5 py-12 text-center text-sm text-slate-600">{children}</p>;
 }
 
 /** 한 줄을 누르면 아래에서 올라오는 상세. 마우스 도구설명을 대신한다. */
@@ -99,7 +99,7 @@ export function DetailSheet({
       <SheetContent
         side="bottom"
         showCloseButton={false}
-        className="mobile-sheet-safe-bottom max-h-[85dvh] gap-0 overflow-y-auto rounded-t-2xl border-0 bg-white px-5 pt-5"
+        className="mobile-sheet-safe-bottom max-h-[85dvh] gap-0 overflow-y-auto phone-sheet border-0 bg-white px-5 pt-6"
       >
         <div className="flex items-start justify-between gap-3 pb-3">
           <div className="min-w-0">

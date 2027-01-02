@@ -1,47 +1,57 @@
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { ChevronLeftIcon } from "lucide-react";
+
 import { cn } from "@/lib/utils";
 
 /**
- * 모바일 탭 공용 상단바 셸 — 일정탭의 글래스 카드 디자인이 정본(오너 피드백 2026-07-14).
+ * 모든 휴대폰 화면의 머리. 흰 바닥 위에 제목과 아이콘 버튼만 놓고, 스크롤해도 위에 남는다
+ * (오너가 고른 시안 「떠 있는 카드」, 2027-01-02). 숫자·탭·검색칸은 머리가 아니라 그 아래 본문에 둔다.
  *
- * 탭 제목 + 우측 슬롯(새로고침·배지 등) + 본문 한 줄(children)로 구성한다.
- * 홈·캠페인·일정 세 탭이 이 셸을 공유해 탭 전환 시 헤더 인상이 튀지 않게 한다.
- * 훅 없는 순수 표현 컴포넌트라 서버 컴포넌트에서도 그대로 렌더된다.
+ * 상단 안전 여백(`mobile-tab-safe-top`)은 이 부품이 갖는다 — 화면 컨테이너에 또 넣으면 두 번 벌어진다.
  *
- * ⛔ **캡션 슬롯("WAG CRM")을 되살리지 말 것**(오너 지시 2026-08-26). 앱 안에서 앱
- * 이름을 다시 알려주는 자리라 판단 가치가 0이었고(P2 Decision-Value Priority),
- * 소비처 8곳 중 커스텀 값을 준 곳이 **한 번도 없었다는 사실 자체가** 그 슬롯이
- * 필요했던 적이 없다는 증거였다. 제거로 탭 6곳·시트 2곳의 상단이 한 줄씩 짧아진다 —
- * `src/app/pipeline/loading.tsx` 의 상단바 스켈레톤도 같은 줄을 뺐다(#192 높이 계약).
+ * ⛔ 앱 이름 캡션을 되살리지 말 것(오너 지시 2026-08-26).
+ * ⛔ 진한 바탕을 깔지 말 것 — 2027-01-02 에 전 화면으로 넓혔다가 오너가 되돌렸다.
  */
-export function MobileTopBar({
-  title,
-  left,
-  right,
-  children,
-  className,
-}: {
-  title: string;
-  /** 탭이 아닌 하위 화면의 뒤로 가기 */
-  left?: React.ReactNode;
-  right?: React.ReactNode;
-  children?: React.ReactNode;
-  className?: string;
-}) {
+export function MobileTopBar({ title, left, right }: { title: string; /** 탭이 아닌 하위 화면의 뒤로 가기 */ left?: ReactNode; right?: ReactNode }) {
   return (
-    <div
-      className={cn(
-        "rounded-2xl border border-border bg-card shadow-soft-sm flex flex-col gap-2 px-4 py-3",
-        className,
-      )}
-    >
-      <div className="flex items-center justify-between gap-3">
-        {left}
-        <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-semibold tracking-tight text-foreground">{title}</h1>
-          {children}
-        </div>
-        {right ? <div className="shrink-0">{right}</div> : null}
+    <header className="mobile-tab-safe-top pointer-events-none sticky top-0 z-20 bg-white after:absolute after:inset-x-0 after:top-full after:h-2 after:bg-gradient-to-b after:from-white after:to-transparent">
+      <div className="pointer-events-auto flex h-12 items-center px-5">
+        {left && <div className="-ml-3 flex shrink-0">{left}</div>}
+        <h1 className={cn("min-w-0 flex-1 truncate font-bold tracking-tight text-foreground", left ? "text-lg" : "text-[22px]")}>{title}</h1>
+        {right && <div className="-mr-3 flex shrink-0 items-center">{right}</div>}
       </div>
-    </div>
+    </header>
   );
 }
+
+/** 머리의 아이콘 버튼 */
+export const HEADER_BUTTON =
+  "grid size-11 shrink-0 place-items-center rounded-xl text-foreground transition-opacity duration-150 active:opacity-60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring";
+
+/** 홈 아래 화면의 뒤로 가기 */
+export const HomeLink = () => (
+  <Link href="/" aria-label="홈으로" className={HEADER_BUTTON}>
+    <ChevronLeftIcon aria-hidden className="size-6" />
+  </Link>
+);
+
+/** 화면을 가르는 선택 칩 줄과 칩. 고른 것은 거의 검정이다. 칩은 36px 로 보이고 눌리는 자리는 44px 이다. */
+export const CHIP_ROW =
+  "flex gap-2 overflow-x-auto px-5 pb-4 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+export const chipClass = (active: boolean) =>
+  cn(
+    "relative flex h-9 shrink-0 items-center justify-center gap-1 rounded-xl px-3 text-sm font-semibold shadow-phone-chip transition-opacity duration-150 after:absolute after:-inset-x-1 after:-inset-y-1 active:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+    active ? "bg-foreground text-white" : "bg-white text-slate-600",
+  );
+
+/** 화면 위쪽의 검색칸. 16px 보다 작으면 iOS 가 누를 때 화면을 확대한다. */
+export const SEARCH_INPUT =
+  "h-11 w-full rounded-full bg-white px-4 text-base text-foreground shadow-phone-card outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-focus-ring";
+
+/** 바닥 위에 바로 놓는 묶음 제목. 그 아래에 카드가 온다. */
+export const SECTION_TITLE = "text-base font-bold tracking-tight text-foreground";
+
+/** 카드 맨 위의 핵심 숫자. 한 화면에 하나만 쓴다. */
+export const HERO_LABEL = "block text-[13px] text-slate-600";
+export const HERO_NUMBER = "block text-[28px] leading-9 text-foreground";

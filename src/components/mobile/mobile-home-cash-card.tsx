@@ -5,60 +5,63 @@ import Link from "next/link";
 import { ChevronRightIcon } from "lucide-react";
 
 import { PHONE_FOCUS, PRESS, PhoneAmount } from "./mobile-cash-flow-parts";
+import { SECTION_TITLE } from "./mobile-top-bar";
 import { shortDay, weekday, won } from "@/components/crm/cash-flow-parts";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { buildHomeCash } from "@/lib/cash-flow-plan";
 import { cn } from "@/lib/utils";
 
-const CARD = "block overflow-hidden rounded-2xl border border-border bg-card shadow-soft-sm tabular-nums";
-const HEAD = "flex h-[52px] items-center justify-between gap-3 px-4";
+function Shell({ children }: { children: ReactNode }) {
+  return (
+    <section aria-label="곧 오갈 돈">
+      <h2 className={cn(SECTION_TITLE, "px-1 pb-2.5")}>곧 오갈 돈</h2>
+      {children}
+    </section>
+  );
+}
 
-/** 홈의 자금 일정 카드. 지금 보낼 돈과 다음 입금만 보이고, 누르면 자금 일정이 열린다. 잔액이 없으면(operator) 그 자리를 비운다. */
+const CARD = "phone-card flex min-h-16 items-center gap-3 py-2.5 pl-5 pr-4 tabular-nums";
+
+/** 홈의 「곧 오갈 돈」. 지금 보낼 돈과 다음 입금을 보이고, 누르면 자금 일정이 열린다. 잔액이 없으면(operator) 그 줄이 없다. */
 export function MobileHomeCashCard({ cash }: { cash: ReturnType<typeof buildHomeCash> | null }) {
   if (!cash) {
     return (
-      <Link href="/cash-flow" className={cn(CARD, PRESS, PHONE_FOCUS)}>
-        <span className={HEAD}>
-          <strong className="text-[15px] font-bold text-primary">자금 일정</strong>
-          <span className="text-[13px] text-slate-600">지금은 불러오지 못했습니다</span>
-        </span>
-      </Link>
+      <Shell>
+        <Link href="/cash-flow" className={cn(CARD, "text-sm text-slate-600", PRESS, PHONE_FOCUS)}>
+          지금은 불러오지 못했습니다
+        </Link>
+      </Shell>
     );
   }
   const { balance, due, nextIncome } = cash;
   return (
-    <Link href="/cash-flow" className={cn(CARD, PRESS, PHONE_FOCUS)}>
-      <span className={HEAD}>
-        <strong className="text-[15px] font-bold text-primary">자금 일정</strong>
-        <span className="flex items-center gap-1.5 text-[13px] text-slate-600">
+    <Shell>
+      <Link href="/cash-flow" className={cn(CARD, PRESS, PHONE_FOCUS)}>
+        <span className="min-w-0 flex-1">
+          <span className="grid grid-cols-2 gap-4">
+            <Cell label={due.count > 0 ? `지금 보낼 돈 ${due.count}건` : "지금 보낼 돈"} urgent={due.count > 0}>
+              {due.count === 0 ? <Nothing /> : <Total sum={due} income={false} />}
+            </Cell>
+            <Cell label={nextIncome ? `다음 입금 ${shortDay(nextIncome.date)} ${weekday(nextIncome.date)}` : "다음 입금"}>
+              {nextIncome ? <Total sum={nextIncome} income /> : <Nothing />}
+            </Cell>
+          </span>
           {balance != null && (
-            <>
+            <span className="mt-2 flex justify-between border-t border-slate-100 pt-2 text-[13px] text-slate-600">
               통장 잔액
-              <strong className={cn("text-[15px]", balance < 0 ? "text-status-urgent-text" : "text-foreground")}>{won(balance)}</strong>
-            </>
+              <strong className={cn("font-semibold", balance < 0 ? "text-status-urgent-text" : "text-foreground")}>{won(balance)}</strong>
+            </span>
           )}
-          <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />
         </span>
-      </span>
-      <span className="grid grid-cols-2 border-t border-slate-100">
-        <Cell label={due.count > 0 ? `지금 보낼 돈 ${due.count}건` : "지금 보낼 돈"} urgent={due.count > 0}>
-          {due.count === 0 ? (
-            <Nothing />
-          ) : (
-            <Total sum={due} income={false} />
-          )}
-        </Cell>
-        <Cell label={nextIncome ? `다음 입금 ${shortDay(nextIncome.date)} ${weekday(nextIncome.date)}` : "다음 입금"} divided>
-          {nextIncome ? <Total sum={nextIncome} income /> : <Nothing />}
-        </Cell>
-      </span>
-    </Link>
+        <ChevronRightIcon aria-hidden className="size-[18px] shrink-0 text-slate-400" />
+      </Link>
+    </Shell>
   );
 }
 
-function Cell({ label, urgent, divided, children }: { label: string; urgent?: boolean; divided?: boolean; children: ReactNode }) {
+function Cell({ label, urgent, children }: { label: string; urgent?: boolean; children: ReactNode }) {
   return (
-    <span className={cn("block px-4 pb-3.5 pt-3", divided && "border-l border-slate-100")}>
+    <span className="block">
       <span className={cn("block text-xs", urgent ? "font-semibold text-status-urgent-text" : "text-slate-600")}>{label}</span>
       {children}
     </span>
@@ -68,25 +71,22 @@ function Cell({ label, urgent, divided, children }: { label: string; urgent?: bo
 function Total({ sum, income }: { sum: { count: number; amount: number; unknown: number }; income: boolean }) {
   return (
     <>
-      <PhoneAmount amount={sum.unknown === sum.count ? null : sum.amount} income={income} className="text-left text-[17px] font-bold" />
+      <PhoneAmount amount={sum.unknown === sum.count ? null : sum.amount} income={income} className="text-left text-base font-bold" />
       {sum.unknown > 0 && sum.unknown < sum.count && <span className="text-xs font-semibold text-status-caution-text"> + 미정 {sum.unknown}건</span>}
     </>
   );
 }
 
-const Nothing = () => <span className="text-[15px] font-medium text-muted-foreground">없음</span>;
+const Nothing = () => <span className="text-[15px] font-medium text-slate-600">없음</span>;
 
-/** 읽는 동안의 자리. 높이가 카드와 같아야 아래 카드가 밀리지 않는다. */
+/** 읽는 동안의 자리. 높이가 카드와 같아야 아래가 밀리지 않는다. */
 export function MobileHomeCashCardSkeleton() {
   return (
-    <div aria-busy="true" aria-label="자금 일정 불러오는 중" className={CARD}>
-      <span className={HEAD}>
-        <strong className="text-[15px] font-bold text-primary">자금 일정</strong>
-      </span>
-      <span className="grid h-[69px] grid-cols-2 items-center gap-4 border-t border-slate-100 px-4">
-        <Skeleton className="h-9" />
-        <Skeleton className="h-9" />
-      </span>
-    </div>
+    <Shell>
+      <div aria-busy="true" aria-label="곧 오갈 돈 불러오는 중" className={cn(CARD, "h-24")}>
+        <Skeleton className="h-9 flex-1" />
+        <Skeleton className="h-9 flex-1" />
+      </div>
+    </Shell>
   );
 }

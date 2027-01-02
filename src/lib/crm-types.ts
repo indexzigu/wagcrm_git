@@ -339,6 +339,9 @@ export type CampaignRow = {
   snsHandle: string;
   fitLevel?: string | null;
   currentFollowers?: number | null;
+  /** 휴대폰 목록 줄의 사진. 조회가 싣지 않았거나 등록된 사진이 없으면 글자 타일로 그린다. */
+  sellerImageUrl?: string | null;
+  productImageUrl?: string | null;
   campaignCount?: number;
   category?: string | null;
   startDate: string;

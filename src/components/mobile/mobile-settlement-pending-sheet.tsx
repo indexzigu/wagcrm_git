@@ -116,6 +116,62 @@ function groupMoneyMember(campaign: MobileSettlementCampaign) {
   };
 }
 
+/** 한 정산 단위(캠페인 1건 또는 조합 1묶음)의 대금 칸 하나. 끝난 칸도 포함한다. */
+export type SettlementUnitSlot = Omit<SettlementPendingRow, "campaign" | "members" | "title" | "overdue" | "counterpartLabel"> & {
+  slot: CampaignMoneySlot;
+  done: boolean;
+};
+
+export type SettlementUnit = {
+  campaign: MobileSettlementCampaign;
+  members: MobileSettlementCampaign[];
+  slots: SettlementUnitSlot[];
+};
+
+/**
+ * 정산 단계 캠페인을 단위로 접고 대금 칸을 만든다. 대기 합계(`buildSettlementPending`)와 휴대폰 정산
+ * 목록이 **같은 결과**를 읽는다 — 합계와 줄이 다른 판정을 쓰면 더해도 안 맞는다.
+ */
+export function buildSettlementUnits(campaigns: MobileSettlementCampaign[]): SettlementUnit[] {
+  const inStage = campaigns.filter((c) =>
+    (SETTLEMENT_STAGE_STATUSES as readonly string[]).includes(c.status),
+  );
+  return foldByGroup(inStage).map((members) => {
+    // 칸 구성·예정일·완료 플래그는 **폴딩 SSOT**(`foldGroupMoney`, T-057)가 소유한다 —
+    // 슬롯은 멤버 채널 합집합, 예정일은 대표(그룹 스칼라라 전원 동일), 완료는 전원 완료.
+    // ⛔ 여기서 대표 필드를 직접 읽거나 채널을 다시 합치지 말 것: 종전 이 루프가 그
+    //    사본이었고, 이 레포는 같은 조합이 화면마다 다른 숫자로 뜨는 사고를 이미 겪었다.
+    //    멤버 1건 폴딩은 그 캠페인 자신이라 미그룹도 같은 경로를 탄다(분기 불요).
+    const money = foldGroupMoney(members.map(groupMoneyMember));
+    return {
+      campaign: members[0],
+      members,
+      slots: money.slots.map((slot) => {
+        // 합산도 SSOT 다 — **기준마다 접는 방식이 다르다**(`MoneySlotGroupFold`). 물품대금은
+        // 그룹이 계산서 한 장이라 한 멤버라도 모르면 그룹 전체가 모름이고, 멤버마다 독립인
+        // 기준은 아는 멤버만 더한다. ⛔ 여기서 `amountBasis` 를 다시 분기하지 말 것.
+        const amount = sumMoneySlotAmounts(members.map(amountSource), slot);
+        return {
+          slot,
+          flagField: slot.flagField,
+          done: money[slot.flagField],
+          dueYmd: money[slot.expectedField]?.slice(0, 10) ?? null,
+          amount,
+          // 표시는 **단일이냐 접힌 묶음이냐로 갈린다**(SSOT 주석이 못박은 짝):
+          // 합산 이관(`0`)은 캠페인 단위 마커라 단일에서만 상태로 성립하고, 접힌 값에는
+          // 대응이 없어 숫자를 그대로 감싼다. ⛔ 한쪽 함수로 통일하지 말 것 —
+          // `toMoneySlotAmountDisplay` 를 단일에 쓰면 합산 이관이 `₩0` 으로 새어 나가고,
+          // `moneySlotAmountDisplay` 를 묶음에 쓰면 대표 한 명의 상태가 묶음 전체를 대변한다.
+          amountDisplay:
+            members.length === 1
+              ? moneySlotAmountDisplay(amountSource(members[0]), slot)
+              : toMoneySlotAmountDisplay(amount),
+        };
+      }),
+    };
+  });
+}
+
 /** 대기 목록 계산 — 순수 함수(테스트 대상). 홈 자금 칩 합계도 이 결과를 소비한다. */
 export function buildSettlementPending(
   campaigns: MobileSettlementCampaign[],
@@ -124,51 +180,23 @@ export function buildSettlementPending(
   const deposit: SettlementPendingRow[] = [];
   const payout: SettlementPendingRow[] = [];
 
-  const inStage = campaigns.filter((c) =>
-    (SETTLEMENT_STAGE_STATUSES as readonly string[]).includes(c.status),
-  );
-
-  for (const members of foldByGroup(inStage)) {
-    const representative = members[0];
-    const isGrouped = representative.groupId != null;
-    const title = isGrouped
-      ? foldedUnitLabel(
-          members.map((m) => `${m.dealName} · ${m.sellerName}`),
-          representative.groupName,
-        )
-      : `${representative.dealName} · ${representative.sellerName}`;
-
-    // 칸 구성·예정일·완료 플래그는 **폴딩 SSOT**(`foldGroupMoney`, T-057)가 소유한다 —
-    // 슬롯은 멤버 채널 합집합, 예정일은 대표(그룹 스칼라라 전원 동일), 완료는 전원 완료.
-    // ⛔ 여기서 대표 필드를 직접 읽거나 채널을 다시 합치지 말 것: 종전 이 루프가 그
-    //    사본이었고, 이 레포는 같은 조합이 화면마다 다른 숫자로 뜨는 사고를 이미 겪었다.
-    //    멤버 1건 폴딩은 그 캠페인 자신이라 미그룹도 같은 경로를 탄다(분기 불요).
-    const money = foldGroupMoney(members.map(groupMoneyMember));
-    for (const slot of money.slots) {
-      if (money[slot.flagField]) continue;
-      const dueYmd = money[slot.expectedField]?.slice(0, 10) ?? null;
-      // 합산도 SSOT 다 — **기준마다 접는 방식이 다르다**(`MoneySlotGroupFold`). 물품대금은
-      // 그룹이 계산서 한 장이라 한 멤버라도 모르면 그룹 전체가 모름이고, 멤버마다 독립인
-      // 기준은 아는 멤버만 더한다. ⛔ 여기서 `amountBasis` 를 다시 분기하지 말 것.
-      const amount = sumMoneySlotAmounts(members.map(amountSource), slot);
+  for (const { campaign, members, slots } of buildSettlementUnits(campaigns)) {
+    const title =
+      campaign.groupId != null
+        ? foldedUnitLabel(
+            members.map((m) => `${m.dealName} · ${m.sellerName}`),
+            campaign.groupName,
+          )
+        : `${campaign.dealName} · ${campaign.sellerName}`;
+    for (const { slot, done, ...money } of slots) {
+      if (done) continue;
       const row: SettlementPendingRow = {
-        campaign: representative,
+        campaign,
         members,
         title,
         counterpartLabel: slot.counterpartLabel,
-        flagField: slot.flagField,
-        dueYmd,
-        amount,
-        // 표시는 **단일이냐 접힌 묶음이냐로 갈린다**(SSOT 주석이 못박은 짝):
-        // 합산 이관(`0`)은 캠페인 단위 마커라 단일에서만 상태로 성립하고, 접힌 값에는
-        // 대응이 없어 숫자를 그대로 감싼다. ⛔ 한쪽 함수로 통일하지 말 것 —
-        // `toMoneySlotAmountDisplay` 를 단일에 쓰면 합산 이관이 `₩0` 으로 새어 나가고,
-        // `moneySlotAmountDisplay` 를 묶음에 쓰면 대표 한 명의 상태가 묶음 전체를 대변한다.
-        amountDisplay:
-          members.length === 1
-            ? moneySlotAmountDisplay(amountSource(representative), slot)
-            : toMoneySlotAmountDisplay(amount),
-        overdue: dueYmd != null && dueYmd < todayYmd,
+        ...money,
+        overdue: money.dueYmd != null && money.dueYmd < todayYmd,
       };
       (slot.kind === "DEPOSIT" ? deposit : payout).push(row);
     }

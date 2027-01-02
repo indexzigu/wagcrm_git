@@ -104,6 +104,7 @@ type CampaignWithRelations = {
    * 실패다(반대로 true 로 폴백하면 진짜 할 일이 조용히 사라진다).
    */
   orderCampaignId?: string | null;
+  orderCampaign?: { thumbnailUrl: string | null } | null;
   baseNaverLink: string;
   generatedTrackingLink: string;
   actualSales: DecimalLike;
@@ -198,6 +199,7 @@ type CampaignWithRelations = {
     snsHandle: string;
     fitLevel?: string | null;
     currentFollowers?: number;
+    profilePicUrl?: string | null;
     category?: string | null;
     accountNumber?: string | null;
     residentNumber?: string | null;
@@ -365,6 +367,8 @@ export function toCampaignRow(
     snsHandle: campaign.seller.snsHandle,
     fitLevel: campaign.seller.fitLevel ?? null,
     currentFollowers: campaign.seller.currentFollowers ?? null,
+    sellerImageUrl: campaign.seller.profilePicUrl ?? null,
+    productImageUrl: campaign.orderCampaign?.thumbnailUrl ?? null,
     campaignCount: campaign.seller._count?.campaigns ?? 0,
     category: campaign.seller.category ?? null,
     startDate: toKstDateStr(campaign.startDate)!,

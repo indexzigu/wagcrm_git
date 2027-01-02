@@ -97,9 +97,9 @@ describe("MobileScheduleCalendar", () => {
     expect(bars[0].className).not.toContain("/0.16");
 
     // 오너 피드백(2026-07-15) ②: 캘린더 카드 모서리는 다른 카드와 동일한
-    // rounded-2xl — rounded-[2.5rem] 단독 이탈 금지.
+    // phone-card — rounded-[2.5rem] 단독 이탈 금지.
     const section = container.querySelector("section") as HTMLElement;
-    expect(section.className).toContain("rounded-2xl");
+    expect(section.className).toContain("phone-card");
     expect(section.className).not.toContain("rounded-[2.5rem]");
 
     // 캠페인 없는 주의 위험 틴트(빨간박스) 제거 — 확보구간은 얇은바(MobileScheduleGapBars) 전담
@@ -347,7 +347,8 @@ describe("MobileScheduleDayList", () => {
     expect(screen.getByText("오늘")).toBeInTheDocument();
     expect(screen.getByText("프리미엄 마린콜라겐")).toBeInTheDocument();
     expect(screen.getByText("2차")).toBeInTheDocument();
-    expect(screen.getByText("진행중")).toBeInTheDocument();
+    // 기간 가운데 날은 막대가 말한다. 시작일과 마감일에만 글자가 붙는다.
+    expect(screen.queryByText("진행중")).not.toBeInTheDocument();
     // 배지는 상대를 병기한다 — 자사몰의 두 지급을 가르는 유일한 표기라 전 채널 공통
     // 규칙으로 둔다(오너 확정 2026-08-25). 픽스처는 셀러몰이라 지급 상대가 공급사다.
     expect(screen.getByText("지급 예정 (공급사)")).toBeInTheDocument();

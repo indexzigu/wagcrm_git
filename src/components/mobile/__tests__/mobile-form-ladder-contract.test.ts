@@ -305,8 +305,8 @@ describe("모바일 행 여백 — 좌우 24 (오너 결정 2026-07-22, TDS List
       why: "품목별 매출 상세 — 4열 데이터 표와 그 토글 헤더. 24 면 열이 눌리고 헤더만 올리면 표와 어긋난다",
     },
     {
-      file: "mobile-home-risk-card.tsx",
-      why: "홈 리스크 카드 안 점검 줄 — 카드 머리·유형 칩 줄 아래의 보조 목록이라 같은 카드 여백(px-4)에 맞춘다. 24 면 바로 위 칩 줄과 8px 어긋난다(홈 카드는 모두 px-4)",
+      file: "mobile-home-tasks-card.tsx",
+      why: "홈 「확인할 일」 카드 안 줄 — 홈의 카드는 모두 안쪽 여백이 20 이라 24 면 위아래 카드의 글자와 4px 어긋난다",
     },
   ];
 
@@ -343,27 +343,26 @@ describe("모바일 행 여백 — 좌우 24 (오너 결정 2026-07-22, TDS List
     // 4px 까지 좁힌다. 24 로 완전히 맞추지 않은 이유는 카드 폭 손실(358→342px)이
     // 긴 셀러·딜명의 말줄임을 늘리기 때문 — 20 이면 손실 8px 로 절반이다.
     //
-    // `app/pipeline/loading.tsx` 도 대상이다. 로딩↔본문 높이·여백이 어긋나면 iOS 가
-    // 하단 nav 의 position:fixed 를 스테일 오프셋으로 그리는 회귀(#192)가 재발한다.
-    const targets = [
-      ...listMobileSourceFiles(),
-      join(process.cwd(), "src/app/pipeline/loading.tsx"),
-    ];
-    const offenders: string[] = [];
-
-    for (const file of targets) {
-      const source = stripComments(readFileSync(file, "utf8"));
-      source.split("\n").forEach((line, index) => {
-        if (!line.includes("mobile-tab-safe-top")) return;
-        const pad = line.match(/\bpx-([\d.]+)\b/);
-        if (!pad || pad[1] === "5") return;
-        offenders.push(
-          `${relative(file)}:${index + 1} — px-${pad[1]} — 탭 화면 거터는 px-5(20px)다.`,
-        );
-      });
+    // 화면 머리가 부품 하나(`MobileTopBar`)로 모였으므로, 머리·칩 줄·불러오는 화면의 여백과
+    // 화면 본문의 첫 여백을 함께 본다.
+    const frames = [
+      ["src/components/mobile/mobile-top-bar.tsx", /h-12 items-center px-([\d.]+)/],
+      ["src/components/mobile/mobile-top-bar.tsx", /overflow-x-auto px-([\d.]+)/],
+      ["src/components/crm/phone-loading.tsx", /h-12 items-center px-([\d.]+)/],
+      ["src/components/crm/phone-loading.tsx", /space-y-2\.5 px-([\d.]+)/],
+      ["src/components/mobile/mobile-home-view.tsx", /<main className="space-y-6 px-([\d.]+)/],
+      ["src/components/mobile/mobile-calendar-home.tsx", /gap-3\.5 px-([\d.]+)/],
+      ["src/components/mobile/mobile-pipeline-view.tsx", /space-y-3\.5 px-([\d.]+)/],
+      ["src/components/mobile/mobile-settlement-view.tsx", /<div className="space-y-3\.5 px-([\d.]+)/],
+      ["src/components/mobile/mobile-cash-flow-schedule.tsx", /className="px-([\d.]+)">\s*<GroupHead>/],
+      ["src/components/mobile/mobile-approvals-view.tsx", /space-y-6 px-([\d.]+)/],
+      ["src/components/mobile/mobile-sellers-view.tsx", /cn\(CARD_LIST, "px-([\d.]+)"\)/],
+      ["src/components/mobile/mobile-outreach-view.tsx", /space-y-6 px-([\d.]+)/],
+    ] as const;
+    for (const [file, pattern] of frames) {
+      const found = readFileSync(join(process.cwd(), file), "utf8").match(pattern);
+      expect(found?.[1], `${file} 의 거터를 찾지 못했거나 px-5(20px)가 아니다`).toBe("5");
     }
-
-    expect(offenders).toEqual([]);
   });
 });
 
@@ -378,13 +377,7 @@ describe("모바일 구분선 — 2단 위계", () => {
    */
   const ALLOWED_DIVIDER = /^(slate-100|slate-200\/60)$/;
 
-  const EXCEPTIONS: { file: string; token: string; why: string }[] = [
-    {
-      file: "src/components/mobile/mobile-home-view.tsx",
-      token: "white/10",
-      why: "매출 목표 히어로의 네이비 표면 — 흰 카드가 아니라서 slate 헤어라인이 보이지 않는다(P8 '토큰은 표면 종속')",
-    },
-  ];
+  const EXCEPTIONS: { file: string; token: string; why: string }[] = [];
 
   it("행/섹션 구분선이 2단 위계 밖 토큰을 쓰지 않는다", () => {
     const offenders: string[] = [];

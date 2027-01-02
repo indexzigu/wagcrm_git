@@ -1,11 +1,13 @@
 "use client";
 
 import React from "react";
-import { UserRoundIcon } from "lucide-react";
+import { CARD_LIST, CampaignCard, CampaignPhoto, itemPhoto, sellerWithRound } from "./mobile-campaign-parts";
+import { MobilePeriodBar } from "./mobile-period-bar";
+import { SECTION_TITLE } from "./mobile-top-bar";
 import { StatusBadge } from "@/components/crm/status-badge";
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import type { CampaignStatus } from "@/lib/crm-types";
 import type { MobileCalendarItem } from "@/lib/mobile-calendar-groups";
+import { cn } from "@/lib/utils";
 
 /**
  * 일정탭 최하단 "다가오는 일정" 선별 규칙: 오늘(포함) 이후 시작하는 일정을
@@ -39,66 +41,37 @@ export function selectUpcomingItems(
     .slice(0, limit);
 }
 
-function formatPeriod(startIso: string, endIso: string): string {
-  const [, sm, sd] = startIso.slice(0, 10).split("-").map(Number);
-  const [, em, ed] = endIso.slice(0, 10).split("-").map(Number);
-  return `${sm}.${sd} – ${em}.${ed}`;
-}
-
 type MobileUpcomingScheduleProps = {
   items: MobileCalendarItem[];
+  todayYmd: string;
   onOpenCampaign: (campaignKey: string) => void;
 };
 
 export const MobileUpcomingSchedule = React.memo(function MobileUpcomingSchedule({
   items,
+  todayYmd,
   onOpenCampaign,
 }: MobileUpcomingScheduleProps) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft-sm">
-      <div className="flex min-h-11 items-center px-6 py-2">
-        <h2 className="text-[13px] font-medium text-foreground">다가오는 일정</h2>
-      </div>
-
+    <section aria-label="다가오는 일정">
+      <h2 className={cn(SECTION_TITLE, "px-1 pb-2.5 pt-3")}>다가오는 일정</h2>
       {items.length === 0 ? (
-        <Empty className="border-t border-slate-100 py-5">
-          <EmptyHeader>
-            <EmptyTitle>다가오는 일정 없음</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
+        <p className="phone-card px-5 py-4 text-sm text-slate-600">다가오는 일정 없음</p>
       ) : (
-        <div>
+        <ul className={CARD_LIST}>
           {items.map((item) => (
-            <button
+            <CampaignCard
               key={item.key}
-              type="button"
-              onClick={() => onOpenCampaign(item.key)}
-              className="flex min-h-11 w-full items-center gap-2 border-t border-slate-100 px-6 py-3 text-left transition-colors duration-150 active:bg-black/[0.06]"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate text-[13px] font-medium text-foreground">
-                    {item.dealName}
-                  </span>
-                  <UserRoundIcon
-                    aria-hidden="true"
-                    className="size-3.5 shrink-0 text-muted-foreground"
-                  />
-                  <span className="truncate text-xs text-muted-foreground">
-                    {item.sellerName}
-                  </span>
-                </div>
-                <div className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
-                  {formatPeriod(item.startDate, item.endDate)}
-                </div>
-              </div>
-              <StatusBadge
-                status={item.status as CampaignStatus}
-                className="shrink-0 text-[11px]"
-              />
-            </button>
+              photo={<CampaignPhoto row={itemPhoto(item)} />}
+              name={item.dealName}
+              seller={sellerWithRound(item)}
+              right={<StatusBadge status={item.status as CampaignStatus} className="h-5 rounded-md px-1.5 text-[11px]" />}
+              // 아직 시작 전이라 빈 막대다
+              below={<MobilePeriodBar startDate={item.startDate} endDate={item.endDate} onYmd={todayYmd} className="ml-[70px] mt-1.5" />}
+              onOpen={() => onOpenCampaign(item.key)}
+            />
           ))}
-        </div>
+        </ul>
       )}
     </section>
   );
