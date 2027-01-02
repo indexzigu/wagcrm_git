@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { ArrowRightIcon, ChevronLeftIcon } from "lucide-react";
+import { useState } from "react";
+import { ArrowRightIcon } from "lucide-react";
 
 import { DetailLine, DetailSheet, PHONE_FOCUS, PRESS, PhoneEmpty } from "./mobile-cash-flow-parts";
-import { HEADER_BUTTON, HEADER_TABS, MobileTopBar, headerTab } from "./mobile-top-bar";
+import { HomeLink, HEADER_TABS, MobileTopBar, headerTab } from "./mobile-top-bar";
 import type { ApprovalInboxItem } from "@/components/crm/approvals/approval-cards";
 import type { ApprovalInboxHook } from "@/components/crm/approvals/approval-hub-types";
 import { APPROVALS_TABS, EMPTY_MESSAGES, getTabDef, parseTab, type ApprovalsTab } from "@/components/crm/approvals/approvals-tabs";
@@ -62,14 +62,10 @@ export function MobileApprovalsView({
   };
 
   return (
-    <div className="min-h-[calc(100dvh+1px)] bg-slate-50 pb-[calc(env(safe-area-inset-bottom)+5rem)]">
+    <div className="min-h-[calc(100dvh+1px)] bg-slate-50 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
       <MobileTopBar
         title="결재함"
-        left={
-          <Link href="/" aria-label="홈으로" className={HEADER_BUTTON}>
-            <ChevronLeftIcon aria-hidden className="size-6" />
-          </Link>
-        }
+        left={<HomeLink />}
       >
         <nav aria-label="결재함 탭" className={HEADER_TABS}>
           {PHONE_TABS.map((item) => {

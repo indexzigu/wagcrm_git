@@ -1,14 +1,12 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeftIcon } from "lucide-react";
 
 import { SearchHeader } from "./mobile-campaign-parts";
 import { MobileCashFlowSchedule } from "./mobile-cash-flow-schedule";
 import { MobileCashFlowTransactions } from "./mobile-cash-flow-transactions";
-import { HEADER_BUTTON } from "./mobile-top-bar";
+import { HomeLink } from "./mobile-top-bar";
 import { cashFlowUrl, type CashFlowTab } from "@/components/crm/cash-flow-parts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CashFlowPageData } from "@/lib/cash-flow-data";
@@ -42,7 +40,7 @@ export function MobileCashFlowView({ data, initialTab }: { data: CashFlowPageDat
   }
 
   return (
-    <div className="min-h-[calc(100dvh+1px)] bg-white pb-[calc(env(safe-area-inset-bottom)+5rem)]">
+    <div className="min-h-[calc(100dvh+1px)] bg-white pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
       <Tabs value={tab} onValueChange={(next) => openTab(next as CashFlowTab)} className="gap-0">
         <SearchHeader
           title="자금 일정"
@@ -50,11 +48,7 @@ export function MobileCashFlowView({ data, initialTab }: { data: CashFlowPageDat
           onQueryChange={setQuery}
           searchLabel="거래처 찾기"
           placeholder="거래처 이름"
-          left={
-            <Link href="/" aria-label="홈으로" className={HEADER_BUTTON}>
-              <ChevronLeftIcon aria-hidden className="size-6" />
-            </Link>
-          }
+          left={<HomeLink />}
         >
           <TabsList className="h-11! justify-start gap-4 bg-transparent px-6 py-0">
             <TabsTrigger value="schedule" className={TAB_CLASS}>

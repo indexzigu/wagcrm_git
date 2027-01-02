@@ -248,7 +248,7 @@ export function MobileCalendarHome({
 
   return (
     <>
-      <section className="flex min-h-[calc(100dvh+1px)] flex-1 flex-col bg-slate-50 pb-24">
+      <section className="flex min-h-[calc(100dvh+1px)] flex-1 flex-col bg-slate-50 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
         {/* v3.2(소유자 피드백 A): 리스크 브리핑+펄스 한 줄 → 오늘 판매 요약 통합 바.
             리스크 항목은 "업무 처리" 탭(/pipeline/tasks)이 담당한다. */}
         <MobileTodaySummaryBar />

@@ -6,7 +6,7 @@ import { PhoneEmpty } from "./mobile-cash-flow-parts";
 import { snsTypeLabels, type SellerSummary } from "@/lib/crm-types";
 import { formatNumber } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
-import { HEADER_INPUT, MobileTopBar } from "./mobile-top-bar";
+import { HEADER_INPUT, HomeLink, MobileTopBar } from "./mobile-top-bar";
 import { formatSnsHandle } from "@/lib/channel-url";
 import { displayLabel } from "@/lib/display-label";
 
@@ -41,8 +41,8 @@ export function MobileSellersView({
   linkFilterSlot,
 }: MobileSellersViewProps) {
   return (
-    <section className="flex min-h-[calc(100dvh+1px)] flex-1 flex-col bg-white pb-24">
-      <MobileTopBar title="셀러">
+    <section className="flex min-h-[calc(100dvh+1px)] flex-1 flex-col bg-white pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
+      <MobileTopBar title="셀러" left={<HomeLink />}>
         <div className="px-6 pb-4 pt-1">
           <input
             type="search"

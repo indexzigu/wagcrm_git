@@ -33,7 +33,7 @@ export function MobileSettlementView({
   const [query, setQuery] = useState("");
   const rows = campaigns && withGroupMates(campaigns, campaigns.filter((campaign) => matchesQuery(campaign, query)));
   return (
-    <div className="min-h-[calc(100dvh+1px)] w-full bg-white pb-28">
+    <div className="min-h-[calc(100dvh+1px)] w-full bg-white pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
       <SearchHeader
         title="정산"
         query={query}

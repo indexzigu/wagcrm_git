@@ -460,8 +460,8 @@ export function computePulse(
     }))
     .sort(
       (a, b) =>
-        b.todayOrders - a.todayOrders ||
         b.todayRevenue - a.todayRevenue ||
+        b.todayOrders - a.todayOrders ||
         a.dealName.localeCompare(b.dealName, "ko"),
     )
     .slice(0, 8);

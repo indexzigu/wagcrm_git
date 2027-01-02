@@ -28,7 +28,6 @@ export function MobileHomePulseCard() {
   const initialLoading = isPending && errorMessage === null;
   const topCampaigns = (data?.byCampaign ?? [])
     .filter((entry) => entry.todayOrders > 0 || entry.todayRevenue > 0)
-    .sort((a, b) => b.todayRevenue - a.todayRevenue)
     .slice(0, 3);
 
   return (

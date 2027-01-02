@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { AlertCircleIcon, CheckCircle2Icon, ChevronLeftIcon, Clock3Icon } from "lucide-react";
+import { AlertCircleIcon, CheckCircle2Icon, Clock3Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,7 +19,7 @@ import {
   isReminderDue,
   OUTREACH_ATTENTION_LABELS,
 } from "@/lib/outreach-attention";
-import { HEADER_BUTTON, MobileTopBar } from "./mobile-top-bar";
+import { HomeLink, MobileTopBar } from "./mobile-top-bar";
 
 type MobileOutreachViewProps = {
   tasks: OutreachRow[];
@@ -212,12 +211,6 @@ function MobileOutreachCard({
   );
 }
 
-const HomeLink = () => (
-  <Link href="/" aria-label="홈으로" className={HEADER_BUTTON}>
-    <ChevronLeftIcon aria-hidden className="size-6" />
-  </Link>
-);
-
 export function MobileOutreachView({
   tasks,
   loading,
@@ -242,7 +235,7 @@ export function MobileOutreachView({
 
   if (loading) {
     return (
-      <section className="flex min-h-[calc(100dvh+1px)] flex-1 flex-col pb-24">
+      <section className="flex min-h-[calc(100dvh+1px)] flex-1 flex-col pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
         <MobileTopBar title="영업 확인" left={<HomeLink />} />
         <div aria-busy="true" className="animate-pulse px-5 pt-4">
         <div className="flex flex-col gap-5 border border-border bg-card rounded-2xl p-5 shadow-soft-sm">
@@ -272,7 +265,7 @@ export function MobileOutreachView({
   }
 
   return (
-    <section className="flex min-h-[calc(100dvh+1px)] flex-1 flex-col pb-24">
+    <section className="flex min-h-[calc(100dvh+1px)] flex-1 flex-col pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
       <MobileTopBar title="영업 확인" left={<HomeLink />}>
         {visibleCount > 0 ? (
           <dl className="grid grid-cols-3 gap-4 px-6 pb-4 pt-1">

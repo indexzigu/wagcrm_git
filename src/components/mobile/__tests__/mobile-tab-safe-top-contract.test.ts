@@ -44,7 +44,8 @@ describe("모바일 탭 상단 safe-area 계약", () => {
   });
 
   it("화면이 여백을 따로 더하지 않는다 — 두 번 더해진다", () => {
-    const owners = sourceFiles.filter((f) => read(f).includes(`"${SAFE_TOP}`) || read(f).includes(` ${SAFE_TOP} `));
+    const code = (f: string) => read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    const owners = sourceFiles.filter((f) => code(f).includes(SAFE_TOP));
     expect(owners).toEqual(["mobile-top-bar.tsx"]);
   });
 });

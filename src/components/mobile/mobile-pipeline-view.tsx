@@ -165,7 +165,7 @@ export function MobilePipelineView({ campaigns, searchQuery, setSearchQuery, onO
   const showStrip = tab === "ACTIVE" && sales !== null && sales.hasSales;
 
   return (
-    <div className={cn("min-h-[calc(100dvh+1px)] w-full bg-white", showStrip ? "pb-[calc(env(safe-area-inset-bottom,0px)+12.5rem)]" : "pb-28")}>
+    <div className={cn("min-h-[calc(100dvh+1px)] w-full bg-white", showStrip ? "pb-[calc(env(safe-area-inset-bottom,0px)+12.5rem)]" : "pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]")}>
       <SearchHeader
         title="캠페인"
         query={searchQuery}
