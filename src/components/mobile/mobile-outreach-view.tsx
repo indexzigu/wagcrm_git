@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircleIcon, CheckCircle2Icon, Clock3Icon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,7 +20,7 @@ import {
   isReminderDue,
   OUTREACH_ATTENTION_LABELS,
 } from "@/lib/outreach-attention";
-import { HomeLink, MobileTopBar } from "./mobile-top-bar";
+import { MobileTopBar } from "./mobile-top-bar";
 
 type MobileOutreachViewProps = {
   tasks: OutreachRow[];
@@ -235,9 +236,14 @@ export function MobileOutreachView({
 
   if (loading) {
     return (
-      <section className="flex min-h-[calc(100dvh+1px)] flex-1 flex-col pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
-        <MobileTopBar title="영업 확인" left={<HomeLink />} />
-        <div aria-busy="true" className="animate-pulse px-5 pt-4">
+      <section className="mobile-tab-safe-top flex min-h-[calc(100dvh+1px)] flex-1 flex-col gap-4 px-5 pb-24 animate-pulse">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <div className="space-y-2 flex-1">
+            <Skeleton className="h-5 w-24" />
+            <Skeleton className="h-3.5 w-48" />
+          </div>
+          <Skeleton className="h-5 w-10 rounded-full" />
+        </div>
         <div className="flex flex-col gap-5 border border-border bg-card rounded-2xl p-5 shadow-soft-sm">
           <div className="pb-3 border-b border-slate-100">
             <Skeleton className="h-5 w-32 mb-2" />
@@ -259,33 +265,29 @@ export function MobileOutreachView({
             ))}
           </div>
         </div>
-        </div>
       </section>
     );
   }
 
   return (
-    <section className="flex min-h-[calc(100dvh+1px)] flex-1 flex-col pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
-      <MobileTopBar title="영업 확인" left={<HomeLink />}>
+    <section className="mobile-tab-safe-top flex min-h-[calc(100dvh+1px)] flex-1 flex-col gap-4 px-5 pb-24">
+      <MobileTopBar
+        title="영업 확인"
+        right={
+          visibleCount > 0 ? (
+            <Badge variant="status-pending" className="shrink-0">{visibleCount}건</Badge>
+          ) : null
+        }
+      >
         {visibleCount > 0 ? (
-          <dl className="grid grid-cols-3 gap-4 px-6 pb-4 pt-1">
-            {(
-              [
-                [OUTREACH_ATTENTION_LABELS.REMINDER_DUE, reminderDueTasks.length],
-                [OUTREACH_ATTENTION_LABELS.PENDING_APPROVAL, pendingApprovalTasks.length],
-                [OUTREACH_ATTENTION_LABELS.RESPONSE_GAP, responseGapTasks.length],
-              ] as const
-            ).map(([label, count]) => (
-              <div key={label}>
-                <dt className="text-sm text-white/75">{label}</dt>
-                <dd className="text-xl font-bold leading-7 tabular-nums">{count}건</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>{OUTREACH_ATTENTION_LABELS.REMINDER_DUE} {reminderDueTasks.length}건</span>
+            <span>{OUTREACH_ATTENTION_LABELS.PENDING_APPROVAL} {pendingApprovalTasks.length}건</span>
+            <span>{OUTREACH_ATTENTION_LABELS.RESPONSE_GAP} {responseGapTasks.length}건</span>
+          </div>
         ) : null}
       </MobileTopBar>
 
-      <div className="flex flex-col gap-4 px-5 pt-4">
       {visibleCount === 0 ? (
         <Empty className="border border-border/70 bg-background py-8">
           <EmptyHeader>
@@ -359,7 +361,6 @@ export function MobileOutreachView({
           </div>
         </section>
       ) : null}
-      </div>
     </section>
   );
 }

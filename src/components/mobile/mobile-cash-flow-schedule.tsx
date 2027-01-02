@@ -214,7 +214,7 @@ function Row({ row, onOpen }: { row: CashFlowRow; onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className={cn("grid min-h-[60px] w-full grid-cols-[50px_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-slate-100 bg-white px-6 py-2 text-left", PRESS, PHONE_FOCUS)}
+      className={cn("grid min-h-[60px] w-full grid-cols-[50px_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-slate-100 bg-white px-5 py-2 text-left", PRESS, PHONE_FOCUS)}
     >
       <span className="leading-[18px] tabular-nums">
         {row.date ? (

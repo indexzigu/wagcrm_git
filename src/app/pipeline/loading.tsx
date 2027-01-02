@@ -1,4 +1,3 @@
-import { PhoneLoading } from "@/components/crm/phone-loading";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
@@ -13,14 +12,17 @@ import { Skeleton } from "@/components/ui/skeleton";
  *
  * 스피너 → 스켈레톤(오너 승인 2026-07-16, 추가개선 1): 주요 로딩 화면 중 이 파일만
  * 중앙 스피너였다. 스켈레톤은 최종 레이아웃의 모양을 흉내낸다(styleseed 안티슬롭 3) —
- * 휴대폰 모양은 다른 화면과 함께 쓰는 `PhoneLoading` 이 정한다.
+ * 상단바 카드 + 목록 카드, 모바일 탭 본문과 같은 리듬. 데스크톱(칸반)에서도 같은 카드
+ * 스켈레톤이 스피너보다 정보가 많다. 상단 여백은 `.mobile-tab-safe-top`(#192 와 동일
+ * 규칙 — 이 화면 위에도 스탠드얼론 상태바가 덮인다. 데스크톱은 env()=0 이라 pt-2 상당).
  */
 export default function PipelineLoading() {
   return (
-    <>
-    <PhoneLoading />
-    <div className="flex min-h-[calc(100dvh+1px)] flex-1 flex-col gap-4 bg-slate-50/50 px-5 pb-24 pt-2 max-md:hidden">
-      {/* PC 칸반 자리. 휴대폰은 위 PhoneLoading 이 맡는다. */}
+    <div className="mobile-tab-safe-top flex min-h-[calc(100dvh+1px)] flex-1 flex-col gap-4 bg-slate-50/50 px-5 pb-24">
+      {/* 상단바 카드 자리 — 캡션 줄은 본문에서 사라졌으므로 여기서도 뺀다(오너 지시
+          2026-08-26, `mobile-top-bar.tsx` 주석 참조). 로딩↔본문 높이가 어긋나면 위
+          #192 회귀가 그대로 재발하므로 두 파일은 반드시 함께 움직인다. 재질도 본문 카드와 같은 불투명 흰 카드다
+          (애플 UI 리뉴얼 묶음 3 B) — 유리↔불투명으로 바뀌면 전환 때 깜박인다. */}
       <div className="rounded-2xl border border-border bg-card px-4 py-3 shadow-soft-sm">
         <Skeleton className="h-5 w-28" />
         <Skeleton className="mt-2 h-3 w-40" />
@@ -38,6 +40,5 @@ export default function PipelineLoading() {
         </div>
       ))}
     </div>
-    </>
   );
 }

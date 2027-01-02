@@ -554,7 +554,7 @@ export function MobileCampaignDetailSheet({
         <MobileSheetCloseChip label="상세 닫기" />
         <header className="mobile-sheet-safe-top border-b border-slate-200/60 px-5 pb-4 pt-3 pr-12">
           <div className="flex items-center gap-2 mb-1.5">
-            <StatusBadge status={campaign.status as CampaignStatus} className="h-5 rounded-md px-1.5 text-[11px]" />
+            <StatusBadge status={campaign.status as CampaignStatus} className="text-[10px] h-5 px-2 shadow-soft-sm" />
           </div>
           <SheetTitle asChild>
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -569,12 +569,12 @@ export function MobileCampaignDetailSheet({
                 </span>
               </span>
               {campaign.roundNumber ? (
-                <Badge className="shrink-0 bg-primary/10 text-primary hover:bg-primary/10 border-0 h-5 rounded-md px-1.5 text-[11px]">
+                <Badge className="shrink-0 bg-primary/10 text-primary hover:bg-primary/10 border-0 h-5 px-1.5 text-[10px]">
                   {campaign.roundNumber}차
                 </Badge>
               ) : null}
               {campaign.kind === "group" && campaign.members ? (
-                <Badge className="shrink-0 bg-primary/10 text-primary hover:bg-primary/10 border-0 h-5 rounded-md px-1.5 text-[11px]">
+                <Badge className="shrink-0 bg-primary/10 text-primary hover:bg-primary/10 border-0 h-5 px-1.5 text-[10px]">
                   {campaign.members.length}개 판매 조건
                 </Badge>
               ) : null}
@@ -805,7 +805,7 @@ function SettlementRow({
         // 판정을 날랐으므로 그 금지 용법이었다.
         <Badge
           variant={display.label === "예정" ? "secondary" : "status-success"}
-          className="shrink-0 rounded-md px-1.5 text-[11px] font-semibold"
+          className="shrink-0 px-2 text-[10px] font-semibold shadow-soft-sm"
         >
           {display.label}
         </Badge>
@@ -834,11 +834,11 @@ function GroupMembersSection({ members }: { members: MobileCampaignDetailMember[
             trailing={
               <span className="flex shrink-0 items-center gap-1.5">
                 {member.roundNumber ? (
-                  <Badge className="shrink-0 bg-primary/10 text-primary hover:bg-primary/10 h-5 rounded-md border-0 px-1.5 text-[11px]">
+                  <Badge className="shrink-0 bg-primary/10 text-primary hover:bg-primary/10 text-[10px] h-5 px-1.5 border-0">
                     {member.roundNumber}차
                   </Badge>
                 ) : null}
-                <StatusBadge status={member.status as CampaignStatus} className="h-5 shrink-0 rounded-md px-1.5 text-[11px]" />
+                <StatusBadge status={member.status as CampaignStatus} className="shrink-0 text-[10px] h-5 px-1.5 shadow-soft-sm" />
               </span>
             }
           />

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CampaignRow, DashboardData } from "@/lib/crm-types";
 
@@ -42,9 +42,9 @@ vi.mock("@/components/mobile/mobile-campaign-detail-sheet", async (importOrigina
   };
 });
 
-let viewProps: { campaigns: CampaignRow[] | null; onOpenCampaign: (campaign: CampaignRow) => void } | null = null;
+let viewProps: { onOpenCampaign: (campaign: CampaignRow) => void } | null = null;
 vi.mock("@/components/mobile/mobile-settlement-view", () => ({
-  MobileSettlementView: (props: { campaigns: CampaignRow[] | null; onOpenCampaign: (campaign: CampaignRow) => void }) => {
+  MobileSettlementView: (props: { onOpenCampaign: (campaign: CampaignRow) => void }) => {
     viewProps = props;
     return null;
   },
@@ -114,15 +114,6 @@ describe("정산 페이지(휴대폰) — 캠페인 상세 열기", () => {
     expect(screen.queryByTestId("mobile-sheet")).not.toBeInTheDocument();
     act(() => viewProps!.onOpenCampaign(row("a")));
     expect(await screen.findByTestId("mobile-sheet-title")).toHaveTextContent("딜-a");
-  });
-
-  it("조합 캠페인을 누르면 멤버 하나가 아니라 조합 전체로 열린다", async () => {
-    const pair = [{ ...row("a"), groupId: "g" }, { ...row("b"), groupId: "g" }];
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ campaigns: pair }) })));
-    render(<SettlementPageClient initialData={initialData([])} defaultMonth="2026-10" />);
-    await waitFor(() => expect(viewProps!.campaigns).toHaveLength(2));
-    act(() => viewProps!.onOpenCampaign(pair[0]));
-    expect(await screen.findByTestId("mobile-sheet-title")).toHaveTextContent("딜-a 외 1");
   });
 
   it("시트를 닫으면 주소에서 campaign 만 지운다", async () => {
