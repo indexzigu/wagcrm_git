@@ -133,7 +133,7 @@ export function SellersPanel({
               target="_blank"
               rel="noopener noreferrer"
               title="새 창으로 채널 열기"
-              className="relative inline-flex min-h-6 min-w-0 items-center gap-1 rounded-sm pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2 pointer-coarse:after:-inset-y-2.5 font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              className="inline-flex min-h-6 min-w-0 items-center gap-1 rounded-sm font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
               <span className="truncate">{channelLabel}</span>
               <ExternalLink className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />

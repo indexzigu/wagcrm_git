@@ -19,7 +19,6 @@ function makePulse(overrides: Partial<MobilePulseResponse> = {}): MobilePulseRes
       { campaignId: "camp-4", dealName: "오메가3", sellerName: "바다맘", todayOrders: 1, todayRevenue: 55_000 },
     ],
     fulfillment: { ordered: 12, shipping: 5, completed: 23 },
-    daily: { today: "2026-07-15", truncated: false, campaigns: [] },
     ...overrides,
   };
 }
@@ -48,8 +47,7 @@ describe("MobileHomePulseCard (홈 재구성 안 C — 오너 승인 2026-07-15)
   it("오늘 판매금액·오늘 주문 2칸 스탯을 렌더한다", async () => {
     renderWithClient(<MobileHomePulseCard />);
     await waitFor(() => expect(screen.getByText("오늘 판매금액")).toBeInTheDocument());
-    // 휴대폰은 만원 단위로 읽는다(캠페인·정산과 같은 표기)
-    expect(screen.getByText("오늘 판매금액").parentElement).toHaveTextContent("124만원");
+    expect(screen.getByText("₩1,240,000")).toBeInTheDocument();
     expect(screen.getByText("오늘 주문")).toBeInTheDocument();
     expect(screen.getByText("8건")).toBeInTheDocument();
   });
@@ -58,7 +56,7 @@ describe("MobileHomePulseCard (홈 재구성 안 C — 오너 승인 2026-07-15)
     renderWithClient(<MobileHomePulseCard />);
     await waitFor(() => expect(screen.getByText("비타민C 앰플")).toBeInTheDocument());
     expect(screen.getByText("하늘맘")).toBeInTheDocument();
-    expect(screen.getByText("비타민C 앰플").closest("li")).toHaveTextContent("31만원");
+    expect(screen.getByText("₩312,000")).toBeInTheDocument();
     expect(screen.getByText("콜라겐 젤리")).toBeInTheDocument();
     expect(screen.getByText("유산균 스틱")).toBeInTheDocument();
     // 4번째 캠페인은 상위 3건 밖 — 미노출

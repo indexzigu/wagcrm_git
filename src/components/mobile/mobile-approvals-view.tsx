@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { ArrowRightIcon } from "lucide-react";
+import Link from "next/link";
+import { ArrowRightIcon, ChevronLeftIcon } from "lucide-react";
 
 import { DetailLine, DetailSheet, PHONE_FOCUS, PRESS, PhoneEmpty } from "./mobile-cash-flow-parts";
-import { HomeLink, HEADER_TABS, MobileTopBar, headerTab } from "./mobile-top-bar";
+import { MobileTopBar } from "./mobile-top-bar";
 import type { ApprovalInboxItem } from "@/components/crm/approvals/approval-cards";
 import type { ApprovalInboxHook } from "@/components/crm/approvals/approval-hub-types";
 import { APPROVALS_TABS, EMPTY_MESSAGES, getTabDef, parseTab, type ApprovalsTab } from "@/components/crm/approvals/approvals-tabs";
@@ -62,12 +62,18 @@ export function MobileApprovalsView({
   };
 
   return (
-    <div className="min-h-[calc(100dvh+1px)] bg-slate-50 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]">
-      <MobileTopBar
-        title="결재함"
-        left={<HomeLink />}
-      >
-        <nav aria-label="결재함 탭" className={HEADER_TABS}>
+    <div className="min-h-[calc(100dvh+1px)] bg-slate-50 pb-[calc(env(safe-area-inset-bottom)+5rem)]">
+      <div className="mobile-tab-safe-top border-b border-slate-200/60 bg-white">
+        <MobileTopBar
+          title="결재함"
+          className="rounded-none border-0 px-2 py-0 shadow-none!"
+          left={
+            <Link href="/" aria-label="홈으로" className={cn("-mr-3 grid size-11 shrink-0 place-items-center rounded-xl text-slate-700", PRESS, PHONE_FOCUS)}>
+              <ChevronLeftIcon aria-hidden className="size-6" />
+            </Link>
+          }
+        />
+        <nav aria-label="결재함 탭" className="flex h-11 gap-5 px-5">
           {PHONE_TABS.map((item) => {
             const active = item.id === tab;
             const count = counts[item.id] ?? 0;
@@ -78,15 +84,19 @@ export function MobileApprovalsView({
                 replace
                 scroll={false}
                 aria-current={active ? "page" : undefined}
-                className={headerTab(active)}
+                className={cn(
+                  "flex min-w-11 items-center justify-center gap-1 border-b-2 text-[15px] font-semibold transition-opacity duration-150 active:opacity-60",
+                  PHONE_FOCUS,
+                  active ? "border-primary text-primary" : "border-transparent text-muted-foreground",
+                )}
               >
                 {`${item.label} `}
-                {count > 0 && <span className="tabular-nums">{count}</span>}
+                {count > 0 && <span className={cn("tabular-nums", item.id === "failed" && "text-status-urgent-text")}>{count}</span>}
               </Link>
             );
           })}
         </nav>
-      </MobileTopBar>
+      </div>
       <ProposalList key={tab} tab={tab} useInbox={useInbox} />
     </div>
   );
@@ -157,7 +167,7 @@ function ProposalRow({ item, tab, onOpen }: { item: ApprovalInboxItem; tab: Appr
     <button type="button" onClick={onOpen} className={cn("block min-h-[60px] w-full px-6 py-3 text-left", PRESS, PHONE_FOCUS)}>
       <span className="flex items-baseline justify-between gap-3">
         {/* 셀러와 차수가 이름 끝에 있다. 한 줄로 자르면 어느 캠페인인지 모른다. */}
-        <strong className="line-clamp-2 min-w-0 break-keep [overflow-wrap:anywhere] text-[15px] font-semibold text-foreground">{line.name}</strong>
+        <strong className="line-clamp-2 min-w-0 break-words text-[15px] font-semibold text-foreground">{line.name}</strong>
         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatShortDateTime(item.createdAt)}</span>
       </span>
       {/* 대기 탭은 묶음 제목이 종류를 말한다. 나머지 탭은 시간순이라 줄마다 적는다. */}
@@ -185,7 +195,7 @@ function ChangeLine({ line, className }: { line: Pick<ReturnType<typeof proposal
           <ArrowRightIcon aria-label="바꿀 값" className="size-3.5 shrink-0 text-muted-foreground" />
         </>
       )}
-      <span className="line-clamp-2 min-w-0 break-keep [overflow-wrap:anywhere] font-semibold text-slate-800">{line.after}</span>
+      <span className="line-clamp-2 min-w-0 break-words font-semibold text-slate-800">{line.after}</span>
     </span>
   );
 }

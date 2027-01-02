@@ -4,7 +4,6 @@ import Link from "next/link";
 import { ChevronRightIcon } from "lucide-react";
 
 import { PHONE_FOCUS, PRESS } from "./mobile-cash-flow-parts";
-import { CARD_HEAD, CARD_TITLE } from "./mobile-top-bar";
 import { useApprovalInbox } from "@/hooks/useApprovalInbox";
 import { cn } from "@/lib/utils";
 
@@ -16,9 +15,9 @@ export function MobileHomeApprovalsCard() {
   return (
     <Link
       href="/approvals"
-      className={cn(CARD_HEAD, "rounded-2xl border border-border bg-card shadow-soft-sm", PRESS, PHONE_FOCUS)}
+      className={cn("flex h-[52px] items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 shadow-soft-sm", PRESS, PHONE_FOCUS)}
     >
-      <strong className={CARD_TITLE}>결재함</strong>
+      <strong className="text-[15px] font-bold text-primary">결재함</strong>
       <span className="flex items-center gap-1.5 text-[13px] text-slate-600">
         {!unknown && (count > 0 ? <>승인대기<strong className="text-[15px] tabular-nums text-foreground">{count}건</strong></> : "승인대기 없음")}
         <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />

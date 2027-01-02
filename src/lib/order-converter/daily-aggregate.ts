@@ -766,29 +766,6 @@ export function collectTodayByCampaign(
   );
 }
 
-/**
- * 집계 행들 → 캠페인별 일별 매출(날짜 오름차순). 펄스 `daily` 용.
- * 주문 라인 하나는 한 캠페인·한 날짜에만 귀속되므로 매출은 캠페인·날짜를 가로질러 더해도 된다
- * (주문 건수는 그렇지 않아 싣지 않는다). 날짜 없는 주문은 어느 날에도 넣지 않는다.
- */
-export function collectDailyRevenueByCampaign(
-  aggregates: SnapshotDailyAggregate[],
-  targetCampaignIds: Set<string>,
-): Map<string, [date: string, revenue: number][]> {
-  const byCampaign = new Map<string, Map<string, number>>();
-  for (const id of targetCampaignIds) byCampaign.set(id, new Map());
-  for (const aggregate of aggregates) {
-    for (const [dateKey, leaves] of Object.entries(aggregate.days)) {
-      if (dateKey === UNDATED_DAY_KEY) continue;
-      for (const [campaignId, leaf] of Object.entries(leaves)) {
-        const days = byCampaign.get(campaignId);
-        if (days && leaf.revenue > 0) days.set(dateKey, (days.get(dateKey) ?? 0) + leaf.revenue);
-      }
-    }
-  }
-  return new Map([...byCampaign].map(([id, days]) => [id, [...days].sort(([a], [b]) => a.localeCompare(b))]));
-}
-
 // ============================================================================
 // 윈도우 로더 — 집계 컬럼만 select, 못 쓰는 행만 블롭 폴백 (읽기 표면 공용)
 // ============================================================================

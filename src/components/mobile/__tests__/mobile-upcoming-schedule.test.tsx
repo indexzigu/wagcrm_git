@@ -87,7 +87,6 @@ describe("MobileUpcomingSchedule", () => {
             status: "ACTIVE",
           }),
         ]}
-        todayYmd="2026-07-15"
         onOpenCampaign={onOpenCampaign}
       />,
     );
@@ -95,9 +94,7 @@ describe("MobileUpcomingSchedule", () => {
     expect(screen.getByText("다가오는 일정")).toBeInTheDocument();
     expect(screen.getByText("프리미엄 마린콜라겐")).toBeInTheDocument();
     expect(screen.getByText("하늘언니")).toBeInTheDocument();
-    // 기간은 글이 아니라 막대다. 양 끝이 시작일과 마감일.
-    expect(screen.getByText("7.20")).toBeInTheDocument();
-    expect(screen.getByText("7.26")).toBeInTheDocument();
+    expect(screen.getByText("7.20 – 7.26")).toBeInTheDocument();
     // StatusBadge 정본 라벨(status-badge.tsx 스킴)
     expect(screen.getByText("세팅대기")).toBeInTheDocument();
     expect(screen.getByText("판매중")).toBeInTheDocument();
@@ -107,7 +104,7 @@ describe("MobileUpcomingSchedule", () => {
   });
 
   it("다가오는 일정이 없으면 빈 상태를 보여준다", () => {
-    render(<MobileUpcomingSchedule items={[]} todayYmd="2026-07-15" onOpenCampaign={vi.fn()} />);
+    render(<MobileUpcomingSchedule items={[]} onOpenCampaign={vi.fn()} />);
     expect(screen.getByText("다가오는 일정 없음")).toBeInTheDocument();
   });
 });

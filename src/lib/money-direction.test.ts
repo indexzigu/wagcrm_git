@@ -37,7 +37,7 @@ describe("money-direction", () => {
 
   it("적자·위험 토큰을 방향축에 태우지 않는다 — 그건 심각도축이다", () => {
     // --money-out 주석의 역: 적자는 방향이 아니라서 money-out 에 흡수할 수 없다
-    // (mobile-campaign-parts 의 적자 배지가 status-urgent 를 쓰는 이유).
+    // (mobile-campaign-card 의 적자 배지가 status-urgent 를 쓰는 이유).
     for (const tone of [...Object.values(MONEY_DIRECTION_TEXT), ...Object.values(MONEY_DIRECTION_STROKE)]) {
       expect(tone).not.toMatch(/status-urgent|status-caution|goal-miss/);
     }
