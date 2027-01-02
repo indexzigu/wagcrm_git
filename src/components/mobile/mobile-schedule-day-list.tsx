@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { UserRoundIcon } from "lucide-react";
+import { sellerWithRound } from "./mobile-campaign-parts";
+import { MobilePeriodBar } from "./mobile-period-bar";
 import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { formatCurrency } from "@/lib/format";
@@ -49,10 +50,10 @@ function formatDayHeader(ymd: string): string {
   return `${m}월 ${d}일 (${weekday})`;
 }
 
-function campaignPhaseLabel(campaign: MobileCalendarItem, ymd: string): string {
-  if (campaign.startDate.slice(0, 10) === ymd) return "시작";
-  if (campaign.endDate.slice(0, 10) === ymd) return "마감";
-  return "진행중";
+/** 그 날이 첫날이거나 마지막 날일 때만 말한다. 그 사이는 기간 막대가 이미 보여 준다. */
+function DayPhase({ campaign, ymd }: { campaign: MobileCalendarItem; ymd: string }) {
+  const label = campaign.startDate.slice(0, 10) === ymd ? "시작" : campaign.endDate.slice(0, 10) === ymd ? "마감" : null;
+  return label && <Badge variant="status-active" className="ml-auto mt-1 flex rounded-md text-[11px]">{label}</Badge>;
 }
 
 export const MobileScheduleDayList = React.memo(function MobileScheduleDayList({
@@ -110,10 +111,10 @@ export const MobileScheduleDayList = React.memo(function MobileScheduleDayList({
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft-sm">
       <div className="flex min-h-11 items-center gap-2 px-6 py-2">
-        <span className="text-[13px] font-medium text-foreground">
+        <span className="text-[15px] font-bold text-primary">
           {formatDayHeader(selectedYmd)}
         </span>
-        {selectedYmd === todayYmd ? <Badge variant="secondary">오늘</Badge> : null}
+        {selectedYmd === todayYmd ? <Badge variant="secondary" className="rounded-md">오늘</Badge> : null}
         {onCreateDraft ? (
           <button
             type="button"
@@ -140,20 +141,15 @@ export const MobileScheduleDayList = React.memo(function MobileScheduleDayList({
               key={campaign.key}
               type="button"
               onClick={() => onOpenCampaign(campaign.key)}
-              className="flex min-h-11 w-full items-center gap-2 border-t border-slate-100 px-6 py-3 text-left transition-colors duration-150 active:bg-black/[0.06]"
+              className="flex min-h-11 w-full items-start gap-4 border-t border-slate-100 px-6 py-3 text-left transition-colors duration-150 active:bg-black/[0.06]"
             >
-              <span className="truncate text-[13px] font-medium text-foreground">
-                {campaign.dealName}
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 break-keep [overflow-wrap:anywhere] text-[15px] font-semibold text-foreground">{campaign.dealName}</span>
+                <span className="block truncate text-[13px] text-slate-600">{sellerWithRound(campaign)}</span>
               </span>
-              <UserRoundIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="truncate text-xs text-muted-foreground">{campaign.sellerName}</span>
-              {campaign.roundNumber ? (
-                <Badge className="shrink-0 bg-primary/10 text-primary hover:bg-primary/10">
-                  {campaign.roundNumber}차
-                </Badge>
-              ) : null}
-              <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
-                {campaignPhaseLabel(campaign, selectedYmd)}
+              <span className="shrink-0 pt-2">
+                <MobilePeriodBar startDate={campaign.startDate} endDate={campaign.endDate} onYmd={selectedYmd} />
+                <DayPhase campaign={campaign} ymd={selectedYmd} />
               </span>
             </button>
           ))}
@@ -189,7 +185,7 @@ export const MobileScheduleDayList = React.memo(function MobileScheduleDayList({
                   둘 다 칠하면 한 줄에 색 캐리어가 둘이 되어 위계가 흐려진다(P8 §2·§3). */}
               <Badge
                 variant={event.done ? "status-success" : "secondary"}
-                className="shrink-0 text-[11px]"
+                className="shrink-0 rounded-md text-[11px]"
               >
                 {event.slot.verb} {event.done ? "완료" : "예정"} ({event.slot.counterpartLabel})
               </Badge>

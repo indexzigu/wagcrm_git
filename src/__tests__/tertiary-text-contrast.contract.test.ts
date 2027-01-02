@@ -51,7 +51,6 @@ const EXEMPTIONS: Exemption[] = [
   { file: "components/crm/reference-inbox/reference-inbox-client.tsx", token: "text-muted-foreground/60", count: 1, reason: SEPARATOR },
   { file: "components/crm/seller-detail-content.tsx", token: "text-muted-foreground/50", count: 1, reason: SEPARATOR },
   { file: "components/crm/status-stepper.tsx", token: "text-muted-foreground/50", count: 1, reason: DISABLED },
-  { file: "components/mobile/mobile-today-summary-bar.tsx", token: "text-muted-foreground/40", count: 2, reason: SEPARATOR },
   { file: "components/crm/order-dashboard.tsx", token: "text-slate-300", count: 9, reason: SEPARATOR },
   { file: "components/crm/shipping/modals/DelayDispatchModal.tsx", token: "text-slate-300", count: 4, reason: SEPARATOR },
   { file: "components/crm/asset-library.tsx", token: "text-slate-300", count: 1, reason: SEPARATOR },

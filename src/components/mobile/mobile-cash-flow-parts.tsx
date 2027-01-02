@@ -10,7 +10,7 @@ import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 import { cn } from "@/lib/utils";
 
 /** 두 탭의 요약 높이. 같아야 탭을 바꿔도 아래 목록이 움직이지 않는다. */
-export const SUMMARY_CLASS = "h-[148px] bg-white px-5 pt-3.5 tabular-nums";
+export const SUMMARY_CLASS = "h-[148px] bg-white px-6 pt-3.5 tabular-nums";
 export const PRESS = "transition-colors duration-150 active:bg-black/[0.06]";
 export const PHONE_FOCUS = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring";
 
@@ -50,7 +50,7 @@ export function PhoneChips<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="flex h-[52px] items-center overflow-x-auto border-b border-slate-100 bg-white px-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex h-[52px] items-center overflow-x-auto border-b border-slate-100 bg-white px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {items.map(([key, text]) => (
         <button
@@ -69,7 +69,7 @@ export function PhoneChips<T extends string>({
 
 /** 목록 사이의 회색 머리줄. */
 export function GroupHead({ children }: { children: ReactNode }) {
-  return <h2 className="flex min-h-9 items-center justify-between gap-3 bg-slate-100 px-5 text-[13px] font-normal tabular-nums text-slate-600">{children}</h2>;
+  return <h2 className="flex min-h-9 items-center justify-between gap-3 bg-slate-100 px-6 text-[13px] font-normal tabular-nums text-slate-600">{children}</h2>;
 }
 
 export function PhoneEmpty({ children }: { children: ReactNode }) {

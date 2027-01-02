@@ -1,47 +1,58 @@
+import type { ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 
 /**
- * 모바일 탭 공용 상단바 셸 — 일정탭의 글래스 카드 디자인이 정본(오너 피드백 2026-07-14).
+ * 모든 휴대폰 화면의 머리. 화면 폭을 꽉 채운 진한 청록 면 위에 제목, 버튼, 탭, 핵심 숫자가 놓인다
+ * (오너가 캠페인·정산 시안에서 고른 모양을 2027-01-02 에 전 화면으로 맞췄다).
  *
- * 탭 제목 + 우측 슬롯(새로고침·배지 등) + 본문 한 줄(children)로 구성한다.
- * 홈·캠페인·일정 세 탭이 이 셸을 공유해 탭 전환 시 헤더 인상이 튀지 않게 한다.
- * 훅 없는 순수 표현 컴포넌트라 서버 컴포넌트에서도 그대로 렌더된다.
+ * 면이 진한 데에는 기능상 이유도 있다. 홈 화면 앱은 상태바가 `black-translucent` 라 시계와 배터리가
+ * 항상 흰색이다. 머리가 밝으면 시계가 안 보인다. 그래서 밝은 머리를 되살리지 말 것.
+ * 상단 안전 여백(`mobile-tab-safe-top`)은 이 부품이 갖는다 — 화면 컨테이너에 또 넣으면 두 번 벌어진다.
  *
- * ⛔ **캡션 슬롯("WAG CRM")을 되살리지 말 것**(오너 지시 2026-08-26). 앱 안에서 앱
- * 이름을 다시 알려주는 자리라 판단 가치가 0이었고(P2 Decision-Value Priority),
- * 소비처 8곳 중 커스텀 값을 준 곳이 **한 번도 없었다는 사실 자체가** 그 슬롯이
- * 필요했던 적이 없다는 증거였다. 제거로 탭 6곳·시트 2곳의 상단이 한 줄씩 짧아진다 —
- * `src/app/pipeline/loading.tsx` 의 상단바 스켈레톤도 같은 줄을 뺐다(#192 높이 계약).
+ * ⛔ 앱 이름 캡션을 되살리지 말 것(오너 지시 2026-08-26).
  */
 export function MobileTopBar({
   title,
   left,
   right,
   children,
-  className,
 }: {
   title: string;
   /** 탭이 아닌 하위 화면의 뒤로 가기 */
-  left?: React.ReactNode;
-  right?: React.ReactNode;
-  children?: React.ReactNode;
-  className?: string;
+  left?: ReactNode;
+  right?: ReactNode;
+  children?: ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        "rounded-2xl border border-border bg-card shadow-soft-sm flex flex-col gap-2 px-4 py-3",
-        className,
-      )}
-    >
-      <div className="flex items-center justify-between gap-3">
-        {left}
-        <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-semibold tracking-tight text-foreground">{title}</h1>
-          {children}
-        </div>
-        {right ? <div className="shrink-0">{right}</div> : null}
+    <header className="mobile-tab-safe-top bg-[var(--hero-deep)] text-white">
+      <div className="flex min-h-[52px] items-center px-6 py-1">
+        {left && <div className="-ml-3 mr-1 flex shrink-0">{left}</div>}
+        <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight text-white">{title}</h1>
+        {right && <div className="-mr-3 flex shrink-0 items-center">{right}</div>}
       </div>
-    </div>
+      {children}
+    </header>
   );
 }
+
+/** 머리 위의 아이콘 버튼. 아이콘은 뒤로 가기 24px, 나머지 20px 이다. */
+export const HEADER_BUTTON =
+  "grid size-11 shrink-0 place-items-center rounded-xl text-white transition-opacity duration-150 active:opacity-60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring";
+
+/** 머리 아래 탭 줄과 탭. 고른 탭은 흰 글자와 흰 밑줄이다. */
+export const HEADER_TABS =
+  "flex h-11 gap-4 overflow-x-auto px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+export const headerTab = (active: boolean) =>
+  cn(
+    "flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 border-b-2 text-[15px] font-semibold transition-opacity duration-150 active:opacity-60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring",
+    active ? "border-white text-white" : "border-transparent text-white/75",
+  );
+
+/** 머리 위의 검색칸. 16px 보다 작으면 iOS 가 누를 때 화면을 확대한다. */
+export const HEADER_INPUT =
+  "h-11 w-full rounded-xl bg-white px-4 text-base text-foreground outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-focus-ring";
+
+/** 흰 카드의 제목. 홈의 모든 카드가 같은 높이와 글자를 쓴다. */
+export const CARD_HEAD = "flex h-[52px] items-center justify-between gap-3 px-4";
+export const CARD_TITLE = "text-[15px] font-bold text-primary";

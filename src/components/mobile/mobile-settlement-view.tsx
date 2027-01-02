@@ -4,8 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeftIcon, RefreshCwIcon } from "lucide-react";
 
-import { CampaignHeader, HEADER_BUTTON, matchesQuery, withGroupMates } from "./mobile-campaign-parts";
+import { SearchHeader, matchesQuery, withGroupMates } from "./mobile-campaign-parts";
 import { SettlementList, SettlementTotals } from "./mobile-settlement-board";
+import { HEADER_BUTTON } from "./mobile-top-bar";
 import { DataLoadError } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CampaignRow } from "@/lib/crm-types";
@@ -33,13 +34,13 @@ export function MobileSettlementView({
   const rows = campaigns && withGroupMates(campaigns, campaigns.filter((campaign) => matchesQuery(campaign, query)));
   return (
     <div className="min-h-[calc(100dvh+1px)] w-full bg-white pb-28">
-      <CampaignHeader
+      <SearchHeader
         title="정산"
         query={query}
         onQueryChange={setQuery}
         searchLabel="정산 검색"
         left={
-          <Link href="/pipeline" aria-label="캠페인으로" className={cn(HEADER_BUTTON, "-ml-3 -mr-3")}>
+          <Link href="/pipeline" aria-label="캠페인으로" className={HEADER_BUTTON}>
             <ChevronLeftIcon aria-hidden className="size-6" />
           </Link>
         }
@@ -50,7 +51,7 @@ export function MobileSettlementView({
         }
       >
         <SettlementTotals campaigns={rows} />
-      </CampaignHeader>
+      </SearchHeader>
       {loadError && !rows ? (
         <DataLoadError title="정산 목록을 불러오지 못했습니다." onRetry={onRefresh} retrying={loading} bordered={false} touch />
       ) : !rows ? (

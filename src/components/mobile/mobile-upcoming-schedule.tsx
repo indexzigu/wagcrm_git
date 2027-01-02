@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { UserRoundIcon } from "lucide-react";
+import { sellerWithRound } from "./mobile-campaign-parts";
+import { MobilePeriodBar } from "./mobile-period-bar";
 import { StatusBadge } from "@/components/crm/status-badge";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import type { CampaignStatus } from "@/lib/crm-types";
@@ -39,25 +40,21 @@ export function selectUpcomingItems(
     .slice(0, limit);
 }
 
-function formatPeriod(startIso: string, endIso: string): string {
-  const [, sm, sd] = startIso.slice(0, 10).split("-").map(Number);
-  const [, em, ed] = endIso.slice(0, 10).split("-").map(Number);
-  return `${sm}.${sd} – ${em}.${ed}`;
-}
-
 type MobileUpcomingScheduleProps = {
   items: MobileCalendarItem[];
+  todayYmd: string;
   onOpenCampaign: (campaignKey: string) => void;
 };
 
 export const MobileUpcomingSchedule = React.memo(function MobileUpcomingSchedule({
   items,
+  todayYmd,
   onOpenCampaign,
 }: MobileUpcomingScheduleProps) {
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft-sm">
       <div className="flex min-h-11 items-center px-6 py-2">
-        <h2 className="text-[13px] font-medium text-foreground">다가오는 일정</h2>
+        <h2 className="text-[15px] font-bold text-primary">다가오는 일정</h2>
       </div>
 
       {items.length === 0 ? (
@@ -73,29 +70,17 @@ export const MobileUpcomingSchedule = React.memo(function MobileUpcomingSchedule
               key={item.key}
               type="button"
               onClick={() => onOpenCampaign(item.key)}
-              className="flex min-h-11 w-full items-center gap-2 border-t border-slate-100 px-6 py-3 text-left transition-colors duration-150 active:bg-black/[0.06]"
+              className="flex min-h-11 w-full items-start gap-4 border-t border-slate-100 px-6 py-3 text-left transition-colors duration-150 active:bg-black/[0.06]"
             >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate text-[13px] font-medium text-foreground">
-                    {item.dealName}
-                  </span>
-                  <UserRoundIcon
-                    aria-hidden="true"
-                    className="size-3.5 shrink-0 text-muted-foreground"
-                  />
-                  <span className="truncate text-xs text-muted-foreground">
-                    {item.sellerName}
-                  </span>
-                </div>
-                <div className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
-                  {formatPeriod(item.startDate, item.endDate)}
-                </div>
-              </div>
-              <StatusBadge
-                status={item.status as CampaignStatus}
-                className="shrink-0 text-[11px]"
-              />
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 break-keep [overflow-wrap:anywhere] text-[15px] font-semibold text-foreground">{item.dealName}</span>
+                <span className="mt-0.5 flex items-center gap-2 text-[13px] text-slate-600">
+                  <span className="truncate">{sellerWithRound(item)}</span>
+                  <StatusBadge status={item.status as CampaignStatus} className="h-5 shrink-0 rounded-md px-1.5 text-[11px]" />
+                </span>
+              </span>
+              {/* 아직 시작 전이라 빈 막대다 */}
+              <MobilePeriodBar startDate={item.startDate} endDate={item.endDate} onYmd={todayYmd} className="mt-2" />
             </button>
           ))}
         </div>

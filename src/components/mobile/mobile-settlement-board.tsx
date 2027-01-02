@@ -110,7 +110,7 @@ export function SettlementList({ campaigns, onOpen }: { campaigns: CampaignRow[]
             <button type="button" onClick={() => onOpen(byId.get(unit.campaign.id)!)} className={cn("block w-full px-6 py-4 text-left", PRESS, PHONE_FOCUS)}>
               <span className="flex items-start justify-between gap-3">
                 <span className="min-w-0">
-                  <span className="line-clamp-2 break-words text-[15px] font-semibold text-foreground">
+                  <span className="line-clamp-2 break-keep [overflow-wrap:anywhere] text-[15px] font-semibold text-foreground">
                     {first.dealName}
                     {extra > 0 && ` 외 ${extra}`}
                   </span>

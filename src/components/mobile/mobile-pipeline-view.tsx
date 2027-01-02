@@ -2,18 +2,19 @@
 
 import { useMemo, useState } from "react";
 import { RefreshCwIcon } from "lucide-react";
-import { toast } from "sonner";
 
-import { CampaignHeader, CampaignLine, CampaignTags, HEADER_BUTTON, Manwon, sellerWithRound } from "./mobile-campaign-parts";
-import { GroupHead, PHONE_FOCUS, PhoneEmpty } from "./mobile-cash-flow-parts";
+import { SearchHeader, CampaignLine, CampaignTags, Manwon, sellerWithRound } from "./mobile-campaign-parts";
+import { GroupHead, PhoneEmpty } from "./mobile-cash-flow-parts";
 import { DailySalesRanking, DailySalesStrip, DailySalesSummary, useDailySales } from "./mobile-daily-sales";
 import { SettlementList, SettlementTotals } from "./mobile-settlement-board";
+import { HEADER_BUTTON, HEADER_TABS, headerTab } from "./mobile-top-bar";
 import { Button } from "@/components/ui/button";
 import { DataLoadError } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMobilePulse } from "@/hooks/useMobilePulse";
 import { representativeStatus } from "@/lib/calendar-entities";
 import type { CampaignRow, CampaignStatus } from "@/lib/crm-types";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 type MobilePipelineViewProps = {
@@ -165,7 +166,7 @@ export function MobilePipelineView({ campaigns, searchQuery, setSearchQuery, onO
 
   return (
     <div className={cn("min-h-[calc(100dvh+1px)] w-full bg-white", showStrip ? "pb-[calc(env(safe-area-inset-bottom,0px)+12.5rem)]" : "pb-28")}>
-      <CampaignHeader
+      <SearchHeader
         title="캠페인"
         query={searchQuery}
         onQueryChange={setSearchQuery}
@@ -178,7 +179,7 @@ export function MobilePipelineView({ campaigns, searchQuery, setSearchQuery, onO
           )
         }
       >
-        <div role="group" aria-label="단계" className="flex gap-4 overflow-x-auto px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div role="group" aria-label="단계" className={HEADER_TABS}>
           {STAGE_TABS.map((item) => {
             const active = item.id === tab;
             return (
@@ -190,11 +191,7 @@ export function MobilePipelineView({ campaigns, searchQuery, setSearchQuery, onO
                   setTab(item.id);
                   window.scrollTo({ top: 0 });
                 }}
-                className={cn(
-                  "h-11 shrink-0 border-b-2 text-[15px] font-semibold transition-opacity duration-150 active:opacity-60",
-                  PHONE_FOCUS,
-                  active ? "border-white text-white" : "border-transparent text-white/75",
-                )}
+                className={headerTab(active)}
               >
                 {item.label} <span className="font-medium tabular-nums">{byTab[item.id].length}</span>
               </button>
@@ -205,7 +202,7 @@ export function MobilePipelineView({ campaigns, searchQuery, setSearchQuery, onO
         {/* 숫자가 들어올 자리. 비워 두지 않으면 다 읽은 순간 목록이 아래로 밀린다. */}
         {tab === "ACTIVE" && !sales && !pulse.isError && <div aria-hidden className="h-32" />}
         {tab === "SETTLEMENT" && <SettlementTotals campaigns={campaigns} />}
-      </CampaignHeader>
+      </SearchHeader>
 
       {tab === "ACTIVE" ? (
         sales ? (

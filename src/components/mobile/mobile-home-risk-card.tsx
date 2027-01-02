@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { CARD_HEAD, CARD_TITLE } from "./mobile-top-bar";
 import { OUTREACH_ATTENTION_LABELS } from "@/lib/outreach-attention";
 import type { DesktopDashboardData } from "@/lib/desktop-dashboard";
 import { INTEGRITY_ISSUE_WORD } from "@/lib/data-integrity-words";
@@ -94,22 +93,18 @@ export function MobileHomeRiskCard({
   ];
 
   return (
-    <Card className="border-black/5 bg-white shadow-soft-sm p-0">
-      <CardContent className="px-4 py-4">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <AlertTriangle className="size-4 shrink-0 text-status-caution" />
-          <p className="text-sm font-semibold tracking-tight text-[var(--primary)]">리스크 신호</p>
-          <Badge variant="status-caution" className="ml-auto tabular-nums">
-            {totalCount}건
-          </Badge>
-        </div>
-
+    <section aria-label="리스크 신호" className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft-sm">
+      <div className={CARD_HEAD}>
+        <h2 className={CARD_TITLE}>리스크 신호</h2>
+        <strong className="text-[15px] tabular-nums text-status-caution-text">{totalCount}건</strong>
+      </div>
+      <div className="border-t border-slate-100 px-4 pb-4">
         <div className="mt-3 flex flex-wrap gap-1.5">
           {chips.map((chip) =>
             chip.href ? (
               // 칩은 작아서 눌리는 자리를 위아래로 넓힌다(보이는 모양은 그대로, 터치 하한 44px). 프레스는 ④ 투명도.
               // `overflow-visible` 은 Badge 기본 `overflow-hidden` 이 넓힌 자리(::after)를 잘라내지 않게 덮는다.
-              <Badge key={chip.key} variant={chip.variant} asChild className="tabular-nums">
+              <Badge key={chip.key} variant={chip.variant} asChild className="rounded-md tabular-nums">
                 <Link
                   href={chip.href}
                   aria-label={`${chip.label} ${chip.count}건 영업 화면에서 보기`}
@@ -119,7 +114,7 @@ export function MobileHomeRiskCard({
                 </Link>
               </Badge>
             ) : (
-              <Badge key={chip.key} variant={chip.variant} className="tabular-nums">
+              <Badge key={chip.key} variant={chip.variant} className="rounded-md tabular-nums">
                 {chip.label} {chip.count}
               </Badge>
             ),
@@ -147,7 +142,7 @@ export function MobileHomeRiskCard({
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       <span className={`size-2 shrink-0 rounded-full ${meta.dot}`} aria-hidden="true" />
-                      <span className="truncate text-[13px] font-medium text-slate-800" title={issue.campaignName}>
+                      <span className="truncate text-sm font-semibold text-foreground" title={issue.campaignName}>
                         {issue.campaignName}
                       </span>
                     </div>
@@ -155,7 +150,7 @@ export function MobileHomeRiskCard({
                         ⛔ `shrink-0` 으로 되돌리지 말 것: 긴 라벨이 자기 폭을 다 가져가면
                         **어느 캠페인인지가 대신 잘린다**(실측 근거는 `data-integrity-card` 주석). */}
                     <span
-                      className="ml-auto min-w-0 truncate text-[11px] text-muted-foreground"
+                      className="ml-auto min-w-0 truncate text-xs text-slate-600"
                       title={issue.label}
                     >
                       {issue.label}
@@ -167,11 +162,11 @@ export function MobileHomeRiskCard({
           </ul>
         )}
         {issues.length > MAX_ITEMS && (
-          <p className="mt-1.5 text-center text-[11px] text-muted-foreground">
+          <p className="mt-1.5 text-center text-xs text-slate-600">
             + {issues.length - MAX_ITEMS}건 더: 데스크톱 대시보드에서 확인
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { SearchIcon, XIcon } from "lucide-react";
 
 import { PHONE_FOCUS, PRESS } from "./mobile-cash-flow-parts";
-import { MobileTopBar } from "./mobile-top-bar";
+import { HEADER_BUTTON, HEADER_INPUT, MobileTopBar } from "./mobile-top-bar";
 import { Badge } from "@/components/ui/badge";
 import { formatCampaignActionDate, getCampaignAction } from "@/lib/campaign-actions";
 import { GAPS_OWNED_BY_LAUNCH_READINESS, getCampaignGaps } from "@/lib/campaign-gaps";
@@ -45,19 +45,15 @@ export function Manwon({ amount, className }: { amount: number; className?: stri
   );
 }
 
-const HEADER_BUTTON = cn(
-  "grid size-11 shrink-0 place-items-center rounded-xl text-white transition-opacity duration-150 active:opacity-60",
-  PHONE_FOCUS,
-);
-
-/** 진한 청록 머리. 제목, 검색, 그 아래 핵심 숫자가 들어간다. */
-export function CampaignHeader({
+/** 검색이 달린 머리. 돋보기를 누르면 검색칸이 열리고, 닫으면 검색이 풀린다. */
+export function SearchHeader({
   title,
   left,
   action,
   query,
   onQueryChange,
   searchLabel,
+  placeholder = "캠페인, 셀러",
   children,
 }: {
   title: string;
@@ -66,6 +62,7 @@ export function CampaignHeader({
   query: string;
   onQueryChange: (value: string) => void;
   searchLabel: string;
+  placeholder?: string;
   children?: ReactNode;
 }) {
   const [searching, setSearching] = useState(query !== "");
@@ -74,39 +71,36 @@ export function CampaignHeader({
     setSearching(!searching);
   };
   return (
-    <header className="mobile-tab-safe-top bg-[var(--hero-deep)] text-white">
-      <MobileTopBar
-        title={title}
-        left={left}
-        className="rounded-none border-0 bg-transparent px-6 py-1 shadow-none! [&_h1]:text-xl [&_h1]:font-bold [&_h1]:text-white"
-        right={
-          <div className="-mr-3 flex">
-            {action}
-            <button type="button" onClick={toggle} aria-label={searching ? "검색 닫기" : searchLabel} aria-expanded={searching} className={HEADER_BUTTON}>
-              {searching ? <XIcon aria-hidden className="size-5" /> : <SearchIcon aria-hidden className="size-5" />}
-            </button>
-          </div>
-        }
-      />
+    <MobileTopBar
+      title={title}
+      left={left}
+      right={
+        <>
+          {action}
+          <button type="button" onClick={toggle} aria-label={searching ? "검색 닫기" : searchLabel} aria-expanded={searching} className={HEADER_BUTTON}>
+            {searching ? <XIcon aria-hidden className="size-5" /> : <SearchIcon aria-hidden className="size-5" />}
+          </button>
+        </>
+      }
+    >
       {searching && (
         <div className="px-6 pb-2">
           <input
             autoFocus
             type="search"
+            enterKeyHint="search"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
             aria-label={searchLabel}
-            placeholder="캠페인, 셀러"
-            className="h-11 w-full rounded-xl bg-white px-4 text-base text-foreground outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-focus-ring"
+            placeholder={placeholder}
+            className={HEADER_INPUT}
           />
         </div>
       )}
       {children}
-    </header>
+    </MobileTopBar>
   );
 }
-
-export { HEADER_BUTTON };
 
 /** 셀러 이름과 회차. 같은 셀러가 여러 번 나와도 어느 회차인지 갈린다. */
 export const sellerWithRound = (row: Pick<CampaignRow, "sellerName" | "roundNumber">) =>
@@ -178,7 +172,7 @@ export function CampaignLine({
         <span className="flex items-start gap-3">
           {lead}
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 break-words text-[15px] font-semibold text-foreground">{name}</span>
+            <span className="line-clamp-2 break-keep [overflow-wrap:anywhere] text-[15px] font-semibold text-foreground">{name}</span>
             <span className="block truncate text-[13px] text-slate-600">{seller}</span>
             {tags}
           </span>

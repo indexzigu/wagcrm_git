@@ -19,39 +19,40 @@ const items = [
 ];
 
 // /pipeline 과 /pipeline/tasks 가 부모-자식 경로라 startsWith 매칭이면 동시 활성 —
-// 정확 일치만 사용한다(세 탭 모두 하위 경로 없음). 자금 일정·결재함은 홈 카드에서 들어가는 화면이라 홈에 불이 켜진다.
-const HOME_CHILDREN = ["/cash-flow", "/approvals"];
+// 정확 일치만 사용한다(세 탭 모두 하위 경로 없음). 자금 일정·결재함·영업은 홈 카드에서 들어가는 화면이라 홈에 불이 켜진다.
+const HOME_CHILDREN = ["/cash-flow", "/approvals", "/sellers", "/outreach"];
 function isActive(pathname: string, href: string) {
   return pathname === href || (href === "/" && HOME_CHILDREN.includes(pathname)) || (href === "/pipeline" && pathname === "/settlement");
 }
 
-/** 스크롤 정지 후 재등장까지의 지연 — 라이브 시안에서 오너가 승인한 값(2026-07-16). */
-const IDLE_REVEAL_MS = 180;
-/** 이보다 작은 스크롤 이동은 무시 — 미세 떨림이 숨김을 트리거하지 않게. */
-const SCROLL_DELTA_PX = 4;
+/**
+ * 아래로 이만큼 이어서 내려야 숨는다. 종전에는 어느 방향이든 4px 만 움직여도 숨고 0.18초만 멈춰도
+ * 나와서, 조금씩 읽어 내릴 때 계속 들락날락했다(오너 지적 2027-01-02).
+ */
+const HIDE_TRAVEL_PX = 64;
+/** 위로 이만큼 올리면 멈추지 않아도 나온다. 손가락 떨림보다는 크게 둔다. */
+const SHOW_TRAVEL_PX = 16;
+/** 멈춘 뒤 다시 나오기까지. 읽느라 잠깐 멈춘 것에는 반응하지 않는다. */
+const IDLE_REVEAL_MS = 700;
+/** 스크롤 여지가 이보다 작은 화면은 숨기지 않는다(탭 본문의 +1px 포함). */
+const MIN_SCROLL_ROOM_PX = HIDE_TRAVEL_PX * 2;
 /** 최상/최하단에서 이 거리 안이면 바운스 구간 — 숨김을 걸지 않는다. */
 const BOUNCE_EDGE_PX = 2;
 
 /**
- * idle-reveal — 스크롤 중에는 숨고, 멈추면 돌아온다(오너 확정 2026-07-16, 라이브 시안).
+ * 아래로 읽어 내려가면 숨고, 위로 올리거나 멈추면 돌아온다.
  *
  * - 리스너는 document **캡처** 하나 — scroll 은 버블링하지 않지만 캡처는 잡히므로,
- *   문서 스크롤과 내부 overflow 컨테이너를 모두 한 리스너로 덮는다(탭마다 스크롤
- *   컨테이너가 달라도 배관 불요).
- * - setState 는 hide/show 불리언 전환 시에만 리렌더를 만든다(같은 값 재설정은 무시됨)
- *   — 스크롤 프레임마다 리렌더 금지(styleseed anti-slop 5)와 양립.
- * - 스크롤 여지가 없는 화면(scrollHeight≈clientHeight)은 숨김을 걸지 않는다 —
- *   숨었다 못 돌아오는 사고 방지. 이벤트 시점마다 재평가하므로 콘텐츠 길이가
- *   런타임에 변해도 안전하다.
- * - 바운스(고무줄) 구간에서는 항상 표시 — iOS 탄성 스크롤이 "정지"처럼 보여도
- *   scroll 이벤트가 진동하는 구간이라 숨김이 오작동한다.
- * - reduced-motion 은 **숨김 자체를 끈다**(항상 표시) — 모션만 죽이고 on/off 를
- *   남기면 깜빡임이 되어 더 거슬린다(apple-design §14: 부드러운 대체, 제로가 아님).
+ *   문서 스크롤과 내부 overflow 컨테이너를 모두 한 리스너로 덮는다.
+ * - 방향이 바뀌면 거리를 처음부터 다시 센다. 손가락이 떨려도 쌓이지 않는다.
+ * - setState 는 hide/show 가 바뀔 때만 리렌더를 만든다.
+ * - 바운스(고무줄) 구간에서는 항상 표시한다 — 맨 위와 맨 아래에서 scroll 이벤트가 진동한다.
+ * - reduced-motion 은 **숨김 자체를 끈다**(항상 표시) — 모션만 죽이면 깜빡임이 된다.
  */
-function useIdleRevealOnScroll(enabled: boolean): boolean {
+function useHideOnScrollDown(enabled: boolean): boolean {
   const [hidden, setHidden] = useState(false);
   const timerRef = useRef<number | null>(null);
-  const lastYRef = useRef(new WeakMap<Element, number>());
+  const trackRef = useRef(new WeakMap<Element, { y: number; travel: number }>());
 
   useEffect(() => {
     if (!enabled) {
@@ -70,25 +71,23 @@ function useIdleRevealOnScroll(enabled: boolean): boolean {
 
       const y = el.scrollTop;
       const max = el.scrollHeight - el.clientHeight;
-      // 스크롤 여지가 사실상 없는 컨테이너(탭 본문의 +1px 포함)는 무시.
-      if (max <= SCROLL_DELTA_PX) return;
+      if (max < MIN_SCROLL_ROOM_PX) return;
 
-      const last = lastYRef.current.get(el) ?? y;
-      lastYRef.current.set(el, y);
+      const track = trackRef.current.get(el) ?? { y, travel: 0 };
+      const delta = y - track.y;
+      const travel = Math.sign(delta) === Math.sign(track.travel) ? track.travel + delta : delta;
+      trackRef.current.set(el, { y, travel: delta === 0 ? track.travel : travel });
 
-      if (y <= BOUNCE_EDGE_PX || y >= max - BOUNCE_EDGE_PX) {
-        // 바운스 경계 — 표시 고정, 진행 중이던 재등장 타이머도 정리.
-        if (timerRef.current != null) window.clearTimeout(timerRef.current);
-        timerRef.current = null;
+      if (timerRef.current != null) window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+      if (y <= BOUNCE_EDGE_PX || y >= max - BOUNCE_EDGE_PX || travel <= -SHOW_TRAVEL_PX) {
         setHidden(false);
         return;
       }
-      if (Math.abs(y - last) < SCROLL_DELTA_PX) return;
-
-      setHidden(true);
-      if (timerRef.current != null) window.clearTimeout(timerRef.current);
+      if (travel >= HIDE_TRAVEL_PX) setHidden(true);
       timerRef.current = window.setTimeout(() => {
         timerRef.current = null;
+        trackRef.current.set(el, { y: el.scrollTop, travel: 0 });
         setHidden(false);
       }, IDLE_REVEAL_MS);
     };
@@ -108,7 +107,7 @@ export function MobileBottomNav() {
   const environment = useWebAppEnvironment();
   const [mounted, setMounted] = useState(false);
   const reducedMotion = useReducedMotion();
-  const hidden = useIdleRevealOnScroll(mounted && !reducedMotion);
+  const hidden = useHideOnScrollDown(mounted && !reducedMotion);
 
   useEffect(() => {
     setMounted(true);
@@ -131,15 +130,12 @@ export function MobileBottomNav() {
 
   return (
     <>
-      {/* 상태바 베일(추가개선 3, 오너 승인 2026-07-16) — viewportFit:cover 라 바운스
-          (고무줄) 때 콘텐츠가 상태바 밑까지 당겨지는데, 그 순간 시계·배터리 뒤 톤이
-          끊겨 보인다. 상태바 높이만큼 반투명 프로스트를 깔아 톤을 잇는다.
-          이 컴포넌트에 두는 이유: 스탠드얼론+모바일+비로그인 게이트를 이미 통과한
-          유일한 상시 마운트 지점이라서다. 데스크톱·일반 브라우저는 env()=0 → 높이 0.
-          z-30 = 콘텐츠 위, nav(z-40)·시트(z-50) 아래. */}
+      {/* 상태바 자리를 화면 머리와 같은 진한 면으로 덮는다. 홈 화면 앱은 시계와 배터리가 항상 흰색
+          (`black-translucent`)이라, 스크롤해서 흰 목록이 그 밑으로 들어오면 시계가 사라진다.
+          전체 화면 시트도 바탕이 희므로 시트(z-50)보다 위에 둔다. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top,0px)] bg-slate-50/80 backdrop-blur-sm"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[env(safe-area-inset-top,0px)] bg-[var(--hero-deep)]"
       />
       {/* 플로팅 카드(오너 확정 2026-07-16) — 구 풀폭 고정 바 폐기. 콘텐츠 카드(상단바 포함)는 불투명 흰 카드이고
           이 탭 바만 크롬이라 반투명 재질(bg-card/85 + 흐림)을 유지한다(애플 UI 리뉴얼 묶음 3 B — 모양·숨김 동작은 그대로).
@@ -152,16 +148,16 @@ export function MobileBottomNav() {
           containing block 이 되어 fixed 좌표계가 깨진다(ss-ux 판정).
 
           숨김/등장은 CSS transition(인터럽터블 — 스크롤 재개 시 현재 위치에서 즉시 역방향)
-          + transform/opacity 만(GPU). 비대칭 타이밍: 숨김 160ms(치워라=즉각) /
-          등장 220ms(조심스럽게 복귀). 곡선은 iOS 시트 계열 커스텀 베지어. */}
+          + transform/opacity 만(GPU). 숨김과 등장 모두 320ms — 눈에 띄게
+          튀지 않는 것이 목적이다(오너 2027-01-02). 곡선은 iOS 시트 계열 커스텀 베지어. */}
       <nav
       className={cn(
         "fixed inset-x-3 z-40 rounded-2xl border border-border bg-card/85 backdrop-blur-xl shadow-soft-lg",
         "bottom-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]",
-        "transition-[transform,opacity] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+        "transition-[transform,opacity] duration-[320ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
         hidden
-          ? "duration-[160ms] translate-y-[calc(100%+env(safe-area-inset-bottom,0px)+0.75rem)] opacity-0"
-          : "duration-[220ms] translate-y-0 opacity-100",
+          ? "translate-y-[calc(100%+env(safe-area-inset-bottom,0px)+0.75rem)] opacity-0"
+          : "translate-y-0 opacity-100",
       )}
     >
       <div className="grid grid-cols-3 gap-1 px-2 py-1.5">
