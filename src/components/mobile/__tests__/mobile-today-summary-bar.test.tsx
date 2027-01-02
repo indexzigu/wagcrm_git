@@ -21,6 +21,7 @@ function makePulse(overrides: Partial<MobilePulseResponse> = {}): MobilePulseRes
       },
     ],
     fulfillment: { ordered: 12, shipping: 5, completed: 23 },
+    daily: { today: "2026-07-15", truncated: false, campaigns: [] },
     ...overrides,
   };
 }
@@ -49,10 +50,10 @@ describe("MobileTodaySummaryBar (아코디언 제거 — 오너 피드백 2026-0
   it("진행중 전 캠페인 배송 진행(주문·배송중·배송완료)을 항상 표시한다", async () => {
     renderWithClient(<MobileTodaySummaryBar />);
     await waitFor(() => {
-      expect(screen.getByText("주문")).toBeInTheDocument();
+      expect(screen.getByText("12")).toBeInTheDocument();
     });
+    expect(screen.getByText("주문")).toBeInTheDocument();
     // 배타 3단계 수치가 각각 노출된다
-    expect(screen.getByText("12")).toBeInTheDocument();
     expect(screen.getByText("5")).toBeInTheDocument();
     expect(screen.getByText("23")).toBeInTheDocument();
     expect(screen.getByText("배송중")).toBeInTheDocument();
@@ -61,7 +62,7 @@ describe("MobileTodaySummaryBar (아코디언 제거 — 오너 피드백 2026-0
 
   it("아코디언(펼침 영역)이 없다 — 동기화 시간·전체 캠페인 링크 미노출", async () => {
     renderWithClient(<MobileTodaySummaryBar />);
-    await waitFor(() => expect(screen.getByText("주문")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("12")).toBeInTheDocument());
 
     expect(screen.queryByRole("button", { name: "배송 진행 현황 상세" })).not.toBeInTheDocument();
     expect(screen.queryByText(/기준/)).not.toBeInTheDocument();
@@ -73,7 +74,7 @@ describe("MobileTodaySummaryBar (아코디언 제거 — 오너 피드백 2026-0
   it("새로고침 버튼이 인라인으로 남아 수동 재조회를 트리거한다", async () => {
     const fetchMock = stubFetch(makePulse());
     renderWithClient(<MobileTodaySummaryBar />);
-    await waitFor(() => expect(screen.getByText("주문")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("12")).toBeInTheDocument());
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     await userEvent.click(screen.getByRole("button", { name: "배송 현황 새로고침" }));

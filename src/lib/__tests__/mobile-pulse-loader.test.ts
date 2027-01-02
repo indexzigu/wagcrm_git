@@ -153,6 +153,14 @@ describe("getMobilePulse — dailyAggregate 읽기 경로", () => {
       { campaignId: "camp-1", dealName: "콜라겐", sellerName: "하늘언니", todayOrders: 1, todayRevenue: 30000 },
       { campaignId: "camp-2", dealName: "비타민", sellerName: "하늘님", todayOrders: 0, todayRevenue: 0 },
     ]);
+    expect(pulse.daily).toEqual({
+      today: "2026-07-08",
+      truncated: false,
+      campaigns: [
+        { campaignId: "camp-1", days: [["2026-07-07", 30000], ["2026-07-08", 30000]] },
+        { campaignId: "camp-2", days: [["2026-07-07", 40000]] },
+      ],
+    });
     // PAYED 2건 = ordered, DELIVERING 1건 = shipping.
     expect(pulse.fulfillment).toEqual({ ordered: 2, shipping: 1, completed: 0 });
   });
@@ -173,6 +181,7 @@ describe("getMobilePulse — dailyAggregate 읽기 경로", () => {
     expect(pulse.today).toEqual({ orders: 0, quantity: 0, revenue: 0 });
     expect(pulse.cumulative).toEqual({ orders: 0, quantity: 0, revenue: 0 });
     expect(pulse.byCampaign).toEqual([]);
+    expect(pulse.daily).toEqual({ today: "2026-07-08", truncated: false, campaigns: [] });
     expect(pulse.fulfillment).toEqual({ ordered: 0, shipping: 0, completed: 0 });
   });
 
@@ -207,6 +216,8 @@ describe("getMobilePulse — dailyAggregate 읽기 경로", () => {
       expect.objectContaining({ select: { snapshotDate: true, dailyAggregate: true } }),
     );
     expect(pulse.today).toEqual({ orders: 1, quantity: 1, revenue: 30000 });
+    // 일별 매출에는 없다 — 화면이 0원이 아니라 「모름」으로 적는 근거다.
+    expect(pulse.daily.campaigns.map((entry) => entry.campaignId)).toEqual(["camp-1"]);
     // 미연동 캠페인도 byCampaign 목록에는 0으로 남는다(표시용).
     expect(pulse.byCampaign).toEqual([
       { campaignId: "camp-1", dealName: "콜라겐", sellerName: "하늘언니", todayOrders: 1, todayRevenue: 30000 },

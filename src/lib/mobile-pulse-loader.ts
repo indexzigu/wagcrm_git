@@ -1,6 +1,7 @@
 import { getPrisma } from "@/lib/prisma";
 import { orderFulfillmentRepository } from "@/repositories/orderFulfillmentRepository";
 import {
+  toDateKeyKst,
   type MobilePulseResponse,
   type PulseCampaignEntry,
   type PulseFulfillment,
@@ -8,6 +9,7 @@ import {
 } from "@/lib/mobile-pulse-data";
 import {
   applyPoRequestedSplit,
+  collectDailyRevenueByCampaign,
   collectTodayByCampaign,
   composeSalesDetailFromAggregates,
   loadWindowAggregates,
@@ -112,6 +114,7 @@ export async function getMobilePulse(now = new Date()): Promise<MobilePulseRespo
       cumulative: { ...emptyTotals },
       byCampaign: emptyByCampaign(),
       fulfillment: emptyFulfillment,
+      daily: { today: toDateKeyKst(now), truncated: false, campaigns: [] },
     };
   }
 
@@ -120,7 +123,7 @@ export async function getMobilePulse(now = new Date()): Promise<MobilePulseRespo
   // 밀려났다(resolveLiveWindowKeys 주석의 침묵형 결함). 상세(mobile-campaign-sales)와
   // **같은 SSOT** 를 쓴다 — 각자 계산하면 같은 캠페인이 홈과 상세에서 다른 숫자를 낸다.
   const earliestStartMs = Math.min(...linkedIdentities.map((sc) => sc.startMs));
-  const { startKey, todayKey } = resolveLiveWindowKeys(earliestStartMs, now, "mobile-pulse");
+  const { startKey, todayKey, truncated } = resolveLiveWindowKeys(earliestStartMs, now, "mobile-pulse");
   const targetCampaignIds = new Set(linkedIdentities.map((sc) => sc.id));
 
   const aggregates = await loadWindowAggregates(
@@ -171,11 +174,18 @@ export async function getMobilePulse(now = new Date()): Promise<MobilePulseRespo
     })
     .sort(
       (a, b) =>
-        b.todayOrders - a.todayOrders ||
         b.todayRevenue - a.todayRevenue ||
+        b.todayOrders - a.todayOrders ||
         a.dealName.localeCompare(b.dealName, "ko"),
     )
     .slice(0, 8);
 
-  return { asOf, today: detail.today, cumulative: detail.cumulative, byCampaign, fulfillment };
+  // 이미 읽은 집계에서 접기만 한다 — 조회가 늘지 않는다.
+  const daily = {
+    today: todayKey,
+    truncated,
+    campaigns: [...collectDailyRevenueByCampaign(aggregates, targetCampaignIds)].map(([campaignId, days]) => ({ campaignId, days })),
+  };
+
+  return { asOf, today: detail.today, cumulative: detail.cumulative, byCampaign, fulfillment, daily };
 }

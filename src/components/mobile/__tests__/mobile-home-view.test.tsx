@@ -51,7 +51,7 @@ describe("MobileHomeView (홈 재구성 안 C — 오너 승인 2026-07-15)", ()
     const cash = screen.getByTestId("cash-card");
 
     // 상단바 제목 존재
-    expect(screen.getByText("홈 대시보드")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
     // 히어로 → 펄스 → 자금 일정 순서(DOM 문서 순)
     expect(hero.compareDocumentPosition(pulse) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(pulse.compareDocumentPosition(cash) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

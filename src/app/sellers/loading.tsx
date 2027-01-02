@@ -1,10 +1,12 @@
+import { PhoneLoading } from "@/components/crm/phone-loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CrmShell } from "@/components/crm/crm-shell";
 
 export default function SellersLoading() {
   return (
     <CrmShell>
-      <div className="flex min-h-[calc(100dvh+1px)] md:min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
+      <PhoneLoading />
+      <div className="flex min-h-[calc(100dvh+1px)] md:min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8 max-md:hidden">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-panel-edge bg-card shadow-ambient">
           {/* Top Bar Skeleton */}
           <div className="crm-topbar flex flex-col gap-4 border-b border-border px-5 py-3 md:flex-row md:items-center md:justify-between shrink-0 bg-card">

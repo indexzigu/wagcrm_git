@@ -1,9 +1,11 @@
 "use client";
 
-import { Activity, RefreshCwIcon } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { RefreshCwIcon } from "lucide-react";
+import { Manwon } from "./mobile-campaign-parts";
+import { PHONE_FOCUS, PRESS } from "./mobile-cash-flow-parts";
+import { CARD_HEAD, CARD_TITLE } from "./mobile-top-bar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useMobilePulse } from "@/hooks/useMobilePulse";
-import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /**
@@ -29,78 +31,57 @@ export function MobileHomePulseCard() {
     .slice(0, 3);
 
   return (
-    <Card className="border-black/5 bg-white shadow-soft-sm p-0">
-      <CardContent className="px-4 py-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2">
-            <Activity className="size-4 shrink-0 text-[var(--primary)]" />
-            <p className="text-sm font-semibold tracking-tight text-[var(--primary)]">오늘의 펄스</p>
-          </div>
-          {/* 터치 타깃 44px(size-11) — 네거티브 마진으로 헤더 시각 높이는 유지 */}
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-            aria-label="오늘의 펄스 새로고침"
-            className="-my-3 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors duration-150 active:bg-black/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-          >
-            <RefreshCwIcon className={cn("size-4", isFetching && "animate-spin")} />
-          </button>
+    <section aria-label="오늘의 펄스" className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft-sm">
+      <div className={CARD_HEAD}>
+        <h2 className={CARD_TITLE}>오늘의 펄스</h2>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          disabled={isFetching}
+          aria-label="오늘의 펄스 새로고침"
+          className={cn("-mr-3 grid size-11 shrink-0 place-items-center rounded-xl text-muted-foreground", PRESS, PHONE_FOCUS)}
+        >
+          <RefreshCwIcon aria-hidden className={cn("size-4", isFetching && "animate-spin")} />
+        </button>
+      </div>
+      {initialLoading ? (
+        <div aria-busy="true" aria-label="오늘의 펄스 불러오는 중" className="grid h-[69px] grid-cols-2 items-center gap-4 border-t border-slate-100 px-4">
+          <Skeleton className="h-9" />
+          <Skeleton className="h-9" />
         </div>
-
-        {initialLoading ? (
-          <div
-            aria-busy="true"
-            aria-label="오늘의 펄스 불러오는 중"
-            className="mt-3 grid grid-cols-2 gap-2"
-          >
-            <div className="h-16 animate-pulse rounded-xl bg-slate-100" />
-            <div className="h-16 animate-pulse rounded-xl bg-slate-100" />
-          </div>
-        ) : errorMessage || !data ? (
-          <p className="mt-3 text-xs text-muted-foreground">
-            {errorMessage ?? "오늘의 펄스 데이터 없음"}
-          </p>
-        ) : (
-          <>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <div className="flex min-h-16 flex-col items-start gap-1 rounded-xl border border-slate-100 bg-muted/60 px-3 py-2.5">
-                <span className="text-[11px] font-medium text-slate-500">오늘 판매금액</span>
-                <span className="text-[15px] font-bold tabular-nums tracking-tight text-slate-800">
-                  ₩{formatCurrency(data.today.revenue)}
-                </span>
-              </div>
-              <div className="flex min-h-16 flex-col items-start gap-1 rounded-xl border border-slate-100 bg-muted/60 px-3 py-2.5">
-                <span className="text-[11px] font-medium text-slate-500">오늘 주문</span>
-                <span className="text-[15px] font-bold tabular-nums tracking-tight text-slate-800">
-                  {data.today.orders}건
-                </span>
-              </div>
+      ) : errorMessage || !data ? (
+        <p className="border-t border-slate-100 px-4 py-4 text-sm text-slate-600">{errorMessage ?? "오늘의 펄스 데이터 없음"}</p>
+      ) : (
+        <>
+          <dl className="grid grid-cols-2 border-t border-slate-100 tabular-nums">
+            <div className="px-4 pb-3.5 pt-3">
+              <dt className="text-xs text-slate-600">오늘 판매금액</dt>
+              <dd className="text-foreground">
+                <Manwon amount={data.today.revenue} className="text-[17px]" />
+              </dd>
             </div>
-
-            {topCampaigns.length > 0 ? (
-              <ul className="mt-2 flex flex-col">
-                {topCampaigns.map((entry) => (
-                  <li
-                    key={entry.campaignId}
-                    className="flex items-center justify-between gap-3 border-b border-slate-100 py-1.5 last:border-0 last:pb-0"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-medium text-slate-800">{entry.dealName}</p>
-                      <p className="truncate text-[11px] text-slate-500">{entry.sellerName}</p>
-                    </div>
-                    <span className="shrink-0 text-[13px] font-bold tabular-nums text-slate-800">
-                      ₩{formatCurrency(entry.todayRevenue)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-[11px] text-muted-foreground">오늘 들어온 주문이 아직 없습니다</p>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
+            <div className="border-l border-slate-100 px-4 pb-3.5 pt-3">
+              <dt className="text-xs text-slate-600">오늘 주문</dt>
+              <dd className="text-[17px] font-bold text-foreground">{data.today.orders}건</dd>
+            </div>
+          </dl>
+          {topCampaigns.length > 0 ? (
+            <ul>
+              {topCampaigns.map((entry) => (
+                <li key={entry.campaignId} className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-foreground">{entry.dealName}</p>
+                    <p className="truncate text-xs text-slate-600">{entry.sellerName}</p>
+                  </div>
+                  <Manwon amount={entry.todayRevenue} className="shrink-0 text-[15px] text-foreground" />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="border-t border-slate-100 px-4 py-4 text-sm text-slate-600">오늘 들어온 주문이 아직 없습니다</p>
+          )}
+        </>
+      )}
+    </section>
   );
 }

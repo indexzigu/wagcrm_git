@@ -13,7 +13,7 @@ import {
   toCompletedSelectionInput,
 } from "@/lib/settlement-selection-summary";
 import { MobileSettlementView } from "@/components/mobile/mobile-settlement-view";
-import { MobileCampaignDetailSheet, campaignRowToDetailData } from "@/components/mobile/mobile-campaign-detail-sheet";
+import { MobileCampaignDetailSheet, campaignRowsToGroupDetailData } from "@/components/mobile/mobile-campaign-detail-sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useStoredView } from "@/hooks/use-stored-view";
 import { useUserRole } from "@/hooks/use-user-role";
@@ -487,31 +487,48 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
   const panelCampaignName = selectedCampaign ? selectedCampaign.dealName || selectedCampaign.campaignName : null;
 
 
+  // 휴대폰은 정산대기(정산을 시작하기 전)까지 센다. 이 페이지의 기본 목록은 정산중·정산완료만 담아서
+  // 그대로 쓰면 캠페인 탭의 합계와 갈린다. 그래서 캠페인 탭과 같은 목록을 따로 읽는다.
+  const [mobileRows, setMobileRows] = useState<CampaignRow[] | null>(null);
+  const [mobileLoading, setMobileLoading] = useState(false);
+  const [mobileError, setMobileError] = useState(false);
+  const mobileLoadedRef = useRef(false);
+  const loadMobileRows = useCallback(async () => {
+    setMobileLoading(true);
+    try {
+      const response = await fetch("/api/campaigns?workspace=pipeline");
+      if (!response.ok) throw new Error(`campaigns ${response.status}`);
+      setMobileRows(((await response.json()) as { campaigns: CampaignRow[] }).campaigns);
+      mobileLoadedRef.current = true;
+      setMobileError(false);
+    } catch (err: unknown) {
+      console.error("[settlement] 휴대폰 정산 목록 조회 실패:", err);
+      setMobileError(true);
+      // 처음이면 화면 안의 안내가 말한다. 이미 목록이 있으면 안내가 안 뜨므로 여기서 알린다.
+      if (mobileLoadedRef.current) toast.error("정산 목록을 새로고침하지 못했습니다.");
+    } finally {
+      setMobileLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (isMobile) void loadMobileRows();
+  }, [isMobile, loadMobileRows]);
+
   // 휴대폰도 같은 선택 상태·같은 닫기 핸들러로 상세를 연다 — 카드 탭과 주소(`?campaign=`) 두 경로 모두
-  // 위 상태를 거치는데, 전에는 그릴 부품이 데스크톱 분기에만 있어서 휴대폰에선 아무것도 열리지 않았다.
-  // 변환은 `campaignRowToDetailData` 하나를 쓴다.
+  // 위 상태를 거친다. 목록이 조합을 한 줄로 접으므로 상세도 조합 전체로 연다(캠페인 탭과 같은 변환).
   const mobileDetail = useMemo(
-    () => (isMobile && selectedCampaign ? campaignRowToDetailData(selectedCampaign) : null),
-    [isMobile, selectedCampaign],
+    () => (isMobile && selectedCampaign ? campaignRowsToGroupDetailData(mobileRows ?? [], selectedCampaign) : null),
+    [isMobile, mobileRows, selectedCampaign],
   );
 
   return isMobile ? (
     <>
       <MobileSettlementView
-        reportData={reportData}
-        campaigns={filteredCampaigns}
-        selectedMonth={selectedMonth}
-        viewType={viewType}
-        selectedYear={selectedYear}
-        localQuery={localQuery}
-        setLocalQuery={setLocalQuery}
-        commitSearch={debouncedSetFilter}
+        campaigns={mobileRows}
         onOpenCampaign={handleSelectCampaign}
-        onRefresh={handleRefresh}
-        loading={loading || reportPending}
-        loadError={reportError}
-        onRetryLoad={() => void retryReport()}
-        retryingLoad={reportRetrying}
+        onRefresh={() => void loadMobileRows()}
+        loading={mobileLoading}
+        loadError={mobileError}
       />
       <MobileCampaignDetailSheet open={panelOpen} onOpenChange={handlePanelOpenChange} campaign={mobileDetail} />
     </>

@@ -33,6 +33,7 @@ import { useCampaignDeepLink } from "@/hooks/use-campaign-deep-link";
 import { CampaignCreationSheet } from "./campaign-creation-sheet";
 import { BulkComboCampaignDialog } from "./bulk-combo-campaign-dialog";
 import { maybeSuggestGroupJoin } from "./campaign-group-join-toast";
+import { withGroupMates } from "@/components/mobile/mobile-campaign-parts";
 import { MobilePipelineView } from "@/components/mobile/mobile-pipeline-view";
 import {
   campaignRowsToGroupDetailData,
@@ -273,6 +274,16 @@ export function CrmDashboard({
     [rows, effectiveStageFilter, teamFilter, searchQuery],
   );
 
+  // 휴대폰은 조합을 한 줄로 접으므로, 검색에 멤버 하나만 걸려도 조합 전체를 넘긴다.
+  const mobileRows = useMemo(
+    () =>
+      withGroupMates(
+        applyPipelineFilters(rows, { stageFilter: effectiveStageFilter, teamId: teamFilter, searchQuery: "", savedView: "DEFAULT" }),
+        filteredRows,
+      ),
+    [rows, effectiveStageFilter, teamFilter, filteredRows],
+  );
+
   // ---------------------------------------------------------------------------
   // Zone counts: computed from filtered rows (respects team, search)
   // but NOT stageFilter (so counts show totals per zone regardless of stage selection)
@@ -465,12 +476,7 @@ export function CrmDashboard({
       <CrmShell variant="focus">
         {isMobile ? (
           <MobilePipelineView
-            campaigns={filteredRows}
-            stageFilter={effectiveStageFilter}
-            setStageFilter={setStageFilter}
-            counts={stageFilterCounts}
-            isStageLocked={Boolean(lockedStageFilter)}
-            overdueReminders={initialData.actionRequiredCounts?.overdueReminders ?? 0}
+            campaigns={mobileRows}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             onOpenCampaign={(campaign) => {

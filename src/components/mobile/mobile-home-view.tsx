@@ -1,7 +1,5 @@
 import type { DesktopDashboardData } from "@/lib/desktop-dashboard";
 import { DASHBOARD_SCOPE_CAPTION, DASHBOARD_YTD_SCOPE_CAPTION } from "@/lib/dashboard-scope";
-import { Card } from "@/components/ui/card";
-import { Target, Wallet } from "lucide-react";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { formatCurrency } from "@/lib/format";
 import {
@@ -47,67 +45,39 @@ export function MobileHomeView({
   const monthBand = resolveGoalBand(monthRate);
 
   return (
-    <div className="flex flex-col min-h-[calc(100dvh+1px)] bg-slate-50 pb-[calc(env(safe-area-inset-bottom)+5rem)]">
-      <main className="mobile-tab-safe-top flex-1 space-y-3 overflow-y-auto px-5 pb-4">
-        {/* 상단바 — 일정탭 카드 디자인 공용 셸(오너 피드백: 3탭 통일) */}
-        <MobileTopBar title="홈 대시보드" />
-        {/* 매출 목표 히어로 (Mobile Optimized) */}
-        <Card className="overflow-hidden border-0 bg-[var(--hero-deep)] text-white shadow-soft-lg p-5 flex flex-col">
-          <div className="space-y-3">
-            <div className="flex items-start justify-between">
-              <h2 className="text-base font-bold text-white/90">연간 누적</h2>
-              <Target className="size-4 text-white/30" />
-            </div>
-            <div className="flex items-baseline justify-between gap-2 pt-1">
-              <div>
-                <p className="text-2xl font-bold tabular-nums tracking-tight text-white/90">
-                  ₩<AnimatedNumber value={initialData.goals.ytdActual} format="currency" />
+    <div className="min-h-[calc(100dvh+1px)] bg-slate-50 pb-[calc(env(safe-area-inset-bottom)+6rem)]">
+      {/* 매출 목표는 머리 면 위에 바로 놓는다. 같은 색 카드를 한 겹 더 두지 않는다. */}
+      <MobileTopBar title="홈">
+        <div className="space-y-6 px-6 pb-6 pt-3">
+          {[
+            { title: "연간 누적", actual: initialData.goals.ytdActual, target: initialData.goals.annualTarget, rate: annualRate, band: annualBand, scope: DASHBOARD_YTD_SCOPE_CAPTION },
+            { title: `이번 달 거래액 (${monthLabel(currentMonthKey)})`, actual: initialData.goals.monthActual, target: initialData.goals.monthTarget, rate: monthRate, band: monthBand, scope: DASHBOARD_SCOPE_CAPTION },
+          ].map((goal) => (
+            <section key={goal.title}>
+              <h2 className="text-sm text-white/75">{goal.title}</h2>
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-[26px] font-bold leading-9 tabular-nums tracking-tight">
+                  ₩<AnimatedNumber value={goal.actual} format="currency" />
                 </p>
-                <p className="text-[10px] tabular-nums text-white/60 mt-0.5">
-                  목표 {initialData.goals.annualTarget == null ? "미설정" : `₩${formatCurrency(initialData.goals.annualTarget)}`}
+                <p className={cn("text-xl font-bold tabular-nums", goal.band ? GOAL_BAND_TEXT_ON_NAVY[goal.band] : GOAL_BAND_TEXT_UNSET_ON_NAVY)}>
+                  {goal.rate == null ? "미설정" : <AnimatedNumber value={goal.rate} format="percent" decimalPlaces={1} fallback="미설정" />}
                 </p>
               </div>
-              <p className={cn("text-xl font-bold tabular-nums", annualBand ? GOAL_BAND_TEXT_ON_NAVY[annualBand] : GOAL_BAND_TEXT_UNSET_ON_NAVY)}>
-                {annualRate == null ? "미설정" : <AnimatedNumber value={annualRate} format="percent" decimalPlaces={1} fallback="미설정" />}
-              </p>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-white/10 mt-1">
-              <div
-                className={cn("h-full rounded-full animate-grow-x", annualBand && GOAL_BAND_FILL_ON_NAVY[annualBand])}
-                style={{ width: `${goalBarWidth(annualRate)}%` }}
-              />
-            </div>
-            <p className="text-[11px] text-white/75 leading-none">{DASHBOARD_YTD_SCOPE_CAPTION}</p>
-          </div>
-
-          <div className="border-t border-white/10 mt-4 pt-4 space-y-3">
-            <div className="flex items-start justify-between">
-              <h2 className="text-base font-bold text-white/90">이번 달 거래액 ({monthLabel(currentMonthKey)})</h2>
-              <Wallet className="size-4 text-white/30" />
-            </div>
-            <div className="flex items-baseline justify-between gap-2 pt-1">
-              <div>
-                <p className="text-2xl font-bold tabular-nums tracking-tight">
-                  ₩<AnimatedNumber value={initialData.goals.monthActual} format="currency" />
-                </p>
-                <p className="text-[10px] tabular-nums text-white/60 mt-0.5">
-                  목표 {initialData.goals.monthTarget == null ? "미설정" : `₩${formatCurrency(initialData.goals.monthTarget)}`}
-                </p>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className={cn("h-full rounded-full animate-grow-x", goal.band && GOAL_BAND_FILL_ON_NAVY[goal.band])}
+                  style={{ width: `${goalBarWidth(goal.rate)}%` }}
+                />
               </div>
-              <p className={cn("text-xl font-bold tabular-nums", monthBand ? GOAL_BAND_TEXT_ON_NAVY[monthBand] : GOAL_BAND_TEXT_UNSET_ON_NAVY)}>
-                {monthRate == null ? "미설정" : <AnimatedNumber value={monthRate} format="percent" decimalPlaces={1} fallback="미설정" />}
-              </p>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-white/10 mt-1">
-              <div
-                className={cn("h-full rounded-full animate-grow-x", monthBand && GOAL_BAND_FILL_ON_NAVY[monthBand])}
-                style={{ width: `${goalBarWidth(monthRate)}%` }}
-              />
-            </div>
-            <p className="text-[11px] text-white/75 leading-none">{DASHBOARD_SCOPE_CAPTION}</p>
-          </div>
-        </Card>
-
+              <div className="mt-2 flex flex-wrap justify-between gap-x-3 text-xs text-white/75">
+                <span>{goal.scope}</span>
+                <span className="tabular-nums">목표 {goal.target == null ? "미설정" : `₩${formatCurrency(goal.target)}`}</span>
+              </div>
+            </section>
+          ))}
+        </div>
+      </MobileTopBar>
+      <main className="space-y-3 px-5 pt-4">
         {/* 오늘의 펄스 — 오늘 매출·주문 + 캠페인별 상위 3건 (안 C 신규, 오너 승인 2026-07-15) */}
         <MobileHomePulseCard />
 

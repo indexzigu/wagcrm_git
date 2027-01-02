@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MobileBottomNav } from "../mobile-bottom-nav";
 
 // 경로별 숨김 판정을 시험하려고 pathname 을 테스트마다 바꿀 수 있게 둔다(기본 "/").
@@ -84,4 +84,60 @@ describe("MobileBottomNav — 셀러 포털에서는 CRM 탭 바를 그리지 �
       expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["홈", "일정", "캠페인"]);
     },
   );
+});
+
+describe("MobileBottomNav — 스크롤에 천천히 반응한다 (오너 지시 2027-01-02)", () => {
+  const navClass = () => screen.getByRole("navigation").className;
+  const hidden = () => navClass().includes("opacity-0");
+  let y = 300;
+
+  const scrollTo = (next: number) => {
+    y = next;
+    fireEvent.scroll(document);
+  };
+
+  function setup() {
+    vi.useFakeTimers();
+    y = 300;
+    const el = document.documentElement;
+    Object.defineProperty(document, "scrollingElement", { configurable: true, value: el });
+    Object.defineProperty(el, "scrollTop", { configurable: true, get: () => y, set: (v: number) => { y = v; } });
+    Object.defineProperty(el, "scrollHeight", { configurable: true, value: 3000 });
+    Object.defineProperty(el, "clientHeight", { configurable: true, value: 800 });
+    render(<MobileBottomNav />);
+    scrollTo(300);
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it("조금 내리거나 손가락이 떨리는 정도로는 숨지 않는다", () => {
+    setup();
+    for (const next of [320, 340, 335, 355, 350, 370]) scrollTo(next);
+    expect(hidden()).toBe(false);
+  });
+
+  it("이어서 내려가면 숨고, 조금만 멈추면 그대로다가 충분히 멈추면 돌아온다", () => {
+    setup();
+    for (const next of [330, 360, 390]) scrollTo(next);
+    expect(hidden()).toBe(true);
+    act(() => void vi.advanceTimersByTime(400));
+    expect(hidden()).toBe(true);
+    act(() => void vi.advanceTimersByTime(400));
+    expect(hidden()).toBe(false);
+  });
+
+  it("위로 올리면 멈추기 전에 돌아온다", () => {
+    setup();
+    for (const next of [340, 400]) scrollTo(next);
+    expect(hidden()).toBe(true);
+    for (const next of [392, 380]) scrollTo(next);
+    expect(hidden()).toBe(false);
+  });
+
+  it("맨 아래에 닿으면 보인다", () => {
+    setup();
+    for (const next of [340, 400]) scrollTo(next);
+    scrollTo(2200);
+    expect(hidden()).toBe(false);
+  });
 });
