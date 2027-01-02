@@ -152,7 +152,7 @@ function settlementTodos(campaign: CampaignRow): PaneRow[] {
   ];
 }
 
-/** 정산 관리 목록 옆 정보 칸 — 표에서 뺀 금액 칸(수수료매출·운영비 등)이 여기 산다. */
+/** 정산 관리 목록 옆 정보 칸 — 칸이 열린 동안 표에서 접는 값(수수료매출·운영비·브랜드 등)을 모두 보인다. */
 export function SettlementQuickPane({
   campaign,
   report,

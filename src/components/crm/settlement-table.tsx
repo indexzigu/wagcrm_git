@@ -115,7 +115,7 @@ function SettlementStep({
 
 interface SettlementTableProps {
   campaigns: CampaignRow[];
-  /** 옆 정보 칸이 열려 있는가 — 칸에 있는 거래처 열을 접는다. */
+  /** 옆 정보 칸이 열려 있는가 — 칸에 있는 브랜드·거래처·수수료매출 열을 접는다. */
   docked?: boolean;
   /** 옆 정보 칸에 열려 있는 캠페인. */
   currentId?: string;
@@ -211,15 +211,21 @@ export function SettlementTable({
                     체크박스 48→63.59px · 좌표차 15.59px 로 재현). 폭 합이 컨테이너보다 작아지는
                     변경을 할 때는 **넓은 뷰포트에서 다시 잰다.** */}
                 <col />
-                {/* 브랜드·수수료매출은 옆 정보 칸에 있다(오너 승인 2027-01-02). 계산서·입금·지급 128 = 여백(8+2) +
+                {/* 폭 예산(합 994)은 **한 벌**이다 — 한 열만 바꾸지 말 것. 계산서·입금·지급 128 = 여백(8+2) +
                     단계 57 × 2 + 사이 4 이고 여유가 3px 뿐이다 — 단계 이름이나 날짜에 글자를 더하지 말 것.
-                    금액 세 열은 완료 표와 같은 값이라 두 표의 숫자가 세로로 맞는다. */}
-                {docked ? null : <col style={settlementFluidCol(86)} />}
+                    옆 정보 칸이 열리면 칸에 있는 브랜드·거래처·수수료매출만 접는다. */}
+                {docked ? null : (
+                  <>
+                    <col style={settlementFluidCol(86)} />
+                    <col style={settlementFluidCol(86)} />
+                  </>
+                )}
                 <col style={settlementFluidCol(128, docked)} />
                 <col style={settlementFluidCol(128, docked)} />
-                <col style={settlementFluidCol(84, docked)} />
-                <col style={settlementFluidCol(80, docked)} />
-                <col style={settlementFluidCol(80, docked)} />
+                <col style={settlementFluidCol(82, docked)} />
+                {docked ? null : <col style={settlementFluidCol(76)} />}
+                <col style={settlementFluidCol(76, docked)} />
+                <col style={settlementFluidCol(82, docked)} />
               </colgroup>
               <thead>
                 <tr className="border-b border-border text-muted-foreground [&>th]:font-medium">
@@ -233,11 +239,17 @@ export function SettlementTable({
                     />
                   </th>
                   <th className="px-4 py-3">캠페인명</th>
-                  {docked ? null : <th className="px-4 py-3">거래처</th>}
+                  {docked ? null : (
+                    <>
+                      <th className="px-4 py-3">브랜드</th>
+                      <th className="px-4 py-3">거래처</th>
+                    </>
+                  )}
                   {/* 읽는 순서 = 일하는 순서: 계산서가 항상 돈보다 먼저다(`settlement-progress.ts`). */}
                   <th className="py-3 pl-2 pr-0.5">계산서</th>
                   <th className="py-3 pl-0.5 pr-2">입금·지급</th>
                   <th className="px-2 py-3 text-right">총거래액</th>
+                  {docked ? null : <th className="px-2 py-3 text-right">수수료매출</th>}
                   <th className="px-2 py-3 text-right">셀러지급액</th>
                   <th className="pl-2 pr-4 py-3 text-right">영업이익</th>
                 </tr>
@@ -271,7 +283,7 @@ export function SettlementTable({
                           aria-label={`${campaign.campaignName ?? "캠페인"} 선택`}
                         />
                       </td>
-                      <td className="min-w-0 px-4 py-2">
+                      <td className="min-w-0 py-2 pl-4 pr-1">
                         {/* 이름 한 줄 + 「셀러 (N차) · 기간」 한 줄, 합쳐 두 줄까지(오너 지적 2026-12-28 — 종전에는 긴
                             이름이 두 줄로 감겨 세 줄이 됐다). 회차·기간은 줄어들지 않고 셀러 이름만 말줄임되므로
                             같은 판매 조건의 회차끼리 구별이 사라지지 않는다. */}
@@ -302,9 +314,14 @@ export function SettlementTable({
                         </button>
                       </td>
                       {docked ? null : (
-                        <td className="min-w-0 px-4 py-3">
-                          <span className="block truncate text-xs text-slate-600">{campaign.partnerName || "-"}</span>
-                        </td>
+                        <>
+                          <td className="min-w-0 px-4 py-3">
+                            <span className="block truncate text-slate-600" title={campaign.deal?.brandName || undefined}>{campaign.deal?.brandName || "-"}</span>
+                          </td>
+                          <td className="min-w-0 px-4 py-3">
+                            <span className="block truncate text-slate-600" title={campaign.partnerName || undefined}>{campaign.partnerName || "-"}</span>
+                          </td>
+                        </>
                       )}
                       <td className="py-3 pl-2 pr-0.5 text-xs text-slate-600">
                         {/* ⛔ 채널 분기·한글 매핑·완료 판정을 여기서 새로 쓰지 말 것 — 전부
@@ -418,16 +435,21 @@ export function SettlementTable({
                                  지연 경고를 되살리지도 말 것.** 위 ①②③ 은 여전히 이 칸에 그대로 유효하다. */}
                         </ol>
                       </td>
-                      <td className="px-2 py-3 text-right text-[13px] font-medium tabular-nums text-foreground">
+                      <td className="px-2 py-3 text-right font-medium tabular-nums text-foreground">
                         {formatCurrency(campaign.actualSales)}
                       </td>
+                      {docked ? null : (
+                        <td className="px-2 py-3 text-right tabular-nums text-slate-600">
+                          {formatCurrency(campaign.settlementSales)}
+                        </td>
+                      )}
                       {/* 셀러지급액 — 이 화면에서 빨간 글자는 처리할 돈(지급대기)에만 쓴다. 나가는 돈인지는 머리글이 말한다. */}
-                      <td className="px-2 py-3 text-right text-[13px] font-medium tabular-nums text-foreground">
+                      <td className="px-2 py-3 text-right font-medium tabular-nums text-foreground">
                         {formatCurrency(campaign.sellerExpense)}
                       </td>
                       {/* 영업이익은 부호를 따른다 — 이전엔 무조건 emerald-600 이라 적자 캠페인도
                           초록으로 떴다. 규칙은 profit-tone SSOT 소유(여기서 삼항을 새로 쓰지 않는다). */}
-                      <td className={`pl-2 pr-4 py-3 text-right text-[13px] font-medium tabular-nums ${(profitTone && PROFIT_TONE_TEXT_DENSE[profitTone]) || ""}`}>
+                      <td className={`pl-2 pr-4 py-3 text-right font-medium tabular-nums ${(profitTone && PROFIT_TONE_TEXT_DENSE[profitTone]) || ""}`}>
                         {formatCurrency(campaign.operatingProfit)}
                       </td>
                     </tr>

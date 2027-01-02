@@ -69,7 +69,7 @@ const campaign: CampaignRow = {
 };
 
 describe("SettlementTable", () => {
-  it("판매 조건과 셀러를 한 단추로 보이고 브랜드는 옆 정보 칸에 맡긴다", () => {
+  it("판매 조건과 셀러를 한 단추로 보이고 브랜드·수수료매출을 목록에서 바로 보인다", () => {
     render(
       <SettlementTable
         campaigns={[campaign]}
@@ -83,7 +83,8 @@ describe("SettlementTable", () => {
     );
 
     expect(screen.getByRole("button", { name: /글로우 앰플 4차.*미나/ })).toBeInTheDocument();
-    expect(screen.queryByText("브랜드A")).toBeNull();
+    expect(screen.getByText("브랜드A")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "수수료매출" })).toBeInTheDocument();
   });
 
   it("캠페인 칸은 두 줄뿐이다 — 이름은 말줄임, 회차와 기간은 줄어들지 않는다(오너 지적 2026-12-28)", () => {
