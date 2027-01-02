@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useUserRole } from "@/hooks/use-user-role";
 import { isSettlementLocked } from "@/lib/operator-limits";
+import { Photo } from "@/components/mobile/mobile-campaign-parts";
 import { Button } from "@/components/ui/button";
 import { Badge, badgeSizeClassName } from "@/components/ui/badge";
 import { ProgressCircle } from "@/components/ui/progress-circle";
@@ -52,6 +53,8 @@ export interface CampaignStageMoveTarget {
 export interface CampaignCardProps {
   campaign: CampaignRow;
   onOpen: (campaign: CampaignRow) => void;
+  /** 옆 정보 칸에 열려 있는 카드. */
+  isCurrent?: boolean;
   onDelete: (campaign: CampaignRow) => void;
   onDuplicate: (campaign: CampaignRow) => void;
   /** dnd-kit useDraggable 배선(없으면 정적 카드 — DragOverlay/비드래그 컨텍스트용). */
@@ -196,6 +199,7 @@ const renderSnsIcon = (snsType?: string) => {
 export function CampaignCard({
   campaign,
   onOpen,
+  isCurrent = false,
   onDelete,
   onDuplicate,
   dragRef,
@@ -248,6 +252,7 @@ export function CampaignCard({
       // Enter 로 열린다는 걸 안다. 조작법은 DndContext 의 한국어 안내가 전한다(kanban-dnd-a11y.ts).
       aria-roledescription={undefined}
       data-campaign-card-id={campaign.id}
+      aria-current={isCurrent || undefined}
       style={dragListeners ? { touchAction: "none" } : undefined}
       className={cn(
         "group relative rounded-2xl border border-panel-edge bg-card shadow-soft-sm transition-[translate,scale,rotate,opacity,box-shadow,border-color] duration-200",
@@ -259,6 +264,7 @@ export function CampaignCard({
         !isOverlay && "hover:-translate-y-0.5 hover:shadow-soft-md hover:border-primary/15",
         // 원본은 드래그 중 흐리게(오버레이가 실제로 보이는 카드)
         isDragging && "opacity-40",
+        isCurrent && "border-primary/40 bg-primary-tint",
         // 들린 카드: 살짝 떠서 기울어짐
         isOverlay && "cursor-grabbing rotate-1 scale-[1.02] shadow-soft-lg border-primary/20"
       )}
@@ -278,6 +284,9 @@ export function CampaignCard({
       <div className="px-2.5 pb-2.5 pt-2.5">
         {/* 머리 — 상품명이 한 줄을 다 쓰고(길면 두 줄), 셀러·차수·그룹은 그다음 줄이다.
             한 줄에 몰면 둘 다 잘려 어느 상품인지 알 수 없었다(오너 승인 2027-01-01). */}
+        <div className="flex min-w-0 items-start gap-2.5">
+        <Photo src={campaign.productImageUrl} name={campaign.dealName} className="size-10 rounded-lg text-sm" />
+        <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-start justify-between gap-1">
           <div className="flex min-w-0 flex-1 items-start gap-1.5 text-[13px] font-semibold leading-5 text-foreground">
             {/* 라이브 도트의 초록은 **오너 확정 예외다(2026-07-16) — 토큰으로 정렬하지 말 것.**
@@ -389,6 +398,9 @@ export function CampaignCard({
               </span>
             </span>
           ) : null}
+        </div>
+
+        </div>
         </div>
 
         {/* Date range & Channel Badge */}

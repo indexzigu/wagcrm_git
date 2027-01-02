@@ -164,15 +164,16 @@ describe("칸에는 값 한 줄만 — 부가설명은 툴팁(오너 지시 2026
     return { shown: container.textContent!.replace(hint, ""), hint };
   };
 
-  it("정보 갱신일: 경과일만 보이고 날짜는 툴팁", () => {
-    expect(cell("lastSyncedAt", { lastSyncedAt: daysAgo(3) })).toEqual({ shown: "3일 전", hint: ", 26-10-15" });
-    expect(cell("lastSyncedAt", { lastSyncedAt: daysAgo(40) }).hint).toContain("재수집 후보");
+  it("정보 갱신일은 목록 칸이 아니라 옆 정보 칸에 있다(오너 승인 2027-01-02)", () => {
+    for (const history of ["track", "columns"] as const) {
+      expect(buildSellerColumns({ ...ctx, history }).map((c) => c.key)).not.toContain("lastSyncedAt");
+    }
   });
 
   it("툴팁은 키보드 초점으로도 열린다", async () => {
-    cell("lastSyncedAt", { lastSyncedAt: daysAgo(3) });
-    await act(async () => screen.getByText("3일 전").parentElement!.focus());
-    expect(screen.getByRole("tooltip")).toHaveTextContent("26-10-15");
+    cell("aiComposite", { aiComposite: 71, aiAnalyzedAt: daysAgo(35) });
+    await act(async () => screen.getByText("71").parentElement!.focus());
+    expect(screen.getByRole("tooltip")).toHaveTextContent("5주 경과");
   });
 
   it("AI 점수: 오래된 분석은 점선 밑줄로만 알리고 경과는 툴팁", () => {

@@ -69,7 +69,7 @@ const campaign: CampaignRow = {
 };
 
 describe("SettlementTable", () => {
-  it("shows labeled deal, seller, and brand identities", () => {
+  it("판매 조건과 셀러를 한 단추로 보이고 브랜드는 옆 정보 칸에 맡긴다", () => {
     render(
       <SettlementTable
         campaigns={[campaign]}
@@ -82,17 +82,17 @@ describe("SettlementTable", () => {
       />,
     );
 
-    expect(screen.getAllByText("브랜드").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /글로우 앰플 4차.*미나/ })).toBeInTheDocument();
-    expect(screen.getByText("브랜드A")).toBeInTheDocument();
+    expect(screen.queryByText("브랜드A")).toBeNull();
   });
 
   it("캠페인 칸은 두 줄뿐이다 — 이름은 말줄임, 회차와 기간은 줄어들지 않는다(오너 지적 2026-12-28)", () => {
     const longName = "아주 긴 판매 조건 이름이 이어지는 유산균 3개월분 대용량 세트";
     renderTable([{ ...campaign, dealName: longName, roundNumber: 3 }]);
     const button = screen.getByRole("button", { name: new RegExp(longName) });
-    expect(button.children).toHaveLength(2);
-    expect(button.children[0].className).toContain("truncate");
+    const lines = button.lastElementChild!;
+    expect(lines.children).toHaveLength(2);
+    expect(lines.children[0].className).toContain("truncate");
     expect(button.innerHTML).not.toContain("line-clamp");
     expect(screen.getByText("(3차)").className).toContain("shrink-0");
     expect(screen.getByText("01.01 ~ 01.31").className).toContain("shrink-0");

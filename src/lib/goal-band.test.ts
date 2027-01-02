@@ -2,11 +2,9 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  GOAL_BAND_FILL_ON_NAVY,
-  GOAL_BAND_TEXT_ON_NAVY,
+  GOAL_BAND_TEXT_ON_WHITE,
   goalBarWidth,
   resolveGoalBand,
-  type GoalBand,
 } from "./goal-band";
 
 describe("resolveGoalBand", () => {
@@ -37,35 +35,17 @@ describe("resolveGoalBand", () => {
 });
 
 describe("밴드 색 계약", () => {
-  const bands: GoalBand[] = ["achieved", "normal", "missed"];
-
-  it("세 밴드가 서로 다른 색을 쓴다 — 하나라도 겹치면 밴드가 무의미해진다", () => {
-    const texts = bands.map((b) => GOAL_BAND_TEXT_ON_NAVY[b]);
-    const fills = bands.map((b) => GOAL_BAND_FILL_ON_NAVY[b]);
-    expect(new Set(texts).size).toBe(3);
-    expect(new Set(fills).size).toBe(3);
+  it("흰 목표 판 — 달성만 브랜드 청록이고 나머지는 본문색이다", () => {
+    expect(GOAL_BAND_TEXT_ON_WHITE.achieved).toBe("text-primary");
+    expect(GOAL_BAND_TEXT_ON_WHITE.normal).toBe("text-foreground");
+    // 월초에는 늘 미달이라 빨갛게 칠하면 빨강이 평상시가 된다 — 빨강은 처리할 건수에만 쓴다.
+    expect(GOAL_BAND_TEXT_ON_WHITE.missed).toBe("text-foreground");
   });
 
-  it("정상 밴드는 무채색이다 — 늘 있는 상태를 칠하면 심각 미달이 안 튄다", () => {
-    // hue 토큰(accent-achieve·goal-miss)이 들어오면 "무채색=랭크" 설계가 깨진다.
-    expect(GOAL_BAND_TEXT_ON_NAVY.normal).toMatch(/white\//);
-    expect(GOAL_BAND_FILL_ON_NAVY.normal).toMatch(/white\//);
-  });
-
-  it("정상 밴드 fill 은 white/50 미만으로 내리지 않는다 — 트랙 대비 3:1 요건", () => {
-    // fill 은 트랙(bg-white/10) 위에 얹히므로 기준은 딥 표면이 아니라 트랙 대비다.
-    // 딥 청록(#0B474D) 위 트랙 기준: white/45 = 2.96:1 ❌ · white/50 = 3.27:1(채택).
-    // (구 네이비 시절 white/35 = 2.65:1 로 미달 → 바가 얼마나 찼는지 안 읽힌 적발 이력.)
-    const alpha = Number(GOAL_BAND_FILL_ON_NAVY.normal.match(/white\/(\d+)/)?.[1]);
-    expect(alpha, "정상 밴드 fill 알파를 읽지 못했다").toBeGreaterThan(0);
-    expect(alpha, "트랙 대비 3:1 미달 — 진행바 길이가 안 읽힌다").toBeGreaterThanOrEqual(50);
-  });
-
-  it("심각 미달은 --goal-miss 토큰을 쓴다 — 흰 배경용 status-urgent 재사용 금지", () => {
-    // --status-urgent(#BF5050)는 히어로 네이비 위 2.87:1로 AA 미달이라 흡수 불가.
-    expect(GOAL_BAND_TEXT_ON_NAVY.missed).toBe("text-goal-miss");
-    expect(GOAL_BAND_FILL_ON_NAVY.missed).toBe("bg-goal-miss");
-    expect(GOAL_BAND_TEXT_ON_NAVY.missed).not.toMatch(/status-urgent/);
+  it("어두운 표면 전용 토큰을 흰 판에 옮기지 않는다", () => {
+    for (const cls of Object.values(GOAL_BAND_TEXT_ON_WHITE)) {
+      expect(cls).not.toMatch(/goal-miss|accent-achieve|white/);
+    }
   });
 });
 

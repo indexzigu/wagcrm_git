@@ -47,6 +47,8 @@ import { CrmShell } from "./crm-shell";
 import { PipelineToolbar } from "./pipeline-toolbar";
 import { SegmentToggle, type SegmentChangeSource } from "./segment-toggle";
 import { MoneySummaryStrip, moneyFlowGroup } from "./money-summary-strip";
+import { CampaignQuickPane } from "./campaign-quick-pane";
+import { useWideScreen } from "@/hooks/use-wide-screen";
 import { DataSourceBanner } from "./data-source-banner";
 import { ExecutionKanbanBoard } from "./execution-kanban-board";
 import { StageFilterBar } from "./stage-filter-bar";
@@ -184,6 +186,15 @@ export function CrmDashboard({
     setPanelOpen(true);
   }
 
+  // 목록에서 누르면 옆 칸이 먼저 열린다. 창이 좁으면 칸을 붙일 자리가 없어 종전처럼 상세 창을 연다.
+  const canDock = useWideScreen() && !isMobile;
+  const [paneOpen, setPaneOpen] = useState(false);
+  function openFromList(row: CampaignRow) {
+    if (!canDock) return openCampaign(row);
+    setSelected(row);
+    setPaneOpen(true);
+  }
+
   async function openCampaignById(campaignId: string) {
     try {
       const res = await fetch(`/api/campaigns/${campaignId}`);
@@ -211,6 +222,7 @@ export function CrmDashboard({
   function removeCampaignRow(campaignId: string, closePanel = false) {
     setRows((previous) => previous.filter((row) => row.id !== campaignId));
     setSelected((previous) => (previous?.id === campaignId ? null : previous));
+    if (selected?.id === campaignId) setPaneOpen(false);
     if (closePanel) {
       setPanelOpen(false);
     }
@@ -593,6 +605,8 @@ export function CrmDashboard({
             </div>
             ) : null}
 
+            <div className="flex min-h-0 flex-1">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {/* Main content area: 칸반 · 테이블 · 타임라인 */}
             {/* 실행 보드는 빈 결과에도 열을 그대로 둔다(칸마다 「캠페인 없음」이 있다). 나머지는 빈 안내로 바꾼다. */}
             {listRows.length === 0 && isListNarrowed && !useExecutionKanban ? (
@@ -617,7 +631,8 @@ export function CrmDashboard({
                 {useExecutionKanban ? (
                   <ExecutionKanbanBoard
                     campaigns={executionRows}
-                    onRowOpen={openCampaign}
+                    onRowOpen={openFromList}
+                    selectedId={canDock && paneOpen ? selected?.id : undefined}
                     onRowDelete={setPendingDelete}
                     onRowDuplicate={duplicateCampaign}
                     onStatusChange={handleStatusChange}
@@ -629,7 +644,8 @@ export function CrmDashboard({
                   <StageKanbanBoard
                     campaigns={filteredRows}
                     stageFilter={effectiveStageFilter}
-                    onRowOpen={openCampaign}
+                    onRowOpen={openFromList}
+                    selectedId={canDock && paneOpen ? selected?.id : undefined}
                     onRowDelete={setPendingDelete}
                     onRowDuplicate={duplicateCampaign}
                     onStatusChange={handleStatusChange}
@@ -645,7 +661,8 @@ export function CrmDashboard({
                   enterClassName={viewEnter === "right" ? VIEW_ENTER_CLASS : undefined}
                   stageFilter={effectiveStageFilter}
                   hideEmptyGroups={isListNarrowed}
-                  onRowOpen={openCampaign}
+                  onRowOpen={openFromList}
+                  selectedId={canDock && paneOpen ? selected?.id : undefined}
                   onRowDelete={setPendingDelete}
                   onRowDuplicate={duplicateCampaign}
                   onStatusChange={(campaignId, status) => {
@@ -664,6 +681,16 @@ export function CrmDashboard({
                 />
               </div>
             )}
+            </div>
+            {canDock && paneOpen && selected ? (
+              <CampaignQuickPane
+                campaign={selected}
+                onClose={() => setPaneOpen(false)}
+                onOpenFull={() => setPanelOpen(true)}
+                onStatusChange={handleStatusChange}
+              />
+            ) : null}
+            </div>
             </div>
           </section>
         )}

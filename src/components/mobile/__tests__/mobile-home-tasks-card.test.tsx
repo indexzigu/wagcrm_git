@@ -21,6 +21,7 @@ const issue = (overrides: Partial<Issue> = {}): Issue => ({
   campaignName: "비타민C 앰플 - 하늘맘",
   type: "MISSING_SALES",
   label: "종료됐으나 총거래액 미입력",
+  productImageUrl: null,
   ...overrides,
 });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, FileSpreadsheet } from "lucide-react";
+import { Photo } from "@/components/mobile/mobile-campaign-parts";
 import { DataEmpty } from "@/components/ui/empty";
 import {
   settlementCheckboxCol,
@@ -113,6 +114,10 @@ function SettlementStep({
 
 interface SettlementTableProps {
   campaigns: CampaignRow[];
+  /** 옆 정보 칸이 열려 있는가 — 칸에 있는 거래처 열을 접는다. */
+  docked?: boolean;
+  /** 옆 정보 칸에 열려 있는 캠페인. */
+  currentId?: string;
   onSelectCampaign: (campaign: CampaignRow) => void;
   onRefresh?: () => Promise<void>;
   loading: boolean;
@@ -144,6 +149,8 @@ const periodText = (campaign: Pick<CampaignRow, "startDate" | "endDate">) =>
 
 export function SettlementTable({
   campaigns,
+  docked = false,
+  currentId,
   onSelectCampaign,
   loading,
   selectedIds,
@@ -172,14 +179,14 @@ export function SettlementTable({
           label="정산 목록 불러오는 중"
           rows={4}
           rowClassName="h-10"
-          className="rounded-xl border border-border bg-card p-4"
+          className="p-4"
         />
       ) : campaigns.length === 0 ? (
         <div className="flex flex-1 items-center justify-center py-16">
           <DataEmpty icon={FileSpreadsheet} title="정산중 캠페인 없음" bordered={false} />
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-soft-sm">
+        <div >
           <div className="overflow-x-auto">
             {/* 폭 규약의 정본은 `settlement-table-layout.ts` 다(완료 표와 공유) — 최소폭·체크박스
                 고정폭·유동폭 계산이 모두 거기 있다. 아래 `<col>` 의 숫자는 **최소폭(994px)에서의
@@ -189,7 +196,7 @@ export function SettlementTable({
                 그 여백을 전 열에 흩어 둘 다 없앤다. ⛔ 상한을 되살리지 말 것. */}
             <table
               className="w-full table-fixed border-collapse text-left text-xs"
-              style={settlementTableStyle}
+              style={settlementTableStyle(docked)}
             >
               <colgroup>
                 <col style={settlementCheckboxCol} />
@@ -203,24 +210,15 @@ export function SettlementTable({
                     체크박스 48→63.59px · 좌표차 15.59px 로 재현). 폭 합이 컨테이너보다 작아지는
                     변경을 할 때는 **넓은 뷰포트에서 다시 잰다.** */}
                 <col />
-                {/* 브랜드·거래처 — 실측 필요폭 73px(내용 최대 41 + 여백 32)에 13px 여유.
-                    종전 110 은 총폭이 이미 넘치던 시절의 값이라 근거가 없었다.
-                    ⚠️ 이 둘이 폭 예산의 마지막 완충이다 — 더 줄이면 긴 브랜드명 말줄임이 빨라진다.
-                    ⛔ 정산 단계 폭을 늘리려고 여기서 빌리지 말 것: 2026-10-22 에 80 으로 줄여 보니
-                    1280px 에서 8자 영문 대문자 브랜드명(데모 데이터)이 말줄임됐다. */}
-                <col style={settlementFluidCol(86)} />
-                <col style={settlementFluidCol(86)} />
-                {/* 계산서·입금·지급은 단계 두 개씩을 담는 **같은 구조**라 폭도 같다.
-                    128 = 여백(8+2) + 단계 57 × 2 + 사이 4. 단계 하나의 필요폭은 체크 10 + 2 + 「공급 지급」 4자 42 = 54.
-                    ⛔ 단계 이름이나 날짜에 글자를 더하지 말 것 — 여유가 3px 뿐이고, 열을 넓히면 표 최소폭(994)이
-                    늘어 1280px 에서 가로 스크롤이 되살아난다(오너 지적 2026-12-28).
-                    ⚠️ 아래 폭은 **한 벌로 계산됐다**(합 = 994). 한 열만 바꾸면 안 된다. */}
-                <col style={settlementFluidCol(128)} />
-                <col style={settlementFluidCol(128)} />
-                <col style={settlementFluidCol(82)} />
-                <col style={settlementFluidCol(76)} />
-                <col style={settlementFluidCol(76)} />
-                <col style={settlementFluidCol(74)} />
+                {/* 브랜드·수수료매출은 옆 정보 칸에 있다(오너 승인 2027-01-02). 계산서·입금·지급 128 = 여백(8+2) +
+                    단계 57 × 2 + 사이 4 이고 여유가 3px 뿐이다 — 단계 이름이나 날짜에 글자를 더하지 말 것.
+                    금액 세 열은 완료 표와 같은 값이라 두 표의 숫자가 세로로 맞는다. */}
+                {docked ? null : <col style={settlementFluidCol(86)} />}
+                <col style={settlementFluidCol(128, docked)} />
+                <col style={settlementFluidCol(128, docked)} />
+                <col style={settlementFluidCol(84, docked)} />
+                <col style={settlementFluidCol(80, docked)} />
+                <col style={settlementFluidCol(80, docked)} />
               </colgroup>
               <thead>
                 <tr className="border-b border-border bg-muted/60 font-semibold text-muted-foreground">
@@ -234,13 +232,11 @@ export function SettlementTable({
                     />
                   </th>
                   <th className="px-4 py-3">캠페인명</th>
-                  <th className="px-4 py-3">브랜드</th>
-                  <th className="px-4 py-3">거래처</th>
+                  {docked ? null : <th className="px-4 py-3">거래처</th>}
                   {/* 읽는 순서 = 일하는 순서: 계산서가 항상 돈보다 먼저다(`settlement-progress.ts`). */}
                   <th className="py-3 pl-2 pr-0.5">계산서</th>
                   <th className="py-3 pl-0.5 pr-2">입금·지급</th>
                   <th className="px-2 py-3 text-right">총거래액</th>
-                  <th className="px-2 py-3 text-right">수수료매출</th>
                   <th className="px-2 py-3 text-right">셀러지급액</th>
                   <th className="px-2 py-3 text-right">영업이익</th>
                 </tr>
@@ -260,8 +256,9 @@ export function SettlementTable({
                   return (
                     <tr
                       key={campaign.id}
-                      className={`transition-colors hover:bg-slate-50/50 ${
-                        isSelected ? "bg-primary/5 hover:bg-primary/5" : ""
+                      aria-current={currentId === campaign.id || undefined}
+                      className={`transition-colors ${
+                        currentId === campaign.id ? "bg-primary-tint" : isSelected ? "bg-primary/5 hover:bg-primary/5" : "hover:bg-slate-50/50"
                       }`}
                     >
                       <td className="px-4 py-3 text-center">
@@ -273,39 +270,41 @@ export function SettlementTable({
                           aria-label={`${campaign.campaignName ?? "캠페인"} 선택`}
                         />
                       </td>
-                      <td className="min-w-0 px-4 py-3">
+                      <td className="min-w-0 px-4 py-2">
                         {/* 이름 한 줄 + 「셀러 (N차) · 기간」 한 줄, 합쳐 두 줄까지(오너 지적 2026-12-28 — 종전에는 긴
                             이름이 두 줄로 감겨 세 줄이 됐다). 회차·기간은 줄어들지 않고 셀러 이름만 말줄임되므로
                             같은 판매 조건의 회차끼리 구별이 사라지지 않는다. */}
                         <button
                           type="button"
                           onClick={() => onSelectCampaign(campaign)}
-                          className="group flex w-full min-w-0 flex-col gap-0.5 text-left"
+                          className="group flex w-full min-w-0 items-center gap-2.5 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                           title={`${campaign.dealName} - ${campaign.sellerName}${campaign.roundNumber ? ` (${campaign.roundNumber}차)` : ""} · ${formatDate(campaign.startDate)} ~ ${formatDate(campaign.endDate)}`}
                         >
-                          <span className="block w-full truncate font-medium text-foreground group-hover:underline">
+                          <Photo src={campaign.productImageUrl} name={campaign.dealName} className="size-7.5 rounded-lg text-xs" />
+                          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="block w-full truncate text-[13px] font-semibold text-foreground group-hover:underline">
                             {campaign.dealName}
                           </span>
-                          <span className="flex w-full min-w-0 items-center gap-1 text-[10px] text-muted-foreground">
+                          <span className="flex w-full min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
                             <span className="truncate">{campaign.sellerName}</span>
                             {campaign.roundNumber ? (
                               <span className="shrink-0">({campaign.roundNumber}차)</span>
                             ) : null}
-                            <span aria-hidden="true" className="shrink-0">·</span>
-                            <span className="shrink-0 whitespace-nowrap tabular-nums">{periodText(campaign)}</span>
+                            {docked ? null : (
+                              <>
+                                <span aria-hidden="true" className="shrink-0">·</span>
+                                <span className="shrink-0 whitespace-nowrap tabular-nums">{periodText(campaign)}</span>
+                              </>
+                            )}
+                          </span>
                           </span>
                         </button>
                       </td>
-                      <td className="min-w-0 px-4 py-3">
-                        <span className="block truncate text-[11px] text-slate-600">
-                          {campaign.deal?.brandName || "-"}
-                        </span>
-                      </td>
-                      <td className="min-w-0 px-4 py-3">
-                        <span className="block truncate text-[11px] text-slate-600">
-                          {campaign.partnerName || "-"}
-                        </span>
-                      </td>
+                      {docked ? null : (
+                        <td className="min-w-0 px-4 py-3">
+                          <span className="block truncate text-xs text-slate-600">{campaign.partnerName || "-"}</span>
+                        </td>
+                      )}
                       <td className="py-3 pl-2 pr-0.5 text-xs text-slate-600">
                         {/* ⛔ 채널 분기·한글 매핑·완료 판정을 여기서 새로 쓰지 말 것 — 전부
                             `resolveCampaignInvoiceSlots` 와 타임스탬프에서 파생한다. 이 레포는
@@ -418,21 +417,18 @@ export function SettlementTable({
                                  지연 경고를 되살리지도 말 것.** 위 ①②③ 은 여전히 이 칸에 그대로 유효하다. */}
                         </ol>
                       </td>
-                      <td className="px-2 py-3 text-right font-medium tabular-nums text-slate-500">
+                      <td className="px-2 py-3 text-right text-[13px] font-semibold tabular-nums text-foreground">
                         {formatCurrency(campaign.actualSales)}
-                      </td>
-                      <td className="px-2 py-3 text-right font-medium tabular-nums text-slate-600">
-                        {formatCurrency(campaign.settlementSales)}
                       </td>
                       {/* 판매 대행비 = 실제로 나가는 돈 → 자금 방향축. 이 표는 매출·비용·이익
                           4열이 나란해 열 식별 자체가 과제라 방향색이 일한다(값은 기존 rose-600
                           과 동일 — 리터럴을 토큰으로 옮긴 것). */}
-                      <td className="px-2 py-3 text-right font-medium tabular-nums text-money-out">
+                      <td className="px-2 py-3 text-right text-[13px] font-medium tabular-nums text-money-out">
                         {formatCurrency(campaign.sellerExpense)}
                       </td>
                       {/* 영업이익은 부호를 따른다 — 이전엔 무조건 emerald-600 이라 적자 캠페인도
                           초록으로 떴다. 규칙은 profit-tone SSOT 소유(여기서 삼항을 새로 쓰지 않는다). */}
-                      <td className={`px-2 py-3 text-right font-medium tabular-nums ${(profitTone && PROFIT_TONE_TEXT_DENSE[profitTone]) || ""}`}>
+                      <td className={`px-2 py-3 text-right text-[13px] font-medium tabular-nums ${(profitTone && PROFIT_TONE_TEXT_DENSE[profitTone]) || ""}`}>
                         {formatCurrency(campaign.operatingProfit)}
                       </td>
                     </tr>

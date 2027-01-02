@@ -107,6 +107,8 @@ const EXECUTION_COLUMN_META: Record<
 type ExecutionKanbanBoardProps = {
   campaigns: CampaignRow[];
   onRowOpen: (campaign: CampaignRow) => void;
+  /** 옆 정보 칸에 열려 있는 캠페인. */
+  selectedId?: string;
   onRowDelete: (campaign: CampaignRow) => void;
   onRowDuplicate: (campaign: CampaignRow) => void;
   onStatusChange: (campaignId: string, status: CampaignStatus) => Promise<void>;
@@ -127,6 +129,8 @@ type ExecutionKanbanBoardProps = {
 interface DraggableExecutionCardProps {
   campaign: CampaignRow;
   onRowOpen: (campaign: CampaignRow) => void;
+  /** 옆 정보 칸에 열려 있는 캠페인. */
+  selectedId?: string;
   onRowDelete: (campaign: CampaignRow) => void;
   onRowDuplicate: (campaign: CampaignRow) => void;
   moveTargets: readonly CampaignStageMoveTarget[];
@@ -136,6 +140,7 @@ interface DraggableExecutionCardProps {
 function DraggableExecutionCard({
   campaign,
   onRowOpen,
+  selectedId,
   onRowDelete,
   onRowDuplicate,
   moveTargets,
@@ -149,6 +154,7 @@ function DraggableExecutionCard({
     <CampaignCard
       campaign={campaign}
       onOpen={onRowOpen}
+      isCurrent={selectedId === campaign.id}
       onDelete={onRowDelete}
       onDuplicate={onRowDuplicate}
       dragRef={setNodeRef}
@@ -169,6 +175,8 @@ interface ExecutionColumnProps {
   status: CampaignStatus;
   column: CampaignRow[];
   onRowOpen: (campaign: CampaignRow) => void;
+  /** 옆 정보 칸에 열려 있는 캠페인. */
+  selectedId?: string;
   onRowDelete: (campaign: CampaignRow) => void;
   onRowDuplicate: (campaign: CampaignRow) => void;
   onAddCampaign?: (defaultStatus?: CampaignStatus) => void;
@@ -186,6 +194,7 @@ function ExecutionColumn({
   status,
   column,
   onRowOpen,
+  selectedId,
   onRowDelete,
   onRowDuplicate,
   onAddCampaign,
@@ -290,6 +299,7 @@ function ExecutionColumn({
                 key={campaign.id}
                 campaign={campaign}
                 onRowOpen={onRowOpen}
+                selectedId={selectedId}
                 onRowDelete={onRowDelete}
                 onRowDuplicate={onRowDuplicate}
                 moveTargets={moveTargets}
@@ -340,6 +350,7 @@ function ExecutionColumn({
                     key={campaign.id}
                     campaign={campaign}
                     onRowOpen={onRowOpen}
+                    selectedId={selectedId}
                     onRowDelete={onRowDelete}
                     onRowDuplicate={onRowDuplicate}
                     moveTargets={moveTargets}
@@ -367,6 +378,7 @@ function ExecutionColumn({
 export function ExecutionKanbanBoard({
   campaigns,
   onRowOpen,
+  selectedId,
   onRowDelete,
   onRowDuplicate,
   onStatusChange,
@@ -536,6 +548,7 @@ export function ExecutionKanbanBoard({
               status={status}
               column={campaignsByStatus[status]}
               onRowOpen={onRowOpen}
+              selectedId={selectedId}
               onRowDelete={onRowDelete}
               onRowDuplicate={onRowDuplicate}
               onAddCampaign={onAddCampaign}

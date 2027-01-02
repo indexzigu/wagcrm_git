@@ -44,6 +44,8 @@ type InlineDataGridProps<T extends { id: string }> = {
   onPatch: (id: string, patch: Partial<T>) => Promise<T | null>;
   onDelete?: (row: T) => Promise<boolean>;
   onRowClick?: (row: T) => void;
+  /** 옆 정보 칸에 열려 있는 행. */
+  currentId?: string;
   globalFilter?: string;
   className?: string;
   disableInlineEdit?: boolean;
@@ -84,6 +86,7 @@ export function InlineDataGrid<T extends { id: string }>({
   onPatch,
   onDelete,
   onRowClick,
+  currentId,
   globalFilter = "",
   className,
   disableInlineEdit = false,
@@ -325,9 +328,10 @@ export function InlineDataGrid<T extends { id: string }>({
               return (
               <tr
                 key={row.id}
+                aria-current={currentId === row.id || undefined}
                 className={cn(
                   "border-b border-border transition-colors duration-150 hover:bg-primary-tint hover:shadow-soft-sm",
-                  isSelected ? "bg-primary/[0.08]" : "bg-card",
+                  currentId === row.id ? "bg-primary-tint" : isSelected ? "bg-primary/[0.08]" : "bg-card",
                   onRowClick && "cursor-pointer"
                 )}
                 onClick={() => onRowClick?.(row)}

@@ -1,22 +1,20 @@
 // @vitest-environment jsdom
 /**
  * 공용 요약띠 — 정산 관리·판매 관리가 같은 띠를 쓴다(애플 UI 리뉴얼 묶음 2).
- * 그룹 사이 세로 헤어라인 · 빈 값 「—」 · 숫자 자리 고정 · 아이콘 · 불투명 면을 고정한다.
+ * 그룹 사이 세로 헤어라인 · 빈 값 「—」 · 숫자 자리 고정 · 처리할 돈만 빨강 · 불투명 면을 고정한다.
  */
 import { render, screen, within } from "@testing-library/react";
-import { Wallet } from "lucide-react";
 import { describe, expect, it } from "vitest";
 import { MoneySummaryStrip, moneyFlowGroup } from "../money-summary-strip";
-import { MONEY_DIRECTION_ICON } from "@/lib/money-direction";
 
 const groups = [
   [
     { key: "gross", label: "총거래액", value: 1_234_567 },
-    { key: "commission", label: "수수료매출", value: null, icon: Wallet },
+    { key: "commission", label: "수수료매출", value: null },
   ],
   [
-    { key: "deposit", label: "입금대기", value: 1000, icon: MONEY_DIRECTION_ICON.in },
-    { key: "payout", label: "지급대기", value: 2000, icon: MONEY_DIRECTION_ICON.out },
+    { key: "deposit", label: "입금대기", value: 1000 },
+    { key: "payout", label: "지급대기", value: 2000, actionable: true },
   ],
 ] as const;
 
@@ -31,7 +29,7 @@ describe("MoneySummaryStrip", () => {
     const ruled = root.querySelectorAll(".border-l");
     expect(ruled).toHaveLength(1);
     expect(ruled[0].className).toContain("border-border");
-    expect(within(ruled[0] as HTMLElement).getByText("입금대기:")).toBeTruthy();
+    expect(within(ruled[0] as HTMLElement).getByText("입금대기")).toBeTruthy();
   });
 
   it("값은 천 단위 + 원, null 은 「—」", () => {
@@ -44,22 +42,22 @@ describe("MoneySummaryStrip", () => {
     renderStrip();
     const value = screen.getByText("1,234,567원");
     expect(value.className).toContain("tabular-nums");
-    expect(value.className).toContain("font-semibold");
+    expect(value.className).toContain("font-bold");
     expect(value.className).toContain("text-foreground");
   });
 
-  it("아이콘 prop 을 렌더하고 두 번째 그룹은 입금대기→지급대기 순서·방향 아이콘을 유지한다", () => {
+  it("아이콘 없이 이름 아래 값만 두고, 처리할 돈이 남은 칸만 빨갛다", () => {
     const root = renderStrip();
-    const icons = root.querySelectorAll("svg");
-    expect(icons).toHaveLength(3);
-    const labels = Array.from(root.querySelectorAll("[data-slot='money-summary-label']")).map(
-      (el) => el.textContent,
-    );
-    expect(labels).toEqual(["총거래액:", "수수료매출:", "입금대기:", "지급대기:"]);
-    const second = root.querySelector(".border-l") as HTMLElement;
-    const secondIcons = second.querySelectorAll("svg");
-    expect(secondIcons[0].getAttribute("class")).toContain("lucide-circle-arrow-down");
-    expect(secondIcons[1].getAttribute("class")).toContain("lucide-circle-arrow-up");
+    expect(root.querySelectorAll("svg")).toHaveLength(0);
+    const labels = Array.from(root.querySelectorAll("[data-slot='figure-label']")).map((el) => el.textContent);
+    expect(labels).toEqual(["총거래액", "수수료매출", "입금대기", "지급대기"]);
+    expect(screen.getByText("2,000원").className).toContain("text-status-urgent-text");
+    expect(screen.getByText("1,000원").className).toContain("text-foreground");
+  });
+
+  it("처리할 돈이 0원이면 빨갛지 않다", () => {
+    render(<MoneySummaryStrip groups={[[{ key: "payout", label: "지급대기", value: 0, actionable: true }]]} />);
+    expect(screen.getByText("0원").className).toContain("text-foreground");
   });
 
   it("불투명 면 — 반투명 유리를 쓰지 않는다", () => {

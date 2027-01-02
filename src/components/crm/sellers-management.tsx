@@ -40,7 +40,11 @@ import { InlineDataGrid, type GridColumn } from "./inline-data-grid";
 import { SellersPanel } from "./sellers-panel";
 import { SellerBulkCreateDialog } from "./seller-bulk-create-dialog";
 import { ReferralNetworkDialog } from "./referral-network-dialog";
-import { SegmentToggle } from "./segment-toggle";
+import { SegmentToggle, textTabClass } from "./segment-toggle";
+import { FigureStrip } from "./money-summary-strip";
+import { SellerQuickPane } from "./seller-quick-pane";
+import { Photo } from "@/components/mobile/mobile-campaign-parts";
+import { useWideScreen } from "@/hooks/use-wide-screen";
 import { FollowerBarCell } from "./follower-bar-cell";
 import {
   SellerSalesTrackCell,
@@ -83,8 +87,6 @@ import {
   hasNoNextCampaign,
   isDormantForReview,
 } from "@/lib/seller-segment";
-import { KEY_SURFACE } from "@/lib/depth-tone";
-import { SELECTED_TOGGLE, UNSELECTED_TOGGLE } from "@/lib/selection-tone";
 
 type SellerRow = SellerSummary;
 
@@ -102,6 +104,8 @@ type SellerColumnsContext = {
    * (「누적 캠페인」·「거래 리듬」) — 거래가 없는 「발굴 후보」 보기는 막대가 빈 줄뿐이라 종전 칸을 쓴다.
    */
   history?: "track" | "columns";
+  /** 옆 정보 칸이 열려 자리가 좁은가 — 칸에 이미 보이는 열(카테고리·AI 점수)을 접는다. */
+  compact?: boolean;
 };
 
 /**
@@ -192,11 +196,11 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
   const showTrack = ctx.history !== "columns";
   // 폭 합(체크박스 44 포함)이 1149px 를 넘으면 1280px 창에서
   // 표 안에 가로 스크롤이 생긴다. 창이 넓으면 남는 폭은 모든 칸이 나눠 갖는다.
-  return [
+  const columns: GridColumn<SellerRow>[] = [
   {
     key: "name",
     label: "이름",
-    width: 176,
+    width: 216,
     render: (row) => {
       const displayName = row.alias || row.name;
       const subName = row.alias ? ` (${row.name})` : "";
@@ -210,6 +214,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
             <TooltipTrigger asChild>
               <span className="flex flex-col justify-center py-0.5 leading-tight max-w-full cursor-help overflow-hidden">
                 <span className="flex items-center gap-1.5 min-w-0 max-w-full">
+                  <Photo src={row.profilePicUrl} name={displayName} className="mr-1 size-7.5 rounded-full text-xs" />
                   {row.isMonitored && (
                     <span className="relative flex h-2 w-2 shrink-0">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-status-success opacity-75"></span>
@@ -249,7 +254,7 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
   {
     key: "channelUrl",
     label: "채널",
-    width: 144,
+    width: ctx.compact ? 136 : 144,
     render: (row) => {
       const targetUrl = sellerChannelHref(row);
       if (!targetUrl) {
@@ -504,46 +509,12 @@ export function buildSellerColumns(ctx: SellerColumnsContext): GridColumn<Seller
       );
     },
   },
-  {
-    key: "lastSyncedAt",
-    label: "정보 갱신일",
-    width: 104,
-    align: "center",
-    render: (row) => {
-      // 미수집: 한 번도 프로필/팔로워를 긁은 적 없음 → 재수집 최우선 후보로 caution 강조
-      if (!row.lastSyncedAt) {
-        return (
-          <span
-            className="text-xs font-medium text-[var(--status-caution-text)]"
-            title="한 번도 수집된 적이 없습니다. 재수집 후보"
-          >
-            미수집
-          </span>
-        );
-      }
-      const dateStr = row.lastSyncedAt.slice(0, 10); // "YYYY-MM-DD"
-      const yyMmDd = dateStr.length === 10 ? `${dateStr.slice(2, 4)}-${dateStr.slice(5, 7)}-${dateStr.slice(8, 10)}` : dateStr;
-      const days = Math.floor((Date.now() - new Date(row.lastSyncedAt).getTime()) / 86_400_000);
-      const isStale = days > STALE_SYNC_DAYS;
-      const ageLabel = days <= 0 ? "오늘" : `${days}일 전`;
-      // 경과일만 보이고 실제 날짜는 툴팁에 둔다(오너 2026-07-16 · 2026-12-28) — 이 컬럼의 판단은 "얼마나
-      // 오래됐나"(재수집 후보 선별)이지 달력 좌표가 아니다.
-      return (
-        <CellHint lines={[yyMmDd, isStale && `${STALE_SYNC_DAYS}일 이상 미수집: 재수집 후보`]}>
-          <span
-            className={cn(
-              "text-xs tabular-nums",
-              isStale ? "font-medium text-[var(--status-caution-text)]" : "text-slate-600",
-            )}
-          >
-            {ageLabel}
-          </span>
-        </CellHint>
-      );
-    },
-  },
   ];
+  return ctx.compact ? columns.filter((column) => !COMPACT_HIDDEN.has(column.key)) : columns;
 }
+
+/** 옆 칸이 말하는 값이라 칸이 열린 동안 표에서 접는 열. */
+const COMPACT_HIDDEN: ReadonlySet<string> = new Set(["category", "aiComposite"]);
 
 export function SellersManagement({
   initialSellers,
@@ -572,6 +543,11 @@ export function SellersManagement({
     handleSellerDeleted,
     refetchSellers,
   } = useSellers(initialSellers);
+
+  // 목록에서 누르면 옆 칸이 먼저 열린다. 「전체 정보」·주소로 온 셀러, 그리고 좁은 창은 종전 창으로 연다.
+  const canDock = useWideScreen() && !isMobile;
+  const [fullOpen, setFullOpen] = useState(false);
+  const paneOpen = canDock && selectedSeller != null && sellerPanelMode === "view";
 
   const [localQuery, setLocalQuery] = useState(query);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -696,9 +672,11 @@ export function SellersManagement({
       buildSellerColumns({
         onAnalyze: handleAnalyze,
         analyzingId,
-        history: segment === "prospect" ? "columns" : "track",
+        // 막대 칸(328px)은 정보 칸 옆에 들어갈 자리가 없다 — 열려 있는 동안 좁은 두 칸으로 바꾼다.
+        history: segment === "prospect" || paneOpen ? "columns" : "track",
+        compact: paneOpen,
       }),
-    [handleAnalyze, analyzingId, segment]
+    [handleAnalyze, analyzingId, segment, paneOpen]
   );
 
   const sellerStats = useMemo(() => {
@@ -825,6 +803,7 @@ export function SellersManagement({
          
         setSelectedSeller(found);
         setSellerPanelMode("view");
+        setFullOpen(true);
       }
     }
   }, [filters.selectedSeller, sellers, setSelectedSeller, setSellerPanelMode]);
@@ -876,60 +855,43 @@ export function SellersManagement({
     );
   }
 
+  const clearSellerParam = () => {
+    if (!filters.selectedSeller && !filters.sellerId) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("selectedSeller");
+    params.delete("sellerId");
+    const queryString = params.toString();
+    router.push(`/sellers${queryString ? `?${queryString}` : ""}`);
+  };
+  const closeSeller = () => {
+    setSelectedSeller(null);
+    setSellerPanelMode("view");
+    setFullOpen(false);
+    clearSellerParam();
+  };
+
   return (
     <CrmShell>
       {/* 이 구획에는 overflow 를 걸지 않는다 — hidden 이면 판 그림자가 잘리고, 스크롤 컨테이너가 생겨
           아래 비교 선택 바의 sticky bottom-0 이 CrmShell 의 실제 스크롤 영역에 붙지 못한다. */}
       <section className="flex min-h-0 flex-1 flex-col px-5 pb-5 pt-5 md:px-8">
-        {/* 1줄 통계 요약 바 (유리 박스 외부 상단 배치)
-
-            플랫폼별 hue(인스타=emerald · 유튜브=red · X=sky · 총캠페인=amber)를 회수했다 —
-            D2, 오너 승인 2026-07-16. 라벨이 이미 "Instagram:"이라고 말하므로 색은 라벨을 반복할 뿐이고,
-            숫자가 84가 되든 3이 되든 늘 같은 색이라 **색이 값의 함수가 아니었다**(범주는 색을 받지 않는다).
-            게다가 그 4색 중 3개가 12px 본문 대비 AA 미달이었다(emerald-600 3.77 · amber-600 3.19 ·
-            sky-600 4.10 / red-600 4.83만 통과). 회수 대상 slate-800 은 14.63 — 가독성도 같이 개선된다.
-            색은 판단 지점인 AI 점수 밴드(seller-score-band.ts)로 옮겼다. 여기에 hue 를 다시 넣지 말 것.
-
-            `dark:` 분기도 함께 제거했다 — 이 파일의 dark: 는 전부 이 바 안에 있었고, 전부 **발화 불가능**했다:
-            globals.css 의 dark 는 클래스 variant(`&:is(.dark *)`)인데 layout.tsx 의 <html> 에 dark 클래스가
-            없고, ThemeProvider 도 classList 토글도 없다(globals.css 주석도 ".dark는 현재 미사용(확인됨)").
-            회수한 줄을 새로 쓰면서 죽은 분기를 같이 저술할 이유가 없어 뺐다. 레포의 나머지 dark: 는
-            이 작업 범위가 아니다 — 다크모드를 켜게 되면 그때 일괄로 다룰 일이다. */}
-        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-panel-edge bg-card px-4 py-2.5 text-xs text-slate-600 shadow-soft-sm shrink-0">
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="font-medium">전체 셀러:</span>
-            <span className="font-semibold text-slate-800">{sellers.length}명</span>
-          </div>
-          <span className="hidden md:inline text-slate-200">|</span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="font-medium">Instagram:</span>
-            <span className="font-semibold text-slate-800">{sellerStats.instagramCount}</span>
-          </div>
-          <span className="hidden md:inline text-slate-200">|</span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="font-medium">YouTube:</span>
-            <span className="font-semibold text-slate-800">{sellerStats.youtubeCount}</span>
-          </div>
-          <span className="hidden md:inline text-slate-200">|</span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="font-medium">X (Twitter):</span>
-            <span className="font-semibold text-slate-800">{sellerStats.xCount}</span>
-          </div>
-          {sellerStats.otherCount > 0 ? (
-            <>
-              <span className="hidden md:inline text-slate-200">|</span>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="font-medium">그 외 채널:</span>
-                <span className="font-semibold text-slate-800">{sellerStats.otherCount}</span>
-              </div>
-            </>
-          ) : null}
-          <span className="hidden md:inline text-slate-200">|</span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="font-medium">총 캠페인:</span>
-            <span className="font-semibold text-slate-800">{sellerStats.totalCampaigns}건</span>
-          </div>
-        </div>
+        {/* 채널별 인원은 범주라 색을 받지 않는다(D2, 오너 승인 2026-07-16) — 여기에 플랫폼 색을 넣지 말 것. */}
+        <FigureStrip
+          label="셀러 요약"
+          className="mb-4 shrink-0"
+          groups={[
+            [
+              { key: "total", label: "전체 셀러", value: `${sellers.length}명` },
+              { key: "instagram", label: "Instagram", value: `${sellerStats.instagramCount}명` },
+              { key: "youtube", label: "YouTube", value: `${sellerStats.youtubeCount}명` },
+              ...(sellerStats.xCount > 0 ? [{ key: "x", label: "X (Twitter)", value: `${sellerStats.xCount}명` }] : []),
+              ...(sellerStats.otherCount > 0
+                ? [{ key: "other", label: "그 외 채널", value: `${sellerStats.otherCount}명` }]
+                : []),
+              { key: "campaigns", label: "총 캠페인", value: `${sellerStats.totalCampaigns}건` },
+            ],
+          ]}
+        />
 
         <div className="flex min-h-0 flex-1 flex-col overflow-clip rounded-2xl border border-panel-edge bg-card shadow-ambient">
           {dataSource === "mock" && dataSourceMessage ? (
@@ -941,6 +903,7 @@ export function SellersManagement({
           <section className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border px-5 py-3">
             {/* 파생 세그먼트 토글 (§12-3) — 공용 SegmentToggle(radiogroup a11y·h-9 정렬) */}
             <SegmentToggle<SellerSegment>
+              variant="text"
               ariaLabel="셀러 목록 보기"
               value={segment}
               onValueChange={handleSegmentChange}
@@ -952,7 +915,23 @@ export function SellersManagement({
                 { value: "dormant", label: "휴면" },
               ]}
             />
-            <InputGroup className="ml-auto w-48 shrink-0 border border-well-edge bg-well shadow-well h-9 rounded-lg">
+            {/* 막대 칸이 있는 보기에서만 — 보기와 함께 걸리는 켜고 끄는 거르기라 세로선으로 갈라 둔다. */}
+            {segment !== "prospect" && sellers.length > 0 ? (
+              <>
+                <span aria-hidden="true" className="mx-3 h-4 w-px shrink-0 bg-border" />
+                <button
+                  type="button"
+                  aria-pressed={noNextApplied}
+                  disabled={!nextCampaignKnown}
+                  title={nextCampaignKnown ? undefined : "캠페인 일정을 불러오지 못해 지금은 고를 수 없습니다"}
+                  onClick={() => setNoNextOnly((on) => !on)}
+                  className={cn(textTabClass(noNextApplied), "disabled:cursor-not-allowed disabled:opacity-50")}
+                >
+                  다음 캠페인 없음
+                </button>
+              </>
+            ) : null}
+            <InputGroup className="ml-auto w-48 min-w-28 shrink border border-well-edge bg-well shadow-well h-9 rounded-lg">
               <InputGroupAddon>
                 {localQuery !== query ? (
                   <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-muted-foreground" />
@@ -1017,28 +996,14 @@ export function SellersManagement({
             </Button>
           </section>
           {linkFilterBar}
-          {/* 막대 칸이 있는 보기에서만 — 토글과 범례를 낮은 한 줄에 함께 둔다(도구줄은 1280px 에서 자리가 없다). */}
+          <div className="flex min-h-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col">
+          {/* 막대 뜻. 정보 칸이 열리면 막대 칸이 빠지므로 글자만 숨긴다 — 자리까지 없애면 누른 줄이 위로 튄다. */}
           {segment !== "prospect" && sellers.length > 0 ? (
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-1">
-              <button
-                type="button"
-                aria-pressed={noNextApplied}
-                disabled={!nextCampaignKnown}
-                title={nextCampaignKnown ? undefined : "캠페인 일정을 불러오지 못해 지금은 고를 수 없습니다"}
-                onClick={() => setNoNextOnly((on) => !on)}
-                className={cn(
-                  "h-7 rounded-md border px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50",
-                  noNextApplied
-                    ? cn(SELECTED_TOGGLE, "border-primary/30")
-                    : cn(UNSELECTED_TOGGLE, KEY_SURFACE, "text-slate-700 hover:text-slate-900"),
-                )}
-              >
-                다음 캠페인 없는 셀러만
-              </button>
+            <div className={cn("flex shrink-0 justify-end px-5 pt-2", paneOpen && "invisible")}>
               <SellerSalesTrackLegend />
             </div>
           ) : null}
-
           {sellers.length === 0 && !query ? (
             <div className="flex h-64 items-center justify-center">
               <DataEmpty
@@ -1067,8 +1032,11 @@ export function SellersManagement({
               persistId="sellers-grid"
               onRowClick={(row) => {
                 setSellerPanelMode("view");
+                setFullOpen(false);
                 setSelectedSeller(row);
               }}
+              currentId={paneOpen ? selectedSeller?.id : undefined}
+              className="rounded-none border-0 shadow-none"
               onPatch={handleInlinePatch}
               selectable
               selectedIds={compareIds}
@@ -1113,25 +1081,31 @@ export function SellersManagement({
               </Button>
             </div>
           )}
+          </div>
+          {paneOpen && selectedSeller ? (
+            <SellerQuickPane
+              seller={sellers.find((s) => s.id === selectedSeller.id) ?? selectedSeller}
+              staleDays={STALE_SYNC_DAYS}
+              onClose={closeSeller}
+              onOpenFull={() => setFullOpen(true)}
+            />
+          ) : null}
+          </div>
         </div>
       </section>
 
       {/* Side Panels */}
       <SellersPanel
         seller={selectedSeller ?? null}
-        open={selectedSeller !== null || sellerPanelMode === "create"}
+        open={sellerPanelMode === "create" || (selectedSeller !== null && (!canDock || fullOpen))}
         onOpenChange={(open) => {
-          if (!open) {
-            setSelectedSeller(null);
-            setSellerPanelMode("view");
-            const selId = filters.selectedSeller || filters.sellerId;
-            if (selId) {
-              const params = new URLSearchParams(searchParams.toString());
-              params.delete("selectedSeller");
-              params.delete("sellerId");
-              const queryString = params.toString();
-              router.push(`/sellers${queryString ? `?${queryString}` : ""}`);
-            }
+          if (open) return;
+          // 옆 칸에서 연 창을 닫으면 칸으로 돌아온다.
+          if (paneOpen && fullOpen) {
+            setFullOpen(false);
+            clearSellerParam();
+          } else {
+            closeSeller();
           }
         }}
         mode={sellerPanelMode}

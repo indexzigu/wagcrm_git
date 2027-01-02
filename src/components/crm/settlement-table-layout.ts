@@ -43,20 +43,26 @@
 /**
  * 표의 최소 폭. 이 값이 곧 **폭 예산의 분모 기준**이다 — `fluidCol(px)` 의 `px` 는
  * "표가 이 폭일 때의 실제 픽셀"을 뜻한다.
- * 1280px 뷰포트에서 카드 안쪽 폭이 1126px 이므로 994 는 그 아래 — 즉 기본 화면에서는
+ * 1280px 뷰포트에서 카드 안쪽 폭이 1126px 이므로 900 은 그 아래 — 즉 기본 화면에서는
  * 가로 스크롤이 생기지 않는다(2026-08-28 실측. 사이드바가 호버 오버레이로 바뀌어(#528)
  * 레이아웃 폭을 먹지 않으므로, 종전 기록의 997px 보다 여유가 늘었다).
  * ⚠️ 이 값을 올리면 좁은 화면에서 스크롤이 되살아난다.
  */
-export const SETTLEMENT_TABLE_MIN_WIDTH = 994;
+export const SETTLEMENT_TABLE_MIN_WIDTH = 900;
+
+/**
+ * 옆 정보 칸(352px)이 열렸을 때의 최소 폭 — 거래처 열을 접어 1280px 창에서도 가로 스크롤이 없다
+ * (칸 옆 남는 폭 774px). 접은 값은 모두 정보 칸에 있다.
+ */
+export const SETTLEMENT_TABLE_DOCKED_MIN_WIDTH = 740;
 
 /** 체크박스(선택) 열 — 규약 1. 두 표가 반드시 같은 값을 쓴다. */
 export const SETTLEMENT_TABLE_CHECKBOX_WIDTH = 48;
 
 /** `<table>` 에 얹는 인라인 스타일 — `w-full` 과 짝이다(⛔ `max-w` 를 함께 주지 말 것). */
-export const settlementTableStyle = {
-  minWidth: `${SETTLEMENT_TABLE_MIN_WIDTH}px`,
-} as const;
+export const settlementTableStyle = (docked = false) => ({
+  minWidth: `${docked ? SETTLEMENT_TABLE_DOCKED_MIN_WIDTH : SETTLEMENT_TABLE_MIN_WIDTH}px`,
+});
 
 /** 체크박스 열 `<col>` 스타일 — 어떤 폭에서도 고정 48px(규약 1). */
 export const settlementCheckboxCol = {
@@ -64,7 +70,7 @@ export const settlementCheckboxCol = {
 } as const;
 
 /**
- * 유동폭 `<col>` 스타일. `basePx` = 표가 최소폭(994px)일 때의 실측 필요폭이고,
+ * 유동폭 `<col>` 스타일. `basePx` = 표가 최소폭일 때의 실측 필요폭이고,
  * 그 폭에 대한 **백분율**로 환산한다 — 표가 넓어지면 같은 비율로 함께 넓어진다.
  *
  * 🪤 **`calc()` 로 `%` 와 `px` 를 섞지 말 것 — 표 열에서는 무시된다.**
@@ -73,10 +79,11 @@ export const settlementCheckboxCol = {
  * `table-layout: fixed` 의 열 폭으로는 **적용되지 않아** 그 열이 폭 미지정으로
  * 떨어진다 — 실측에서 9개 열이 전부 119.55px 로 균등 분배됐다(Chrome, 2026-08-28).
  * 순수 백분율(`9%`)과 백분율만 든 `calc(9% * 1)` 은 정상 동작한다.
- * 그래서 체크박스 48px 를 식에서 빼지 않고 **분모를 최소폭 전체(994)로** 잡는다.
+ * 그래서 체크박스 48px 를 식에서 빼지 않고 **분모를 최소폭 전체로** 잡는다.
  */
-export function settlementFluidCol(basePx: number) {
+export function settlementFluidCol(basePx: number, docked = false) {
+  const min = docked ? SETTLEMENT_TABLE_DOCKED_MIN_WIDTH : SETTLEMENT_TABLE_MIN_WIDTH;
   return {
-    width: `${((basePx / SETTLEMENT_TABLE_MIN_WIDTH) * 100).toFixed(4)}%`,
+    width: `${((basePx / min) * 100).toFixed(4)}%`,
   } as const;
 }

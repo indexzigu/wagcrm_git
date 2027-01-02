@@ -357,6 +357,8 @@ export async function getDesktopDashboardData(now = new Date()) {
         actualPayoutAmount: true,
         expectedDepositDate: true,
         expectedPayoutDate: true,
+        // 「데이터 점검」 줄의 상품 사진
+        orderCampaign: { select: { thumbnailUrl: true } },
         // 자사몰 공급사 지급 레그 — 슬롯 SSOT 가 이 필드를 가리킬 수 있으므로 select 에서
         // 빠지면 「다가올 14일 일정」에 공급사 지급 예정일이 조용히 사라진다.
         expectedSupplierPayoutDate: true,
@@ -425,6 +427,7 @@ export async function getDesktopDashboardData(now = new Date()) {
   // 기간 미정(T-313) 캠페인은 날짜가 자리표시라 월 배분·다가올 일정·데이터 점검(「종료됐으나 실매출
   // 미입력」) 어디에도 넣지 않는다 — 기간이 정해지면(날짜 저장) 자동으로 다시 잡힌다.
   const campaigns = loadedCampaigns.filter((campaign) => !isCampaignPeriodUnset(campaign));
+  const productImageById = new Map(campaigns.map((campaign) => [campaign.id, campaign.orderCampaign?.thumbnailUrl]));
   const goals = goalResult.goals;
 
   const prevMonthDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
@@ -648,6 +651,6 @@ export async function getDesktopDashboardData(now = new Date()) {
           : null,
       })),
       now,
-    ),
+    ).map((issue) => ({ ...issue, productImageUrl: productImageById.get(issue.campaignId) ?? null })),
   };
 }
