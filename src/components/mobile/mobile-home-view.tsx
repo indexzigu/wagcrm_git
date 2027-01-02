@@ -50,9 +50,7 @@ export function MobileHomeView({
     <div className="flex flex-col min-h-[calc(100dvh+1px)] bg-slate-50 pb-[calc(env(safe-area-inset-bottom)+5rem)]">
       <main className="mobile-tab-safe-top flex-1 space-y-3 overflow-y-auto px-5 pb-4">
         {/* 상단바 — 일정탭 카드 디자인 공용 셸(오너 피드백: 3탭 통일) */}
-        <MobileTopBar title="홈 대시보드">
-          <p className="mt-0.5 text-xs text-slate-500">주요 운영 지표 및 달성 현황</p>
-        </MobileTopBar>
+        <MobileTopBar title="홈 대시보드" />
         {/* 매출 목표 히어로 (Mobile Optimized) */}
         <Card className="overflow-hidden border-0 bg-[var(--hero-deep)] text-white shadow-soft-lg p-5 flex flex-col">
           <div className="space-y-3">

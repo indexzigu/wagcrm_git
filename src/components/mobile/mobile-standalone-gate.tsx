@@ -26,8 +26,7 @@ export function MobileStandaloneGate({ children }: { children: React.ReactNode }
           <div className="space-y-2">
             <h1 className="text-2xl font-bold tracking-tight">WAG CRM 앱으로 실행해 주세요</h1>
             <p className="text-sm leading-6 text-slate-400">
-              모바일 CRM 화면은 홈 화면에 추가한 앱에서만 열립니다. 브라우저 상하단 UI 없이
-              오늘 할 일과 캠페인 상태를 확인하기 위한 설정입니다.
+              모바일 CRM 화면은 홈 화면에 추가한 앱에서만 열립니다.
             </p>
           </div>
         </div>
