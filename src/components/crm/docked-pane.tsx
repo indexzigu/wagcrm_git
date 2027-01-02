@@ -44,8 +44,12 @@ export function DockedPane({
   }, [title, meta]);
 
   const close = () => {
+    // 줄 자체는 포커스를 받지 않아 마우스로 줄을 바꾸면 처음 누른 줄이 남는다 — 지금 고른 줄을 먼저 찾는다.
+    const current = document.querySelector<HTMLElement>('[aria-current="true"]');
+    const target = current?.matches("button, [tabindex]") ? current : current?.querySelector<HTMLElement>("button");
     onClose();
-    if (openerRef.current?.isConnected) openerRef.current.focus();
+    if (target?.isConnected) target.focus();
+    else if (openerRef.current?.isConnected) openerRef.current.focus();
   };
   const closeRef = useRef(close);
   useEffect(() => {

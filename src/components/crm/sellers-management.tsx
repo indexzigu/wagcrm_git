@@ -545,6 +545,7 @@ export function SellersManagement({
   } = useSellers(initialSellers);
 
   // 목록에서 누르면 옆 칸이 먼저 열린다. 「전체 정보」·주소로 온 셀러, 그리고 좁은 창은 종전 창으로 연다.
+  // 열 때 정한 값을 그대로 둔다 — 창 너비로 매번 다시 정하면 너비를 바꾸는 순간 입력 중인 창이 닫힌다.
   const canDock = useWideScreen() && !isMobile;
   const [fullOpen, setFullOpen] = useState(false);
   const paneOpen = canDock && selectedSeller != null && sellerPanelMode === "view";
@@ -834,6 +835,7 @@ export function SellersManagement({
           commitSearch={debouncedSetFilter}
           onOpenSeller={(seller) => {
             setSellerPanelMode("view");
+            setFullOpen(true);
             setSelectedSeller(seller);
           }}
         />
@@ -1032,7 +1034,7 @@ export function SellersManagement({
               persistId="sellers-grid"
               onRowClick={(row) => {
                 setSellerPanelMode("view");
-                setFullOpen(false);
+                setFullOpen(!canDock);
                 setSelectedSeller(row);
               }}
               currentId={paneOpen ? selectedSeller?.id : undefined}
@@ -1087,7 +1089,11 @@ export function SellersManagement({
               seller={sellers.find((s) => s.id === selectedSeller.id) ?? selectedSeller}
               staleDays={STALE_SYNC_DAYS}
               onClose={closeSeller}
-              onOpenFull={() => setFullOpen(true)}
+              onOpenFull={() => {
+                // 칸을 연 뒤 목록에서 바뀐 값(분석 점수 등)까지 담아 연다.
+                setSelectedSeller(sellers.find((s) => s.id === selectedSeller.id) ?? selectedSeller);
+                setFullOpen(true);
+              }}
             />
           ) : null}
           </div>
@@ -1097,7 +1103,7 @@ export function SellersManagement({
       {/* Side Panels */}
       <SellersPanel
         seller={selectedSeller ?? null}
-        open={sellerPanelMode === "create" || (selectedSeller !== null && (!canDock || fullOpen))}
+        open={sellerPanelMode === "create" || (selectedSeller !== null && fullOpen)}
         onOpenChange={(open) => {
           if (open) return;
           // 옆 칸에서 연 창을 닫으면 칸으로 돌아온다.
@@ -1110,7 +1116,10 @@ export function SellersManagement({
         }}
         mode={sellerPanelMode}
         onUpdated={handleSellerUpdated}
-        onCreated={handleSellerCreated}
+        onCreated={(created) => {
+          setFullOpen(!canDock);
+          handleSellerCreated(created);
+        }}
         onDeleted={handleSellerDeleted}
       />
 

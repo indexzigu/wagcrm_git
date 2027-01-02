@@ -31,6 +31,8 @@ const NEXT_STEP: Partial<Record<CampaignStatus, { status: CampaignStatus; label:
   CLOSED: { status: "SETTLEMENT_WAIT", label: "정산대기로" },
 };
 
+const STEP_COOLDOWN_MS = 1000;
+
 type Common = { campaign: CampaignRow; onClose: () => void; onOpenFull: () => void };
 
 const productPhoto = (campaign: CampaignRow) => (
@@ -50,14 +52,15 @@ export function CampaignQuickPane({
   const next = campaign.periodUnset ? undefined : NEXT_STEP[campaign.status];
 
   const move = async () => {
-    if (!next) return;
+    if (!next || moving) return;
     setMoving(true);
     try {
       await onStatusChange(campaign.id, next.status);
     } catch (err: unknown) {
       toast.error(err instanceof Error && err.message ? err.message : "진행 단계 이동에 실패했습니다. 다시 시도해주세요.");
     } finally {
-      setMoving(false);
+      // 성공하면 같은 자리 단추가 그다음 단계로 바뀐다 — 두 번 누름이 두 단계를 넘기지 않게 잠시 막아 둔다.
+      setTimeout(() => setMoving(false), STEP_COOLDOWN_MS);
     }
   };
 

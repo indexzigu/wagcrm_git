@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
 import { ArrowUpDownIcon, ArrowUpIcon, ArrowDownIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDate, formatRate } from "@/lib/format";
@@ -127,13 +127,18 @@ export function InlineDataGrid<T extends { id: string }>({
     direction: "asc" | "desc";
   } | null>(null);
 
+  const sortKeysRef = useRef(
+    new Set<string>(columns.flatMap(({ key, header }) => (header?.secondSort ? [key, header.secondSort.key] : [key]))),
+  );
   // Load persisted sort after mount to avoid hydration mismatch
   useEffect(() => {
     if (persistId) {
       const saved = localStorage.getItem(`${persistId}-sort`);
       if (saved) {
         try {
-          setSort(JSON.parse(saved));
+          const parsed = JSON.parse(saved);
+          // 없어진 칸의 정렬이 남아 있으면 표시도 없이 순서만 바뀐다 — 지금 있는 칸일 때만 잇는다.
+          if (sortKeysRef.current.has(parsed?.key)) setSort(parsed);
         } catch (e) {
           console.error("Failed to parse saved sort state:", e);
         }

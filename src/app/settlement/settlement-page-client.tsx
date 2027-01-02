@@ -186,7 +186,6 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
   const [panelOpen, setPanelOpen] = useState(false);
   const canDock = useWideScreen() && !isMobile;
   const [paneOpen, setPaneOpen] = useState(false);
-  const docked = canDock && paneOpen && selectedCampaign != null;
 
   // 정산 일정·재무 편집 state 는 여기 없다 — 그 폼은 `CampaignSidePanel` 이 소유한다.
   // 이 파일에 있던 사본은 비활성으로 방치돼 있던 레거시 시트 전용이었고, 그 시트와 함께
@@ -271,6 +270,8 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
         ...prev,
         campaigns: campaignsData.campaigns,
       }));
+      // 옆 정보 칸은 새로고침 단추를 가리지 않는다 — 열어 둔 칸도 새 값으로 맞춘다.
+      campaignsData.campaigns.forEach(syncUpdatedCampaign);
       const reportOk = await refreshReport();
       if (reportOk) toast.success("정산 데이터가 갱신되었습니다.");
     } catch (err: unknown) {
@@ -278,7 +279,7 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
     } finally {
       setLoading(false);
     }
-  }, [refreshReport]);
+  }, [refreshReport, syncUpdatedCampaign]);
 
   // 캠페인이 바뀌면 리포트를 다시 읽는다. ⚠️ 상위 콜백은 **행 하나**를 넘기는 계약이라
   // (`lib/campaign-row-refresh`) 그룹 묶기·합류·제외처럼 한 조작이 여러 행을 바꾸면
@@ -342,6 +343,12 @@ export function SettlementPageClient({ initialData, defaultMonth }: SettlementPa
     const allowedIds = new Set(reportData?.campaigns.map((campaign) => campaign.id) ?? []);
     return data.campaigns.filter((c) => allowedIds.has(c.id));
   }, [data.campaigns, reportData]);
+  // 달이나 검색을 바꿔 목록에서 빠진 캠페인은 칸도 닫는다 — 그 달 리포트에 값이 없어 금액이 「—」로 남는다.
+  const docked =
+    canDock &&
+    paneOpen &&
+    selectedCampaign != null &&
+    (reportPending || filteredCampaigns.some((campaign) => campaign.id === selectedCampaign.id));
   const activeCampaigns = useMemo(
     () => filteredCampaigns
       .filter((campaign) => campaign.status !== "COMPLETED")
