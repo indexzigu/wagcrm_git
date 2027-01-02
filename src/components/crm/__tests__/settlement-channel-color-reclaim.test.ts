@@ -84,14 +84,14 @@ describe("D2 후속 — 정산 패널: 인디고 회수", () => {
     expect(classes).not.toMatch(/indigo/);
   });
 
-  it("회차 배지는 무채색이고 자매 표면(campaign-card)과 같은 Badge 컴포넌트를 쓴다", () => {
+  it("회차 배지는 무채색이다", () => {
     const badge = slice(SIDE_PANEL, "const headerRound = campaign.roundNumber ? (", ") : null}");
     expect(badge).toContain("<Badge");
     expect(badge).toContain("bg-slate-100");
     expect(badge).toContain("text-slate-600");
     for (const hue of CATEGORY_HUES) expect(badge).not.toContain(hue);
-    // 정렬 대상이 실재하는지 — 사라지면 이 단언의 근거가 사라진 것이다.
-    expect(classText(CAMPAIGN_CARD)).toContain("bg-slate-100 text-slate-600");
+    // 카드의 차수는 셀러 이름 줄의 회색 글자다 — 따로 색을 받지 않는다.
+    expect(CAMPAIGN_CARD).toContain('<span className="shrink-0">{campaign.roundNumber}차</span>');
   });
 
   it("내보내기 3형제(이메일·PDF·이미지)는 셋 다 무채색이다 — 파일 형식은 범주다", () => {
@@ -127,10 +127,10 @@ describe("D2 후속 — 판매채널: 범주 색 맵 제거", () => {
     expect(CAMPAIGN_CARD).toContain("salesChannelLabels[campaign.salesChannel]");
   });
 
-  it("채널 배지는 손익 리포트 선례와 같은 맨 outline 이다", () => {
+  it("채널은 회색 글자다 — 범주라 색을 받지 않는다", () => {
     const badge = slice(
       CAMPAIGN_CARD,
-      "<Badge variant=\"outline\"",
+      "<span className=\"shrink-0 text-xs text-muted-foreground\">",
       "{salesChannelLabels[campaign.salesChannel]}",
     );
     for (const hue of CATEGORY_HUES) expect(badge).not.toContain(hue);

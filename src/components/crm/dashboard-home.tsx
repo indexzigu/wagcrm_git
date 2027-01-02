@@ -241,7 +241,7 @@ function Sparkline({ points, months, type }: { points: number[]; months: string[
             key={m}
             className={cn(
               "flex-1 whitespace-nowrap text-center text-[10px] leading-none tracking-tight xl:text-[11px] tabular-nums",
-              isFocus ? "font-medium text-[var(--primary)]" : "text-muted-foreground"
+              isFocus ? "font-bold text-[var(--primary)]" : "text-muted-foreground"
             )}
           >
             {monthLabel(m)}

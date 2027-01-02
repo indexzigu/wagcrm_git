@@ -108,14 +108,8 @@ const urgencySrText: Partial<Record<DateUrgency, string>> = {
   imminent: "종료 임박",
 };
 
-// StatusBadge(P8 가드레일 2)의 dedicated-tint 짝을 그대로 쓴다 — 각각 DROPPED · SETTLEMENT_WAIT ·
-// COMPLETED 와 같은 토큰 쌍이다.
-//
-// 알파 틴트(bg-status-*/10)가 아니라 **불투명 -bg 토큰**인 이유: 이 배지들은 흰 카드가 아니라
-// 아래 `bg-slate-50` 체크리스트 박스 위에 얹힌다. 원색/10 을 slate-50 에 합성하면 caution 이
-// 4.47 로 AA(4.5) 미달이 된다(흰 배경에서는 4.65 로 통과 — badge.tsx 의 status-pending 변형이
-// 흰 배경 전용인 것과 같은 이유다). P8 §5 "토큰은 표면 종속". 실측(slate-50 박스 위):
-// overdue 6.42 · today 4.84 · done 5.21.
+// 흰 카드 위의 색 글자다(상자를 깔지 않는다). 글자색 토큰은 StatusBadge(P8 가드레일 2)와 같은 것을 쓰고,
+// 「지연」·「오늘」이 글자로 있어 색만으로 말하지 않는다.
 //
 // upcoming 은 무채색을 유지한다 — 부재가 아니라 "볼 것 없음" 등급 선언이다(P8 §2).
 //

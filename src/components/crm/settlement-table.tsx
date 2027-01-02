@@ -62,7 +62,7 @@ const STEP_BAR_CLASS: Record<StepTone, string> = {
 
 const STEP_TEXT_CLASS: Record<StepTone, string> = {
   done: "text-slate-600",
-  next: "font-medium text-primary",
+  next: "font-semibold text-primary",
   todo: "text-slate-600",
   na: "text-slate-600",
 };
