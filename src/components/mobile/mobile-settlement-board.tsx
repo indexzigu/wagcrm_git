@@ -1,10 +1,11 @@
 "use client";
 
-import { CARD_LIST, CampaignPhoto, Manwon, manwonText, sellerWithRound } from "./mobile-campaign-parts";
+import { CARD_LIST, CampaignPhoto, CardName, Manwon, manwonText, sellerWithRound } from "./mobile-campaign-parts";
 import { PHONE_FOCUS, PRESS, PhoneEmpty } from "./mobile-cash-flow-parts";
 import { buildSettlementPending, buildSettlementUnits, type SettlementUnit } from "./mobile-settlement-pending-sheet";
 import { HERO_LABEL } from "./mobile-top-bar";
 import type { CampaignRow } from "@/lib/crm-types";
+import { toKstYmd } from "@/lib/date-utils";
 import type { MoneySlotAmountDisplay } from "@/lib/tax-filing-board";
 import { MONEY_TERMS } from "@/lib/ui-glossary";
 import { cn } from "@/lib/utils";
@@ -69,7 +70,7 @@ function grossProfit(unit: SettlementUnit): number | null {
 }
 
 /** 목록 위의 두 합계. PC 정산 관리의 대기 금액과 같은 계산이다. */
-export function SettlementTotals({ campaigns }: { campaigns: CampaignRow[] | null }) {
+export function SettlementTotals({ campaigns, searching }: { campaigns: CampaignRow[] | null; searching: boolean }) {
   const pending = campaigns && buildSettlementPending(campaigns, "");
   const unknown = pending ? [...pending.payout.rows, ...pending.deposit.rows].filter((row) => row.amount == null).length : 0;
   return (
@@ -82,7 +83,7 @@ export function SettlementTotals({ campaigns }: { campaigns: CampaignRow[] | nul
           ] as const
         ).map(([label, section]) => (
           <div key={label}>
-            <dt className={HERO_LABEL}>{label}</dt>
+            <dt className={HERO_LABEL}>{searching ? `찾은 캠페인 · ${label}` : label}</dt>
             <dd className="text-[22px] leading-8 text-foreground">{section ? <Manwon amount={section.total} /> : <span className="font-bold">-</span>}</dd>
           </div>
         ))}
@@ -92,10 +93,12 @@ export function SettlementTotals({ campaigns }: { campaigns: CampaignRow[] | nul
   );
 }
 
-export function SettlementList({ campaigns, onOpen }: { campaigns: CampaignRow[]; onOpen: (campaign: CampaignRow) => void }) {
+export function SettlementList({ campaigns, searching, onOpen }: { campaigns: CampaignRow[]; searching: boolean; onOpen: (campaign: CampaignRow) => void }) {
   const units = sortSettlementUnits(buildSettlementUnits(campaigns));
+  const today = toKstYmd(new Date());
+  const isLate = (step: Step) => !step.done && step.dueYmd != null && step.dueYmd < today;
   const byId = new Map(campaigns.map((campaign) => [campaign.id, campaign]));
-  if (units.length === 0) return <PhoneEmpty>정산할 캠페인이 없습니다.</PhoneEmpty>;
+  if (units.length === 0) return <PhoneEmpty>{searching ? "찾는 캠페인이 없습니다." : "정산할 캠페인이 없습니다."}</PhoneEmpty>;
   return (
     <ul className={CARD_LIST}>
       {units.map((unit) => {
@@ -116,10 +119,7 @@ export function SettlementList({ campaigns, onOpen }: { campaigns: CampaignRow[]
                     {profit == null ? <Unknown /> : <Manwon amount={profit} className={profit < 0 ? "text-status-urgent-text" : "text-foreground"} />}
                     <span className="text-xs text-slate-600">{MONEY_TERMS.grossProfit.label}</span>
                   </span>
-                  <span className="mt-0.5 line-clamp-2 break-keep text-[13px] leading-[18px] text-slate-700 [overflow-wrap:anywhere]">
-                    {first.dealName}
-                    {extra > 0 && ` 외 ${extra}`}
-                  </span>
+                  <CardName name={first.dealName} extra={extra} className="mt-0.5 text-[13px] leading-[18px] text-slate-700" />
                   <span className="block truncate text-xs leading-[18px] text-slate-600">{sellerWithRound(first)}</span>
                 </span>
               </span>
@@ -137,8 +137,8 @@ export function SettlementList({ campaigns, onOpen }: { campaigns: CampaignRow[]
                     <span className="block whitespace-nowrap text-sm font-semibold leading-5 tabular-nums text-slate-800">
                       {step.display.kind === "AMOUNT" ? manwonText(step.display.amount) : step.display.kind === "STATE" ? step.display.text : <Unknown />}
                     </span>
-                    <span className="block text-xs leading-4 tabular-nums text-slate-600">
-                      {step.done ? "완료" : step.dueYmd ? shortDate(step.dueYmd) : "날짜 미정"}
+                    <span className={cn("block text-xs leading-4 tabular-nums", isLate(step) ? "font-semibold text-status-urgent-text" : "text-slate-600")}>
+                      {step.done ? "완료" : step.dueYmd ? `${shortDate(step.dueYmd)}${isLate(step) ? " 지남" : ""}` : "날짜 미정"}
                     </span>
                   </span>
                 ))}

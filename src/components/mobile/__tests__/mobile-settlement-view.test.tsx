@@ -75,6 +75,16 @@ describe("MobileSettlementView", () => {
     expect(onOpenCampaign).toHaveBeenCalledWith(target);
   });
 
+  it("날짜가 지난 대금만 「지남」으로 알린다", () => {
+    vi.useFakeTimers({ now: new Date("2026-06-25T03:00:00Z") });
+    try {
+      renderView();
+      expect(screen.getByText("6.22 지남")).toHaveClass("text-status-urgent-text");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("조합 멤버 하나의 이름으로 찾아도 조합 전체 금액을 보인다", () => {
     const pair = [
       row("a", { groupId: "g", dealName: "가루", startDate: "2026-05-02", settlementSales: 300_000, sellerExpense: 100_000 }),
@@ -83,7 +93,8 @@ describe("MobileSettlementView", () => {
     renderView({ campaigns: pair });
     fireEvent.click(screen.getByRole("button", { name: "정산 검색" }));
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "가루" } });
-    expect(screen.getByText("나무 외 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /나무 외 1/ })).toBeInTheDocument();
+    expect(screen.getAllByText(/^찾은 캠페인 · /)).not.toHaveLength(0);
     expect(screen.getByText("매출총이익").previousSibling).toHaveTextContent("100만원");
   });
 

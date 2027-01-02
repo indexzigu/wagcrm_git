@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-const inbox = vi.hoisted(() => ({ count: 0, calls: 0 }));
+const inbox = vi.hoisted(() => ({ count: 0, isError: false, calls: 0 }));
 vi.mock("@/hooks/useApprovalInbox", () => ({
   useApprovalInbox: () => {
     inbox.calls += 1;
-    return { count: inbox.count };
+    return { count: inbox.count, isError: inbox.isError };
   },
 }));
 
@@ -27,6 +27,7 @@ const issue = (overrides: Partial<Issue> = {}): Issue => ({
 describe("홈의 확인할 일", () => {
   beforeEach(() => {
     inbox.count = 0;
+    inbox.isError = false;
     inbox.calls = 0;
   });
 
@@ -42,6 +43,12 @@ describe("홈의 확인할 일", () => {
       ["결재 대기2건", "/approvals"],
       ["리마인더 지연3건", "/outreach"],
     ]);
+  });
+
+  it("결재함을 못 읽으면 없는 것처럼 줄을 지우지 않는다", () => {
+    inbox.isError = true;
+    render(<MobileHomeTasksCard issues={[]} exceptions={NONE} isAdmin />);
+    expect(screen.getByRole("link")).toHaveTextContent("결재 대기확인 못 함");
   });
 
   it("영업 전환 대기를 결재함의 결재 대기와 섞어 부르지 않는다", () => {

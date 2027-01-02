@@ -51,7 +51,7 @@ export function MobileSettlementView({
         }
       />
       <div className="space-y-3.5 px-5 pt-1.5">
-      <SettlementTotals campaigns={rows} />
+      <SettlementTotals campaigns={rows} searching={query.trim() !== ""} />
       {loadError && !rows ? (
         <DataLoadError title="정산 목록을 불러오지 못했습니다." onRetry={onRefresh} retrying={loading} bordered={false} touch />
       ) : !rows ? (
@@ -62,7 +62,7 @@ export function MobileSettlementView({
           ))}
         </div>
       ) : (
-        <SettlementList campaigns={rows} onOpen={onOpenCampaign} />
+        <SettlementList campaigns={rows} searching={query.trim() !== ""} onOpen={onOpenCampaign} />
       )}
       </div>
     </div>

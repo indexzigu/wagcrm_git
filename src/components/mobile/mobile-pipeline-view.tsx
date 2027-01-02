@@ -148,6 +148,7 @@ const inTab = (entity: MobilePipelineEntity, { id, statuses }: (typeof STAGE_TAB
   entity.selling ? id === "ACTIVE" : statuses.includes(entity.status);
 
 const PAGE_SIZE = 20;
+const NOT_FOUND = "찾는 캠페인이 없습니다.";
 
 /**
  * 휴대폰 캠페인 현황(오너가 고른 시안 E, 2027-01-02).
@@ -170,6 +171,7 @@ export function MobilePipelineView({ campaigns, searchQuery, setSearchQuery, onO
     const result = await pulse.refetch();
     if (result.isError && sales) toast.error("매출을 새로고침하지 못했습니다.");
   };
+  const searching = searchQuery.trim() !== "";
   const showStrip = tab === "ACTIVE" && sales !== null && sales.hasSales;
 
   return (
@@ -211,12 +213,27 @@ export function MobilePipelineView({ campaigns, searchQuery, setSearchQuery, onO
         {tab === "ACTIVE" ? (
           sales ? (
             <>
-              {sales.hasSales && <DailySalesSummary sales={sales} />}
-              <DailySalesRanking sales={sales} onOpen={onOpenCampaign} />
+              {sales.hasSales && <DailySalesSummary sales={sales} searching={searching} />}
+              <DailySalesRanking sales={sales} searching={searching} onOpen={onOpenCampaign} />
               {showStrip && <DailySalesStrip sales={sales} />}
             </>
           ) : pulse.isError ? (
-            <DataLoadError title="매출을 불러오지 못했습니다." onRetry={() => void pulse.refetch()} retrying={pulse.isFetching} bordered={false} touch />
+            <>
+              <DataLoadError title="매출을 불러오지 못했습니다." onRetry={() => void pulse.refetch()} retrying={pulse.isFetching} bordered={false} touch />
+              <ul className={CARD_LIST}>
+                {byTab.ACTIVE.map((entity) => (
+                  <CampaignCard
+                    key={entity.key}
+                    photo={<CampaignPhoto row={entity.representative} />}
+                    name={entity.representative.dealName}
+                    extra={entity.memberCount - 1}
+                    seller={sellerWithRound(entity.representative)}
+                    tags={<CampaignTags campaign={entity.displayRow} isGroup={entity.kind === "group"} />}
+                    onOpen={() => onOpenCampaign(entity.representative)}
+                  />
+                ))}
+              </ul>
+            </>
           ) : (
             <div role="status" aria-busy="true" className="space-y-2.5">
               <span className="sr-only">불러오는 중</span>
@@ -226,25 +243,25 @@ export function MobilePipelineView({ campaigns, searchQuery, setSearchQuery, onO
             </div>
           )
         ) : tab === "PREPARATION" ? (
-          <PreparationList entities={byTab.PREPARATION} onOpen={onOpenCampaign} />
+          <PreparationList entities={byTab.PREPARATION} empty={searching ? NOT_FOUND : "세팅대기 캠페인이 없습니다."} onOpen={onOpenCampaign} />
         ) : tab === "SETTLEMENT" ? (
           <>
-            <SettlementTotals campaigns={campaigns} />
-            <SettlementTab campaigns={campaigns} closed={byTab.SETTLEMENT.filter((entity) => entity.status === "CLOSED")} onOpen={onOpenCampaign} />
+            <SettlementTotals campaigns={campaigns} searching={searching} />
+            <SettlementTab searching={searching} campaigns={campaigns} closed={byTab.SETTLEMENT.filter((entity) => entity.status === "CLOSED")} onOpen={onOpenCampaign} />
           </>
         ) : (
-          <SalesList entities={byTab.COMPLETED} empty="정산완료된 캠페인이 없습니다." onOpen={onOpenCampaign} />
+          <SalesList entities={byTab.COMPLETED} empty={searching ? NOT_FOUND : "정산완료된 캠페인이 없습니다."} onOpen={onOpenCampaign} />
         )}
       </div>
     </div>
   );
 }
 
-type ListProps = { entities: MobilePipelineEntity[]; onOpen: (campaign: CampaignRow) => void };
+type ListProps = { entities: MobilePipelineEntity[]; empty: string; onOpen: (campaign: CampaignRow) => void };
 
 /** 먼저 여는 순서. 날짜는 달력 낱장처럼 오른쪽에 세운다. */
-function PreparationList({ entities, onOpen }: ListProps) {
-  if (entities.length === 0) return <PhoneEmpty>세팅대기 캠페인이 없습니다.</PhoneEmpty>;
+function PreparationList({ entities, empty, onOpen }: ListProps) {
+  if (entities.length === 0) return <PhoneEmpty>{empty}</PhoneEmpty>;
   const order = (entity: MobilePipelineEntity) => (entity.displayRow.periodUnset ? "9999" : entity.displayRow.startDate);
   return (
     <ul className={CARD_LIST}>
@@ -254,7 +271,8 @@ function PreparationList({ entities, onOpen }: ListProps) {
           <CampaignCard
             key={entity.key}
             photo={<CampaignPhoto row={entity.representative} />}
-            name={entity.displayRow.dealName}
+            name={entity.representative.dealName}
+          extra={entity.memberCount - 1}
             seller={sellerWithRound(entity.representative)}
             tags={<CampaignTags campaign={entity.displayRow} isGroup={entity.kind === "group"} />}
             right={<OpenDate row={entity.displayRow} />}
@@ -281,10 +299,10 @@ function OpenDate({ row }: { row: CampaignRow }) {
   );
 }
 
-function SettlementTab({ campaigns, closed, onOpen }: { campaigns: CampaignRow[]; closed: MobilePipelineEntity[]; onOpen: (campaign: CampaignRow) => void }) {
+function SettlementTab({ campaigns, closed, searching, onOpen }: { searching: boolean; campaigns: CampaignRow[]; closed: MobilePipelineEntity[]; onOpen: (campaign: CampaignRow) => void }) {
   return (
     <>
-      <SettlementList campaigns={campaigns} onOpen={onOpen} />
+      <SettlementList campaigns={campaigns} searching={searching} onOpen={onOpen} />
       {closed.length > 0 && (
         <section aria-label="판매마감">
           <h2 className={cn(SECTION_TITLE, "px-1 pb-2.5 pt-2")}>판매마감</h2>
@@ -296,7 +314,7 @@ function SettlementTab({ campaigns, closed, onOpen }: { campaigns: CampaignRow[]
 }
 
 /** 최근에 끝난 순서 */
-function SalesList({ entities, empty, onOpen }: ListProps & { empty: string }) {
+function SalesList({ entities, empty, onOpen }: ListProps) {
   const [visible, setVisible] = useState(PAGE_SIZE);
   if (entities.length === 0) return <PhoneEmpty>{empty}</PhoneEmpty>;
   const rows = [...entities].sort((a, b) => b.displayRow.endDate.localeCompare(a.displayRow.endDate));
@@ -310,7 +328,8 @@ function SalesList({ entities, empty, onOpen }: ListProps & { empty: string }) {
               key={entity.key}
               photo={<CampaignPhoto row={entity.representative} />}
               value={amount == null ? <span className="text-sm font-semibold text-status-caution-text">총거래액미입력</span> : <Manwon amount={amount} />}
-              name={entity.displayRow.dealName}
+              name={entity.representative.dealName}
+          extra={entity.memberCount - 1}
               seller={sellerWithRound(entity.representative)}
               tags={<CampaignTags campaign={entity.displayRow} isGroup={entity.kind === "group"} />}
               onOpen={() => onOpen(entity.representative)}

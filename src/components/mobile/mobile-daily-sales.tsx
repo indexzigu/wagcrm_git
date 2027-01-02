@@ -86,10 +86,10 @@ export function useDailySales(entities: MobilePipelineEntity[], daily: PulseDail
 
 export type DailySales = NonNullable<ReturnType<typeof useDailySales>>;
 
-export function DailySalesSummary({ sales }: { sales: DailySales }) {
+export function DailySalesSummary({ sales, searching }: { sales: DailySales; searching: boolean }) {
   return (
     <div className="phone-card px-5 py-3.5">
-      <span className={HERO_LABEL}>{sales.isToday ? "오늘 판매" : `${longDate(sales.date)} 판매`}</span>
+      <span className={HERO_LABEL}>{searching && "찾은 캠페인 · "}{sales.isToday ? "오늘 판매" : `${longDate(sales.date)} 판매`}</span>
       <span className="flex items-end justify-between gap-3">
         <Manwon amount={sales.total} className={HERO_NUMBER} />
         <span className="pb-1 text-[13px] tabular-nums text-slate-600">
@@ -102,7 +102,7 @@ export function DailySalesSummary({ sales }: { sales: DailySales }) {
 }
 
 /** 고른 날에 많이 판 순서. 막대 길이는 1위 대비다. */
-export function DailySalesRanking({ sales, onOpen }: { sales: DailySales; onOpen: (campaign: CampaignRow) => void }) {
+export function DailySalesRanking({ sales, searching, onOpen }: { sales: DailySales; searching: boolean; onOpen: (campaign: CampaignRow) => void }) {
   const ranked = sales.rows
     .filter((row) => row.byDate)
     .map((row) => ({ row, amount: row.byDate!.get(sales.date) ?? 0, total: cumulativeTo(row, sales.date) }))
@@ -111,7 +111,7 @@ export function DailySalesRanking({ sales, onOpen }: { sales: DailySales; onOpen
     .sort((a, b) => b.amount - a.amount || b.total - a.total);
   const unlinked = sales.rows.filter((row) => !row.byDate);
   const top = ranked[0]?.amount ?? 0;
-  if (ranked.length + unlinked.length === 0) return <PhoneEmpty>판매중인 캠페인이 없습니다.</PhoneEmpty>;
+  if (ranked.length + unlinked.length === 0) return <PhoneEmpty>{searching ? "찾는 캠페인이 없습니다." : "판매중인 캠페인이 없습니다."}</PhoneEmpty>;
   return (
     <ul className={CARD_LIST}>
       {ranked.map(({ row: { entity, partial }, amount, total }) => (
@@ -119,7 +119,8 @@ export function DailySalesRanking({ sales, onOpen }: { sales: DailySales; onOpen
           key={entity.key}
           photo={<CampaignPhoto row={entity.representative} />}
           value={<Manwon amount={amount} />}
-          name={entity.displayRow.dealName}
+          name={entity.representative.dealName}
+          extra={entity.memberCount - 1}
           seller={sellerWithRound(entity.representative)}
           tags={<CampaignTags campaign={entity.displayRow} isGroup={entity.kind === "group"} />}
           right={
@@ -146,7 +147,8 @@ export function DailySalesRanking({ sales, onOpen }: { sales: DailySales; onOpen
         <CampaignCard
           key={entity.key}
           photo={<CampaignPhoto row={entity.representative} />}
-          name={entity.displayRow.dealName}
+          name={entity.representative.dealName}
+          extra={entity.memberCount - 1}
           seller={sellerWithRound(entity.representative)}
           tags={<CampaignTags campaign={entity.displayRow} isGroup={entity.kind === "group"} />}
           right={<span className="text-[13px] text-slate-600">하루 매출 모름</span>}
@@ -203,7 +205,7 @@ export function DailySalesStrip({ sales }: { sales: DailySales }) {
           return (
             <span key={bar.date} className="flex min-w-0 flex-1 flex-col justify-end px-px">
               <span
-                className={cn("mx-auto block w-full max-w-8 rounded-t-md", selected ? "bg-foreground" : "bg-slate-300")}
+                className={cn("mx-auto block w-full max-w-8 rounded-t-md", selected ? "bg-foreground" : "bg-slate-400")}
                 style={{ height: Math.max(2, (bar.total / max) * 46) }}
               />
               <span className={cn("h-5 text-center text-[11px] leading-5 tabular-nums", selected ? "font-bold text-foreground" : "text-slate-600")}>

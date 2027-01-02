@@ -599,8 +599,8 @@
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem) !important;
   }
 
-  /* 휴대폰 화면의 머리가 상태바(시계)에 가리지 않게 하는 위쪽 여백. 스탠드얼론 웹앱은 viewportFit:"cover" 라
-     콘텐츠가 상태바 밑까지 깔린다. 기존 pt-2(8px)로는 인셋(~59px)을 못 덮어 제목이 시계와 겹쳐 보였다
+  /* 휴대폰 화면의 머리가 상태바(시계)에 가리지 않게 하는 위쪽 여백. 흰 상태바(`default`)로 설치된 앱은 인셋이
+     0 이지만, 전에 `black-translucent` 로 설치한 앱은 콘텐츠가 상태바 밑까지 깔린다. 기존 pt-2(8px)로는 인셋(~59px)을 못 덮어 제목이 시계와 겹쳐 보였다
      (오너 실기기 확인 2026-07-16). **화면 머리 부품(`MobileTopBar`)이 갖는다** — 화면 컨테이너에 또 걸면
      두 번 더해진다. 로딩 자리(`phone-loading.tsx`)도 같은 클래스로 머리 높이를 맞춘다. */
   .mobile-tab-safe-top {

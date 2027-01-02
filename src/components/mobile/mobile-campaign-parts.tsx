@@ -138,6 +138,7 @@ export function CampaignTags({ campaign, isGroup = false }: { campaign: Campaign
   if (action.tone === "overdue" && action.dueDate) {
     tags.push({ text: `${action.label} ${formatCampaignActionDate(action.dueDate)} 지남`, variant: "status-urgent" });
   }
+  if (action.tone === "today") tags.push({ text: `${action.label} 오늘`, variant: "status-caution" });
   if (setupGap) tags.push({ text: setupGap.label, variant: "status-caution" });
   else if (action.isStagnant) tags.push({ text: `정체 ${action.stagnantDays}일`, variant: "status-caution" });
   if (campaign.hasPriceViolation) tags.push({ text: "최저가위반", variant: "status-urgent" });
@@ -203,6 +204,7 @@ export function CampaignCard({
   photo,
   value,
   name,
+  extra = 0,
   seller,
   right,
   tags,
@@ -213,13 +215,14 @@ export function CampaignCard({
   /** 이 줄에서 가장 중요한 숫자. 없으면 이름이 그 자리에 온다. */
   value?: ReactNode;
   name: string;
+  /** 묶음에 함께 든 나머지 캠페인 수 */
+  extra?: number;
   seller: ReactNode;
   right?: ReactNode;
   tags?: ReactNode;
   below?: ReactNode;
   onOpen: () => void;
 }) {
-  const nameClass = "line-clamp-2 break-keep [overflow-wrap:anywhere]";
   return (
     <li>
       <button type="button" onClick={onOpen} className={cn("phone-card block w-full py-2.5 pl-2.5 pr-4 text-left", PRESS, PHONE_FOCUS)}>
@@ -229,10 +232,10 @@ export function CampaignCard({
             {value ? (
               <>
                 <span className="block text-base leading-5 text-foreground">{value}</span>
-                <span className={cn(nameClass, "mt-0.5 text-[13px] leading-[18px] text-slate-700")}>{name}</span>
+                <CardName name={name} extra={extra} className="mt-0.5 text-[13px] leading-[18px] text-slate-700" />
               </>
             ) : (
-              <span className={cn(nameClass, "text-[15px] font-semibold leading-5 text-foreground")}>{name}</span>
+              <CardName name={name} extra={extra} className="text-[15px] font-semibold leading-5 text-foreground" />
             )}
             <span className="block truncate text-xs leading-[18px] text-slate-600">{seller}</span>
             {tags}
@@ -242,6 +245,21 @@ export function CampaignCard({
         {below}
       </button>
     </li>
+  );
+}
+
+/** 두 줄까지의 이름. 「외 N」은 잘리지 않게 따로 둔다 — 잘리면 묶음의 합계가 한 캠페인의 금액으로 읽힌다. */
+export function CardName({ name, extra, className }: { name: string; extra: number; className: string }) {
+  return (
+    <span className={cn("flex items-end gap-1", className)}>
+      <span className="line-clamp-2 min-w-0 break-keep [overflow-wrap:anywhere]">{name}</span>
+      {extra > 0 && (
+        <>
+          {" "}
+          <span className="shrink-0">외 {extra}</span>
+        </>
+      )}
+    </span>
   );
 }
 
