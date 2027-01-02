@@ -81,7 +81,7 @@ export function MobileHomeTopCampaigns() {
   const top = data.byCampaign.filter((entry) => entry.todayOrders > 0 || entry.todayRevenue > 0).slice(0, 3);
   return (
     <section aria-label="잘 팔리는 공구">
-      <Link href="/pipeline" className={cn("flex items-center justify-between rounded-md px-1 pb-2.5 transition-opacity duration-150 active:opacity-60", PHONE_FOCUS)}>
+      <Link href="/pipeline" className={cn("flex h-11 items-center justify-between px-1 transition-opacity duration-150 active:opacity-60", PHONE_FOCUS)}>
         <h2 className={SECTION_TITLE}>잘 팔리는 공구</h2>
         <ChevronRightIcon aria-hidden className="size-5 text-slate-400" />
       </Link>

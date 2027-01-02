@@ -31,12 +31,12 @@ function Count({ value, urgent }: { value: number; urgent: boolean }) {
   return <strong className={cn("ml-auto font-bold tabular-nums", urgent ? "text-status-urgent-text" : "text-foreground")}>{value}건</strong>;
 }
 
-function LinkRow({ href, label, count, urgent = false }: { href: string; label: string; count: number; urgent?: boolean }) {
+function LinkRow({ href, label, count, urgent = false }: { href: string; label: string; count: number | null; urgent?: boolean }) {
   return (
     <li>
       <Link href={href} className={cn(ROW, PRESS, PHONE_FOCUS)}>
         {label}
-        <Count value={count} urgent={urgent} />
+        {count == null ? <span className="ml-auto text-[13px] text-slate-600">확인 못 함</span> : <Count value={count} urgent={urgent} />}
         <ChevronRightIcon aria-hidden className="size-[18px] shrink-0 text-slate-400" />
       </Link>
     </li>
@@ -97,11 +97,12 @@ export function MobileHomeTasksCard({
 
 /** 결재함 조회는 관리자에게만 나간다. */
 function WithApprovals({ others, children }: { others: number; children: React.ReactNode }) {
-  const { count } = useApprovalInbox("PENDING_APPROVAL");
-  if (count + others === 0) return null;
+  const { count, isError } = useApprovalInbox("PENDING_APPROVAL");
+  if (count + others === 0 && !isError) return null;
   return (
     <Shell>
-      {count > 0 && <LinkRow href="/approvals" label="결재 대기" count={count} />}
+      {/* 못 읽은 것을 「없음」으로 보이지 않는다. */}
+      {(count > 0 || isError) && <LinkRow href="/approvals" label="결재 대기" count={isError ? null : count} />}
       {children}
     </Shell>
   );

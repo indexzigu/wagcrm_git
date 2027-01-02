@@ -101,7 +101,7 @@ function BalanceSummary({ plan, today }: { plan: CashFlowPlan; today: string }) 
     return (
       <>
         <span className="text-xs text-slate-600">통장 잔액</span>
-        <p className="mt-1 text-sm font-semibold text-status-caution-text">PC에서 잔액을 적거나 통장 내역을 넣어 주세요</p>
+        <p className="mt-1 break-keep text-sm font-semibold text-status-caution-text">PC에서 잔액을 적거나 통장 내역을 넣어 주세요</p>
       </>
     );
   }
@@ -173,7 +173,7 @@ function BalanceLine({ plan, today }: { plan: CashFlowPlan; today: string }) {
             x={i === 0 ? 0 : xOf(i)}
             y={64}
             textAnchor={i === 0 ? "start" : "middle"}
-            className={cn("text-[11px]", i === 0 ? "fill-foreground font-semibold" : "fill-slate-500")}
+            className={cn("text-[14px]", i === 0 ? "fill-foreground font-semibold" : "fill-slate-500")}
           >
             {i === 0 ? "오늘" : shortDay(day)}
           </text>

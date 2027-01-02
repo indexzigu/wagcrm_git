@@ -217,7 +217,7 @@ export const MobileScheduleDayList = React.memo(function MobileScheduleDayList({
                 }`}
               >
                 {/* 정산이 정할 금액이 아직이면 「금액미확정」(붙여 쓴 한 낱말, 2026-10-08) */}
-                {event.amount == null ? "금액미확정" : `₩${formatCurrency(event.amount)}`}
+                {event.amount == null ? "금액미확정" : `${formatCurrency(event.amount)}원`}
               </span>
             </button>
           ))}

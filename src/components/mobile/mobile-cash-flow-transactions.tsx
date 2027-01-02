@@ -79,7 +79,7 @@ export function MobileCashFlowTransactions({
     <div className={cn(loading && "opacity-60")} aria-busy={loading}>
       <div className={SUMMARY_CLASS}>
         <MonthNav month={ledger.month} today={today} disabled={loading} onChange={onMonth} />
-        <div className="flex justify-between gap-3 pt-3">
+        <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 pt-3">
           {stat("들어온 돈", totals.in, MONEY_DIRECTION_TEXT.in)}
           {stat("나간 돈", totals.out)}
           {stat("직원 카드", totals.staff)}

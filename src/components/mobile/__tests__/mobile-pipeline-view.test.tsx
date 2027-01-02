@@ -109,6 +109,8 @@ describe("buildMobilePipelineEntities — 조합 캠페인 그룹 1카드 병합
       makeCampaign({ id: "b", groupId: "g1", status: "PREPARATION" }),
     ]);
     expect(entity).toMatchObject({ status: "PREPARATION", selling: true });
+    // 꼬리표는 이미 팔고 있는 멤버로 판정한다. 합성 행이면 지난 시작일이 「오픈준비 지남」이 된다.
+    expect(entity.tagRow.status).toBe("ACTIVE");
   });
 
   it("멤버 실매출이 전부 null이면 그룹 실매출도 null을 유지한다", () => {
@@ -231,7 +233,7 @@ describe("MobilePipelineView", () => {
   it("줄을 누르면 합성 행이 아니라 실제 첫 멤버를 연다", () => {
     const onOpenCampaign = vi.fn();
     renderView({ onOpenCampaign });
-    fireEvent.click(screen.getByText("세럼 외 1"));
+    fireEvent.click(screen.getByText("외 1"));
     expect(onOpenCampaign.mock.calls[0][0]).toBe(campaigns[1]);
   });
 
@@ -242,6 +244,9 @@ describe("MobilePipelineView", () => {
     fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "다시 불러오기" }));
     expect(refetch).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+    // 매출만 모를 뿐 판매중 캠페인은 그대로 있다.
+    expect(names()).toHaveLength(3);
+    expect(names().join()).not.toContain("만원");
   });
 
   it("탭은 상태로 나뉘고 판매마감은 정산대기 아래에 따로 묶인다", () => {
